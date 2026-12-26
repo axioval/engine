@@ -1,0 +1,404 @@
+{
+  "about": "Definition packages pinned by version and digest.",
+  "cases": [
+    {
+      "id": "pins-01",
+      "title": "A rule set pins a library by version and digest",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.2.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/definitionPackages/1",
+          "value": {
+            "id": "axioval:example.template-library",
+            "version": "0.1.0",
+            "digest": "sha256:da1d4b976b9465d762b15147a0dc854dbd035a651395829c18c86c03ad492c86"
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.2.0",
+      "digests": [
+        "sha256:7d2890304e2933854a3440f18a4e6ab87be6034bc7f7921f3f9e945f4a418060",
+        "sha256:8df3b9cbe6d485e590be4b1baed599ea1a0c6d3fe840c3683c2ef8ea1003e53b",
+        "sha256:da1d4b976b9465d762b15147a0dc854dbd035a651395829c18c86c03ad492c86"
+      ]
+    },
+    {
+      "id": "pins-02",
+      "title": "Of several versions given, the pinned one is used",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.2.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/definitionPackages/1",
+          "value": {
+            "id": "axioval:example.template-library",
+            "version": "0.1.0",
+            "digest": "sha256:da1d4b976b9465d762b15147a0dc854dbd035a651395829c18c86c03ad492c86"
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0",
+          "value": {
+            "definitions": {
+              "axioval:example.template.boolean-property-equals": {
+                "capability": "axioval:capability.property-value-equals",
+                "description": {
+                  "default": "Checks that a boolean property has the expected value.",
+                  "translations": {"de": "Prüft, ob ein boolesches Merkmal den erwarteten Wert hat."}
+                },
+                "id": "axioval:example.template.boolean-property-equals",
+                "name": {"default": "Boolean property equals", "translations": {"de": "Boolesches Merkmal hat Wert"}},
+                "parameters": {
+                  "expected": {
+                    "id": "expected",
+                    "kind": "boolean",
+                    "name": {"default": "Expected value", "translations": {"de": "Erwarteter Wert"}}
+                  },
+                  "property": {
+                    "id": "property",
+                    "kind": "propertyReference",
+                    "name": {"default": "Property", "translations": {"de": "Merkmal"}},
+                    "referencedValueKind": "boolean"
+                  }
+                },
+                "tags": ["property", "boolean"]
+              },
+              "axioval:example.template.property-exists": {
+                "capability": "axioval:capability.property-exists",
+                "description": {
+                  "default": "Checks that a property exists on the selected objects.",
+                  "translations": {"de": "Prüft, ob ein Merkmal an den ausgewählten Objekten vorhanden ist."}
+                },
+                "id": "axioval:example.template.property-exists",
+                "name": {"default": "Required property", "translations": {"de": "Pflichtmerkmal"}},
+                "parameters": {
+                  "property": {
+                    "id": "property",
+                    "kind": "propertyReference",
+                    "name": {"default": "Property", "translations": {"de": "Merkmal"}}
+                  }
+                },
+                "tags": ["property"]
+              }
+            },
+            "package": {
+              "description": {
+                "default": "Non-production rule templates published without a rule set.",
+                "translations": {"de": "Nicht produktive Regelvorlagen, veröffentlicht ohne Regelsatz."}
+              },
+              "id": "axioval:example.template-library",
+              "name": {"default": "Example template library", "translations": {"de": "Beispiel-Vorlagenbibliothek"}},
+              "repository": "https://github.com/axioval/mcs",
+              "version": "2.0.0"
+            },
+            "schemaVersion": "0.1.0"
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.2.0",
+      "digests": [
+        "sha256:7d2890304e2933854a3440f18a4e6ab87be6034bc7f7921f3f9e945f4a418060",
+        "sha256:29cd19f03ec987c139f76bcc33597b36cf0a65be4ece785349fae6fd826f65e1",
+        "sha256:8df3b9cbe6d485e590be4b1baed599ea1a0c6d3fe840c3683c2ef8ea1003e53b",
+        "sha256:da1d4b976b9465d762b15147a0dc854dbd035a651395829c18c86c03ad492c86"
+      ]
+    },
+    {
+      "id": "pins-03",
+      "title": "Another digest than the library has",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.2.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/definitionPackages/1",
+          "value": {
+            "id": "axioval:example.template-library",
+            "version": "0.1.0",
+            "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000"
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "pins-04",
+      "title": "Another version than the library has",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.2.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/definitionPackages/1",
+          "value": {
+            "id": "axioval:example.template-library",
+            "version": "2.0.0",
+            "digest": "sha256:da1d4b976b9465d762b15147a0dc854dbd035a651395829c18c86c03ad492c86"
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "pins-05",
+      "title": "The content changed under the pinned version",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.2.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/definitionPackages/1",
+          "value": {
+            "id": "axioval:example.template-library",
+            "version": "0.1.0",
+            "digest": "sha256:da1d4b976b9465d762b15147a0dc854dbd035a651395829c18c86c03ad492c86"
+          }
+        },
+        {"op": "add", "path": "/definitions/1/package/description", "value": {"default": "Edited."}}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "pins-06",
+      "title": "A pin came with 0.2.0",
+      "base": "installed",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/definitionPackages/1",
+          "value": {
+            "id": "axioval:example.template-library",
+            "version": "0.1.0",
+            "digest": "sha256:da1d4b976b9465d762b15147a0dc854dbd035a651395829c18c86c03ad492c86"
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "pins-07",
+      "title": "A pin states its digest",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.2.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/definitionPackages/1",
+          "value": {"id": "axioval:example.template-library", "version": "0.1.0"}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "pins-08",
+      "title": "A digest names its algorithm",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.2.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/definitionPackages/1",
+          "value": {
+            "id": "axioval:example.template-library",
+            "version": "0.1.0",
+            "digest": "da1d4b976b9465d762b15147a0dc854dbd035a651395829c18c86c03ad492c86"
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "pins-09",
+      "title": "A package is used once, pinned or not",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.2.0"},
+        {
+          "op": "add",
+          "path": "/ruleset/definitionPackages/0",
+          "value": {
+            "id": "axioval:example.template-library",
+            "version": "0.1.0",
+            "digest": "sha256:da1d4b976b9465d762b15147a0dc854dbd035a651395829c18c86c03ad492c86"
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "pins-10",
+      "title": "The pinned library is not given",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.2.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/definitionPackages/1",
+          "value": {
+            "id": "axioval:example.template-library",
+            "version": "0.1.0",
+            "digest": "sha256:da1d4b976b9465d762b15147a0dc854dbd035a651395829c18c86c03ad492c86"
+          }
+        },
+        {"op": "remove", "path": "/definitions/1"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "pins-11",
+      "title": "Several versions given, and none pinned",
+      "base": "installed",
+      "change": [
+        {
+          "op": "add",
+          "path": "/definitions/0",
+          "value": {
+            "definitions": {
+              "axioval:example.template.boolean-property-equals": {
+                "capability": "axioval:capability.property-value-equals",
+                "description": {
+                  "default": "Checks that a boolean property has the expected value.",
+                  "translations": {"de": "Prüft, ob ein boolesches Merkmal den erwarteten Wert hat."}
+                },
+                "id": "axioval:example.template.boolean-property-equals",
+                "name": {"default": "Boolean property equals", "translations": {"de": "Boolesches Merkmal hat Wert"}},
+                "parameters": {
+                  "expected": {
+                    "id": "expected",
+                    "kind": "boolean",
+                    "name": {"default": "Expected value", "translations": {"de": "Erwarteter Wert"}}
+                  },
+                  "property": {
+                    "id": "property",
+                    "kind": "propertyReference",
+                    "name": {"default": "Property", "translations": {"de": "Merkmal"}},
+                    "referencedValueKind": "boolean"
+                  }
+                },
+                "tags": ["property", "boolean"]
+              },
+              "axioval:example.template.property-exists": {
+                "capability": "axioval:capability.property-exists",
+                "description": {
+                  "default": "Checks that a property exists on the selected objects.",
+                  "translations": {"de": "Prüft, ob ein Merkmal an den ausgewählten Objekten vorhanden ist."}
+                },
+                "id": "axioval:example.template.property-exists",
+                "name": {"default": "Required property", "translations": {"de": "Pflichtmerkmal"}},
+                "parameters": {
+                  "property": {
+                    "id": "property",
+                    "kind": "propertyReference",
+                    "name": {"default": "Property", "translations": {"de": "Merkmal"}}
+                  }
+                },
+                "tags": ["property"]
+              }
+            },
+            "package": {
+              "description": {
+                "default": "Non-production rule templates published without a rule set.",
+                "translations": {"de": "Nicht produktive Regelvorlagen, veröffentlicht ohne Regelsatz."}
+              },
+              "id": "axioval:example.template-library",
+              "name": {"default": "Example template library", "translations": {"de": "Beispiel-Vorlagenbibliothek"}},
+              "repository": "https://github.com/axioval/mcs",
+              "version": "2.0.0"
+            },
+            "schemaVersion": "0.1.0"
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "pins-12",
+      "title": "The same library given twice is one library",
+      "base": "installed",
+      "change": [
+        {
+          "op": "add",
+          "path": "/definitions/0",
+          "value": {
+            "definitions": {
+              "axioval:example.template.boolean-property-equals": {
+                "capability": "axioval:capability.property-value-equals",
+                "description": {
+                  "default": "Checks that a boolean property has the expected value.",
+                  "translations": {"de": "Prüft, ob ein boolesches Merkmal den erwarteten Wert hat."}
+                },
+                "id": "axioval:example.template.boolean-property-equals",
+                "name": {"default": "Boolean property equals", "translations": {"de": "Boolesches Merkmal hat Wert"}},
+                "parameters": {
+                  "expected": {
+                    "id": "expected",
+                    "kind": "boolean",
+                    "name": {"default": "Expected value", "translations": {"de": "Erwarteter Wert"}}
+                  },
+                  "property": {
+                    "id": "property",
+                    "kind": "propertyReference",
+                    "name": {"default": "Property", "translations": {"de": "Merkmal"}},
+                    "referencedValueKind": "boolean"
+                  }
+                },
+                "tags": ["property", "boolean"]
+              },
+              "axioval:example.template.property-exists": {
+                "capability": "axioval:capability.property-exists",
+                "description": {
+                  "default": "Checks that a property exists on the selected objects.",
+                  "translations": {"de": "Prüft, ob ein Merkmal an den ausgewählten Objekten vorhanden ist."}
+                },
+                "id": "axioval:example.template.property-exists",
+                "name": {"default": "Required property", "translations": {"de": "Pflichtmerkmal"}},
+                "parameters": {
+                  "property": {
+                    "id": "property",
+                    "kind": "propertyReference",
+                    "name": {"default": "Property", "translations": {"de": "Merkmal"}}
+                  }
+                },
+                "tags": ["property"]
+              }
+            },
+            "package": {
+              "description": {
+                "default": "Non-production rule templates published without a rule set.",
+                "translations": {"de": "Nicht produktive Regelvorlagen, veröffentlicht ohne Regelsatz."}
+              },
+              "id": "axioval:example.template-library",
+              "name": {"default": "Example template library", "translations": {"de": "Beispiel-Vorlagenbibliothek"}},
+              "repository": "https://github.com/axioval/mcs",
+              "version": "0.1.0"
+            },
+            "schemaVersion": "0.1.0"
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:64c311585c20227d368667bb1aed61f3be13cc83c9123cff9f5b714815552a3c",
+        "sha256:da1d4b976b9465d762b15147a0dc854dbd035a651395829c18c86c03ad492c86",
+        "sha256:8df3b9cbe6d485e590be4b1baed599ea1a0c6d3fe840c3683c2ef8ea1003e53b",
+        "sha256:da1d4b976b9465d762b15147a0dc854dbd035a651395829c18c86c03ad492c86"
+      ]
+    }
+  ]
+}

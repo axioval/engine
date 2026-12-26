@@ -24,7 +24,7 @@ const NOT_WORD_CLASS: &str = r"[\p{P}\p{Z}\p{C}]";
 ///
 /// Returns a description of the construct that cannot be translated exactly,
 /// or of the syntax error.
-pub(crate) fn compile(pattern: &str) -> Result<Regex, String> {
+pub fn compile(pattern: &str) -> Result<Regex, String> {
     let translated = translate(pattern)?;
     Regex::new(&format!(r"\A(?:{translated})\z"))
         .map_err(|error| axioval_ir::wording::quoted(&error))

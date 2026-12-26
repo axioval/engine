@@ -83,9 +83,9 @@ fn check(
         let id = format!("axioval:example.ifc.{id}");
         definitions["objectTypes"][&id] = bound(&id, name);
     }
-    definitions["propertySets"]["t.Pipe"] = bound("t.Pipe", "Pipe");
+    definitions["propertySets"]["t:Pipe"] = bound("t:Pipe", "Pipe");
     for name in ["Bore", "Run"] {
-        let id = format!("t.{name}");
+        let id = format!("t:{name}");
         definitions["properties"][&id] = bound(&id, name);
         definitions["properties"][&id]["valueKind"] = json!("quantity");
         definitions["properties"][&id]["unitDimension"] = json!("length");
@@ -101,6 +101,7 @@ fn check(
         "tags": [],
     });
     let mut ruleset = read("ruleset.json");
+    ruleset["schemaVersion"] = json!("0.2.0");
     ruleset["values"] = values.clone();
     let rule = &mut ruleset["root"]["rules"][0];
     rule["id"] = json!("under-test");
@@ -190,13 +191,13 @@ fn model(elbow: &str) -> String {
 
 /// The water a pipe holds, `π/4 · bore² · run`, as a value of the ruleset.
 fn water() -> Value {
-    let bore = property("t.Pipe", "t.Bore");
+    let bore = property("t:Pipe", "t:Bore");
     json!({"water": {
         "name": {"default": "Water content", "translations": {}},
         "expression": binary(
             "multiply",
             &number(std::f64::consts::FRAC_PI_4),
-            &binary("multiply", &binary("multiply", &bore, &bore), &property("t.Pipe", "t.Run")),
+            &binary("multiply", &binary("multiply", &bore, &bore), &property("t:Pipe", "t:Run")),
         ),
     }})
 }
@@ -257,7 +258,7 @@ fn the_water_to_the_farthest_tap_is_bounded() {
 
 #[test]
 fn a_run_is_bounded_by_its_length_and_its_fittings() {
-    let run = "network_length;elements=IfcPipeSegment;to=IfcSanitaryTerminal;value=t.Pipe/t.Run";
+    let run = "network_length;elements=IfcPipeSegment;to=IfcSanitaryTerminal;value=t:Pipe/t:Run";
     let fittings = "network_count;elements=IfcPipeFitting;to=IfcSanitaryTerminal";
     for (value, limit, unit, expected) in [
         (run, 12.0, Some("m"), "passes"),
@@ -295,7 +296,7 @@ fn a_run_is_bounded_by_its_length_and_its_fittings() {
 /// The longest route of a list relates the tap and the elements on the way.
 #[test]
 fn the_longest_route_is_shown_by_its_elements() {
-    let list = "network_routes;elements=IfcPipeSegment;to=IfcSanitaryTerminal;value=t.Pipe/t.Run";
+    let list = "network_routes;elements=IfcPipeSegment;to=IfcSanitaryTerminal;value=t:Pipe/t:Run";
     let length = property("axioval:member", "length");
     let requirement = json!({"kind": "compare", "operator": "lessThanOrEquals",
         "left": {"kind": "argmax", "over": {"kind": "measured", "name": list},

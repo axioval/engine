@@ -4,6 +4,7 @@
 
 mod support;
 
+use axioval_ir::contract::{PinnedDefinitions, UsedDefinitions};
 use axioval_mcs::{Archive, McsError, PackageKind, read, resolve_definitions};
 use serde_json::{Value, json};
 use support::{Parts, fixture, unpack, write_zip};
@@ -27,7 +28,8 @@ fn the_template_library_reads_as_a_definitions_package() {
     assert_eq!(archive.kind(), PackageKind::Definitions);
     assert_eq!(archive.identity().id, "axioval:example.template-library");
     assert_eq!(archive.identity().version, "0.1.0");
-    assert_eq!(archive.pkl_version(), "0.32.1");
+    assert_eq!(archive.format_version(), "0.1.0");
+    assert_eq!(archive.pkl_version(), Some("0.32.1"));
     assert!(archive.ruleset().is_none());
     let [definitions] = archive.definitions() else {
         panic!("{:?}", archive.definitions());
@@ -63,14 +65,20 @@ fn ruleset_archives_read_with_the_definitions_they_carry() {
         }
     );
     let (ruleset, carried) = minimal.into_ruleset().unwrap();
-    assert_eq!(ruleset.definition_packages, ["axioval:example.definitions"]);
+    assert_eq!(
+        ruleset.definition_packages,
+        ["axioval:example.definitions".into()]
+    );
     assert_eq!(carried.len(), 1);
 
     let (ruleset, carried) = read(&fixture("library-rules.mcs"))
         .unwrap()
         .into_ruleset()
         .unwrap();
-    assert_eq!(ruleset.definition_packages, LIBRARY_RULES_DEFINITIONS);
+    assert_eq!(
+        ruleset.definition_packages,
+        LIBRARY_RULES_DEFINITIONS.map(Into::into)
+    );
     // In the manifest's `definitionEntrypoints` order.
     let ids: Vec<&str> = carried.iter().map(|p| p.package.id.as_str()).collect();
     assert_eq!(ids, LIBRARY_RULES_DEFINITIONS);
@@ -86,7 +94,7 @@ fn the_template_library_compiles_with_a_ruleset_instantiating_it() {
         .unwrap()
         .into_ruleset()
         .unwrap();
-    let definitions = resolve_definitions(library().into_definitions().unwrap(), carried).unwrap();
+    let definitions = resolve_definitions(library().into_definitions().unwrap(), carried);
     // The carried copy equals the supplied one, so it is kept once.
     assert_eq!(definitions.len(), 2);
     let plan = axioval_engine::compile(&registry, &definitions, &ruleset).unwrap();
@@ -247,7 +255,7 @@ fn a_definition_package_neither_carried_nor_supplied_is_refused_by_the_compiler(
         .unwrap()
         .into_ruleset()
         .unwrap();
-    let definitions = resolve_definitions(Vec::new(), carried.clone()).unwrap();
+    let definitions = resolve_definitions(Vec::new(), carried.clone());
     let error = axioval_engine::compile(&registry, &definitions, &ruleset).unwrap_err();
     assert_eq!(
         error,
@@ -256,7 +264,7 @@ fn a_definition_package_neither_carried_nor_supplied_is_refused_by_the_compiler(
         )
     );
     // Supplying the definitions archive resolves it.
-    let definitions = resolve_definitions(library().into_definitions().unwrap(), carried).unwrap();
+    let definitions = resolve_definitions(library().into_definitions().unwrap(), carried);
     axioval_engine::compile(&registry, &definitions, &ruleset).unwrap();
 }
 
@@ -272,17 +280,46 @@ fn a_carried_package_the_rule_set_does_not_declare_is_refused() {
 }
 
 #[test]
-fn a_carried_package_differing_from_a_supplied_one_is_refused() {
-    let (_, carried) = read(&fixture("library-rules.mcs"))
+fn a_carried_package_differing_from_a_supplied_one_is_kept_for_the_compiler() {
+    let registry =
+        axioval_rules::register_builtins(axioval_engine::CapabilityRegistry::new()).unwrap();
+    let (mut ruleset, carried) = read(&fixture("library-rules.mcs"))
         .unwrap()
         .into_ruleset()
         .unwrap();
     let mut supplied = library().into_definitions().unwrap();
     supplied[0].package.version = "0.1.1".into();
-    assert_eq!(
-        resolve_definitions(supplied, carried).unwrap_err(),
-        McsError::ConflictingDefinitions("axioval:example.template-library".into())
-    );
+    let definitions = resolve_definitions(supplied, carried);
+    assert_eq!(definitions.len(), 3);
+    // By its id alone, which of the two is meant is not known.
+    assert!(matches!(
+        axioval_engine::compile(&registry, &definitions, &ruleset),
+        Err(axioval_engine::EngineError::AmbiguousDefinitionPackage { package, .. })
+            if package == "axioval:example.template-library"
+    ));
+    // Pinned, it is.
+    let pinned = definitions
+        .iter()
+        .find(|package| package.package.version == "0.1.1")
+        .unwrap();
+    ruleset.schema_version = "0.2.0".into();
+    ruleset.definition_packages[1] = UsedDefinitions::Pinned(PinnedDefinitions {
+        id: pinned.package.id.clone(),
+        version: "0.1.1".into(),
+        digest: axioval_engine::conforming_definitions(pinned)
+            .unwrap()
+            .digest(),
+    });
+    let plan = axioval_engine::compile(&registry, &definitions, &ruleset).unwrap();
+    let [checked] = plan.packages() else {
+        panic!("{:?}", plan.packages());
+    };
+    let used: Vec<(&str, bool)> = checked
+        .definitions
+        .iter()
+        .map(|used| (used.version.as_str(), used.pinned))
+        .collect();
+    assert_eq!(used, [("0.1.0", false), ("0.1.1", true)]);
 }
 
 // Archive safety.

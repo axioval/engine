@@ -27,14 +27,14 @@ fn vocabulary() -> DefinitionPackage {
         &["Cover", "Class"],
         &["Pset"],
     );
-    let cover = package.properties.get_mut("t.Cover").unwrap();
+    let cover = package.properties.get_mut("t:Cover").unwrap();
     cover.value_kind = PropertyValueKind::Quantity;
     cover.unit_dimension = Some("length".into());
     package
 }
 
 fn property(name: &str) -> Value {
-    json!({"kind": "property", "propertySet": "t.Pset", "property": name})
+    json!({"kind": "property", "propertySet": "t:Pset", "property": name})
 }
 
 fn mm(value: f64) -> Value {
@@ -60,7 +60,7 @@ fn cover_rule(id: &str, requirement: Value) -> Value {
 fn refused(draft: &Value) -> Diagnostic {
     let context = ruleset(vec![cover_rule(
         "cover",
-        at_least(property("t.Cover"), mm(25.0)),
+        at_least(property("t:Cover"), mm(25.0)),
     )]);
     let validation = validate_rule(&registry(), &[vocabulary()], &[context], &draft.to_string());
     assert!(validation.plan.is_none(), "compiled: {draft}");
@@ -74,9 +74,9 @@ fn refused(draft: &Value) -> Diagnostic {
 fn a_valid_draft_compiles_with_its_context() {
     let context = ruleset(vec![cover_rule(
         "cover",
-        at_least(property("t.Cover"), mm(25.0)),
+        at_least(property("t:Cover"), mm(25.0)),
     )]);
-    let draft = cover_rule("thicker", at_least(property("t.Cover"), mm(40.0)));
+    let draft = cover_rule("thicker", at_least(property("t:Cover"), mm(40.0)));
     let validation = validate_rule(
         &registry(),
         &[vocabulary()],
@@ -94,7 +94,7 @@ fn a_valid_draft_compiles_with_its_context() {
         &registry(),
         &[vocabulary()],
         &[context],
-        &cover_rule("cover", at_least(property("t.Cover"), mm(30.0))).to_string(),
+        &cover_rule("cover", at_least(property("t:Cover"), mm(30.0))).to_string(),
     );
     assert_eq!(validation.plan.unwrap().rules().len(), 1);
 }
@@ -105,8 +105,8 @@ fn a_type_error_is_positioned_at_its_node() {
     let diagnostic = refused(&cover_rule(
         "draft",
         json!({"kind": "and", "operands": [
-            at_least(property("t.Cover"), mm(25.0)),
-            at_least(property("t.Cover"), text)]}),
+            at_least(property("t:Cover"), mm(25.0)),
+            at_least(property("t:Cover"), text)]}),
     ));
     assert_eq!(diagnostic.code, "invalidExpression");
     assert_eq!(diagnostic.rule.as_deref(), Some("draft"));
@@ -181,7 +181,7 @@ fn a_value_of_a_source_naming_the_anchor_is_refused_at_its_read() {
 fn a_unit_mismatch_names_the_comparison() {
     let area =
         json!({"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m2"}});
-    let diagnostic = refused(&cover_rule("draft", at_least(property("t.Cover"), area)));
+    let diagnostic = refused(&cover_rule("draft", at_least(property("t:Cover"), area)));
     assert_eq!(diagnostic.code, "invalidExpression");
     assert_eq!(diagnostic.path.as_deref(), Some("requirement"));
     assert_eq!(
@@ -198,7 +198,7 @@ fn a_unit_mismatch_names_the_comparison() {
 fn an_unknown_concept_is_found_in_the_draft_with_the_nearest_name() {
     let diagnostic = refused(&cover_rule(
         "draft",
-        at_least(property("t.Cuver"), mm(25.0)),
+        at_least(property("t:Cuver"), mm(25.0)),
     ));
     // An unknown concept within an expression is refused as the expression.
     assert_eq!(diagnostic.code, "invalidExpression", "{diagnostic:?}");
@@ -209,7 +209,7 @@ fn an_unknown_concept_is_found_in_the_draft_with_the_nearest_name() {
     );
     assert_eq!(
         diagnostic.suggestion.as_deref(),
-        Some("did you mean `t.Cover`?")
+        Some("did you mean `t:Cover`?")
     );
 }
 
@@ -235,7 +235,7 @@ fn an_unknown_measured_value_suggests_a_registered_one() {
 
 #[test]
 fn binding_errors_point_at_the_rule_fields() {
-    let mut unknown_definition = cover_rule("draft", at_least(property("t.Cover"), mm(25.0)));
+    let mut unknown_definition = cover_rule("draft", at_least(property("t:Cover"), mm(25.0)));
     unknown_definition["definitionId"] = json!(format!("{}x", definition(EXPRESSION)));
     let diagnostic = refused(&unknown_definition);
     assert_eq!(diagnostic.code, "unknownDefinition");
@@ -247,7 +247,7 @@ fn binding_errors_point_at_the_rule_fields() {
         EXPRESSION,
         "error",
         entity("slab"),
-        json!({"requirment": {"type": "expression", "value": at_least(property("t.Cover"), mm(25.0))}}),
+        json!({"requirment": {"type": "expression", "value": at_least(property("t:Cover"), mm(25.0))}}),
         json!({}),
     );
     let diagnostic = refused(&misspelt);
@@ -282,7 +282,7 @@ fn binding_errors_point_at_the_rule_fields() {
         Some("/parameters/requirement")
     );
 
-    let mut bad_id = cover_rule("draft", at_least(property("t.Cover"), mm(25.0)));
+    let mut bad_id = cover_rule("draft", at_least(property("t:Cover"), mm(25.0)));
     bad_id["id"] = json!("");
     let diagnostic = refused(&bad_id);
     assert_eq!(diagnostic.code, "invalidRuleId", "{diagnostic:?}");
@@ -308,10 +308,10 @@ fn a_draft_that_does_not_parse_names_its_line() {
 fn an_expression_draft_is_positioned_within_itself() {
     let context = ruleset(vec![cover_rule(
         "cover",
-        at_least(property("t.Cover"), mm(25.0)),
+        at_least(property("t:Cover"), mm(25.0)),
     )]);
     let text = json!({"kind": "literal", "value": {"type": "string", "value": "thick"}});
-    let draft = json!({"kind": "or", "operands": [at_least(property("t.Cover"), mm(25.0)), at_least(property("t.Cover"), text)]});
+    let draft = json!({"kind": "or", "operands": [at_least(property("t:Cover"), mm(25.0)), at_least(property("t:Cover"), text)]});
     let validation = validate_expression(
         &registry(),
         &[vocabulary()],
@@ -336,7 +336,7 @@ fn an_expression_draft_is_positioned_within_itself() {
         &[context],
         "covr",
         "requirement",
-        &at_least(property("t.Cover"), mm(25.0)).to_string(),
+        &at_least(property("t:Cover"), mm(25.0)).to_string(),
     );
     assert_eq!(validation.diagnostics[0].code, "unknownRule");
     assert_eq!(
@@ -363,8 +363,8 @@ fn a_dry_run_traces_every_object() {
     let context = ruleset(vec![]);
     let draft = cover_rule(
         "cover",
-        json!({"kind": "implies", "antecedent": {"kind": "isDefined", "operand": property("t.Cover")},
-            "consequent": at_least(property("t.Cover"), mm(25.0))}),
+        json!({"kind": "implies", "antecedent": {"kind": "isDefined", "operand": property("t:Cover")},
+            "consequent": at_least(property("t:Cover"), mm(25.0))}),
     );
     let validation = validate_rule(&registry(), &[vocabulary()], &[context], &draft.to_string());
     assert!(

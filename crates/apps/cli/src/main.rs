@@ -34,6 +34,7 @@ mod draft;
 mod export;
 mod icdd;
 mod ids;
+mod package_tests;
 mod results;
 mod server;
 mod stats;
@@ -58,7 +59,7 @@ use axioval::{
     bcf, bcf_snapshot, citygml, cityjson,
     engine::{
         DisciplineMap, DisciplineOrigin, DisciplineRule, EvidenceSession, ExecutionPlan,
-        GeometryDemand, IntegritySeverity, LocationMethod, LocationPolicy,
+        GeometryDemand, IntegritySeverity, LocationMethod, LocationPolicy, PackageFiles,
         QUALIFIED_RULE_SEPARATOR, Runtime, SourceIntegrityServiceHandle, SourceMetadata,
         SuppliedCatalogue, SuppliedPairs, UnmappedReason, compile_rulesets,
     },
@@ -85,7 +86,8 @@ struct Cli {
 #[derive(Subcommand)]
 enum Command {
     /// Strictly bind a ruleset to definitions and trusted capabilities, or
-    /// check one rule or expression draft within them.
+    /// check one rule or expression draft within them. Without a ruleset,
+    /// check that the definitions are ones rules can be bound to.
     ///
     /// With `--rule` or `--expression`, prints the draft's diagnostics as
     /// JSON (code, message, expression path, JSON pointer, suggestion) and,
@@ -93,6 +95,13 @@ enum Command {
     /// `--serve`, answers drafts as JSON lines. Exit status: 0 valid, 3 the
     /// draft is refused, 1 nothing could be checked, 2 invalid usage.
     Validate(draft::ValidateArgs),
+    /// Run the tests a rule package carries.
+    ///
+    /// Each test checks its models as `check --geometry` does, and every
+    /// rule must find and leave open exactly the objects the test names.
+    /// Exit status: 0 every test passed, 3 at least one failed, 4 the
+    /// package carries none, 1 a test could not run, 2 invalid usage.
+    Test(package_tests::TestArgs),
     /// Print the authoring catalogue: every capability with its
     /// parameters, the measured values, expression node kinds, operators,
     /// selector kinds, relationships and units, labelled in English and
@@ -139,8 +148,8 @@ enum Command {
     /// A rule is exported only when the format states exactly what decides
     /// it; every other rule is listed on stderr with why it is not
     /// exported, and any structure or presentation the format reduces is
-    /// listed as degraded. Profiles: `ids` (as `ids export`), `icdd` and
-    /// `axioval-binary`. Exit status:
+    /// listed as degraded. Profiles: `ids` (as `ids export`), `icdd`, `mcs`
+    /// and `axioval-binary`. Exit status:
     /// 0 nothing lost, 4 the document was written with the losses listed, 1
     /// nothing written (no rule exportable, an unknown profile, an
     /// unreadable package), 2 invalid usage.
@@ -1089,8 +1098,17 @@ fn package_root(path: &Path) -> axioval::engine::PackageDirectory {
     })
 }
 
+/// The files the package at `path` names: those of an archive, or those in
+/// the folder of a JSON package.
+pub(crate) fn package_files(path: &Path) -> Result<Box<dyn PackageFiles>, Box<dyn Error>> {
+    Ok(match read_package(path)? {
+        PackageFile::Archive(archive) => Box::new(archive.files().clone()),
+        PackageFile::Json(_) => Box::new(package_root(path)),
+    })
+}
+
 /// A package file as given: an MCS archive, or the bytes of a JSON package.
-enum PackageFile {
+pub(crate) enum PackageFile {
     Archive(Box<axioval_mcs::Archive>),
     Json(Vec<u8>),
 }
@@ -1098,7 +1116,7 @@ enum PackageFile {
 /// The package file at `path`, read as an MCS archive when it is one: a
 /// `.mcs` file, or one opening as a ZIP archive (`PK`), as an ifcZIP model
 /// is recognised.
-fn read_package(path: &Path) -> Result<PackageFile, Box<dyn Error>> {
+pub(crate) fn read_package(path: &Path) -> Result<PackageFile, Box<dyn Error>> {
     let shown = path.display();
     if path
         .extension()
@@ -1115,7 +1133,17 @@ fn read_package(path: &Path) -> Result<PackageFile, Box<dyn Error>> {
     Ok(PackageFile::Json(bytes))
 }
 
-/// The JSON package `bytes` read from `path`.
+/// The rule package `bytes` read from `path`, once it is of a format version
+/// this engine reads.
+pub(crate) fn parse_package<T: serde::de::DeserializeOwned>(
+    path: &Path,
+    bytes: &[u8],
+) -> Result<T, Box<dyn Error>> {
+    axioval::engine::readable(bytes).map_err(|error| format!("{}: {error}", path.display()))?;
+    parse(path, bytes)
+}
+
+/// The JSON document `bytes` read from `path`.
 fn parse<T: serde::de::DeserializeOwned>(path: &Path, bytes: &[u8]) -> Result<T, Box<dyn Error>> {
     let text =
         std::str::from_utf8(bytes).map_err(|error| format!("{}: {error}", path.display()))?;
@@ -1135,7 +1163,7 @@ pub(crate) fn load_definitions(path: &Path) -> Result<Vec<DefinitionPackage>, Bo
             )
         })?),
         PackageFile::Json(bytes) => {
-            let mut package: DefinitionPackage = parse(path, &bytes)?;
+            let mut package: DefinitionPackage = parse_package(path, &bytes)?;
             axioval::engine::load_definition_table_files(&mut package, &package_root(path))
                 .map_err(|error| format!("{}: {error}", path.display()))?;
             Ok(vec![package])
@@ -1158,7 +1186,7 @@ pub(crate) fn load_ruleset(
             )
         })?),
         PackageFile::Json(bytes) => {
-            let mut ruleset: RuleSetPackage = parse(path, &bytes)?;
+            let mut ruleset: RuleSetPackage = parse_package(path, &bytes)?;
             axioval::engine::load_table_files(&mut ruleset, &package_root(path))
                 .map_err(|error| format!("{}: {error}", path.display()))?;
             Ok((ruleset, Vec::new()))
@@ -1168,8 +1196,7 @@ pub(crate) fn load_ruleset(
 
 /// The definition packages and rulesets of `--definitions` and
 /// `--ruleset`: every definition package given, then each one a rule-set
-/// archive carries that none given has the ID of
-/// (`axioval_mcs::resolve_definitions`).
+/// archive carries, copies kept once (`axioval_mcs::resolve_definitions`).
 pub(crate) fn packages(
     definitions: &[PathBuf],
     rulesets: &[PathBuf],
@@ -1185,12 +1212,13 @@ pub(crate) fn packages(
         loaded.push(ruleset);
         carried.extend(definitions);
     }
-    Ok((axioval_mcs::resolve_definitions(supplied, carried)?, loaded))
+    Ok((axioval_mcs::resolve_definitions(supplied, carried), loaded))
 }
 
 fn run() -> Result<Outcome, Box<dyn Error>> {
     match Cli::parse().command {
         Command::Validate(args) => draft::run(&args),
+        Command::Test(args) => package_tests::run(&args),
         Command::Catalogue {
             definitions,
             output,
@@ -1561,8 +1589,16 @@ fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
         snapshot_meshes(std::mem::take(&mut report.meshes))
     });
     let geometry = meshed.map(|report| warned_record(report, &mut integrity));
+    // An IDS document states its rules itself: the packages made of it name
+    // nobody's version.
+    let packages = if translated.is_none() {
+        plan.packages().to_vec()
+    } else {
+        Vec::new()
+    };
     let output = CheckOutput::new(result, integrity, geometry, session.project())
         .with_sources(source_infos(&session))
+        .with_packages(packages)
         .with_unmatched_topics(unmatched);
     let mut output = supplied.recorded(output);
     let complete = translated.as_ref().is_none_or(ids::Translated::is_complete);
@@ -2236,8 +2272,6 @@ pub(crate) struct Ran {
     pub(crate) model_data: ModelDataCauses,
     /// Why outcomes were left open, for `--html` and `--xlsx`.
     causes: Vec<Cause>,
-    /// The rulesets the HTML cover lists.
-    rulesets: Vec<html::Input>,
     /// What an ICDD container holds beside the result; empty without one.
     pub(crate) parts: icdd::Parts,
     /// The meshes a binary file holds beside the result.
@@ -2306,16 +2340,6 @@ impl Ran {
             },
             model_data: ModelDataCauses::default(),
             causes: Vec::new(),
-            rulesets: rulesets
-                .iter()
-                .filter(|_| args.ids.is_none())
-                .map(|ruleset| html::Input {
-                    role: html::InputRole::Ruleset,
-                    name: ruleset.package.id.clone(),
-                    version: Some(ruleset.package.version.clone()),
-                    digest: None,
-                })
-                .collect(),
             parts: icdd::Parts::of_check(
                 &args.output.icdd,
                 definitions,
@@ -2327,16 +2351,42 @@ impl Ran {
     }
 }
 
-/// The inputs the HTML cover lists: `rulesets`, then every file `output`
-/// records, with the digest it records.
-fn html_inputs(output: &CheckOutput, rulesets: Vec<html::Input>) -> Vec<html::Input> {
+/// The inputs the HTML cover lists: the packages, then every file `output`
+/// records, each with the digest it records.
+fn html_inputs(output: &CheckOutput) -> Vec<html::Input> {
+    let package = |role, id: &str, version: &str, digest: &str| html::Input {
+        role,
+        name: id.to_owned(),
+        version: Some(version.to_owned()),
+        digest: Some(digest.to_owned()),
+    };
     let file = |role, name: String, version: Option<&String>, sha256: &str| html::Input {
         role,
         name,
         version: version.cloned(),
         digest: Some(format!("sha256:{sha256}")),
     };
-    let mut inputs = rulesets;
+    let mut inputs: Vec<html::Input> = Vec::new();
+    for ruleset in &output.packages {
+        inputs.push(package(
+            html::InputRole::Ruleset,
+            &ruleset.id,
+            &ruleset.version,
+            &ruleset.digest,
+        ));
+        for used in &ruleset.definitions {
+            let used = package(
+                html::InputRole::Definitions,
+                &used.id,
+                &used.version,
+                &used.digest,
+            );
+            // Rulesets of one run share the definitions they both use.
+            if !inputs.contains(&used) {
+                inputs.push(used);
+            }
+        }
+    }
     inputs.extend(output.ids.iter().map(|record| html::Input {
         role: html::InputRole::Requirements,
         name: record.document.clone(),
@@ -2582,12 +2632,7 @@ pub(crate) fn emit(
             )
         }),
         args.html.as_deref().map(|path| {
-            let page = page(
-                output,
-                project,
-                (ran.rulesets, &ran.names, ran.causes),
-                args,
-            );
+            let page = page(output, project, (&ran.names, ran.causes), args);
             (path, page)
         }),
     ];
@@ -2660,6 +2705,7 @@ fn workbook(
         external_id_scheme: Some(bcf::IFC_GLOBAL_ID_SCHEME.to_owned()),
         names: names.clone(),
         causes: causes.to_vec(),
+        packages: output.packages.clone(),
         cited: args.cited,
         locale: args.wording.language(),
         ..xlsx::Options::new(i64::try_from(epoch_seconds()?)?)
@@ -2671,7 +2717,7 @@ fn workbook(
 fn page(
     output: &CheckOutput,
     project: &Project,
-    (rulesets, names, causes): (Vec<html::Input>, &Names, Vec<Cause>),
+    (names, causes): (&Names, Vec<Cause>),
     args: &OutputArgs,
 ) -> Result<Vec<u8>, Box<dyn Error>> {
     // Never the clock: a report nobody dated shows no date.
@@ -2690,7 +2736,7 @@ fn page(
         causes,
         cited: args.cited,
         not_evaluated: args.html_not_evaluated.into(),
-        inputs: html_inputs(output, rulesets),
+        inputs: html_inputs(output),
         not_run: html_not_run(output),
         locale: args.wording.language(),
         ..html::Options::new(date)

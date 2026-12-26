@@ -39,7 +39,7 @@ fn doors() -> Model {
 }
 
 fn property(name: &str) -> Value {
-    json!({ "property": { "type": "propertyReference", "property": format!("t.{name}") } })
+    json!({ "property": { "type": "propertyReference", "property": format!("t:{name}") } })
 }
 
 /// The parent: every door the parent's selector selects has a fire rating.
@@ -50,7 +50,7 @@ fn parent(id: &str) -> Value {
         "error",
         json!({ "kind": "allOf", "operands": [
             entity("door"),
-            { "kind": "property", "property": "t.Kind", "operator": "equals",
+            { "kind": "property", "property": "t:Kind", "operator": "equals",
               "value": { "type": "string", "value": "door" } },
         ] }),
         property("FireRating"),
@@ -280,8 +280,8 @@ fn a_folder_gate_applies_to_every_rule_in_it() {
     );
     let ruleset = serde_json::from_value(json!({
         "schemaVersion": "0.1.0",
-        "package": { "id": "t.ruleset", "name": text("test"), "version": "0.1.0", "authors": [] },
-        "definitionPackages": ["t.definitions"],
+        "package": { "id": "t:ruleset", "name": text("test"), "version": "0.1.0", "authors": [] },
+        "definitionPackages": ["t:definitions"],
         "root": {
             "id": "root", "name": text("root"),
             "rules": [parent("type")],
@@ -320,14 +320,14 @@ fn rulesets_compiled_together_read_their_own_rules() {
         &registry,
         &[definitions],
         &[
-            package("p1", "failedObjects"),
-            package("p2", "passedObjects"),
+            package("t:p1", "failedObjects"),
+            package("t:p2", "passedObjects"),
         ],
     )
     .unwrap();
     let report = run(registry, plan, &session(doors()), |runtime| runtime).unwrap();
-    assert_eq!(found(&report, "p1/hardware"), ["d2"]);
-    assert_eq!(found(&report, "p2/hardware"), ["d1"]);
+    assert_eq!(found(&report, "t:p1/hardware"), ["d2"]);
+    assert_eq!(found(&report, "t:p2/hardware"), ["d1"]);
 }
 
 mod compilation {
@@ -398,7 +398,7 @@ mod compilation {
             let merged = axioval_engine::compile_rulesets(
                 &registry,
                 std::slice::from_ref(&definitions),
-                &[packaged("p1"), packaged("p2")],
+                &[packaged("t:p1"), packaged("t:p2")],
             )
             .unwrap()
             .evaluate_in(order);
@@ -411,8 +411,8 @@ mod compilation {
             let (single_order, merged_order) = (ids(&single), ids(&merged));
             for (order, prefix) in [
                 (&single_order, ""),
-                (&merged_order, "p1/"),
-                (&merged_order, "p2/"),
+                (&merged_order, "t:p1/"),
+                (&merged_order, "t:p2/"),
             ] {
                 let at = |id: &str| {
                     order

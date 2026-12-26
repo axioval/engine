@@ -1,0 +1,122 @@
+{
+  "$comment": "Generated from axioval-ir 0.11.0 by `axioval_ir::schema`; never edit by hand.",
+  "$defs": {
+    "Discipline": {
+      "description": "A discipline name: a lowercase token of at most 64 bytes.",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+      "type": "string"
+    },
+    "LocalizedText": {
+      "additionalProperties": false,
+      "properties": {
+        "default": {
+          "type": "string"
+        },
+        "translations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "type": "object"
+        }
+      },
+      "required": [
+        "default"
+      ],
+      "type": "object"
+    },
+    "TestExpectation": {
+      "additionalProperties": false,
+      "description": "What a [`PackageTest`] expects of one rule.\n\nAn object is named by the id it has outside the model file, such as an\nIFC `GlobalId`. An outcome about a whole model is named by the model's\n`path`, and one about all of them together by `project`.",
+      "properties": {
+        "failed": {
+          "description": "Exactly the objects the rule finds something about.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "notEvaluated": {
+          "description": "Exactly the objects it cannot decide.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "TestModel": {
+      "additionalProperties": false,
+      "description": "A model of a [`PackageTest`].",
+      "properties": {
+        "discipline": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Discipline"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The discipline it plays, for rules that select by one."
+        },
+        "path": {
+          "description": "Its file, relative to the package's `tests` folder.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://axioval.github.io/engine/schema/test.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Models with the outcome expected of each rule of the ruleset package carrying them.",
+  "properties": {
+    "description": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "expect": {
+      "additionalProperties": {
+        "$ref": "#/$defs/TestExpectation"
+      },
+      "description": "The outcome expected of each rule, by its id.",
+      "type": "object"
+    },
+    "id": {
+      "type": "string"
+    },
+    "models": {
+      "description": "The models checked, together as one project.",
+      "items": {
+        "$ref": "#/$defs/TestModel"
+      },
+      "type": "array"
+    },
+    "name": {
+      "$ref": "#/$defs/LocalizedText"
+    },
+    "schemaVersion": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "id",
+    "name",
+    "models"
+  ],
+  "title": "Axioval package test",
+  "type": "object"
+}

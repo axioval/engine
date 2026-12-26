@@ -134,7 +134,6 @@ mod unique_value;
 mod value_classes;
 mod wall_sides;
 mod wall_spacing;
-mod xsd_pattern;
 
 pub use accessible_route::AccessibleRoute;
 pub use allowed_profile::AllowedProfile;
@@ -279,7 +278,8 @@ pub mod reference {
 }
 /// XML Schema patterns (as IDS and `property-value` write them) in `regex`
 /// syntax, for a property selector's `matches` operator.
-pub use xsd_pattern::translate as translate_xsd_pattern;
+use axioval_engine::xsd_pattern;
+pub use axioval_engine::xsd_pattern::translate as translate_xsd_pattern;
 
 /// Registers all maintained built-in capabilities into a host registry, and
 /// the [`Refiner`] that applies what rule instances declare about their

@@ -1,0 +1,1940 @@
+{
+  "about": "Relations a rule set declares.",
+  "cases": [
+    {
+      "id": "relations-01",
+      "title": "relations[serves].by: lacks `pairs`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {"kind": "pairs"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "relations-02",
+      "title": "relations[a b]: \"a b\" is not valid: The id of a grouping or relation: not blank and without `:`, `;`, `|`, `/` or whitespace, since it is part of the relationships it derives.",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "a b": {
+              "id": "a b",
+              "name": {"default": "a b"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "property",
+                "from": {"propertySet": "axioval:example.ifc.pset-wall-common", "property": "axioval:example.ifc.reference"},
+                "to": {"property": "axioval:example.ifc.reference"}
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "relations-03",
+      "title": "Relations by property and by listed pairs",
+      "base": "pumps",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"property": "axioval:example.ifc.reference", "path": ["axioval:derived.relation;id=serves"]}]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:716c7a9ff1fbd66ec37fd0b1271846721b6ae0efde332d947186be8a10f19177",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "relations-04",
+      "title": "relations[serves].by: unknown member `pairs`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "property",
+                "from": {"property": "axioval:example.ifc.reference"},
+                "to": {"property": "axioval:example.ifc.reference"},
+                "pairs": {"type": "table", "value": []}
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "relations-05",
+      "title": "relations[serves].by.columns[to].header: must be a string, not 1",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "supplied",
+                "columns": [{"id": "from", "kind": "string"}, {"id": "to", "header": 1, "kind": "string"}]
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "relations-06",
+      "title": "rule `serves#from` references unknown object-type concept `axioval:example.ifc.door`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.door"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "property",
+                "from": {"propertySet": "axioval:example.ifc.pset-wall-common", "property": "axioval:example.ifc.reference"},
+                "to": {"property": "axioval:example.ifc.reference"}
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-07",
+      "title": "a selector of `wall-reference-required`: the ruleset declares no relation `feeds`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {"kind": "related", "path": ["axioval:derived.relation;id=feeds"], "selector": {"kind": "all"}}
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "property",
+                "from": {"propertySet": "axioval:example.ifc.pset-wall-common", "property": "axioval:example.ifc.reference"},
+                "to": {"property": "axioval:example.ifc.reference"}
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-08",
+      "title": "relation `serves`: its pairs must be a table or a table file",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {"kind": "pairs", "pairs": {"type": "string", "value": "a"}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-09",
+      "title": "Relations by property and by listed pairs",
+      "base": "pumps",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/groupings/flats/members",
+          "value": {"kind": "related", "path": ["axioval:derived.relation;id=serves"], "selector": {"kind": "all"}}
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:47b64e7709f0c99f98466989e8dfd75ba6d3a028c7328078ea2e7144d7667432",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "relations-10",
+      "title": "relation `serves`: its supplied columns: two columns are headed `from`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "supplied",
+                "columns": [{"id": "from", "kind": "string"}, {"id": "to", "header": "from", "kind": "string"}]
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-11",
+      "title": "relations[serves].by.columns[to].header: \"\" is not valid: Text that is not blank.",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "supplied",
+                "columns": [{"id": "from", "kind": "string"}, {"id": "to", "header": "", "kind": "string"}]
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "relations-12",
+      "title": "relations[serves].by.from: unknown member `scheme`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "property",
+                "from": {"property": "axioval:example.ifc.reference", "scheme": "x"},
+                "to": {"property": "axioval:example.ifc.reference"}
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "relations-13",
+      "title": "relation `serves`: its `to` reads a rule's outcome or a declared relation; relations are derived before any rule runs",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {
+                "kind": "not",
+                "operand": {"kind": "related", "path": ["axioval:derived.relation;id=serves"], "selector": {"kind": "all"}}
+              },
+              "by": {
+                "kind": "property",
+                "from": {"propertySet": "axioval:example.ifc.pset-wall-common", "property": "axioval:example.ifc.reference"},
+                "to": {"property": "axioval:example.ifc.reference"}
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-14",
+      "title": "Rejects malformed relations",
+      "base": "walls",
+      "change": [
+        {"op": "add", "path": "/ruleset/package/authors", "value": []},
+        {"op": "add", "path": "/ruleset/root/name/translations", "value": {}},
+        {"op": "add", "path": "/ruleset/root/rules/0/name/translations", "value": {}},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/groups/walls/selector/includeSubtypes",
+          "value": true
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {"op": "add", "path": "/ruleset/root/rules/0/enabled", "value": true},
+        {"op": "add", "path": "/ruleset/root/rules/0/severity", "value": "error"},
+        {"op": "add", "path": "/ruleset/root/rules/0/citations", "value": []},
+        {"op": "add", "path": "/ruleset/root/rules/0/parameterCitations", "value": []},
+        {"op": "add", "path": "/ruleset/root/folders", "value": []},
+        {"op": "add", "path": "/ruleset/relations", "value": {}},
+        {"op": "add", "path": "/definitions/0/package/authors", "value": []},
+        {
+          "op": "add",
+          "path": "/definitions/0/objectTypes/axioval:example.ifc.wall/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/properties/axioval:example.ifc.reference/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/propertySets/axioval:example.ifc.pset-wall-common/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/description/translations",
+          "value": {}
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/property",
+          "value": {
+            "id": "property",
+            "name": {"default": "Property reference", "translations": {}},
+            "kind": "propertyReference",
+            "required": true,
+            "allowedValues": [],
+            "citations": []
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/citations",
+          "value": []
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:5a2032ffcbb296d5bbb74d7e168a0daba073455e533e7ab2844a3da5c22a0e85",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "relations-15",
+      "title": "relations[serves].by: lacks `to`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {"kind": "property", "from": {"property": "axioval:example.ifc.reference"}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "relations-16",
+      "title": "relation `serves`: its supplied columns: no columns are declared",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {"kind": "supplied", "columns": []}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-17",
+      "title": "relations[serves].by: unknown member `pairs`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {"kind": "supplied", "pairs": {"type": "table", "value": []}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "relations-18",
+      "title": "a selector of `wall-reference-required`: `axioval:derived.relation` names no relationship",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {"kind": "related", "path": ["axioval:derived.relation"], "selector": {"kind": "all"}}
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "property",
+                "from": {"propertySet": "axioval:example.ifc.pset-wall-common", "property": "axioval:example.ifc.reference"},
+                "to": {"property": "axioval:example.ifc.reference"}
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-19",
+      "title": "relation `serves`: its pairs file `serves.csv`: `into` is not a column of the table",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "pairs",
+                "pairs": {
+                  "type": "tableFile",
+                  "path": "serves.csv",
+                  "sha256": "690ed6a84a9b1c56ee32526a76a1f9958f9a0f33457dd093fb2fde6e0334d141",
+                  "columns": [
+                    {"id": "from", "header": "pump", "kind": "string"},
+                    {"id": "into", "header": "room", "kind": "string"}
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ],
+      "files": {"serves.csv": "cHVtcCxyb29tCmlmYy1zdGVwOmEuaWZjLyMxLGlmYy1zdGVwOmEuaWZjLyMyCg=="},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-20",
+      "title": "Pkl renders relations and omits them when empty",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/package",
+          "value": {"id": "axioval:example.relations", "name": {"default": "Relations"}, "version": "0.1.0"}
+        },
+        {"op": "remove", "path": "/ruleset/sources"},
+        {"op": "replace", "path": "/ruleset/root/name/default", "value": "Root"},
+        {"op": "remove", "path": "/ruleset/root/rules"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "pairs",
+                "pairs": {
+                  "type": "tableFile",
+                  "path": "serves.csv",
+                  "sha256": "690ed6a84a9b1c56ee32526a76a1f9958f9a0f33457dd093fb2fde6e0334d141",
+                  "columns": [
+                    {"id": "from", "header": "pump", "kind": "string"},
+                    {"id": "to", "header": "room", "kind": "string"}
+                  ]
+                },
+                "scheme": "ifc-globalid"
+              }
+            },
+            "zone": {
+              "id": "zone",
+              "name": {"default": "zone"},
+              "description": {"default": "Zone"},
+              "from": {"kind": "all"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "property",
+                "from": {"propertySet": "axioval:example.ifc.pset-wall-common", "property": "axioval:example.ifc.reference"},
+                "to": {"property": "axioval:example.ifc.reference"}
+              }
+            },
+            "listed": {
+              "id": "listed",
+              "name": {"default": "listed"},
+              "from": {"kind": "all"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "pairs",
+                "pairs": {
+                  "type": "table",
+                  "value": [{"from": {"type": "string", "value": "a"}, "to": {"type": "string", "value": "b"}}]
+                }
+              }
+            }
+          }
+        }
+      ],
+      "files": {"serves.csv": "cHVtcCxyb29tCmlmYy1zdGVwOmEuaWZjLyMxLGlmYy1zdGVwOmEuaWZjLyMyCg=="},
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:f8054eed89f80bc10191226ed6560534bfc20bb67197c70eaf36008f2a60ae22",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "relations-21",
+      "title": "relation `serves`: its supplied column `via` is neither `from` nor `to`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "supplied",
+                "columns": [{"id": "from", "kind": "string"}, {"id": "to", "kind": "string"}, {"id": "via", "kind": "string"}]
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-22",
+      "title": "relation `serves`: pairs row 1 names a blank object",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "pairs",
+                "pairs": {
+                  "type": "tableFile",
+                  "path": "blank.csv",
+                  "sha256": "75a6bc795380dd5031014144e49a89f098f12ac71e78887e0dfee835ea828df1",
+                  "columns": [
+                    {"id": "from", "header": "pump", "kind": "string"},
+                    {"id": "to", "header": "room", "kind": "string"}
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ],
+      "files": {"blank.csv": "cHVtcCxyb29tCmEsIAo="},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-23",
+      "title": "relations[a;b]: \"a;b\" is not valid: The id of a grouping or relation: not blank and without `:`, `;`, `|`, `/` or whitespace, since it is part of the relationships it derives.",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "a;b": {
+              "id": "a;b",
+              "name": {"default": "a;b"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "property",
+                "from": {"propertySet": "axioval:example.ifc.pset-wall-common", "property": "axioval:example.ifc.reference"},
+                "to": {"property": "axioval:example.ifc.reference"}
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "relations-24",
+      "title": "rule `serves#to` references unknown axioval:classification concept `use`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "property",
+                "from": {"property": "axioval:example.ifc.reference"},
+                "to": {"propertySet": "axioval:classification", "property": "use"}
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-25",
+      "title": "rule `serves#to` references unknown property-set concept `axioval:example.unknown`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "property",
+                "from": {"property": "axioval:example.ifc.reference"},
+                "to": {"propertySet": "axioval:example.unknown", "property": "axioval:example.ifc.reference"}
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-26",
+      "title": "a selector of `wall-reference-required`: the ruleset declares no relation `feeds`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "related",
+            "path": ["IfcRelAggregates|axioval:derived.relation;id=feeds:backward+"],
+            "selector": {"kind": "all"}
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "property",
+                "from": {"propertySet": "axioval:example.ifc.pset-wall-common", "property": "axioval:example.ifc.reference"},
+                "to": {"property": "axioval:example.ifc.reference"}
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-27",
+      "title": "relations[serves]: unknown member `weight`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "property",
+                "from": {"propertySet": "axioval:example.ifc.pset-wall-common", "property": "axioval:example.ifc.reference"},
+                "to": {"property": "axioval:example.ifc.reference"}
+              },
+              "weight": 1
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "relations-28",
+      "title": "Relations by property and by listed pairs",
+      "base": "pumps",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "related",
+            "path": ["axioval:derived.relation;id=listed|axioval:derived.relation;id=filed:either"],
+            "selector": {"kind": "all"}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:a2da33b6eba380ac0b075b27167489f182b19f3354f05ab28723a795dbe74449",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "relations-29",
+      "title": "relations[serves]: lacks `name`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "property",
+                "from": {"propertySet": "axioval:example.ifc.pset-wall-common", "property": "axioval:example.ifc.reference"},
+                "to": {"property": "axioval:example.ifc.reference"}
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "relations-30",
+      "title": "relation `serves`: its pairs file `serves.csv`: column `to` is declared textPattern but the table's is string",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "pairs",
+                "pairs": {
+                  "type": "tableFile",
+                  "path": "serves.csv",
+                  "sha256": "690ed6a84a9b1c56ee32526a76a1f9958f9a0f33457dd093fb2fde6e0334d141",
+                  "columns": [
+                    {"id": "from", "header": "pump", "kind": "string"},
+                    {"id": "to", "header": "room", "kind": "textPattern"}
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ],
+      "files": {"serves.csv": "cHVtcCxyb29tCmlmYy1zdGVwOmEuaWZjLyMxLGlmYy1zdGVwOmEuaWZjLyMyCg=="},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-31",
+      "title": "relations[serves].by.pairs: unknown member `extra`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {"kind": "pairs", "pairs": {"type": "table", "value": [], "extra": 1}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "relations-32",
+      "title": "relations[serves]: lacks `to`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "by": {
+                "kind": "property",
+                "from": {"propertySet": "axioval:example.ifc.pset-wall-common", "property": "axioval:example.ifc.reference"},
+                "to": {"property": "axioval:example.ifc.reference"}
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "relations-33",
+      "title": "Relations by property and by listed pairs",
+      "base": "pumps",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "related",
+            "path": ["axioval:derived.relation;id=supplied-by-scheme:backward"],
+            "selector": {"kind": "all"}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:68c1007f12713009f2e222963448a465a904bcbd67a7469bbed7321ad0eb0db6",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "relations-34",
+      "title": "Relations by property and by listed pairs",
+      "base": "pumps",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "related",
+            "path": ["axioval:derived.relation;id=serves:backward+"],
+            "selector": {"kind": "all"}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:478ab8876317115a346b7f280b1678f58af16e5f4664250d0cc9d789ccdde101",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "relations-35",
+      "title": "relation `serves`: its supplied column `into` is neither `from` nor `to`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "supplied",
+                "columns": [{"id": "from", "kind": "string"}, {"id": "into", "kind": "string"}]
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-36",
+      "title": "relations[serves]: its `id` is \"listed\"",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "listed",
+              "name": {"default": "listed"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "property",
+                "from": {"propertySet": "axioval:example.ifc.pset-wall-common", "property": "axioval:example.ifc.reference"},
+                "to": {"property": "axioval:example.ifc.reference"}
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "relations-37",
+      "title": "relation `serves`: pairs row 1: required column `to` is empty",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {"kind": "pairs", "pairs": {"type": "table", "value": [{"from": {"type": "string", "value": "a"}}]}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-38",
+      "title": "relations[serves].by: unknown kind `colour`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {"kind": "colour"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "relations-39",
+      "title": "relations[serves].by.columns: must be an array, not {\"from\": \"pump\"}",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {"kind": "supplied", "columns": {"from": "pump"}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "relations-40",
+      "title": "Relations by property and by listed pairs",
+      "base": "pumps",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "related",
+            "path": ["axioval:derived.relation;id=by-class"],
+            "selector": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:8c8926fc9340d128a8bd0c91c0990d02c23606d6f307ceffb9747a896190c107",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "relations-41",
+      "title": "a selector of `wall-reference-required`: step `axioval:derived.relation;id=serves|axioval:derived.relation;id=serves` names `axioval:derived.relation;id=serves` more than once",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "related",
+            "path": ["axioval:derived.relation;id=serves|axioval:derived.relation;id=serves"],
+            "selector": {"kind": "all"}
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "property",
+                "from": {"propertySet": "axioval:example.ifc.pset-wall-common", "property": "axioval:example.ifc.reference"},
+                "to": {"property": "axioval:example.ifc.reference"}
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-42",
+      "title": "relation `serves`: pairs row 1 names a blank object",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "pairs",
+                "pairs": {
+                  "type": "table",
+                  "value": [{"from": {"type": "string", "value": ""}, "to": {"type": "string", "value": "b"}}]
+                }
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-43",
+      "title": "relation `serves`: pairs row 1: column `to` takes a string cell",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "pairs",
+                "pairs": {
+                  "type": "table",
+                  "value": [{"from": {"type": "string", "value": "a"}, "to": {"type": "reference", "value": "axioval:x"}}]
+                }
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-44",
+      "title": "relations[serves].by.columns[to]: unknown member `required`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "supplied",
+                "columns": [{"id": "from", "kind": "string"}, {"id": "to", "kind": "string", "required": true}]
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "relations-45",
+      "title": "relation `serves`: its supplied columns declare no `to`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {"kind": "supplied", "columns": [{"id": "from", "kind": "string"}]}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-46",
+      "title": "Relations by property and by listed pairs",
+      "base": "pumps",
+      "change": [],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:0dbcbf1585012aad9f69d6fcd40e578bf3d1fbe5646ed53663b907f88d6a9852",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "relations-47",
+      "title": "relation `serves`: its supplied columns: column `to` declares a unit but is not a quantity column",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "supplied",
+                "columns": [{"id": "from", "kind": "string"}, {"id": "to", "kind": "string", "unit": "m"}]
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-48",
+      "title": "relations[serves].by.scheme: \" \" is not valid: Text that is not blank.",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {"kind": "supplied", "scheme": " "}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "relations-49",
+      "title": "Rejects malformed relations",
+      "base": "walls",
+      "change": [
+        {"op": "add", "path": "/ruleset/package/authors", "value": []},
+        {"op": "add", "path": "/ruleset/root/name/translations", "value": {}},
+        {"op": "add", "path": "/ruleset/root/rules/0/name/translations", "value": {}},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/groups/walls/selector/includeSubtypes",
+          "value": true
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {"op": "add", "path": "/ruleset/root/rules/0/enabled", "value": true},
+        {"op": "add", "path": "/ruleset/root/rules/0/severity", "value": "error"},
+        {"op": "add", "path": "/ruleset/root/rules/0/citations", "value": []},
+        {"op": "add", "path": "/ruleset/root/rules/0/parameterCitations", "value": []},
+        {"op": "add", "path": "/ruleset/root/folders", "value": []},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves", "translations": {}},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall", "includeSubtypes": true},
+              "to": {"kind": "all"},
+              "by": {"kind": "supplied", "columns": null}
+            }
+          }
+        },
+        {"op": "add", "path": "/definitions/0/package/authors", "value": []},
+        {
+          "op": "add",
+          "path": "/definitions/0/objectTypes/axioval:example.ifc.wall/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/properties/axioval:example.ifc.reference/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/propertySets/axioval:example.ifc.pset-wall-common/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/description/translations",
+          "value": {}
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/property",
+          "value": {
+            "id": "property",
+            "name": {"default": "Property reference", "translations": {}},
+            "kind": "propertyReference",
+            "required": true,
+            "allowedValues": [],
+            "citations": []
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/citations",
+          "value": []
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:e6cc323c110011fcd7bbe6bbc7c7847f58d1a713794620c6f206ea16e99430b3",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "relations-50",
+      "title": "Pkl renders supplied relations",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/package",
+          "value": {"id": "axioval:example.relations", "name": {"default": "Relations"}, "version": "0.1.0"}
+        },
+        {"op": "remove", "path": "/ruleset/sources"},
+        {"op": "replace", "path": "/ruleset/root/name/default", "value": "Root"},
+        {"op": "remove", "path": "/ruleset/root/rules"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "all"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "supplied",
+                "columns": [{"id": "from", "header": "pump", "kind": "string"}, {"id": "to", "kind": "string"}],
+                "scheme": "ifc-globalid"
+              }
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:eee56b9c7f7bfd98ed7e089bab4274e840e0aca7189ecf38febfbfd8f6484c83",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "relations-51",
+      "title": "relation `serves`: pairs row 1: unknown column `via`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "pairs",
+                "pairs": {
+                  "type": "table",
+                  "value": [
+                    {
+                      "from": {"type": "string", "value": "a"},
+                      "to": {"type": "string", "value": "b"},
+                      "via": {"type": "string", "value": "c"}
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-52",
+      "title": "relations[serves].by.scheme: must be a string, not 1",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {"kind": "pairs", "pairs": {"type": "table", "value": []}, "scheme": 1}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "relations-53",
+      "title": "relations[serves].by.columns[1]: must be an object, not \"to\"",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {"kind": "supplied", "columns": [{"id": "from", "kind": "string"}, "to"]}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "relations-54",
+      "title": "relation `serves` pairs: table file `serves.csv`: the file cannot be read: No such file or directory (os error 2)",
+      "base": "walls",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "pairs",
+                "pairs": {
+                  "type": "tableFile",
+                  "path": "serves.csv",
+                  "sha256": "690ed6a84a9b1c56ee32526a76a1f9958f9a0f33457dd093fb2fde6e0334d141",
+                  "columns": [
+                    {"id": "from", "header": "pump", "kind": "string"},
+                    {"id": "to", "header": "room", "kind": "string"}
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-55",
+      "title": "relations: must be an object, not [{\"id\": \"serves\", \"name\": {\"default\": \"serves\", \"translations\": {}}, \"from\": ...",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": [
+            {
+              "id": "serves",
+              "name": {"default": "serves", "translations": {}},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall", "includeSubtypes": true},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "property",
+                "from": {"propertySet": "axioval:example.ifc.pset-wall-common", "property": "axioval:example.ifc.reference"},
+                "to": {"property": "axioval:example.ifc.reference"}
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "relations-56",
+      "title": "relations[serves].by.columns[from]: is used twice in one list",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "supplied",
+                "columns": [{"id": "from", "kind": "string"}, {"id": "from", "header": "pump", "kind": "string"}]
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "relations-57",
+      "title": "relation `serves`: its `from` reads a rule's outcome or a declared relation; relations are derived before any rule runs",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {
+                "kind": "related",
+                "path": ["IfcRelAggregates|axioval:derived.relation;id=serves"],
+                "selector": {"kind": "all"}
+              },
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "property",
+                "from": {"propertySet": "axioval:example.ifc.pset-wall-common", "property": "axioval:example.ifc.reference"},
+                "to": {"property": "axioval:example.ifc.reference"}
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-58",
+      "title": "rule `wall-reference-required`: the ruleset declares no relation `feeds`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"property": "axioval:example.ifc.reference", "path": ["axioval:derived.relation;id=feeds"]}]
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "property",
+                "from": {"propertySet": "axioval:example.ifc.pset-wall-common", "property": "axioval:example.ifc.reference"},
+                "to": {"property": "axioval:example.ifc.reference"}
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-59",
+      "title": "Pkl renders supplied relations",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/package",
+          "value": {"id": "axioval:example.relations", "name": {"default": "Relations"}, "version": "0.1.0"}
+        },
+        {"op": "remove", "path": "/ruleset/sources"},
+        {"op": "replace", "path": "/ruleset/root/name/default", "value": "Root"},
+        {"op": "remove", "path": "/ruleset/root/rules"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "all"},
+              "to": {"kind": "all"},
+              "by": {"kind": "supplied"}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:b280aee85654dfa3d0e035afa16f992f8c133983f0288ee09d433bdf376daa79",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "relations-60",
+      "title": "relation `serves`: its supplied column `to` is declared reference, not string",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "supplied",
+                "columns": [{"id": "from", "kind": "string"}, {"id": "to", "kind": "reference"}]
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-61",
+      "title": "relations[serves].by.scheme: must be a string, not 1",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {"kind": "supplied", "scheme": 1}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "relations-62",
+      "title": "relation `serves`: its supplied column `to` is declared quantity, not string",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "supplied",
+                "columns": [{"id": "from", "kind": "string"}, {"id": "to", "kind": "quantity", "unit": "m"}]
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-63",
+      "title": "relations[serves].by.scheme: \" \" is not valid: Text that is not blank.",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {"kind": "pairs", "pairs": {"type": "table", "value": []}, "scheme": " "}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "relations-64",
+      "title": "relation `serves` pairs: table file `serves.csv`: the file's SHA-256 is 690ed6a84a9b1c56ee32526a76a1f9958f9a0f33457dd093fb2fde6e0334d141, not the declared 0000000000000000000000000000000000000000000000000000000000000000",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "pairs",
+                "pairs": {
+                  "type": "tableFile",
+                  "path": "serves.csv",
+                  "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+                  "columns": [
+                    {"id": "from", "header": "pump", "kind": "string"},
+                    {"id": "to", "header": "room", "kind": "string"}
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ],
+      "files": {"serves.csv": "cHVtcCxyb29tCmlmYy1zdGVwOmEuaWZjLyMxLGlmYy1zdGVwOmEuaWZjLyMyCg=="},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-65",
+      "title": "rule `serves#to` references unknown property concept `axioval:example.ifc.unknown`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "property",
+                "from": {"property": "axioval:example.ifc.reference"},
+                "to": {"property": "axioval:example.ifc.unknown"}
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "relations-66",
+      "title": "Relations by property and by listed pairs",
+      "base": "pumps",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {"kind": "related", "path": ["axioval:derived.relation;id=serves"], "selector": {"kind": "all"}}
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:23a99aa67b342c4900a4879f8c3b4d44b6824f51994c6d1c1207f6ca86b78b5c",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "relations-67",
+      "title": "relation `serves` pairs: table file `serves.csv`: the header names column `room`, which is not declared",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "serves"},
+              "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "pairs",
+                "pairs": {
+                  "type": "tableFile",
+                  "path": "serves.csv",
+                  "sha256": "690ed6a84a9b1c56ee32526a76a1f9958f9a0f33457dd093fb2fde6e0334d141",
+                  "columns": [{"id": "from", "header": "pump", "kind": "string"}]
+                }
+              }
+            }
+          }
+        }
+      ],
+      "files": {"serves.csv": "cHVtcCxyb29tCmlmYy1zdGVwOmEuaWZjLyMxLGlmYy1zdGVwOmEuaWZjLyMyCg=="},
+      "valid": false,
+      "refusedBy": "meaning"
+    }
+  ]
+}

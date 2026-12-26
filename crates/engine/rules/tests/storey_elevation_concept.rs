@@ -67,7 +67,7 @@ fn on_top() -> Value {
               "property": "levels_above;levels=storey;path=contains:backward",
               "operator": "equals", "value": { "type": "number", "value": 0.0 } },
         ] }),
-        json!({ "property": { "type": "propertyReference", "property": "t.Label" } }),
+        json!({ "property": { "type": "propertyReference", "property": "t:Label" } }),
         json!({}),
     )
 }
@@ -89,7 +89,7 @@ fn findings(report: &Report) -> Vec<String> {
 
 #[test]
 fn a_prefixed_id_with_the_external_name_orders_the_storeys() {
-    let report = declared(&[("t.attr.Elevation", "Elevation")]);
+    let report = declared(&[("t:attr.Elevation", "Elevation")]);
     assert!(
         report.not_evaluated().is_empty(),
         "{:?}",
@@ -99,33 +99,8 @@ fn a_prefixed_id_with_the_external_name_orders_the_storeys() {
 }
 
 #[test]
-fn a_literal_id_keeps_working() {
-    let report = declared(&[("Elevation", "Elevation")]);
-    assert!(
-        report.not_evaluated().is_empty(),
-        "{:?}",
-        report.not_evaluated()
-    );
-    assert_eq!(findings(&report), ["w1"]);
-}
-
-#[test]
-fn a_literal_id_wins_over_another_concept_with_the_name() {
-    let report = declared(&[
-        ("Elevation", "Elevation"),
-        ("t.attr.Elevation", "Elevation"),
-    ]);
-    assert!(
-        report.not_evaluated().is_empty(),
-        "{:?}",
-        report.not_evaluated()
-    );
-    assert_eq!(findings(&report), ["w1"]);
-}
-
-#[test]
 fn no_concept_with_the_name_is_refused_naming_the_requirement() {
-    let report = declared(&[("t.attr.Height", "Height")]);
+    let report = declared(&[("t:attr.Height", "Height")]);
     assert!(report.findings().is_empty());
     let open = report.not_evaluated();
     assert!(!open.is_empty());
@@ -133,7 +108,9 @@ fn no_concept_with_the_name_is_refused_naming_the_requirement() {
         assert_eq!(outcome.reason, NotEvaluatedReason::InvalidDeclaration);
         assert!(
             outcome.message.contains("`Elevation`")
-                && outcome.message.contains("property concept named"),
+                && outcome
+                    .message
+                    .contains("no property concept has the external name"),
             "{}",
             outcome.message
         );
@@ -143,8 +120,8 @@ fn no_concept_with_the_name_is_refused_naming_the_requirement() {
 #[test]
 fn two_concepts_with_the_name_are_refused_by_name_never_picked() {
     let report = declared(&[
-        ("t.a.Elevation", "Elevation"),
-        ("t.b.Elevation", "Elevation"),
+        ("t:a.Elevation", "Elevation"),
+        ("t:b.Elevation", "Elevation"),
     ]);
     assert!(report.findings().is_empty());
     let open = report.not_evaluated();
@@ -152,7 +129,7 @@ fn two_concepts_with_the_name_are_refused_by_name_never_picked() {
     for outcome in open {
         assert_eq!(outcome.reason, NotEvaluatedReason::InvalidDeclaration);
         assert!(
-            outcome.message.contains("t.a.Elevation") && outcome.message.contains("t.b.Elevation"),
+            outcome.message.contains("t:a.Elevation") && outcome.message.contains("t:b.Elevation"),
             "{}",
             outcome.message
         );
@@ -163,8 +140,8 @@ fn two_concepts_with_the_name_are_refused_by_name_never_picked() {
 fn a_name_in_another_type_system_does_not_count() {
     let registry = register_builtins(CapabilityRegistry::new()).unwrap();
     let mut package =
-        serde_json::to_value(declaring(&registry, &[("t.attr.Elevation", "Elevation")])).unwrap();
-    package["properties"]["t.attr.Elevation"]["externalNames"] =
+        serde_json::to_value(declaring(&registry, &[("t:attr.Elevation", "Elevation")])).unwrap();
+    package["properties"]["t:attr.Elevation"]["externalNames"] =
         serde_json::to_value([ExternalName {
             type_system: "axioval:elsewhere".into(),
             name: "Elevation".into(),

@@ -24,9 +24,10 @@ use std::fmt::Write as _;
 
 use axioval::ir::wording::Locale;
 use axioval::ir::{
-    Decision, DecisionComment, DecisionStatus, EvidenceCheck, Finding, FindingDecision, Location,
-    NotEvaluated, NotEvaluatedReason, ObjectId, Place, Project, Report, ReportColumn,
-    ReportColumnKind, ReportRow, ReportTable, ReportValue, RuleStatus, Scope, Severity, SourceId,
+    CheckedRuleSet, Decision, DecisionComment, DecisionStatus, EvidenceCheck, Finding,
+    FindingDecision, Location, NotEvaluated, NotEvaluatedReason, ObjectId, Place, Project, Report,
+    ReportColumn, ReportColumnKind, ReportRow, ReportTable, ReportValue, RuleStatus, Scope,
+    Severity, SourceId,
 };
 use serde::{Deserialize, Serialize};
 
@@ -58,6 +59,12 @@ pub struct CheckOutput {
     /// Absent from a `compare` result and from results saved before it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sources: Vec<SourceInfo>,
+    /// The rulesets that were checked with the definition packages they
+    /// used, each by its version and content, so the result says exactly
+    /// what decided it. Absent when an IDS document stated the rules, from a
+    /// `compare` result and from results saved before it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub packages: Vec<CheckedRuleSet>,
     /// What became of each specification of the IDS document `check --ids`
     /// ran. Absent otherwise.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -770,6 +777,7 @@ impl CheckOutput {
             geometry,
             comparison: None,
             sources: Vec::new(),
+            packages: Vec::new(),
             ids: None,
             unmatched_topics: Vec::new(),
             relation_files: Vec::new(),
@@ -804,6 +812,13 @@ impl CheckOutput {
     #[must_use]
     pub fn with_sources(mut self, sources: Vec<SourceInfo>) -> Self {
         self.sources = sources;
+        self
+    }
+
+    /// The same result naming the packages that decided it.
+    #[must_use]
+    pub fn with_packages(mut self, packages: Vec<CheckedRuleSet>) -> Self {
+        self.packages = packages;
         self
     }
 

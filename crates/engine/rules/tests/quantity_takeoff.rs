@@ -85,12 +85,12 @@ fn wall_takeoff(selector: Value) -> Value {
         "info",
         selector,
         json!({
-            "group_1": reference(None, "t.TypeName"),
+            "group_1": reference(None, "t:TypeName"),
             "group_1_name": text("type"),
-            "group_2": reference(None, "t.Name"),
+            "group_2": reference(None, "t:Name"),
             "group_2_path": { "type": "stringList", "value": ["contains:backward"] },
             "group_2_name": text("storey"),
-            "measure_1": reference(None, "t.NetSideArea"),
+            "measure_1": reference(None, "t:NetSideArea"),
         }),
         json!({}),
     )
@@ -162,7 +162,7 @@ fn walls_grouped_by_type_and_storey_report_count_and_summed_net_side_area() {
         table.columns(),
         [
             ReportColumn::number("count").with_exactness(ColumnExactness::Exact),
-            ReportColumn::quantity("sum_net_side_area", QuantityDimension::Area)
+            ReportColumn::quantity("sum_t_net_side_area", QuantityDimension::Area)
                 .with_exactness(ColumnExactness::Exact),
         ]
     );
@@ -216,7 +216,7 @@ fn an_undecided_selection_widens_its_group_rather_than_dropping_it() {
     );
     let new_walls = json!({ "kind": "allOf", "operands": [
         entity("wall"),
-        { "kind": "property", "property": "t.Status", "operator": "equals",
+        { "kind": "property", "property": "t:Status", "operator": "equals",
           "value": { "type": "string", "value": "new" } },
     ] });
     let report = check(&ruleset(vec![wall_takeoff(new_walls)]), &session(model));
@@ -241,7 +241,7 @@ fn several_aggregates_and_a_takeoff_without_groups() {
         "info",
         entity("wall"),
         json!({
-            "measure_1": reference(None, "t.NetSideArea"),
+            "measure_1": reference(None, "t:NetSideArea"),
             "measure_1_aggregates": { "type": "stringList", "value": ["sum", "min", "max", "mean"] },
             "measure_1_name": text("area"),
         }),
@@ -297,23 +297,23 @@ fn malformed_declarations_leave_the_rule_not_evaluated() {
         );
         report.not_evaluated[0].message.clone()
     };
-    let message = declared(json!({ "group_2": reference(None, "t.Name") }));
+    let message = declared(json!({ "group_2": reference(None, "t:Name") }));
     assert!(message.contains("without `group_1`"), "{message}");
     let message = declared(json!({
-        "measure_1": reference(None, "t.NetSideArea"),
+        "measure_1": reference(None, "t:NetSideArea"),
         "measure_1_aggregates": { "type": "stringList", "value": ["median"] },
     }));
     assert!(message.contains("`median` is unsupported"), "{message}");
     let message = declared(json!({
-        "measure_1": reference(None, "t.NetSideArea"),
+        "measure_1": reference(None, "t:NetSideArea"),
         "measure_1_name": text("count"),
         "measure_1_aggregates": { "type": "stringList", "value": [] },
     }));
     assert!(message.contains("is empty"), "{message}");
     let message = declared(json!({
-        "group_1": reference(None, "t.Name"),
+        "group_1": reference(None, "t:Name"),
         "group_1_name": text("sum_area"),
-        "measure_1": reference(None, "t.NetSideArea"),
+        "measure_1": reference(None, "t:NetSideArea"),
         "measure_1_name": text("area"),
     }));
     assert!(message.contains("twice"), "{message}");
@@ -379,7 +379,7 @@ fn footprints() -> Footprints {
 /// taken.
 fn space_takeoff() -> RuleSetPackage {
     let like = |pattern: &str| {
-        json!({ "kind": "property", "property": "t.Name", "operator": "like",
+        json!({ "kind": "property", "property": "t:Name", "operator": "like",
                 "value": { "type": "string", "value": pattern } })
     };
     let mut set = ruleset(vec![rule(
@@ -596,7 +596,7 @@ fn boundary_takeoff(walls: Value) -> RuleSetPackage {
         "info",
         entity("space"),
         json!({
-            "group_1": reference(None, "t.Name"),
+            "group_1": reference(None, "t:Name"),
             "group_1_name": text("space"),
             "measure_1_kind": text("boundary_area"),
             "measure_1_bounding": selector(walls),
@@ -677,7 +677,7 @@ fn an_undecided_bounding_element_widens_the_area_and_a_misplaced_one_leaves_it_u
     );
     let new_walls = json!({ "kind": "allOf", "operands": [
         entity("wall"),
-        { "kind": "property", "property": "t.Status", "operator": "equals",
+        { "kind": "property", "property": "t:Status", "operator": "equals",
           "value": { "type": "string", "value": "new" } },
     ] });
     let report = check(
@@ -742,10 +742,10 @@ fn common_walls() -> Model {
 
 fn set_takeoff(extra: Value) -> RuleSetPackage {
     let mut parameters = json!({
-        "group_1": reference(None, "t.TypeName"),
+        "group_1": reference(None, "t:TypeName"),
         "group_1_name": text("type"),
         "measure_1_kind": text("property_set"),
-        "measure_1_property_set": text("t.Pset_WallCommon"),
+        "measure_1_property_set": text("t:Pset_WallCommon"),
     });
     for (key, value) in extra.as_object().unwrap() {
         parameters[key] = value.clone();
@@ -856,10 +856,10 @@ fn a_door_takeoff_shows_its_storey_through_a_related_column() {
         "info",
         entity("door"),
         json!({
-            "group_1": reference(None, "t.TypeName"),
+            "group_1": reference(None, "t:TypeName"),
             "group_1_name": text("type"),
             "measure_1_kind": text("related"),
-            "measure_1": reference(None, "t.Name"),
+            "measure_1": reference(None, "t:Name"),
             "measure_1_path": strings(&["contains:backward"]),
             "measure_1_name": text("storey"),
         }),
@@ -900,9 +900,9 @@ fn a_related_number_is_summed_over_the_objects_reached() {
         "info",
         entity("wall"),
         json!({
-            "group_1": reference(None, "t.TypeName"),
+            "group_1": reference(None, "t:TypeName"),
             "measure_1_kind": text("related"),
-            "measure_1": reference(None, "t.NetSideArea"),
+            "measure_1": reference(None, "t:NetSideArea"),
             "measure_1_path": strings(&["voids:forward"]),
             "measure_1_name": text("openings"),
             "measure_1_aggregates": strings(&["max", "values"]),
@@ -997,7 +997,7 @@ fn a_profile_column_gives_the_type_name_and_dimensions() {
         "info",
         entity("column"),
         json!({
-            "group_1": reference(None, "t.TypeName"),
+            "group_1": reference(None, "t:TypeName"),
             "measure_1_kind": text("profile"),
             "measure_1_aggregates": strings(&["min", "max"]),
         }),
@@ -1085,7 +1085,7 @@ fn malformed_column_kinds_leave_the_rule_not_evaluated() {
     assert!(message.contains("`volume` is unsupported"), "{message}");
     let message = declared(json!({
         "measure_1_kind": text("related"),
-        "measure_1": reference(None, "t.Name"),
+        "measure_1": reference(None, "t:Name"),
     }));
     assert!(message.contains("requires `measure_1_path`"), "{message}");
     let message = declared(json!({ "measure_1_kind": text("boundary_area") }));
@@ -1094,7 +1094,7 @@ fn malformed_column_kinds_leave_the_rule_not_evaluated() {
         "{message}"
     );
     let message = declared(json!({
-        "measure_1": reference(None, "t.NetSideArea"),
+        "measure_1": reference(None, "t:NetSideArea"),
         "measure_1_path": strings(&["contains:backward"]),
     }));
     assert!(
@@ -1119,9 +1119,9 @@ fn computed_takeoff(expression: &str, extra: Value) -> RuleSetPackage {
 
 fn computed_rule(selector: Value, expression: &str, extra: Value) -> RuleSetPackage {
     let mut parameters = json!({
-        "group_1": reference(None, "t.TypeName"),
+        "group_1": reference(None, "t:TypeName"),
         "group_1_name": text("type"),
-        "measure_1": reference(None, "t.NetSideArea"),
+        "measure_1": reference(None, "t:NetSideArea"),
         "measure_1_name": text("area"),
         "measure_1_unit": text("m2"),
         "measure_2_kind": text("computed"),
@@ -1206,7 +1206,7 @@ fn undecided_members_widen_a_computed_sum() {
     );
     let new_walls = json!({ "kind": "allOf", "operands": [
         entity("wall"),
-        { "kind": "property", "property": "t.Status", "operator": "equals",
+        { "kind": "property", "property": "t:Status", "operator": "equals",
           "value": { "type": "string", "value": "new" } },
     ] });
     let set = computed_rule(new_walls, "area × 42.5 EUR/m²", json!({}));
@@ -1271,7 +1271,7 @@ fn net_area_is_gross_less_the_openings_reached() {
             "area − openings",
             json!({
                 "measure_3_kind": text("related"),
-                "measure_3": reference(None, "t.NetSideArea"),
+                "measure_3": reference(None, "t:NetSideArea"),
                 "measure_3_path": strings(&["voids:forward"]),
                 "measure_3_name": text("openings"),
                 "measure_3_unit": text("m²"),
@@ -1337,7 +1337,7 @@ fn levels_are_taken_by_minimum_and_maximum_and_never_added() {
         .value("w1", "Qto", "NetSideArea", level(52.0))
         .value("w2", "Qto", "NetSideArea", level(48.0));
     let taken = |extra: Value| {
-        let mut parameters = json!({"measure_1": reference(None, "t.NetSideArea")});
+        let mut parameters = json!({"measure_1": reference(None, "t:NetSideArea")});
         for (name, value) in extra.as_object().unwrap() {
             parameters[name] = value.clone();
         }

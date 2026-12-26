@@ -1,0 +1,2490 @@
+{
+  "about": "Measured values and member lists.",
+  "cases": [
+    {
+      "id": "measured-01",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {
+                  "type": "propertyReference",
+                  "propertySet": "axioval:measured",
+                  "property": "station;alignment=IfcAlignment"
+                }
+              },
+              "applicability": {
+                "kind": "property",
+                "property": "station;alignment=IfcAlignment",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "station;alignment=IfcAlignment",
+                    "operator": "exists",
+                    "propertySet": "axioval:measured"
+                  },
+                  "severity": "info"
+                }
+              ],
+              "categories": [{"propertySet": "axioval:measured", "property": "station;alignment=IfcAlignment"}]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:6a9fe5ae6e3e5a5ffad21c8848ba241100f07ed7d64c54113e3712c85c4389cd",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-02",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {"property": {"type": "propertyReference", "propertySet": "axioval:measured", "property": "volume"}},
+              "applicability": {
+                "kind": "property",
+                "property": "volume",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {"kind": "property", "property": "volume", "operator": "exists", "propertySet": "axioval:measured"},
+                  "severity": "info"
+                }
+              ],
+              "categories": [{"propertySet": "axioval:measured", "property": "volume"}]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:cc47589899fe3685547d0f47452a531655a408e461705a4fee9f522dfe23cb76",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-03",
+      "title": "rule `wall-reference-required` reads measured value `station;alignment=IfcAlignment;kind=IfcWall`: `station` takes no parameter `kind`; it takes `alignment`, `path`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "station;alignment=IfcAlignment;kind=IfcWall",
+            "operator": "lessThan",
+            "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-04",
+      "title": "a selector of `wall-reference-required`: comparing `extent_z`: the property states a quantity, not a text",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "extent_z",
+            "operator": "equals",
+            "value": {"type": "string", "value": "tall"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-05",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {"property": {"type": "propertyReference", "propertySet": "axioval:measured", "property": "y"}},
+              "applicability": {
+                "kind": "property",
+                "property": "y",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {"kind": "property", "property": "y", "operator": "exists", "propertySet": "axioval:measured"},
+                  "severity": "info"
+                }
+              ],
+              "categories": [{"propertySet": "axioval:measured", "property": "y"}]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:b55f63290442f3a3104177cc8db78e030182a21f52609fda23c747eaa75a26bf",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-06",
+      "title": "rule `wall-reference-required` reads measured value `bottom_above_level;path=IfcRelAggregates;kind=IfcWall`: `bottom_above_level` takes no parameter `kind`; it takes `path`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [
+            {
+              "propertySet": "axioval:measured",
+              "property": "bottom_above_level;path=IfcRelAggregates;kind=IfcWall"
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-07",
+      "title": "rule `wall-reference-required` reads measured value `station`: `station` needs `alignment`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:measured", "property": "station"}]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-08",
+      "title": "rule `wall-reference-required` reads measured value `boundary_area;plane=0.5`: `boundary_area` needs `kind`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/property",
+          "value": "boundary_area;plane=0.5"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:measured"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-09",
+      "title": "root.rules[0].categories[0].property: unknown measured name `slpoe`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:measured", "property": "slpoe"}]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "names"
+    },
+    {
+      "id": "measured-10",
+      "title": "root.rules[0].applicability.operands[2].property: unknown measured name `sum_withn`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {"kind": "property", "propertySet": "axioval:measured", "property": "slope"}
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/operands/2",
+          "value": {
+            "kind": "property",
+            "propertySet": "axioval:measured",
+            "property": "sum_withn;to=ex:extinguisher;value=ex:units;radius=15",
+            "operator": "exists"
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "names"
+    },
+    {
+      "id": "measured-11",
+      "title": "root.rules[wall-reference-required].categories[0].property: \"\" is not valid: Text that is not blank.",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:measured", "property": ""}]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "measured-12",
+      "title": "rule `wall-reference-required` reads measured value `bottom_above_level;path=IfcRelAggregates;kind=IfcWall`: `bottom_above_level` takes no parameter `kind`; it takes `path`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "bottom_above_level;path=IfcRelAggregates;kind=IfcWall",
+            "operator": "lessThan",
+            "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-13",
+      "title": "rule `wall-reference-required` reads measured value `station;alignment=IfcAlignment;alignment=IfcAlignment`: `station` states `alignment` twice",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/property",
+          "value": "station;alignment=IfcAlignment;alignment=IfcAlignment"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:measured"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-14",
+      "title": "rule `wall-reference-required` reads measured value `boundary_area;kind=IfcWall;plane=1_0`: `boundary_area` parameter `plane`: `1_0` is no length of at least 0 m",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "boundary_area;kind=IfcWall;plane=1_0",
+            "operator": "lessThan",
+            "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-15",
+      "title": "a selector of `wall-reference-required`: comparing `extent_z`: the property states a quantity, not a number",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "extent_z",
+            "operator": "lessThan",
+            "value": {"type": "number", "value": 0.05},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-16",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {"type": "propertyReference", "propertySet": "axioval:measured", "property": "extent_x"}
+              },
+              "applicability": {
+                "kind": "property",
+                "property": "extent_x",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "extent_x",
+                    "operator": "exists",
+                    "propertySet": "axioval:measured"
+                  },
+                  "severity": "info"
+                }
+              ],
+              "categories": [{"propertySet": "axioval:measured", "property": "extent_x"}]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:ff0595228c14ab26458595e73392d404cd6a452718e191f3577974369e2007b8",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-17",
+      "title": "root.rules[0].applicability.property: unknown measured name `Kelvin`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "Kelvin",
+            "operator": "lessThan",
+            "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "names"
+    },
+    {
+      "id": "measured-18",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {
+                  "type": "propertyReference",
+                  "propertySet": "axioval:measured",
+                  "property": "Bottom_Above_Level; PATH = IfcRelAggregates:either+ , IfcRelNests"
+                }
+              },
+              "applicability": {
+                "kind": "property",
+                "property": "Bottom_Above_Level; PATH = IfcRelAggregates:either+ , IfcRelNests",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "Bottom_Above_Level; PATH = IfcRelAggregates:either+ , IfcRelNests",
+                    "operator": "exists",
+                    "propertySet": "axioval:measured"
+                  },
+                  "severity": "info"
+                }
+              ],
+              "categories": [
+                {
+                  "propertySet": "axioval:measured",
+                  "property": "Bottom_Above_Level; PATH = IfcRelAggregates:either+ , IfcRelNests"
+                }
+              ]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:dd48050f350bd8a6cec7f129525f31a68f02e6ad48c80cc74badcfee7898c9e0",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-19",
+      "title": "rule `wall-reference-required` reads measured value `boundary_area;kind=IfcWall;kind=IfcSlab`: `boundary_area` states `kind` twice",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:measured", "property": "boundary_area;kind=IfcWall;kind=IfcSlab"}]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-20",
+      "title": "rule `wall-reference-required` reads measured value `station;alignment=IfcAlignment;path=`: `station` parameter `path`: a step is empty",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/property",
+          "value": "station;alignment=IfcAlignment;path="
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:measured"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-21",
+      "title": "rule `wall-reference-required` reads measured value `station;alignment=IfcAlignment;kind=IfcWall`: `station` takes no parameter `kind`; it takes `alignment`, `path`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/property",
+          "value": "station;alignment=IfcAlignment;kind=IfcWall"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:measured"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-22",
+      "title": "rule `wall-reference-required` reads measured value `boundary_area;kind=`: `boundary_area` parameter `kind`: it is empty",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:measured", "property": "boundary_area;kind="}]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-23",
+      "title": "root.rules[0].categories[0].property: unknown measured name `Kelvin`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:measured", "property": "Kelvin"}]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "names"
+    },
+    {
+      "id": "measured-24",
+      "title": "root.rules[0].parameters.property.property: unknown measured name `slpoe`",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/property/property", "value": "slpoe"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:measured"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "names"
+    },
+    {
+      "id": "measured-25",
+      "title": "rule `wall-reference-required` reads measured value `station;alignment=`: `station` parameter `alignment`: it is empty",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/property",
+          "value": "station;alignment="
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:measured"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-26",
+      "title": "rule `wall-reference-required` reads measured value `boundary_area;kind=IfcWall;plane=NaN`: `boundary_area` parameter `plane`: `NaN` is no length of at least 0 m",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:measured", "property": "boundary_area;kind=IfcWall;plane=NaN"}]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-27",
+      "title": "rule `wall-reference-required` reads measured value `extent_z;`: `` of `extent_z` is not `key=value`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "extent_z;",
+            "operator": "lessThan",
+            "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-28",
+      "title": "rule `wall-reference-required` reads measured value `sum_within;to=ex:extinguisher;value=ex:units`: `sum_within` needs `radius`, `group` or `zone`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "sum_within;to=ex:extinguisher;value=ex:units",
+            "operator": "lessThan",
+            "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-29",
+      "title": "rule `wall-reference-required` reads measured value `bottom_above_level;path=IfcRelAggregates:backward|IfcRelNests`: step `IfcRelAggregates:backward|IfcRelNests` states a direction inside `IfcRelAggregates:backward`; one direction follows the last alternative and applies to all",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/property",
+          "value": "bottom_above_level;path=IfcRelAggregates:backward|IfcRelNests"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:measured"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-30",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {
+                  "type": "propertyReference",
+                  "propertySet": "axioval:measured",
+                  "property": "boundary_area;kind=IfcWall"
+                }
+              },
+              "applicability": {
+                "kind": "property",
+                "property": "boundary_area;kind=IfcWall",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "boundary_area;kind=IfcWall",
+                    "operator": "exists",
+                    "propertySet": "axioval:measured"
+                  },
+                  "severity": "info"
+                }
+              ],
+              "categories": [{"propertySet": "axioval:measured", "property": "boundary_area;kind=IfcWall"}]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:0edbfdc18fadac4cb76239930c830e4d931485255aa9b9cc35a4f1e62f76a53f",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-31",
+      "title": "rule `wall-reference-required` reads measured value `bottom_above_level;path=IfcRelAggregates|IfcRelAggregates`: step `IfcRelAggregates|IfcRelAggregates` names `IfcRelAggregates` more than once",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/property",
+          "value": "bottom_above_level;path=IfcRelAggregates|IfcRelAggregates"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:measured"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-32",
+      "title": "rule `wall-reference-required` reads measured value `level_height;plane=0`: `level_height` takes no parameter `plane`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:measured", "property": "level_height;plane=0"}]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-33",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {"property": {"type": "propertyReference", "propertySet": "axioval:measured", "property": "top"}},
+              "applicability": {
+                "kind": "property",
+                "property": "top",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {"kind": "property", "property": "top", "operator": "exists", "propertySet": "axioval:measured"},
+                  "severity": "info"
+                }
+              ],
+              "categories": [{"propertySet": "axioval:measured", "property": "top"}]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:530a41e5f0825cc8e1187f183dae57159a7044cb0f1a9a6b9461cfd9b6df851f",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-34",
+      "title": "root.rules[0].applicability.property: unknown measured name `height`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "height",
+            "operator": "lessThan",
+            "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "names"
+    },
+    {
+      "id": "measured-35",
+      "title": "rule `wall-reference-required` reads measured value `station;alignment=IfcAlignment;path=IfcRelPositions:up`: `station` parameter `path`: direction `up` is unsupported",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [
+            {
+              "propertySet": "axioval:measured",
+              "property": "station;alignment=IfcAlignment;path=IfcRelPositions:up"
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-36",
+      "title": "rule `wall-reference-required` reads measured value `sum_within;to=ex:extinguisher;value=ex:units`: `sum_within` needs `radius`, `group` or `zone`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:measured", "property": "sum_within;to=ex:extinguisher;value=ex:units"}]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-37",
+      "title": "rule `wall-reference-required` reads measured value `station;alignment=IfcAlignment;path=IfcRelPositions:up`: `station` parameter `path`: direction `up` is unsupported",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/property",
+          "value": "station;alignment=IfcAlignment;path=IfcRelPositions:up"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:measured"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-38",
+      "title": "rule `wall-reference-required` reads measured value `bottom_above_level;path=`: `bottom_above_level` parameter `path`: a step is empty",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:measured", "property": "bottom_above_level;path="}]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-39",
+      "title": "root.rules[0].parameters.property.property: unknown measured name `extent-z`",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/property/property", "value": "extent-z"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:measured"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "names"
+    },
+    {
+      "id": "measured-40",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {
+                  "type": "propertyReference",
+                  "propertySet": "axioval:measured",
+                  "property": "bottom_above_level;path=IfcRelAggregates:backward+,IfcRelNests"
+                }
+              },
+              "applicability": {
+                "kind": "property",
+                "property": "bottom_above_level;path=IfcRelAggregates:backward+,IfcRelNests",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "bottom_above_level;path=IfcRelAggregates:backward+,IfcRelNests",
+                    "operator": "exists",
+                    "propertySet": "axioval:measured"
+                  },
+                  "severity": "info"
+                }
+              ],
+              "categories": [
+                {
+                  "propertySet": "axioval:measured",
+                  "property": "bottom_above_level;path=IfcRelAggregates:backward+,IfcRelNests"
+                }
+              ]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:869b5499c84a89538764f9499457f54dfc868d9ef3cf3f1d0c374dda782486d1",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-41",
+      "title": "rule `wall-reference-required` reads measured value `extent_z;path=IfcRelAggregates`: `extent_z` takes no parameter `path`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "extent_z;path=IfcRelAggregates",
+            "operator": "lessThan",
+            "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-42",
+      "title": "rule `wall-reference-required` reads measured value `bottom_above_level;path=IfcRelAggregates|`: step `IfcRelAggregates|` names an empty relationship",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:measured", "property": "bottom_above_level;path=IfcRelAggregates|"}]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-43",
+      "title": "rule `wall-reference-required` reads measured value `bottom_above_level;path=IfcRelAggregates:backward|IfcRelNests`: step `IfcRelAggregates:backward|IfcRelNests` states a direction inside `IfcRelAggregates:backward`; one direction follows the last alternative and applies to all",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "bottom_above_level;path=IfcRelAggregates:backward|IfcRelNests",
+            "operator": "lessThan",
+            "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-44",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {
+                  "type": "propertyReference",
+                  "propertySet": "axioval:measured",
+                  "property": "bottom_above_level;path=IfcRelFillsElement|IfcRelVoidsElement:backward+,IfcRelContainedInSpatialStructure:backward"
+                }
+              },
+              "applicability": {
+                "kind": "property",
+                "property": "bottom_above_level;path=IfcRelFillsElement|IfcRelVoidsElement:backward+,IfcRelContainedInSpatialStructure:backward",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "bottom_above_level;path=IfcRelFillsElement|IfcRelVoidsElement:backward+,IfcRelContainedInSpatialStructure:backward",
+                    "operator": "exists",
+                    "propertySet": "axioval:measured"
+                  },
+                  "severity": "info"
+                }
+              ],
+              "categories": [
+                {
+                  "propertySet": "axioval:measured",
+                  "property": "bottom_above_level;path=IfcRelFillsElement|IfcRelVoidsElement:backward+,IfcRelContainedInSpatialStructure:backward"
+                }
+              ]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:394307d7dc2e0335f125b02ecbf87d968e21189a33686b37d1cc72236a27cec1",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-45",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {"type": "propertyReference", "propertySet": "axioval:measured", "property": "level_height"}
+              },
+              "applicability": {
+                "kind": "property",
+                "property": "level_height",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "level_height",
+                    "operator": "exists",
+                    "propertySet": "axioval:measured"
+                  },
+                  "severity": "info"
+                }
+              ],
+              "categories": [{"propertySet": "axioval:measured", "property": "level_height"}]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:134a9e0769c1bbf385155516f379ff50b0d6fe442096b701a421d904cac0231d",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-46",
+      "title": "root.rules[0].parameters.requirement.value.left.property: unknown measured name `sum_withn`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {
+            "kind": "property",
+            "propertySet": "axioval:measured",
+            "property": "sum_withn;to=ex:extinguisher;value=ex:units;radius=15"
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "names"
+    },
+    {
+      "id": "measured-47",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {
+                  "type": "propertyReference",
+                  "propertySet": "axioval:measured",
+                  "property": "boundary_area;plane=1e-2;Kind=IfcCovering"
+                }
+              },
+              "applicability": {
+                "kind": "property",
+                "property": "boundary_area;plane=1e-2;Kind=IfcCovering",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "boundary_area;plane=1e-2;Kind=IfcCovering",
+                    "operator": "exists",
+                    "propertySet": "axioval:measured"
+                  },
+                  "severity": "info"
+                }
+              ],
+              "categories": [{"propertySet": "axioval:measured", "property": "boundary_area;plane=1e-2;Kind=IfcCovering"}]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:016222d8e0237d78a1a1995fd50bde6616822311b200a20e56763d79576f3580",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-48",
+      "title": "rule `wall-reference-required` reads measured value `bottom_above_level;path=Ifc Rel`: `bottom_above_level` parameter `path`: the path step `Ifc Rel` holds whitespace",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/property",
+          "value": "bottom_above_level;path=Ifc Rel"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:measured"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-49",
+      "title": "rule `wall-reference-required` reads measured value `extent_z;`: `` of `extent_z` is not `key=value`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:measured", "property": "extent_z;"}]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-50",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {"property": {"type": "propertyReference", "propertySet": "axioval:measured", "property": "bottom"}},
+              "applicability": {
+                "kind": "property",
+                "property": "bottom",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {"kind": "property", "property": "bottom", "operator": "exists", "propertySet": "axioval:measured"},
+                  "severity": "info"
+                }
+              ],
+              "categories": [{"propertySet": "axioval:measured", "property": "bottom"}]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:312cd7dfd585c9ef199522ac450481b3a5ce2170afa6f35969673bfe865feb8c",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-51",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {"type": "propertyReference", "propertySet": "axioval:measured", "property": "extent_z"}
+              },
+              "applicability": {
+                "kind": "property",
+                "property": "extent_z",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "extent_z",
+                    "operator": "exists",
+                    "propertySet": "axioval:measured"
+                  },
+                  "severity": "info"
+                }
+              ],
+              "categories": [{"propertySet": "axioval:measured", "property": "extent_z"}]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:0c855aa4bac14d23637ad46ea54e10592597a35a0332d0fc5879b03284abb941",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-52",
+      "title": "a selector of `wall-reference-required`: comparing `sum_within;to=ex:extinguisher;value=ex:units;radius=15`: the property states a number, not a quantity",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {
+                  "type": "propertyReference",
+                  "propertySet": "axioval:measured",
+                  "property": "sum_within;to=ex:extinguisher;value=ex:units;radius=15"
+                }
+              },
+              "applicability": {
+                "kind": "property",
+                "property": "sum_within;to=ex:extinguisher;value=ex:units;radius=15",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "sum_within;to=ex:extinguisher;value=ex:units;radius=15",
+                    "operator": "exists",
+                    "propertySet": "axioval:measured"
+                  },
+                  "severity": "info"
+                }
+              ],
+              "categories": [
+                {
+                  "propertySet": "axioval:measured",
+                  "property": "sum_within;to=ex:extinguisher;value=ex:units;radius=15"
+                }
+              ]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-53",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {"property": {"type": "propertyReference", "propertySet": "axioval:measured", "property": "z"}},
+              "applicability": {
+                "kind": "property",
+                "property": "z",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {"kind": "property", "property": "z", "operator": "exists", "propertySet": "axioval:measured"},
+                  "severity": "info"
+                }
+              ],
+              "categories": [{"propertySet": "axioval:measured", "property": "z"}]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:06edcd920ef68deb0633846a4bb5728f5a921b28ffb10b76601d84d03f10ac3c",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-54",
+      "title": "Done when names bind",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {
+            "kind": "property",
+            "propertySet": "axioval:measured",
+            "property": "sum_within;to=ex:extinguisher;value=ex:units;radius=15"
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/operands/2",
+          "value": {
+            "kind": "property",
+            "propertySet": "axioval:measured",
+            "property": "sum_within;to=ex:extinguisher;value=ex:units;radius=15",
+            "operator": "exists"
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:5849b6f10ecaa78e942e7007899ec69d286a9e919d52a80b804c98f5ef586622",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-55",
+      "title": "rule `wall-reference-required` reads measured value `zone_area;zone=WA1;stands_in=parcel`: `zone_area` parameter `stands_in`: it is stated beside `zone`; state only `zone` or `stands_in`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "zone_area;zone=WA1;stands_in=parcel",
+            "operator": "lessThan",
+            "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-56",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement`: it compares 1 and m, which differ",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {
+            "kind": "aggregate",
+            "function": "sum",
+            "over": {"kind": "measured", "name": "layers;spaces=IfcSpace"},
+            "value": {"kind": "property", "propertySet": "axioval:member", "property": "thickness"}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-57",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.left`: `sum_within` needs `radius`, `group` or `zone`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {
+            "kind": "property",
+            "propertySet": "axioval:measured",
+            "property": "sum_within;to=ex:extinguisher;value=ex:units"
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-58",
+      "title": "rule `wall-reference-required` reads measured value `count_within;to=IfcDoor;radius=5;zone=WA1`: `count_within` parameter `zone`: it is stated beside `radius`; state only `radius` or `zone`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "count_within;to=IfcDoor;radius=5;zone=WA1",
+            "operator": "lessThan",
+            "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-59",
+      "title": "rule `wall-reference-required` reads measured value `bottom_above_level;path=IfcRelAggregates|`: step `IfcRelAggregates|` names an empty relationship",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "bottom_above_level;path=IfcRelAggregates|",
+            "operator": "lessThan",
+            "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-60",
+      "title": "rule `wall-reference-required` reads measured value `bottom_above_level;path=IfcRelAggregates|IfcRelAggregates`: step `IfcRelAggregates|IfcRelAggregates` names `IfcRelAggregates` more than once",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "bottom_above_level;path=IfcRelAggregates|IfcRelAggregates",
+            "operator": "lessThan",
+            "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-61",
+      "title": "root.rules[wall-reference-required].applicability.property: \"\" is not valid: Text that is not blank.",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "",
+            "operator": "lessThan",
+            "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "measured-62",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {
+                  "type": "propertyReference",
+                  "propertySet": "axioval:measured",
+                  "property": "boundary_area;kind=IfcWall;plane=0"
+                }
+              },
+              "applicability": {
+                "kind": "property",
+                "property": "boundary_area;kind=IfcWall;plane=0",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "boundary_area;kind=IfcWall;plane=0",
+                    "operator": "exists",
+                    "propertySet": "axioval:measured"
+                  },
+                  "severity": "info"
+                }
+              ],
+              "categories": [{"propertySet": "axioval:measured", "property": "boundary_area;kind=IfcWall;plane=0"}]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:efb7802c07d775b3efaa805816f6f1cd835b72fc1b9bc8dd6c460a1e290268c1",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-63",
+      "title": "root.rules[wall-reference-required].parameters[property].property: \"\" is not valid: Text that is not blank.",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/property/property", "value": ""},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:measured"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "measured-64",
+      "title": "a selector of `wall-reference-required`: comparing `extent_z`: `caseSensitive` and `trim` apply to text comparisons only",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "extent_z",
+            "operator": "exists",
+            "propertySet": "axioval:measured",
+            "caseSensitive": false
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-65",
+      "title": "rule `wall-reference-required` reads measured value `bottom_above_level;path=Ifc Rel`: `bottom_above_level` parameter `path`: the path step `Ifc Rel` holds whitespace",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "bottom_above_level;path=Ifc Rel",
+            "operator": "lessThan",
+            "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-66",
+      "title": "a selector of `wall-reference-required`: comparing `zone_value;stands_in=parcel;value=storeys_max`: the property states a number, not a quantity",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {
+                  "type": "propertyReference",
+                  "propertySet": "axioval:measured",
+                  "property": "zone_value;stands_in=parcel;value=storeys_max"
+                }
+              },
+              "applicability": {
+                "kind": "property",
+                "property": "zone_value;stands_in=parcel;value=storeys_max",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "zone_value;stands_in=parcel;value=storeys_max",
+                    "operator": "exists",
+                    "propertySet": "axioval:measured"
+                  },
+                  "severity": "info"
+                }
+              ],
+              "categories": [{"propertySet": "axioval:measured", "property": "zone_value;stands_in=parcel;value=storeys_max"}]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-67",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {
+                  "type": "propertyReference",
+                  "propertySet": "axioval:measured",
+                  "property": "bottom_above_level;path=IfcRelAggregates|axioval:derived.intersects:either"
+                }
+              },
+              "applicability": {
+                "kind": "property",
+                "property": "bottom_above_level;path=IfcRelAggregates|axioval:derived.intersects:either",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "bottom_above_level;path=IfcRelAggregates|axioval:derived.intersects:either",
+                    "operator": "exists",
+                    "propertySet": "axioval:measured"
+                  },
+                  "severity": "info"
+                }
+              ],
+              "categories": [
+                {
+                  "propertySet": "axioval:measured",
+                  "property": "bottom_above_level;path=IfcRelAggregates|axioval:derived.intersects:either"
+                }
+              ]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:a6fc8ccb2e7881363a68d4697652bc207753c7172ef666d63eb897cf6904b66d",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-68",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {"type": "propertyReference", "propertySet": "axioval:measured", "property": "EXTENT_Z"}
+              },
+              "applicability": {
+                "kind": "property",
+                "property": "EXTENT_Z",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "EXTENT_Z",
+                    "operator": "exists",
+                    "propertySet": "axioval:measured"
+                  },
+                  "severity": "info"
+                }
+              ],
+              "categories": [{"propertySet": "axioval:measured", "property": "EXTENT_Z"}]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:98fa61347ff5341698f912c488e5bf485b41c4e8ea23ef316494a88babe7bd3b",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-69",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {"type": "propertyReference", "propertySet": "axioval:measured", "property": "extent_y"}
+              },
+              "applicability": {
+                "kind": "property",
+                "property": "extent_y",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "extent_y",
+                    "operator": "exists",
+                    "propertySet": "axioval:measured"
+                  },
+                  "severity": "info"
+                }
+              ],
+              "categories": [{"propertySet": "axioval:measured", "property": "extent_y"}]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:a523df63f4225e9e542a7b4465819e73c766614047af16783a007b3443ed95e5",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-70",
+      "title": "rule `wall-reference-required` reads measured value `bottom_above_level;path=IfcRelAggregates:up`: direction `up` is unsupported",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:measured", "property": "bottom_above_level;path=IfcRelAggregates:up"}]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-71",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {"property": {"type": "propertyReference", "propertySet": "axioval:measured", "property": "area"}},
+              "applicability": {
+                "kind": "property",
+                "property": "area",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {"kind": "property", "property": "area", "operator": "exists", "propertySet": "axioval:measured"},
+                  "severity": "info"
+                }
+              ],
+              "categories": [{"propertySet": "axioval:measured", "property": "area"}]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:85586c049673ead6910ed06f2dee040afb7ed4c38a4ee5eb88645b701e10855a",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-72",
+      "title": "rule `ramp-slope` parameter `requirement`: an aggregate over measured members: `zone_neighbours` needs `zone` or `stands_in`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {"kind": "aggregate", "function": "count", "over": {"kind": "measured", "name": "zone_neighbours"}}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-73",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {
+                  "type": "propertyReference",
+                  "propertySet": "axioval:measured",
+                  "property": "station;alignment=IfcAlignment,IfcLinearPositioningElement;path=IfcRelPositions:backward"
+                }
+              },
+              "applicability": {
+                "kind": "property",
+                "property": "station;alignment=IfcAlignment,IfcLinearPositioningElement;path=IfcRelPositions:backward",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "station;alignment=IfcAlignment,IfcLinearPositioningElement;path=IfcRelPositions:backward",
+                    "operator": "exists",
+                    "propertySet": "axioval:measured"
+                  },
+                  "severity": "info"
+                }
+              ],
+              "categories": [
+                {
+                  "propertySet": "axioval:measured",
+                  "property": "station;alignment=IfcAlignment,IfcLinearPositioningElement;path=IfcRelPositions:backward"
+                }
+              ]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:37af51d71ad26479da9aeadc22e8e2b85ba82c7a0e5a9b5f81936c92ac2d1564",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-74",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {"property": {"type": "propertyReference", "propertySet": "axioval:measured", "property": "Volume"}},
+              "applicability": {
+                "kind": "property",
+                "property": "Volume",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {"kind": "property", "property": "Volume", "operator": "exists", "propertySet": "axioval:measured"},
+                  "severity": "info"
+                }
+              ],
+              "categories": [{"propertySet": "axioval:measured", "property": "Volume"}]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:d2143faf2220ad1c27cca911368f7712ec108e37343128c8125ef0de9efcb82e",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-75",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {"property": {"type": "propertyReference", "propertySet": "axioval:measured", "property": "slope"}},
+              "applicability": {
+                "kind": "property",
+                "property": "slope",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {"kind": "property", "property": "slope", "operator": "exists", "propertySet": "axioval:measured"},
+                  "severity": "info"
+                }
+              ],
+              "categories": [{"propertySet": "axioval:measured", "property": "slope"}]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:4de9e9adb760bffe77d76fcdc30b13d5c5503bcd1740d09111825510d8167eef",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-76",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {
+                  "type": "propertyReference",
+                  "propertySet": "axioval:measured",
+                  "property": "above_terrain;terrain=original;of=top"
+                }
+              },
+              "applicability": {
+                "kind": "property",
+                "property": "above_terrain;terrain=original;of=top",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "above_terrain;terrain=original;of=top",
+                    "operator": "exists",
+                    "propertySet": "axioval:measured"
+                  },
+                  "severity": "info"
+                }
+              ],
+              "categories": [{"propertySet": "axioval:measured", "property": "above_terrain;terrain=original;of=top"}]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:d0dc1ba857fe6853cb67090edf953d3696f02ce03082c01adc4bcedf7813fa3d",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-77",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {"property": {"type": "propertyReference", "propertySet": "axioval:measured", "property": " top "}},
+              "applicability": {
+                "kind": "property",
+                "property": " top ",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {"kind": "property", "property": " top ", "operator": "exists", "propertySet": "axioval:measured"},
+                  "severity": "info"
+                }
+              ],
+              "categories": [{"propertySet": "axioval:measured", "property": " top "}]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:226b8bb4d65853a9a9fae6011d27e73226d05ee5e35ac877daf1606129c4058f",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-78",
+      "title": "rule `wall-reference-required` reads measured value `bottom_above_level;path=IfcRelAggregates:up`: direction `up` is unsupported",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "bottom_above_level;path=IfcRelAggregates:up",
+            "operator": "lessThan",
+            "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-79",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {
+                  "type": "propertyReference",
+                  "propertySet": "axioval:measured",
+                  "property": "bottom_above_level;path=IfcRelContainedInSpatialStructure:backward"
+                }
+              },
+              "applicability": {
+                "kind": "property",
+                "property": "bottom_above_level;path=IfcRelContainedInSpatialStructure:backward",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "bottom_above_level;path=IfcRelContainedInSpatialStructure:backward",
+                    "operator": "exists",
+                    "propertySet": "axioval:measured"
+                  },
+                  "severity": "info"
+                }
+              ],
+              "categories": [
+                {
+                  "propertySet": "axioval:measured",
+                  "property": "bottom_above_level;path=IfcRelContainedInSpatialStructure:backward"
+                }
+              ]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:a5e1312d61baf7c8238d3e72375a0fc7a0cadc06e619f3b5a69977deff83f085",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-80",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement`: it compares 1 and rad, which differ",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {"kind": "property", "propertySet": "axioval:measured", "property": "slope"}
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/operands/2",
+          "value": {"kind": "property", "propertySet": "axioval:measured", "property": "slope", "operator": "exists"}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-81",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {"property": {"type": "propertyReference", "propertySet": "axioval:measured", "property": "x"}},
+              "applicability": {
+                "kind": "property",
+                "property": "x",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {"kind": "property", "property": "x", "operator": "exists", "propertySet": "axioval:measured"},
+                  "severity": "info"
+                }
+              ],
+              "categories": [{"propertySet": "axioval:measured", "property": "x"}]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:ac3fc5e911c2f01cdf24bae83c2bae7ee728bc912df4ffe4908bb88ac79bad93",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-82",
+      "title": "Every name ignoring ascii case",
+      "base": "gated",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {
+                  "type": "propertyReference",
+                  "propertySet": "axioval:measured",
+                  "property": "boundary_area;kind=IfcWall;plane=0.05"
+                }
+              },
+              "applicability": {
+                "kind": "property",
+                "property": "boundary_area;kind=IfcWall;plane=0.05",
+                "operator": "lessThan",
+                "value": {"type": "quantity", "value": 0.05, "unit": "m"},
+                "propertySet": "axioval:measured"
+              },
+              "tags": ["example"],
+              "severityOverrides": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "boundary_area;kind=IfcWall;plane=0.05",
+                    "operator": "exists",
+                    "propertySet": "axioval:measured"
+                  },
+                  "severity": "info"
+                }
+              ],
+              "categories": [{"propertySet": "axioval:measured", "property": "boundary_area;kind=IfcWall;plane=0.05"}]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders"},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:6e53721ac1ca04473f565a4d9b3c24721e537cfab2a00243a35d83864968c470",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-83",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement`: it compares 1 and rad, which differ",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {"kind": "property", "propertySet": "axioval:measured", "property": "slope"}
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/operands/2",
+          "value": {
+            "kind": "property",
+            "propertySet": "axioval:measured",
+            "property": "sum_within;to=ex:extinguisher;value=ex:units",
+            "operator": "exists"
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-84",
+      "title": "a selector of `wall-reference-required`: comparing `extent_z`: `like` compares texts, and the property states none",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "extent_z",
+            "operator": "like",
+            "value": {"type": "string", "value": "1*"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    }
+  ]
+}

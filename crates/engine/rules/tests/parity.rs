@@ -28,7 +28,7 @@ fn vocabulary(registry: &CapabilityRegistry) -> DefinitionPackage {
         &["Cover"],
         &["Pset"],
     );
-    let cover = package.properties.get_mut("t.Cover").unwrap();
+    let cover = package.properties.get_mut("t:Cover").unwrap();
     cover.value_kind = PropertyValueKind::Quantity;
     cover.unit_dimension = Some("length".into());
     assert!(package.definitions.contains_key(&definition(EXPRESSION)));
@@ -63,8 +63,8 @@ fn capability() -> Value {
         "error",
         entity("slab"),
         json!({
-            "property_set": {"type": "string", "value": "t.Pset"},
-            "property": {"type": "string", "value": "t.Cover"},
+            "property_set": {"type": "string", "value": "t:Pset"},
+            "property": {"type": "string", "value": "t:Cover"},
             "operator": {"type": "string", "value": "greater_or_equal"},
             "quantity": {"type": "quantity", "value": 30.0, "unit": "mm"},
         }),
@@ -86,7 +86,7 @@ fn rewrite_of(kind: &str, minimum: f64) -> Value {
         entity(kind),
         json!({"requirement": {"type": "expression", "value": {
             "kind": "compare", "operator": "greaterThanOrEquals",
-            "left": {"kind": "property", "propertySet": "t.Pset", "property": "t.Cover"},
+            "left": {"kind": "property", "propertySet": "t:Pset", "property": "t:Cover"},
             "right": {"kind": "literal",
                 "value": {"type": "quantity", "value": minimum, "unit": "mm"}}}}}),
         json!({}),

@@ -8,7 +8,8 @@
 # pass, so the union is identical:
 #
 #   deny   dependency policy (cargo-deny)
-#   lint   architecture and packaging self-tests, formatting, clippy
+#   lint   architecture, package contract and packaging checks, formatting,
+#          clippy
 #   test   workspace tests, the IDS corpus when IDS_TEST_CASES is set, the
 #          public parity models and the determinism gate over them when
 #          AXIOVAL_PARITY_MODELS names their cache (scripts/parity_models.py
@@ -36,6 +37,8 @@ check_lint() {
   python3 scripts/architecture.py --self-test
   python3 scripts/staging_isolation.py
   python3 scripts/migration.py
+  # The engine reads and writes the package format as MCS states it.
+  python3 scripts/mcs_contract.py check
   python3 scripts/test_check_package_contents.py
   python3 scripts/test_publish_workspace.py
   python3 scripts/test_not_evaluated_inventory.py

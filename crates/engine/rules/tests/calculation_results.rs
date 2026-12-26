@@ -87,7 +87,7 @@ fn sound() -> Value {
 }
 
 fn property(name: &str) -> Value {
-    json!({"kind": "property", "propertySet": "t.Pset", "property": format!("t.{name}")})
+    json!({"kind": "property", "propertySet": "t:Pset", "property": format!("t:{name}")})
 }
 
 /// The wall's R'w, at least the requirement table's for its use.

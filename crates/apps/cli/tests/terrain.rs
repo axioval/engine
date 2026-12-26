@@ -286,6 +286,7 @@ impl Case {
         });
         let text = std::fs::read_to_string(format!("{FIXTURES}/ruleset.json")).unwrap();
         let mut ruleset: Value = serde_json::from_str(&text).unwrap();
+        ruleset["schemaVersion"] = json!("0.2.0");
         let rule = &mut ruleset["root"]["rules"][0];
         rule["id"] = json!("under-test");
         rule["definitionId"] = json!("axioval:example.under-test");

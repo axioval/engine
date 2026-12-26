@@ -1,0 +1,6174 @@
+{
+  "$defs": {
+    "AggregateFunction": {
+      "description": "What an `aggregate` computes over its members.",
+      "oneOf": [
+        {
+          "const": "count",
+          "description": "How many members there are; takes no `value`."
+        },
+        {
+          "const": "sum",
+          "description": "The sum of the members' values."
+        },
+        {
+          "const": "min",
+          "description": "The least member value."
+        },
+        {
+          "const": "max",
+          "description": "The greatest member value."
+        },
+        {
+          "const": "average",
+          "description": "The members' mean value."
+        },
+        {
+          "const": "any",
+          "description": "Whether some member's truth `value` holds."
+        },
+        {
+          "const": "all",
+          "description": "Whether every member's truth `value` holds, and there is a member."
+        },
+        {
+          "const": "none",
+          "description": "Whether no member's truth `value` holds."
+        },
+        {
+          "const": "distinctCount",
+          "description": "How many distinct values the members have."
+        }
+      ],
+      "type": "string"
+    },
+    "AggregateSource": {
+      "description": "The objects an `aggregate` ranges over.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The objects a relationship path reaches from the object in scope, its steps written as a `related` selector's.",
+          "properties": {
+            "kind": {
+              "const": "path",
+              "type": "string"
+            },
+            "path": {
+              "description": "The steps, walked one after another.",
+              "items": {
+                "$ref": "#/$defs/RelationshipStep"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "path"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The members of the derived group of `grouping` the object in scope is, or belongs to.",
+          "properties": {
+            "grouping": {
+              "$ref": "#/$defs/DerivedId",
+              "description": "The id of the grouping."
+            },
+            "kind": {
+              "const": "group",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "grouping"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Every object of the project the selector selects, the object in scope included when it is selected: the counterparts of a pair rule.",
+          "properties": {
+            "kind": {
+              "const": "selector",
+              "type": "string"
+            },
+            "selector": {
+              "$ref": "#/$defs/Selector",
+              "description": "The objects."
+            }
+          },
+          "required": [
+            "kind",
+            "selector"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The members an engine measures of the object in scope, such as a flight's `steps`, by a list of the measured registry written `name[;key=value...]`. The object in scope stays the owner; `value` reads each member's fields in the set `axioval:member`. It takes no `where`: a condition on members is part of the value.",
+          "properties": {
+            "kind": {
+              "const": "measured",
+              "type": "string"
+            },
+            "name": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The member list, with its parameters: `name[;key=value...]`."
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Branch": {
+      "additionalProperties": false,
+      "description": "One `when` → `then` branch of an `if`.",
+      "properties": {
+        "then": {
+          "$ref": "#/$defs/Expression",
+          "description": "The value where the condition holds."
+        },
+        "when": {
+          "$ref": "#/$defs/Expression",
+          "description": "The condition."
+        }
+      },
+      "required": [
+        "when",
+        "then"
+      ],
+      "type": "object"
+    },
+    "CalculationResults": {
+      "additionalProperties": false,
+      "description": "The columns tracing each entry of a results catalogue to the external calculation that computed it: a sound insulation index per wall, a building's primary energy demand, a member's utilisation ratio. An engine never computes these; it reads them as values the calculation states, keyed by a stable object key (such as the object's `GlobalId` attribute) or by a project key.\nEach names a declared column other than the key: `method`, `report` and `revision` `string` columns, `date` a `date` or `dateTime` column. An entry is read only where it states all four and its `revision` names the revision of the checked model the reading object belongs to (the `sha256:<hex>` digest of the model file, or a revision the host states for it). An entry computed on another revision is stale, and one stating no provenance untraceable: reading either is not evaluated, never a value of another model.",
+      "properties": {
+        "date": {
+          "$ref": "#/$defs/Identifier",
+          "description": "The `date` or `dateTime` column stating when it was computed."
+        },
+        "method": {
+          "$ref": "#/$defs/Identifier",
+          "description": "The `string` column naming the calculation method, such as a standard and its edition."
+        },
+        "report": {
+          "$ref": "#/$defs/Identifier",
+          "description": "The `string` column naming the report the calculation tool issued."
+        },
+        "revision": {
+          "$ref": "#/$defs/Identifier",
+          "description": "The `string` column naming the model revision it was computed on."
+        }
+      },
+      "required": [
+        "method",
+        "report",
+        "date",
+        "revision"
+      ],
+      "type": "object"
+    },
+    "CatalogueDefinition": {
+      "additionalProperties": false,
+      "description": "A catalogue of material or product data that models leave out or name only by reference, such as each material's thermal conductivity, read as values the catalogue states.\nThe ruleset declares only its shape: the text column `key` whose cells name the entries (a material name, a classification code or a product id) and every column the file holds, as a `tableFile` declares them (`id`, optional `header`, `kind`, a quantity's `unit`). The host supplies the rows at check time, beside the model, as a CSV file or one sheet of an xlsx workbook, with the catalogue's version, so one rule package serves every catalogue edition. The file is data, never code.\nAn expression reads an entry's value with a `catalogue` node: the entry whose key equals the node's `key` exactly. Its value is stated by the catalogue, cited with the catalogue's id, version, file digest and entry, never by the model. An empty cell is a value the catalogue states as absent (`null`); a key no entry has, and a catalogue the host did not supply, leave the reading object not evaluated, never given a default.",
+      "properties": {
+        "columns": {
+          "description": "Every column of the catalogue's file, the key column included.",
+          "items": {
+            "$ref": "#/$defs/TableFileColumn"
+          },
+          "minItems": 1,
+          "type": "array",
+          "x-unique-by": "id"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it is, in more words."
+        },
+        "id": {
+          "$ref": "#/$defs/CatalogueId",
+          "description": "Its id."
+        },
+        "key": {
+          "$ref": "#/$defs/Identifier",
+          "description": "The id of the `string` column whose cells name the entries; every entry names a distinct, non-blank key."
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Its name."
+        },
+        "ranges": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CatalogueRanges"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Declares the catalogue's entries stated per range of a position, such as a design speed per station range of an alignment: a key then names several entries, each holding its range; see `CatalogueRanges`. Omitted for a catalogue of one entry per key."
+        },
+        "results": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CalculationResults"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Declares the catalogue's entries results of an external calculation, each traced to its method, report, date and the model revision it was computed on; see `CalculationResults`. Omitted for a catalogue of material or product data."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "key",
+        "columns"
+      ],
+      "type": "object"
+    },
+    "CatalogueId": {
+      "description": "The id of a catalogue: not blank and without `:`, `;`, `|`, `/`, `#`, `=` or whitespace, since every value read from it cites it.",
+      "pattern": "^[^:;|/#=\\s]+$",
+      "type": "string"
+    },
+    "CatalogueRanges": {
+      "additionalProperties": false,
+      "description": "The columns stating the range of each entry of a catalogue keyed by key and range, such as the stations an alignment's design speed holds between. Each names a declared `number` or `quantity` column other than the key, both of one unit. The entries of one key state ranges `[from, to)` that do not overlap, `from` below `to`; a `catalogue` node reads one `at` a position, the value of the range holding it.",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/Identifier",
+          "description": "The column stating where an entry's range starts (held)."
+        },
+        "to": {
+          "$ref": "#/$defs/Identifier",
+          "description": "The column stating where it ends (not held)."
+        }
+      },
+      "required": [
+        "from",
+        "to"
+      ],
+      "type": "object"
+    },
+    "CategoryLevel": {
+      "additionalProperties": false,
+      "description": "One level of a rule's `categories`: the value of `property` (in `propertySet`, a declared concept or a reserved set) on the finding's subject, or on every object `path` reaches from it (steps as a `related` selector's path).\nEach level heads the message in brackets, `[F90] [Office] ...`; several reached values join in one heading, and no value is `[-]`, so every level keeps its place. A value that cannot be read leaves the finding not evaluated rather than filed under the wrong heading.",
+      "properties": {
+        "path": {
+          "default": [],
+          "description": "The steps from the subject to the objects read; empty reads the subject itself.",
+          "items": {
+            "$ref": "#/$defs/RelationshipStep"
+          },
+          "type": "array"
+        },
+        "property": {
+          "$ref": "#/$defs/NonBlankText",
+          "description": "The property read, or a name in a derived set."
+        },
+        "propertySet": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QualifiedId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The property set it is read in: a declared one or a reserved set."
+        }
+      },
+      "required": [
+        "property"
+      ],
+      "type": "object"
+    },
+    "Citation": {
+      "additionalProperties": false,
+      "description": "A reference to one package source.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Identifier",
+          "description": "The citation's id, unique within what carries it."
+        },
+        "locators": {
+          "default": [],
+          "description": "The places in the source.",
+          "items": {
+            "$ref": "#/$defs/Locator"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "note": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A remark."
+        },
+        "sourceId": {
+          "$ref": "#/$defs/QualifiedId",
+          "description": "The id of a source the same document declares."
+        }
+      },
+      "required": [
+        "id",
+        "sourceId"
+      ],
+      "type": "object"
+    },
+    "ClassDefinition": {
+      "additionalProperties": false,
+      "description": "One declared class of a hierarchical `ClassificationDefinition`.\nA class without a `parent` is a root, at level 1; every other class is one level below its parent. Ids and codes are unique within the classification, every parent is declared, and parents form no cycle.",
+      "properties": {
+        "code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NonBlankText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The class's code in its classification system, such as `331`."
+        },
+        "id": {
+          "$ref": "#/$defs/NonBlankText",
+          "description": "Its id."
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Its name."
+        },
+        "parent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NonBlankText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The id of the class this one refines. Omitted for a root."
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "ClassificationDefinition": {
+      "additionalProperties": false,
+      "description": "A named classification of objects the ruleset derives: ordered rows, each a selector and the class name it assigns.\nEvery selector and property reference reads it as the property `id` in the reserved set `axioval:classification`: a first-match classification's value is the class of the first row that matches, once every row before it surely does not; an all-match classification's is the list of every matching row's class, distinct, in row order, once every row is decided. An object no row matches has no value (an exact absence). An object whose deciding rows cannot be decided cannot be read, never unclassified.",
+      "properties": {
+        "classes": {
+          "default": [],
+          "description": "The classes of a hierarchical classification, a tree by their `parent`s; see `ClassDefinition`. With classes declared, every row's `class` is a declared class id, a leaf or an inner class. Empty keeps the classification flat: its classes are the names its rows assign.",
+          "items": {
+            "$ref": "#/$defs/ClassDefinition"
+          },
+          "type": "array",
+          "x-unique-by": "id"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it is, in more words."
+        },
+        "id": {
+          "$ref": "#/$defs/NonBlankText",
+          "description": "Its id."
+        },
+        "mode": {
+          "$ref": "#/$defs/ClassificationMode",
+          "default": "firstMatch",
+          "description": "First match (the default) or all match."
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Its name."
+        },
+        "rows": {
+          "description": "The rows, in order.",
+          "items": {
+            "$ref": "#/$defs/ClassificationRow"
+          },
+          "minItems": 1,
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "rows"
+      ],
+      "type": "object"
+    },
+    "ClassificationMode": {
+      "description": "How a classification's rows assign classes.",
+      "oneOf": [
+        {
+          "const": "firstMatch",
+          "description": "The first matching row's class."
+        },
+        {
+          "const": "allMatch",
+          "description": "Every matching row's class."
+        }
+      ],
+      "type": "string"
+    },
+    "ClassificationRow": {
+      "additionalProperties": false,
+      "description": "One row of a `ClassificationDefinition`: objects `selector` selects take `class`.",
+      "properties": {
+        "class": {
+          "$ref": "#/$defs/NonBlankText",
+          "description": "The class the selected objects take."
+        },
+        "selector": {
+          "$ref": "#/$defs/Selector",
+          "description": "The objects."
+        }
+      },
+      "required": [
+        "selector",
+        "class"
+      ],
+      "type": "object"
+    },
+    "ColumnKind": {
+      "description": "The kind of every cell in one table column.\nCells reuse the scalar value variants: a `string` or `textPattern` cell is a `string` value, a `selector` cell a `selector` value, and so on. A text pattern is a whole-value wildcard pattern (`*` any run, `?` one character, `\\` escapes the next character).",
+      "oneOf": [
+        {
+          "const": "string"
+        },
+        {
+          "const": "textPattern"
+        },
+        {
+          "const": "number"
+        },
+        {
+          "const": "quantity"
+        },
+        {
+          "const": "integer"
+        },
+        {
+          "const": "boolean"
+        },
+        {
+          "const": "selector"
+        },
+        {
+          "const": "reference"
+        },
+        {
+          "const": "date",
+          "description": "A calendar day, written as a `date` value."
+        },
+        {
+          "const": "dateTime",
+          "description": "An instant with its UTC offset, written as a `dateTime` value."
+        }
+      ],
+      "type": "string"
+    },
+    "ComparisonOperator": {
+      "description": "How a property selector compares the resolved value with its `value`.\n`matches` is a regular expression and `like` a wildcard pattern (`*` any run, `?` one character, `\\` escapes); both must match the whole value. `contains` takes a string, `oneOf` and `noneOf` a string list. The ordered operators also take a `date` or `dateTime`, compared chronologically. `exists`, `isEmpty` and `isNotEmpty` judge presence and take no value.",
+      "oneOf": [
+        {
+          "const": "equals"
+        },
+        {
+          "const": "notEquals"
+        },
+        {
+          "const": "lessThan"
+        },
+        {
+          "const": "lessThanOrEquals"
+        },
+        {
+          "const": "greaterThan"
+        },
+        {
+          "const": "greaterThanOrEquals"
+        },
+        {
+          "const": "matches"
+        },
+        {
+          "const": "like"
+        },
+        {
+          "const": "contains"
+        },
+        {
+          "const": "oneOf"
+        },
+        {
+          "const": "noneOf"
+        },
+        {
+          "const": "exists"
+        },
+        {
+          "const": "isEmpty",
+          "description": "Present, but null, blank text or a list of nothing else: the `empty` presence of `property-requirements`. An absent value is not empty."
+        },
+        {
+          "const": "isNotEmpty",
+          "description": "Present with a value: the `not-empty` presence of `property-requirements`. An absent value is not a value."
+        }
+      ],
+      "type": "string"
+    },
+    "Date": {
+      "description": "An ISO 8601 calendar date, `YYYY-MM-DD`, optionally with a time zone `Z` or `±hh:mm`.",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])(Z|[+-](0[0-9]|1[0-3]):[0-5][0-9]|[+-]14:00)?$",
+      "type": "string"
+    },
+    "DateTime": {
+      "description": "An ISO 8601 date-time with an explicit UTC offset, `YYYY-MM-DDThh:mm:ss[.f](Z|±hh:mm)`.",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\\.[0-9]{1,9})?(Z|[+-](0[0-9]|1[0-3]):[0-5][0-9]|[+-]14:00)$",
+      "type": "string"
+    },
+    "DecimalSeparator": {
+      "description": "What separates the decimals of a number stated as text.",
+      "oneOf": [
+        {
+          "const": "point",
+          "description": "`1.25`."
+        },
+        {
+          "const": "comma",
+          "description": "`1,25`."
+        }
+      ],
+      "type": "string",
+      "x-since": "0.2.0"
+    },
+    "DefinitionPackage": {
+      "additionalProperties": false,
+      "description": "Rule definitions, their parameters and the object types, properties and property sets they name.",
+      "properties": {
+        "definitions": {
+          "additionalProperties": {
+            "$ref": "#/$defs/RuleDefinition"
+          },
+          "default": {},
+          "description": "The rule definitions, by id.",
+          "propertyNames": {
+            "$ref": "#/$defs/QualifiedId"
+          },
+          "type": "object",
+          "x-keyed-by": "id"
+        },
+        "objectTypes": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ObjectTypeDefinition"
+          },
+          "default": {},
+          "description": "The object types, by id.",
+          "propertyNames": {
+            "$ref": "#/$defs/QualifiedId"
+          },
+          "type": "object",
+          "x-keyed-by": "id"
+        },
+        "package": {
+          "$ref": "#/$defs/PackageMetadata",
+          "description": "What the package is."
+        },
+        "properties": {
+          "additionalProperties": {
+            "$ref": "#/$defs/PropertyDefinition"
+          },
+          "default": {},
+          "description": "The properties, by id.",
+          "propertyNames": {
+            "$ref": "#/$defs/QualifiedId"
+          },
+          "type": "object",
+          "x-keyed-by": "id"
+        },
+        "propertySets": {
+          "additionalProperties": {
+            "$ref": "#/$defs/PropertySetDefinition"
+          },
+          "default": {},
+          "description": "The property sets, by id.",
+          "propertyNames": {
+            "$ref": "#/$defs/QualifiedId"
+          },
+          "type": "object",
+          "x-keyed-by": "id"
+        },
+        "schemaVersion": {
+          "$ref": "#/$defs/FormatVersion",
+          "description": "The lowest version of this format the document needs."
+        },
+        "sources": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Source"
+          },
+          "default": {},
+          "description": "The sources citations name, by id.",
+          "propertyNames": {
+            "$ref": "#/$defs/QualifiedId"
+          },
+          "type": "object",
+          "x-keyed-by": "id"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "package"
+      ],
+      "type": "object"
+    },
+    "DerivedId": {
+      "description": "The id of a grouping or relation: not blank and without `:`, `;`, `|`, `/` or whitespace, since it is part of the relationships it derives.",
+      "pattern": "^[^:;|/\\s]+$",
+      "type": "string"
+    },
+    "Discipline": {
+      "description": "A discipline name: a lowercase token of at most 64 bytes.",
+      "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$",
+      "type": "string"
+    },
+    "ExplanatoryImage": {
+      "additionalProperties": false,
+      "description": "An image in the package that explains a rule. A check never reads it.",
+      "properties": {
+        "alternativeText": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "What the image shows, for readers who do not see it."
+        },
+        "caption": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The caption."
+        },
+        "id": {
+          "$ref": "#/$defs/Identifier",
+          "description": "Its id."
+        },
+        "mediaType": {
+          "$ref": "#/$defs/ImageMediaType",
+          "description": "Its media type, which its file name and content must match."
+        },
+        "path": {
+          "$ref": "#/$defs/PackagePath",
+          "description": "Its file in the package."
+        }
+      },
+      "required": [
+        "id",
+        "path",
+        "mediaType",
+        "alternativeText"
+      ],
+      "type": "object"
+    },
+    "Expression": {
+      "description": "A node of an expression tree, tagged by `kind` like a `Selector`.\nEvery node may carry an author `label` that findings name in place of the node's rendered form. Operands are evaluated over intervals with three-valued truth; `null` is a value the source states as absent, never a value that could not be read.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A constant of one scalar kind.",
+          "properties": {
+            "kind": {
+              "const": "literal",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "value": {
+              "$ref": "#/$defs/ScalarValue",
+              "description": "The constant."
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The source states no value.",
+          "properties": {
+            "kind": {
+              "const": "null",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A property of the object in scope, as a property selector names it; `axioval:measured` names carry their parameters (`bottom_above_level;path=…`).",
+          "properties": {
+            "kind": {
+              "const": "property",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "of": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/PropertyScope"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Whose property: the object in scope (the default), or, inside an aggregate's `value` or `where`, the rule's checked object."
+            },
+            "property": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The id of the property, or a name in a reserved set."
+            },
+            "propertySet": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/QualifiedId"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The property set it must lie in, or a reserved set; without it, it counts wherever it lies."
+            }
+          },
+          "required": [
+            "kind",
+            "property"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A parameter of the rule, by name.",
+          "properties": {
+            "kind": {
+              "const": "parameter",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "name": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The id of the parameter."
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A derived value the ruleset names.",
+          "properties": {
+            "kind": {
+              "const": "derived",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "name": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The name of the value in the rule set's `values`."
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The `column` cell of the most specific row of the `table` parameter whose key columns match `keys`, as `keyed-limit` selects a row.",
+          "properties": {
+            "column": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The id of the column read."
+            },
+            "keys": {
+              "additionalProperties": {
+                "$ref": "#/$defs/Expression"
+              },
+              "description": "The value each key column is matched against, by column ID.",
+              "minProperties": 1,
+              "type": "object"
+            },
+            "kind": {
+              "const": "lookup",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "table": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The id of the `table` parameter."
+            }
+          },
+          "required": [
+            "kind",
+            "table",
+            "keys",
+            "column"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The `column` cell of the `table` parameter at `key` of its numeric key column `keyColumn`, interpolated linearly between the two rows whose keys bracket it. A key interval gives every value its keys allow. A key beyond the rows' keys is not evaluated unless `clamp` holds, which takes the nearest end row's value.",
+          "properties": {
+            "clamp": {
+              "default": false,
+              "description": "Whether a key beyond the rows takes the nearest end row's value.",
+              "type": "boolean"
+            },
+            "column": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The id of the column read."
+            },
+            "key": {
+              "$ref": "#/$defs/Expression",
+              "description": "The key the value is read at."
+            },
+            "keyColumn": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The id of the numeric key column."
+            },
+            "kind": {
+              "const": "interpolate",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "table": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The id of the `table` parameter."
+            }
+          },
+          "required": [
+            "kind",
+            "table",
+            "keyColumn",
+            "key",
+            "column"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The `column` cell of the `table` parameter at two keys, `rowKey` in the key column `rowKeyColumn` and `columnKey` in `columnKeyColumn`: each matched exactly, or with `interpolateRow` or `interpolateColumn` interpolated linearly between the bracketing keys of a numeric key column. Each row states one cell of the grid. A grid point no row states is not evaluated, and so is a key beyond an interpolated key column's rows unless `clamp` holds.",
+          "properties": {
+            "clamp": {
+              "default": false,
+              "description": "Whether a key beyond the rows takes the nearest end row's value.",
+              "type": "boolean"
+            },
+            "column": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The id of the column read."
+            },
+            "columnKey": {
+              "$ref": "#/$defs/Expression",
+              "description": "The key matched in `columnKeyColumn`."
+            },
+            "columnKeyColumn": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The id of the second key column."
+            },
+            "interpolateColumn": {
+              "default": false,
+              "description": "Whether `columnKey` is interpolated between the keys that bracket it; otherwise it matches one exactly.",
+              "type": "boolean"
+            },
+            "interpolateRow": {
+              "default": false,
+              "description": "Whether `rowKey` is interpolated between the keys that bracket it; otherwise it matches one exactly.",
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "lookup2",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "rowKey": {
+              "$ref": "#/$defs/Expression",
+              "description": "The key matched in `rowKeyColumn`."
+            },
+            "rowKeyColumn": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The id of the first key column."
+            },
+            "table": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The id of the `table` parameter."
+            }
+          },
+          "required": [
+            "kind",
+            "table",
+            "rowKeyColumn",
+            "rowKey",
+            "columnKeyColumn",
+            "columnKey",
+            "column"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The `column` value of the entry of the ruleset's catalogue `catalogue` whose key equals `key` exactly (a material name, a classification code or a product id), as the catalogue states it: cited with its id, version and entry, never as the model's. An empty cell is `null`, and so is a `null` key; a key no entry has, and a catalogue the host did not supply, are not evaluated.\nA catalogue stating its entries per range (a design speed per station range of an alignment) is read `at` a position along them, such as an object's station: the value of the key's range holding it. `at` stands only for such a catalogue, and such a catalogue is read only `at` a position.",
+          "properties": {
+            "at": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Expression"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The position read at, for a catalogue stating its entries per range."
+            },
+            "catalogue": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The id of the catalogue."
+            },
+            "column": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The id of the column read."
+            },
+            "key": {
+              "$ref": "#/$defs/Expression",
+              "description": "The key of the entry."
+            },
+            "kind": {
+              "const": "catalogue",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            }
+          },
+          "required": [
+            "kind",
+            "catalogue",
+            "key",
+            "column"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A value a context zone supplied beside the model states, such as the snow load zone of a zone map: of the zone named by its id (`zone`), or of the zone of kind `standsIn` the object stands in, exactly one of them. `value` names the key the zone states, read as stated (text, a number or a quantity) and cited as the zone's statement; a key the zone does not state is `null`. Without `value`, the zone's id. A zone the object may stand in but surely does not, or several it may, is not evaluated, never chosen.",
+          "properties": {
+            "kind": {
+              "const": "zone",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "standsIn": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The kind of the zone the object stands in."
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The key whose value is read; the zone's id without it."
+            },
+            "zone": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The id of the zone."
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The opposite truth.",
+          "properties": {
+            "kind": {
+              "const": "not",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "True when every operand is.",
+          "properties": {
+            "kind": {
+              "const": "and",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operands": {
+              "items": {
+                "$ref": "#/$defs/Expression"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "operands"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "True when some operand is.",
+          "properties": {
+            "kind": {
+              "const": "or",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operands": {
+              "items": {
+                "$ref": "#/$defs/Expression"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "operands"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`antecedent → consequent`.",
+          "properties": {
+            "antecedent": {
+              "$ref": "#/$defs/Expression",
+              "description": "The condition."
+            },
+            "consequent": {
+              "$ref": "#/$defs/Expression",
+              "description": "What must hold where the condition does."
+            },
+            "kind": {
+              "const": "implies",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            }
+          },
+          "required": [
+            "kind",
+            "antecedent",
+            "consequent"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "True when exactly one side is.",
+          "properties": {
+            "kind": {
+              "const": "xor",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "left": {
+              "$ref": "#/$defs/Expression"
+            },
+            "right": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "left",
+            "right"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`left operator right`.",
+          "properties": {
+            "caseSensitive": {
+              "default": true,
+              "description": "Whether text comparisons respect case; `false` folds both sides.",
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "compare",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "left": {
+              "$ref": "#/$defs/Expression"
+            },
+            "operator": {
+              "$ref": "#/$defs/ExpressionComparison",
+              "description": "The comparison."
+            },
+            "right": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operator",
+            "left",
+            "right"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`low ≤ operand ≤ high`, each bound inclusive unless stated otherwise.",
+          "properties": {
+            "high": {
+              "$ref": "#/$defs/Expression",
+              "description": "The upper bound."
+            },
+            "highInclusive": {
+              "default": true,
+              "description": "Whether the upper bound itself is allowed.",
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "between",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "low": {
+              "$ref": "#/$defs/Expression",
+              "description": "The lower bound."
+            },
+            "lowInclusive": {
+              "default": true,
+              "description": "Whether the lower bound itself is allowed.",
+              "type": "boolean"
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand",
+            "low",
+            "high"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Whether `operand` equals one of `values`.",
+          "properties": {
+            "caseSensitive": {
+              "default": true,
+              "description": "Whether text comparisons respect case; `false` folds both sides.",
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "oneOf",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            },
+            "values": {
+              "description": "The values allowed.",
+              "items": {
+                "$ref": "#/$defs/Expression"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "operand",
+            "values"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Whether `operand` equals none of `values`.",
+          "properties": {
+            "caseSensitive": {
+              "default": true,
+              "description": "Whether text comparisons respect case; `false` folds both sides.",
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "noneOf",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            },
+            "values": {
+              "description": "The values not allowed.",
+              "items": {
+                "$ref": "#/$defs/Expression"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "operand",
+            "values"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Whether `operand` has a value: not `null`.",
+          "properties": {
+            "kind": {
+              "const": "isDefined",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Whether `operand` is `null`.",
+          "properties": {
+            "kind": {
+              "const": "isUndefined",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The `then` of the first branch whose `when` holds, else `else`. A ternary is the one-branch case.",
+          "properties": {
+            "branches": {
+              "description": "The branches, tried in order.",
+              "items": {
+                "$ref": "#/$defs/Branch"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            "else": {
+              "$ref": "#/$defs/Expression",
+              "description": "The value where no branch holds."
+            },
+            "kind": {
+              "const": "if",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            }
+          },
+          "required": [
+            "kind",
+            "branches",
+            "else"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The first operand that is not `null`.",
+          "properties": {
+            "kind": {
+              "const": "coalesce",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operands": {
+              "items": {
+                "$ref": "#/$defs/Expression"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "operands"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The sum.",
+          "properties": {
+            "kind": {
+              "const": "add",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "left": {
+              "$ref": "#/$defs/Expression"
+            },
+            "right": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "left",
+            "right"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`left` minus `right`.",
+          "properties": {
+            "kind": {
+              "const": "subtract",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "left": {
+              "$ref": "#/$defs/Expression"
+            },
+            "right": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "left",
+            "right"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The product.",
+          "properties": {
+            "kind": {
+              "const": "multiply",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "left": {
+              "$ref": "#/$defs/Expression"
+            },
+            "right": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "left",
+            "right"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`left` divided by `right`.",
+          "properties": {
+            "kind": {
+              "const": "divide",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "left": {
+              "$ref": "#/$defs/Expression"
+            },
+            "right": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "left",
+            "right"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Unary minus.",
+          "properties": {
+            "kind": {
+              "const": "negate",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The size of a number without its sign.",
+          "properties": {
+            "kind": {
+              "const": "abs",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The least operand.",
+          "properties": {
+            "kind": {
+              "const": "min",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operands": {
+              "items": {
+                "$ref": "#/$defs/Expression"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "operands"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The greatest operand.",
+          "properties": {
+            "kind": {
+              "const": "max",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operands": {
+              "items": {
+                "$ref": "#/$defs/Expression"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "operands"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`operand` rounded to the nearest multiple of `step`.",
+          "properties": {
+            "kind": {
+              "const": "round",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            },
+            "step": {
+              "$ref": "#/$defs/Expression",
+              "description": "The step rounded to."
+            }
+          },
+          "required": [
+            "kind",
+            "operand",
+            "step"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`operand` rounded down: to the greatest whole number not above it, or with a `step` to the greatest multiple of `step` not above it.",
+          "properties": {
+            "kind": {
+              "const": "floor",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            },
+            "step": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Expression"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The step rounded to; whole numbers without it."
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`operand` rounded up: to the least whole number not below it, or with a `step` to the least multiple of `step` not below it.",
+          "properties": {
+            "kind": {
+              "const": "ceil",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            },
+            "step": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Expression"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The step rounded to; whole numbers without it."
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The square root.",
+          "properties": {
+            "kind": {
+              "const": "sqrt",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`base` raised to `exponent`, a plain number. A base with a unit takes a literal exponent that leaves whole unit exponents: the square of a length, or an area to the power 0.5.",
+          "properties": {
+            "base": {
+              "$ref": "#/$defs/Expression",
+              "description": "What is raised."
+            },
+            "exponent": {
+              "$ref": "#/$defs/Expression",
+              "description": "The power it is raised to."
+            },
+            "kind": {
+              "const": "power",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            }
+          },
+          "required": [
+            "kind",
+            "base",
+            "exponent"
+          ],
+          "type": "object",
+          "x-since": "0.2.0"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Euler's number raised to a plain number.",
+          "properties": {
+            "kind": {
+              "const": "exp",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object",
+          "x-since": "0.2.0"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The natural logarithm of a plain number.",
+          "properties": {
+            "kind": {
+              "const": "ln",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object",
+          "x-since": "0.2.0"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The logarithm to base 10 of a plain number.",
+          "properties": {
+            "kind": {
+              "const": "log10",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object",
+          "x-since": "0.2.0"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The sine of a plane angle.",
+          "properties": {
+            "kind": {
+              "const": "sin",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The cosine of a plane angle.",
+          "properties": {
+            "kind": {
+              "const": "cos",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The tangent of a plane angle.",
+          "properties": {
+            "kind": {
+              "const": "tan",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The plane angle of the vector `(x, y)`.",
+          "properties": {
+            "kind": {
+              "const": "atan2",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "x": {
+              "$ref": "#/$defs/Expression",
+              "description": "The run."
+            },
+            "y": {
+              "$ref": "#/$defs/Expression",
+              "description": "The rise."
+            }
+          },
+          "required": [
+            "kind",
+            "y",
+            "x"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A slope restated in another form: `1:12` as a ratio is `8.33` as a percentage and about `4.76°` as an angle.",
+          "properties": {
+            "from": {
+              "$ref": "#/$defs/SlopeForm",
+              "description": "How `operand` states the slope."
+            },
+            "kind": {
+              "const": "convertSlope",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            },
+            "to": {
+              "$ref": "#/$defs/SlopeForm",
+              "description": "How the result states it."
+            }
+          },
+          "required": [
+            "kind",
+            "operand",
+            "from",
+            "to"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`operand` restated in `unit` (`mm`, `cm`, `%`), a written unit of the same dimension: the same value, shown in that unit.",
+          "properties": {
+            "kind": {
+              "const": "inUnit",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            },
+            "unit": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The unit, such as `mm`."
+            }
+          },
+          "required": [
+            "kind",
+            "operand",
+            "unit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An aggregate over the objects `over` reaches from the object in scope, those `where` selects: `value` is evaluated with each member in scope. A member whose membership cannot be decided widens the result or leaves it not evaluated, never dropped.",
+          "properties": {
+            "function": {
+              "$ref": "#/$defs/AggregateFunction",
+              "description": "What is computed."
+            },
+            "kind": {
+              "const": "aggregate",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "over": {
+              "$ref": "#/$defs/AggregateSource",
+              "description": "The members."
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Expression"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "What is aggregated, evaluated with each member in scope; `count` takes none."
+            },
+            "where": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Selector"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which of the members count; all without it."
+            }
+          },
+          "required": [
+            "kind",
+            "function",
+            "over"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The `value` of the member whose `by` is least, among the objects `over` reaches that `where` selects; `by` and `value` are evaluated with each member in scope, so `value` reads the chosen member's other values. Where intervals overlap, every member that may be the least is chosen: the value is the one they agree on (an interval holding each of their numbers), otherwise not evaluated, and a finding names them.",
+          "properties": {
+            "by": {
+              "$ref": "#/$defs/Expression",
+              "description": "What is compared."
+            },
+            "kind": {
+              "const": "argmin",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "over": {
+              "$ref": "#/$defs/AggregateSource",
+              "description": "The members."
+            },
+            "value": {
+              "$ref": "#/$defs/Expression",
+              "description": "What is read of the chosen member."
+            },
+            "where": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Selector"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which of the members count; all without it."
+            }
+          },
+          "required": [
+            "kind",
+            "over",
+            "by",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`argmin` for the member whose `by` is greatest.",
+          "properties": {
+            "by": {
+              "$ref": "#/$defs/Expression",
+              "description": "What is compared."
+            },
+            "kind": {
+              "const": "argmax",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "over": {
+              "$ref": "#/$defs/AggregateSource",
+              "description": "The members."
+            },
+            "value": {
+              "$ref": "#/$defs/Expression",
+              "description": "What is read of the chosen member."
+            },
+            "where": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Selector"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which of the members count; all without it."
+            }
+          },
+          "required": [
+            "kind",
+            "over",
+            "by",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`function` over the consecutive pairs of the members `over` reaches that `where` selects, ordered by `by` ascending (a station, an elevation, a sequence number), evaluated with each member in scope. `value` is evaluated once per pair with the later member in scope; `previous` reads the earlier one. A pair whose order the intervals of `by` leave undecided is not evaluated, never ordered by a guess, and a finding names the pairs that decide it.",
+          "properties": {
+            "by": {
+              "$ref": "#/$defs/Expression",
+              "description": "What the members are ordered by."
+            },
+            "function": {
+              "$ref": "#/$defs/AggregateFunction",
+              "description": "What is computed."
+            },
+            "kind": {
+              "const": "pairs",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "over": {
+              "$ref": "#/$defs/AggregateSource",
+              "description": "The members."
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Expression"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "What is aggregated, evaluated once per pair; `count` takes none."
+            },
+            "where": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Selector"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Which of the members count; all without it."
+            }
+          },
+          "required": [
+            "kind",
+            "function",
+            "over",
+            "by"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`operand` evaluated with the earlier member of the pair in scope; only within the `value` of a `pairs`.",
+          "properties": {
+            "kind": {
+              "const": "previous",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`operand` evaluated with the later member of the pair in scope (the one a `pairs` value reads anyway), so a pair can be written symmetrically; only within the `value` of a `pairs`.",
+          "properties": {
+            "kind": {
+              "const": "next",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "How the rule `rule` of the same ruleset judged the object in scope: true when it passed it, false when it reported a finding about it, `null` when it did not select it, and not evaluated when it left it open or could not decide whether it selected it. `null` decides no requirement: guard a reading with `selected`.",
+          "properties": {
+            "kind": {
+              "const": "ruleOutcome",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "rule": {
+              "$ref": "#/$defs/Identifier",
+              "description": "The id of the other rule."
+            }
+          },
+          "required": [
+            "kind",
+            "rule"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Whether the rule `rule` of the same ruleset selected the object in scope: true or false, and not evaluated when it could not decide.",
+          "properties": {
+            "kind": {
+              "const": "selected",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "rule": {
+              "$ref": "#/$defs/Identifier",
+              "description": "The id of the other rule."
+            }
+          },
+          "required": [
+            "kind",
+            "rule"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "How many findings the rule `rule` reported about the object in scope: 0 when it passed or did not select it.",
+          "properties": {
+            "kind": {
+              "const": "findingCount",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "rule": {
+              "$ref": "#/$defs/Identifier",
+              "description": "The id of the other rule."
+            }
+          },
+          "required": [
+            "kind",
+            "rule"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The greatest graded deviation (how far a value misses its bound, relative to it) of the rule `rule`'s findings about the object in scope, a plain number; `null` when it reported none graded.",
+          "properties": {
+            "kind": {
+              "const": "deviation",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "rule": {
+              "$ref": "#/$defs/Identifier",
+              "description": "The id of the other rule."
+            }
+          },
+          "required": [
+            "kind",
+            "rule"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The texts joined.",
+          "properties": {
+            "kind": {
+              "const": "concat",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operands": {
+              "items": {
+                "$ref": "#/$defs/Expression"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "operands"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The number of characters of a text.",
+          "properties": {
+            "kind": {
+              "const": "length",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The text in lower case.",
+          "properties": {
+            "kind": {
+              "const": "lower",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The text in upper case.",
+          "properties": {
+            "kind": {
+              "const": "upper",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The text without surrounding whitespace.",
+          "properties": {
+            "kind": {
+              "const": "trim",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The part of a text the one capture group of `pattern` matches, the pattern matching the whole text as the `matches` comparison does; `null` where it does not match, or its group took no part.",
+          "properties": {
+            "caseSensitive": {
+              "default": true,
+              "description": "Whether the pattern respects case.",
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "extract",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            },
+            "pattern": {
+              "description": "A regular expression with one capture group.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "operand",
+            "pattern"
+          ],
+          "type": "object",
+          "x-since": "0.2.0"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The plain number the whole text states, in digits.",
+          "properties": {
+            "decimalSeparator": {
+              "$ref": "#/$defs/DecimalSeparator",
+              "default": "point",
+              "description": "What separates the decimals; a point unless stated."
+            },
+            "kind": {
+              "const": "toNumber",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object",
+          "x-since": "0.2.0"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The whole days from one date to another, or from one date-time to another: negative where `to` is the earlier.",
+          "properties": {
+            "from": {
+              "$ref": "#/$defs/Expression",
+              "description": "The first date."
+            },
+            "kind": {
+              "const": "daysBetween",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "to": {
+              "$ref": "#/$defs/Expression",
+              "description": "The second date."
+            }
+          },
+          "required": [
+            "kind",
+            "from",
+            "to"
+          ],
+          "type": "object",
+          "x-since": "0.2.0"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The date or date-time a whole number of calendar months later, or earlier for a negative one; the last day of the month where it has no such day.",
+          "properties": {
+            "kind": {
+              "const": "addMonths",
+              "type": "string"
+            },
+            "label": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The name findings show in place of the node's rendered form."
+            },
+            "months": {
+              "$ref": "#/$defs/Expression",
+              "description": "How many months, a whole number."
+            },
+            "operand": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "kind",
+            "operand",
+            "months"
+          ],
+          "type": "object",
+          "x-since": "0.2.0"
+        }
+      ]
+    },
+    "ExpressionComparison": {
+      "description": "The binary comparisons of a `compare`.\nThe ordered operators also take dates and date-times, compared chronologically. `like` is a wildcard pattern (`*`, `?`, `\\` escapes) and `matches` a regular expression, both over the whole text; `contains` asks whether the right text occurs in the left.",
+      "oneOf": [
+        {
+          "const": "equals"
+        },
+        {
+          "const": "notEquals"
+        },
+        {
+          "const": "lessThan"
+        },
+        {
+          "const": "lessThanOrEquals"
+        },
+        {
+          "const": "greaterThan"
+        },
+        {
+          "const": "greaterThanOrEquals"
+        },
+        {
+          "const": "like"
+        },
+        {
+          "const": "matches"
+        },
+        {
+          "const": "contains"
+        }
+      ],
+      "type": "string"
+    },
+    "ExternalName": {
+      "additionalProperties": false,
+      "description": "What one release of a model schema calls a concept.\n`typeSystem` is the identity of one release of the schema, for example `https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4`. A concept is found only in models of exactly that release.",
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/NonBlankText",
+          "description": "The name the schema uses, such as `IfcWall`."
+        },
+        "typeSystem": {
+          "$ref": "#/$defs/QualifiedId",
+          "description": "The schema release that uses it."
+        }
+      },
+      "required": [
+        "typeSystem",
+        "name"
+      ],
+      "type": "object"
+    },
+    "FormatVersion": {
+      "description": "A version of this format, such as `0.2.0`.",
+      "pattern": "^(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)$",
+      "type": "string"
+    },
+    "GateCondition": {
+      "description": "When a gated rule runs, and on what.\nThe whole-rule conditions read the other rule's status: `passed` with no finding and nothing left not evaluated, `failed` with any finding. A gate that is not open skips the rule; a status that cannot be decided (no finding, but something not evaluated) leaves the gated rule not evaluated. The object conditions narrow the rule's applicability to the objects the other rule passed or failed, as a `ruleOutcome` selector does.",
+      "oneOf": [
+        {
+          "const": "allIfPassed",
+          "description": "Every selected object, if the other rule passed."
+        },
+        {
+          "const": "allIfFailed",
+          "description": "Every selected object, if the other rule failed."
+        },
+        {
+          "const": "passedObjects",
+          "description": "Only the objects the other rule passed."
+        },
+        {
+          "const": "failedObjects",
+          "description": "Only the objects the other rule failed."
+        }
+      ],
+      "type": "string"
+    },
+    "GroupApplicability": {
+      "additionalProperties": false,
+      "description": "Rich applicability: several independently selected, named populations.",
+      "properties": {
+        "groups": {
+          "additionalProperties": {
+            "$ref": "#/$defs/TargetGroup"
+          },
+          "description": "The groups, by id.",
+          "minProperties": 1,
+          "propertyNames": {
+            "$ref": "#/$defs/Identifier"
+          },
+          "type": "object",
+          "x-keyed-by": "id"
+        }
+      },
+      "required": [
+        "groups"
+      ],
+      "type": "object"
+    },
+    "GroupingDefinition": {
+      "additionalProperties": false,
+      "description": "A named set of groups the ruleset derives from its members, such as the flats implied by a flat number on every room.\nEach group is a derived object with the members that share its key, never an object of the model; a `derivedGroup` selector selects them, the relationship `axioval:derived.group;by=<id>` runs from each member to its group (`backward` from a group to its members), and the reserved set `axioval:group` states each group's `key` and `members` count. A member without a key is ungrouped; one whose key or membership cannot be read leaves its groups undecided, never ungrouped.",
+      "properties": {
+        "by": {
+          "$ref": "#/$defs/GroupingKey",
+          "description": "What members are grouped by."
+        },
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it is, in more words."
+        },
+        "id": {
+          "$ref": "#/$defs/DerivedId",
+          "description": "Its id."
+        },
+        "members": {
+          "$ref": "#/$defs/Selector",
+          "description": "The objects grouped, such as the spaces."
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Its name."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "members",
+        "by"
+      ],
+      "type": "object"
+    },
+    "GroupingKey": {
+      "description": "What a `GroupingDefinition` groups its members by.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Equal values of one property, read as a property selector reads it: text as stated, an integer, a boolean or a number. Members of one source with one value form one group. A derived class is read in the set `axioval:classification`.",
+          "properties": {
+            "kind": {
+              "const": "property",
+              "type": "string"
+            },
+            "property": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The id of the property, or a name in a reserved set."
+            },
+            "propertySet": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/QualifiedId"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The property set it must lie in, or a reserved set; without it, it counts wherever it lies."
+            }
+          },
+          "required": [
+            "kind",
+            "property"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Equal codes in one classification system, as the source states them: the code the member's assignment in `system` carries.",
+          "properties": {
+            "kind": {
+              "const": "classification",
+              "type": "string"
+            },
+            "system": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The classification system, as the model states it."
+            }
+          },
+          "required": [
+            "kind",
+            "system"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Compartments: the connected regions of members not separated by a `boundary` element, such as fire compartments enclosed by walls and slabs rated EI 60 or better.\nTwo members join across a `separators` element that `boundary` does not select when they lie on opposite faces of it (the geometric adjacency `axioval:derived.adjacent-across` with `tolerance` and `overlap`), and where they touch, within `tolerance`, without lying on opposite faces of a boundary element. Each connected region is a group, keyed by its least member's identity. A join that may or may not hold (an element whose selection is undecided, a contact within the measurement's uncertainty) leaves the compartments it could merge undecided; an element joining spaces that cannot be read leaves every compartment undecided.",
+          "properties": {
+            "boundary": {
+              "$ref": "#/$defs/Selector",
+              "description": "The separators that keep compartments apart."
+            },
+            "kind": {
+              "const": "compartment",
+              "type": "string"
+            },
+            "overlap": {
+              "description": "Least overlap along a face, in metres; 0.3 when omitted.",
+              "exclusiveMinimum": 0,
+              "type": [
+                "number",
+                "null"
+              ]
+            },
+            "separators": {
+              "$ref": "#/$defs/Selector",
+              "description": "The elements between members, such as walls and slabs."
+            },
+            "tolerance": {
+              "description": "Largest gap between a face or another member and a member, in metres; 0.05 when omitted.",
+              "minimum": 0,
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "separators",
+            "boundary"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "HttpsAddress": {
+      "description": "An absolute `https:` address without credentials.",
+      "pattern": "^https://(?:[^\\s\\\\/?#@:\\[\\]]+|\\[[0-9A-Fa-f:.]+\\])(?::[0-9]{1,5})?(?:[/?#][^\\s\\\\]*)?$",
+      "type": "string"
+    },
+    "Identifier": {
+      "description": "A name within its package: a lowercase letter, then letters and digits, in parts joined by single `.`, `_` or `-`.",
+      "pattern": "^[a-z][A-Za-z0-9]*(?:[._-][A-Za-z0-9]+)*$",
+      "type": "string"
+    },
+    "ImageMediaType": {
+      "description": "The media type of an explanatory image.",
+      "oneOf": [
+        {
+          "const": "image/png"
+        },
+        {
+          "const": "image/jpeg"
+        },
+        {
+          "const": "image/webp"
+        },
+        {
+          "const": "image/svg+xml"
+        }
+      ],
+      "type": "string"
+    },
+    "LocalizedText": {
+      "additionalProperties": false,
+      "description": "Text in a default language with translations.",
+      "properties": {
+        "default": {
+          "$ref": "#/$defs/NonBlankText",
+          "description": "The text in the default language."
+        },
+        "translations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "description": "The text in other languages, by language tag.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "default"
+      ],
+      "type": "object"
+    },
+    "Locator": {
+      "additionalProperties": false,
+      "description": "One pinpoint within a cited source.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/LocatorKind",
+          "description": "What part is named."
+        },
+        "value": {
+          "$ref": "#/$defs/NonBlankText",
+          "description": "Its number or name."
+        }
+      },
+      "required": [
+        "kind",
+        "value"
+      ],
+      "type": "object"
+    },
+    "LocatorKind": {
+      "description": "What part of a source a locator names.",
+      "oneOf": [
+        {
+          "const": "part"
+        },
+        {
+          "const": "chapter"
+        },
+        {
+          "const": "section"
+        },
+        {
+          "const": "clause"
+        },
+        {
+          "const": "paragraph"
+        },
+        {
+          "const": "annex"
+        },
+        {
+          "const": "table"
+        },
+        {
+          "const": "figure"
+        },
+        {
+          "const": "page"
+        },
+        {
+          "const": "item"
+        },
+        {
+          "const": "other"
+        }
+      ],
+      "type": "string"
+    },
+    "NonBlankText": {
+      "description": "Text that is not blank.",
+      "pattern": "\\S",
+      "type": "string"
+    },
+    "ObjectTypeDefinition": {
+      "additionalProperties": false,
+      "description": "A reusable object type, such as a wall, and what the model schemas call it.",
+      "properties": {
+        "citations": {
+          "default": [],
+          "description": "Where it comes from. Citations never change a result.",
+          "items": {
+            "$ref": "#/$defs/Citation"
+          },
+          "type": "array",
+          "x-unique-by": "id"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it is, in more words."
+        },
+        "externalNames": {
+          "description": "What the model schemas call it, one name for each release.",
+          "items": {
+            "$ref": "#/$defs/ExternalName"
+          },
+          "minItems": 1,
+          "type": "array",
+          "x-unique-by": "typeSystem"
+        },
+        "id": {
+          "$ref": "#/$defs/QualifiedId",
+          "description": "Its id."
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Its name."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "externalNames"
+      ],
+      "type": "object"
+    },
+    "PackageDigest": {
+      "description": "The digest of a document: `sha256:` and the SHA-256, in lowercase hexadecimal, of its normal form as RFC 8785 JSON.",
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "PackageMetadata": {
+      "additionalProperties": false,
+      "description": "What a package is: its id and version, and how it is presented.",
+      "properties": {
+        "authors": {
+          "default": [],
+          "description": "Who wrote it.",
+          "items": {
+            "$ref": "#/$defs/NonBlankText"
+          },
+          "type": "array"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it is, in more words."
+        },
+        "id": {
+          "$ref": "#/$defs/QualifiedId",
+          "description": "The package's id, which rule sets name it by."
+        },
+        "license": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NonBlankText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Its licence, as an SPDX expression where one fits."
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Its name."
+        },
+        "repository": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NonBlankText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where it is maintained."
+        },
+        "version": {
+          "$ref": "#/$defs/SemanticVersion",
+          "description": "The package's version."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "version"
+      ],
+      "type": "object"
+    },
+    "PackagePath": {
+      "description": "The path of a file in the package: relative, with `/`, and without empty, `.` or `..` parts.",
+      "pattern": "^(?:(?:[^./\\\\][^/\\\\]*|\\.[^./\\\\][^/\\\\]*|\\.\\.[^/\\\\]+)/)*(?:[^./\\\\][^/\\\\]*|\\.[^./\\\\][^/\\\\]*|\\.\\.[^/\\\\]+)$",
+      "type": "string"
+    },
+    "PackageTest": {
+      "additionalProperties": false,
+      "description": "Models with the outcome expected of each rule of the ruleset package carrying them.",
+      "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it is, in more words."
+        },
+        "expect": {
+          "additionalProperties": {
+            "$ref": "#/$defs/TestExpectation"
+          },
+          "default": {},
+          "description": "The outcome expected of each rule, by its id.",
+          "propertyNames": {
+            "$ref": "#/$defs/Identifier"
+          },
+          "type": "object"
+        },
+        "id": {
+          "$ref": "#/$defs/Identifier",
+          "description": "Its id."
+        },
+        "models": {
+          "description": "The models checked, together as one project.",
+          "items": {
+            "$ref": "#/$defs/TestModel"
+          },
+          "minItems": 1,
+          "type": "array"
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Its name."
+        },
+        "schemaVersion": {
+          "$ref": "#/$defs/FormatVersion",
+          "description": "The lowest version of this format the document needs."
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "id",
+        "name",
+        "models"
+      ],
+      "type": "object",
+      "x-since": "0.2.0"
+    },
+    "ParameterCitation": {
+      "additionalProperties": false,
+      "description": "Applies one citation to bound rule parameters.",
+      "properties": {
+        "citation": {
+          "$ref": "#/$defs/Citation",
+          "description": "The citation."
+        },
+        "parameterIds": {
+          "description": "The parameters it supports; the rule states each.",
+          "items": {
+            "$ref": "#/$defs/Identifier"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "parameterIds",
+        "citation"
+      ],
+      "type": "object"
+    },
+    "ParameterDefinition": {
+      "additionalProperties": false,
+      "description": "One parameter of a rule definition.",
+      "properties": {
+        "allowedValues": {
+          "default": [],
+          "description": "The values a rule may state; empty allows any.",
+          "items": {
+            "$ref": "#/$defs/ParameterValue"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "citations": {
+          "default": [],
+          "description": "Where it comes from. Citations never change a result.",
+          "items": {
+            "$ref": "#/$defs/Citation"
+          },
+          "type": "array",
+          "x-unique-by": "id"
+        },
+        "columns": {
+          "default": [],
+          "description": "The columns of a `table` parameter, in the order they are shown; no other kind has any.",
+          "items": {
+            "$ref": "#/$defs/TableColumnDefinition"
+          },
+          "type": "array",
+          "x-unique-by": "id"
+        },
+        "defaultValue": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ParameterValue"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The value a rule takes that states none."
+        },
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it is, in more words."
+        },
+        "fixed": {
+          "default": false,
+          "description": "Whether the definition fixes this parameter: every rule takes `defaultValue` and may not state its own, so changing it means writing another definition. A fixed parameter has a default, which binds it whatever `required` says.",
+          "type": "boolean"
+        },
+        "id": {
+          "$ref": "#/$defs/Identifier",
+          "description": "Its id."
+        },
+        "kind": {
+          "$ref": "#/$defs/ParameterKind",
+          "description": "The kind of value it takes."
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Its name."
+        },
+        "referencedValueKind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PropertyValueKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The value kind a referenced property must have; for `propertyReference` only."
+        },
+        "required": {
+          "default": true,
+          "description": "Whether a rule needs a value for it. A default provides one.",
+          "type": "boolean"
+        },
+        "unitDimension": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NonBlankText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The dimension of a `quantity`, as a property's."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "ParameterKind": {
+      "description": "The kind of value a parameter takes.",
+      "oneOf": [
+        {
+          "const": "string"
+        },
+        {
+          "const": "boolean"
+        },
+        {
+          "const": "integer"
+        },
+        {
+          "const": "number"
+        },
+        {
+          "const": "quantity"
+        },
+        {
+          "const": "enum"
+        },
+        {
+          "const": "reference"
+        },
+        {
+          "const": "objectTypeReference"
+        },
+        {
+          "const": "propertyReference"
+        },
+        {
+          "const": "selector"
+        },
+        {
+          "const": "stringList"
+        },
+        {
+          "const": "referenceList"
+        },
+        {
+          "const": "date",
+          "description": "An ISO 8601 calendar date."
+        },
+        {
+          "const": "dateTime",
+          "description": "An ISO 8601 date-time with a UTC offset."
+        },
+        {
+          "const": "expression",
+          "description": "An expression; the check states the type its value must have."
+        },
+        {
+          "const": "table",
+          "description": "Rows of typed cells; the definition declares the columns."
+        }
+      ],
+      "type": "string"
+    },
+    "ParameterValue": {
+      "description": "The value of a parameter, tagged by its `type`.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Text.",
+          "properties": {
+            "type": {
+              "const": "string",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A truth.",
+          "properties": {
+            "type": {
+              "const": "boolean",
+              "type": "string"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A whole number.",
+          "properties": {
+            "type": {
+              "const": "integer",
+              "type": "string"
+            },
+            "value": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A number without a unit.",
+          "properties": {
+            "type": {
+              "const": "number",
+              "type": "string"
+            },
+            "value": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A number with its unit.",
+          "properties": {
+            "type": {
+              "const": "quantity",
+              "type": "string"
+            },
+            "unit": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The unit, such as `mm`, `m2` or `W/(m2.K)`."
+            },
+            "value": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "type",
+            "value",
+            "unit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One of a set of names.",
+          "properties": {
+            "type": {
+              "const": "enum",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An ISO 8601 calendar date, `YYYY-MM-DD`; any other text is refused.",
+          "properties": {
+            "type": {
+              "const": "date",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Date"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An ISO 8601 date-time with an explicit UTC offset, `YYYY-MM-DDThh:mm:ss[.f](Z|±hh:mm)`; a date-time without an offset is refused.",
+          "properties": {
+            "type": {
+              "const": "dateTime",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/DateTime"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The id of something, such as a template's.",
+          "properties": {
+            "type": {
+              "const": "reference",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An object type.",
+          "properties": {
+            "includeSubtypes": {
+              "default": true,
+              "description": "Whether its subtypes count too.",
+              "type": "boolean"
+            },
+            "objectType": {
+              "$ref": "#/$defs/QualifiedId",
+              "description": "The id of the object type."
+            },
+            "type": {
+              "const": "objectTypeReference",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "objectType"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A property.",
+          "properties": {
+            "property": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The id of the property, or a name in a reserved set."
+            },
+            "propertySet": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/QualifiedId"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The property set it must lie in, or a reserved set; without it, it counts wherever it lies."
+            },
+            "type": {
+              "const": "propertyReference",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "property"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A second set of objects.",
+          "properties": {
+            "type": {
+              "const": "selector",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Selector"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An expression the check evaluates per object; its types are checked before anything is evaluated.",
+          "properties": {
+            "type": {
+              "const": "expression",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Expression"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Texts.",
+          "properties": {
+            "type": {
+              "const": "stringList",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Ids.",
+          "properties": {
+            "type": {
+              "const": "referenceList",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Rows of a `table` parameter, in declared order.",
+          "properties": {
+            "type": {
+              "const": "table",
+              "type": "string"
+            },
+            "value": {
+              "items": {
+                "additionalProperties": {
+                  "$ref": "#/$defs/ParameterValue"
+                },
+                "type": "object"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Rows of a `table` parameter kept in a file of the package: a CSV file, or one named sheet of an xlsx workbook. `sha256` pins the bytes the package was reviewed with. `columns` declares every column of the file: its header, the table column it fills and that column's kind. The rows bind exactly as the same rows written inline, and the file is data, never code.",
+          "properties": {
+            "columns": {
+              "description": "Every column of the file.",
+              "items": {
+                "$ref": "#/$defs/TableFileColumn"
+              },
+              "minItems": 1,
+              "type": "array",
+              "x-unique-by": "id"
+            },
+            "path": {
+              "$ref": "#/$defs/PackagePath",
+              "description": "The file in the package, a `.csv` or `.xlsx` one."
+            },
+            "sha256": {
+              "$ref": "#/$defs/Sha256",
+              "description": "The SHA-256 of the file."
+            },
+            "sheet": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The sheet of an xlsx workbook; a CSV file has none."
+            },
+            "type": {
+              "const": "tableFile",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "path",
+            "sha256",
+            "columns"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "PinnedDefinitions": {
+      "additionalProperties": false,
+      "description": "Exactly one version of a definition package, with exactly one content.",
+      "properties": {
+        "digest": {
+          "$ref": "#/$defs/PackageDigest",
+          "description": "`sha256:` and the SHA-256, in lowercase hexadecimal, of the package's normal form as RFC 8785 JSON."
+        },
+        "id": {
+          "$ref": "#/$defs/QualifiedId",
+          "description": "Its id."
+        },
+        "version": {
+          "$ref": "#/$defs/SemanticVersion",
+          "description": "The package's version."
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "digest"
+      ],
+      "type": "object",
+      "x-since": "0.2.0"
+    },
+    "PropertyDefinition": {
+      "additionalProperties": false,
+      "description": "A reusable property and what the model schemas call it. It belongs to no property set.",
+      "properties": {
+        "citations": {
+          "default": [],
+          "description": "Where it comes from. Citations never change a result.",
+          "items": {
+            "$ref": "#/$defs/Citation"
+          },
+          "type": "array",
+          "x-unique-by": "id"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it is, in more words."
+        },
+        "externalNames": {
+          "description": "What the model schemas call it, one name for each release.",
+          "items": {
+            "$ref": "#/$defs/ExternalName"
+          },
+          "minItems": 1,
+          "type": "array",
+          "x-unique-by": "typeSystem"
+        },
+        "id": {
+          "$ref": "#/$defs/QualifiedId",
+          "description": "Its id."
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Its name."
+        },
+        "unitDimension": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NonBlankText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The dimension of a `quantity`: `length`, `area`, `volume`, `plane_angle`, `level`, a unit such as `W/(m2.K)`, or a QUDT quantity kind. Without it the dimension is known only when a value is read."
+        },
+        "valueKind": {
+          "$ref": "#/$defs/PropertyValueKind",
+          "description": "The kind of value it states."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "valueKind",
+        "externalNames"
+      ],
+      "type": "object"
+    },
+    "PropertyScope": {
+      "description": "Whose property a `property` reads.",
+      "oneOf": [
+        {
+          "const": "subject",
+          "description": "The rule's checked object, even inside an aggregate's member scope."
+        }
+      ],
+      "type": "string"
+    },
+    "PropertySetDefinition": {
+      "additionalProperties": false,
+      "description": "A reusable container of properties, such as a property set of a model schema. It does not own properties: a rule names it only where the exact place matters.",
+      "properties": {
+        "citations": {
+          "default": [],
+          "description": "Where it comes from. Citations never change a result.",
+          "items": {
+            "$ref": "#/$defs/Citation"
+          },
+          "type": "array",
+          "x-unique-by": "id"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it is, in more words."
+        },
+        "externalNames": {
+          "description": "What the model schemas call it, one name for each release.",
+          "items": {
+            "$ref": "#/$defs/ExternalName"
+          },
+          "minItems": 1,
+          "type": "array",
+          "x-unique-by": "typeSystem"
+        },
+        "id": {
+          "$ref": "#/$defs/QualifiedId",
+          "description": "Its id."
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Its name."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "externalNames"
+      ],
+      "type": "object"
+    },
+    "PropertyValueKind": {
+      "description": "The kind of value a property states.",
+      "oneOf": [
+        {
+          "const": "string"
+        },
+        {
+          "const": "boolean"
+        },
+        {
+          "const": "integer"
+        },
+        {
+          "const": "number"
+        },
+        {
+          "const": "quantity"
+        },
+        {
+          "const": "enum"
+        },
+        {
+          "const": "reference"
+        },
+        {
+          "const": "stringList"
+        },
+        {
+          "const": "referenceList"
+        },
+        {
+          "const": "date",
+          "description": "An ISO 8601 calendar date."
+        },
+        {
+          "const": "dateTime",
+          "description": "An ISO 8601 date-time with a UTC offset."
+        }
+      ],
+      "type": "string"
+    },
+    "PublicationDate": {
+      "description": "A year, a month or a day: `2018`, `2018-12` or `2018-12-31`.",
+      "pattern": "^[12][0-9]{3}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12][0-9]|3[01]))?)?$",
+      "type": "string"
+    },
+    "QualifiedId": {
+      "description": "An identifier with a scheme, such as `axioval:example.wall` or an `https:` address.",
+      "pattern": "^[a-z][a-z0-9+.-]*:.+$",
+      "type": "string"
+    },
+    "Quantifier": {
+      "description": "Which elements of a list value a property selector must hold for.\n`all` never holds vacuously: an empty list satisfies neither quantifier, as an absent value satisfies no comparison.",
+      "oneOf": [
+        {
+          "const": "any",
+          "description": "At least one element satisfies the comparison."
+        },
+        {
+          "const": "all",
+          "description": "Every element satisfies it, and there is at least one."
+        }
+      ],
+      "type": "string"
+    },
+    "RelatedQuantifier": {
+      "description": "Which of the objects a `related` selector reaches must match its selector.",
+      "oneOf": [
+        {
+          "const": "any",
+          "description": "At least one reached object matches."
+        },
+        {
+          "const": "all",
+          "description": "Every reached object matches, and at least one is reached."
+        },
+        {
+          "const": "none",
+          "description": "No reached object matches; holds when none is reached."
+        }
+      ],
+      "type": "string"
+    },
+    "RelationDefinition": {
+      "additionalProperties": false,
+      "description": "A relation users declare between objects the model does not relate, such as the pumps serving each room.\nThe relationship `axioval:derived.relation;id=<id>` runs from each object `from` selects to the objects `to` selects that `by` pairs it with (`backward` from a to-object to its from-objects), usable in every relationship path. Nothing is guessed: an object whose selection or key cannot be read, and a listed pair naming an object the model does not hold, leave the pairs they could change undecided.",
+      "properties": {
+        "by": {
+          "$ref": "#/$defs/RelationKey",
+          "description": "Which pairs are related."
+        },
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it is, in more words."
+        },
+        "from": {
+          "$ref": "#/$defs/Selector",
+          "description": "The objects the relation runs from, such as the pumps."
+        },
+        "id": {
+          "$ref": "#/$defs/DerivedId",
+          "description": "Its id."
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Its name."
+        },
+        "to": {
+          "$ref": "#/$defs/Selector",
+          "description": "The objects the relation runs to, such as the rooms."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "from",
+        "to",
+        "by"
+      ],
+      "type": "object"
+    },
+    "RelationKey": {
+      "description": "Which pairs a `RelationDefinition` relates.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Equal values: a from-object relates to every to-object whose `to` property states the value of its `from` property, read as a grouping key is (text as stated, an integer, a boolean or a number). An object without a value relates to none.",
+          "properties": {
+            "from": {
+              "$ref": "#/$defs/RelationProperty",
+              "description": "The property of a from-object."
+            },
+            "kind": {
+              "const": "property",
+              "type": "string"
+            },
+            "to": {
+              "$ref": "#/$defs/RelationProperty",
+              "description": "The property of a to-object."
+            }
+          },
+          "required": [
+            "kind",
+            "from",
+            "to"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Listed pairs: each row of `pairs`, a `table` or `tableFile` value with the required text columns `from` and `to`, names one from-object and one to-object. Without `scheme` an object is named by its identity as reports write it (`<system>:<document>/<local id>`); with `scheme` by the external id it carries in that scheme, such as an IFC `GlobalId`.",
+          "properties": {
+            "kind": {
+              "const": "pairs",
+              "type": "string"
+            },
+            "pairs": {
+              "$ref": "#/$defs/ParameterValue",
+              "description": "The rows, a `table` or `tableFile` value."
+            },
+            "scheme": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The scheme of the external ids that name the objects, such as that of an IFC `GlobalId`."
+            }
+          },
+          "required": [
+            "kind",
+            "pairs"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Supplied pairs: the host supplies them at check time, beside the model, as a CSV file or one sheet of an xlsx workbook whose rows name objects as listed pairs do (`scheme` alike), so one rule package serves every project. `columns` declares the `from` and `to` text columns and their headers as a `tableFile` does; omitted, the headers are `from` and `to`. A relation whose pairs were not supplied relates nothing surely: every rule walking it is not evaluated.",
+          "properties": {
+            "columns": {
+              "description": "The `from` and `to` columns of the supplied file, where its headers differ.",
+              "items": {
+                "$ref": "#/$defs/TableFileColumn"
+              },
+              "type": [
+                "array",
+                "null"
+              ],
+              "x-unique-by": "id"
+            },
+            "kind": {
+              "const": "supplied",
+              "type": "string"
+            },
+            "scheme": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The scheme of the external ids that name the objects, such as that of an IFC `GlobalId`."
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RelationProperty": {
+      "additionalProperties": false,
+      "description": "One property a `property` reads.",
+      "properties": {
+        "property": {
+          "$ref": "#/$defs/NonBlankText",
+          "description": "The property."
+        },
+        "propertySet": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/QualifiedId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Its property set."
+        }
+      },
+      "required": [
+        "property"
+      ],
+      "type": "object"
+    },
+    "RelationshipStep": {
+      "description": "One step of a relationship path: `Relationship[|Relationship...][:forward|backward|either][+]`.",
+      "pattern": "^[^\\s].*$",
+      "type": "string"
+    },
+    "Requirement": {
+      "additionalProperties": false,
+      "description": "A human-readable expected state bound to named target groups.",
+      "properties": {
+        "citations": {
+          "default": [],
+          "description": "Where it comes from. Citations never change a result.",
+          "items": {
+            "$ref": "#/$defs/Citation"
+          },
+          "type": "array",
+          "x-unique-by": "id"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it is, in more words."
+        },
+        "id": {
+          "$ref": "#/$defs/Identifier",
+          "description": "Its id."
+        },
+        "statement": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "What is required."
+        },
+        "targetGroups": {
+          "description": "The target groups it is about.",
+          "items": {
+            "$ref": "#/$defs/Identifier"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "statement",
+        "targetGroups"
+      ],
+      "type": "object"
+    },
+    "RuleApplicability": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Selector"
+        },
+        {
+          "$ref": "#/$defs/GroupApplicability"
+        }
+      ],
+      "description": "Which objects a rule applies to: one selector, or named groups. A selector always states its `kind` and groups never do, which tells them apart."
+    },
+    "RuleDefinition": {
+      "additionalProperties": false,
+      "description": "A template: a check an engine knows, with its parameters.",
+      "properties": {
+        "capability": {
+          "$ref": "#/$defs/QualifiedId",
+          "description": "The check an engine runs. A package never brings its own code."
+        },
+        "citations": {
+          "default": [],
+          "description": "Where it comes from. Citations never change a result.",
+          "items": {
+            "$ref": "#/$defs/Citation"
+          },
+          "type": "array",
+          "x-unique-by": "id"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it is, in more words."
+        },
+        "id": {
+          "$ref": "#/$defs/QualifiedId",
+          "description": "Its id."
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Its name."
+        },
+        "parameters": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ParameterDefinition"
+          },
+          "default": {},
+          "description": "The parameters, by id.",
+          "propertyNames": {
+            "$ref": "#/$defs/Identifier"
+          },
+          "type": "object",
+          "x-keyed-by": "id"
+        },
+        "tags": {
+          "default": [],
+          "description": "Words to find it by.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "capability"
+      ],
+      "type": "object"
+    },
+    "RuleFolder": {
+      "additionalProperties": false,
+      "description": "A folder of rules. Folders only order rules; they never change what a rule checks.",
+      "properties": {
+        "annotations": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {},
+          "description": "Provenance an importer or authoring tool keeps with the folder, by namespaced key (`scheme:name`, such as `ids:specification`), as text. No check reads it: an annotation changes no selection, evidence or outcome.",
+          "propertyNames": {
+            "$ref": "#/$defs/QualifiedId"
+          },
+          "type": "object"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it is, in more words."
+        },
+        "folders": {
+          "default": [],
+          "description": "The folders in it.",
+          "items": {
+            "$ref": "#/$defs/RuleFolder"
+          },
+          "type": "array"
+        },
+        "gate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleGate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A gate every rule in the folder and its subfolders takes."
+        },
+        "id": {
+          "$ref": "#/$defs/Identifier",
+          "description": "Its id."
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Its name."
+        },
+        "rules": {
+          "default": [],
+          "description": "The rules in it.",
+          "items": {
+            "$ref": "#/$defs/RuleInstance"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "RuleGate": {
+      "additionalProperties": false,
+      "description": "A rule's gate on another rule of the same ruleset: the rule runs, or selects, only as that rule's outcome allows.\nA gate on a folder applies to every rule in it and its subfolders, together with each rule's own gate.",
+      "properties": {
+        "condition": {
+          "$ref": "#/$defs/GateCondition",
+          "description": "When the gate opens, and for which objects."
+        },
+        "rule": {
+          "$ref": "#/$defs/Identifier",
+          "description": "The id of the rule whose outcome gates."
+        }
+      },
+      "required": [
+        "rule",
+        "condition"
+      ],
+      "type": "object"
+    },
+    "RuleInstance": {
+      "additionalProperties": false,
+      "description": "A rule: a definition with values, and the objects it applies to.",
+      "properties": {
+        "applicability": {
+          "$ref": "#/$defs/RuleApplicability",
+          "default": {
+            "kind": "all"
+          },
+          "description": "The objects the rule is about: one selector, or named groups."
+        },
+        "auxiliary": {
+          "default": false,
+          "description": "Runs the rule only for the rules that read its outcome through a gate or a `ruleOutcome` selector: it decides which objects they check, and its own findings, tables, not-evaluated outcomes and summary are not reported. What it leaves undecided stays undecided in the rules that read it.",
+          "type": "boolean"
+        },
+        "categories": {
+          "default": [],
+          "description": "Nested categories headed before each finding's message, outermost first; see `CategoryLevel`. Empty adds none.",
+          "items": {
+            "$ref": "#/$defs/CategoryLevel"
+          },
+          "type": "array"
+        },
+        "citations": {
+          "default": [],
+          "description": "Where it comes from. Citations never change a result.",
+          "items": {
+            "$ref": "#/$defs/Citation"
+          },
+          "type": "array",
+          "x-unique-by": "id"
+        },
+        "definitionId": {
+          "$ref": "#/$defs/QualifiedId",
+          "description": "The id of its definition."
+        },
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it is, in more words."
+        },
+        "enabled": {
+          "default": true,
+          "description": "Whether it runs.",
+          "type": "boolean"
+        },
+        "explanatoryImages": {
+          "default": [],
+          "description": "Images that explain it.",
+          "items": {
+            "$ref": "#/$defs/ExplanatoryImage"
+          },
+          "type": "array",
+          "x-unique-by": "id"
+        },
+        "gate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleGate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Runs the rule only as another rule's outcome allows."
+        },
+        "id": {
+          "$ref": "#/$defs/Identifier",
+          "description": "Its id."
+        },
+        "message": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What a finding says instead of the check's own message."
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Its name."
+        },
+        "parameterCitations": {
+          "default": [],
+          "description": "Where its values come from.",
+          "items": {
+            "$ref": "#/$defs/ParameterCitation"
+          },
+          "type": "array"
+        },
+        "parameters": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ParameterValue"
+          },
+          "default": {},
+          "description": "Its values, by parameter id.",
+          "propertyNames": {
+            "$ref": "#/$defs/Identifier"
+          },
+          "type": "object"
+        },
+        "requirements": {
+          "default": [],
+          "description": "What it requires, in words.",
+          "items": {
+            "$ref": "#/$defs/Requirement"
+          },
+          "type": "array",
+          "x-unique-by": "id"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity",
+          "default": "error",
+          "description": "How severe its findings are."
+        },
+        "severityBands": {
+          "default": [],
+          "description": "Severities graded by how far a measured value misses its bound, for checks that report the deviation; see `SeverityBand`. Empty keeps the rule's severity.",
+          "items": {
+            "$ref": "#/$defs/SeverityBand"
+          },
+          "type": "array"
+        },
+        "severityOverrides": {
+          "default": [],
+          "description": "Severities chosen by the objects a finding involves; see `SeverityOverride`. Empty keeps the severity.",
+          "items": {
+            "$ref": "#/$defs/SeverityOverride"
+          },
+          "type": "array"
+        },
+        "tags": {
+          "default": [],
+          "description": "Words to find it by.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "definitionId",
+        "name"
+      ],
+      "type": "object"
+    },
+    "RuleOutcomeKind": {
+      "description": "Which judgement of another rule a `ruleOutcome` selector selects.",
+      "oneOf": [
+        {
+          "const": "passed",
+          "description": "Selected by the rule, and nothing found or left open about it."
+        },
+        {
+          "const": "failed",
+          "description": "The subject of at least one of the rule's findings."
+        }
+      ],
+      "type": "string"
+    },
+    "RuleSetPackage": {
+      "additionalProperties": false,
+      "description": "Rule instances in folders, with their parameter values, applicability, classifications, groupings, relations and derived values.",
+      "properties": {
+        "catalogues": {
+          "additionalProperties": {
+            "$ref": "#/$defs/CatalogueDefinition"
+          },
+          "default": {},
+          "description": "Catalogues of material or product data the host supplies at check time, by id.",
+          "propertyNames": {
+            "$ref": "#/$defs/CatalogueId"
+          },
+          "type": "object",
+          "x-keyed-by": "id"
+        },
+        "classifications": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ClassificationDefinition"
+          },
+          "default": {},
+          "description": "Classifications the ruleset derives, by id.",
+          "propertyNames": {
+            "$ref": "#/$defs/NonBlankText"
+          },
+          "type": "object",
+          "x-keyed-by": "id"
+        },
+        "definitionPackages": {
+          "description": "The definition packages its rules use, each once.",
+          "items": {
+            "$ref": "#/$defs/UsedDefinitions"
+          },
+          "minItems": 1,
+          "type": "array",
+          "x-unique-by": "id"
+        },
+        "groupings": {
+          "additionalProperties": {
+            "$ref": "#/$defs/GroupingDefinition"
+          },
+          "default": {},
+          "description": "Groups the ruleset derives from its members, by id.",
+          "propertyNames": {
+            "$ref": "#/$defs/DerivedId"
+          },
+          "type": "object",
+          "x-keyed-by": "id"
+        },
+        "package": {
+          "$ref": "#/$defs/PackageMetadata",
+          "description": "What the package is."
+        },
+        "relations": {
+          "additionalProperties": {
+            "$ref": "#/$defs/RelationDefinition"
+          },
+          "default": {},
+          "description": "Relations the ruleset declares between objects, by id.",
+          "propertyNames": {
+            "$ref": "#/$defs/DerivedId"
+          },
+          "type": "object",
+          "x-keyed-by": "id"
+        },
+        "root": {
+          "$ref": "#/$defs/RuleFolder",
+          "description": "The rules."
+        },
+        "schemaVersion": {
+          "$ref": "#/$defs/FormatVersion",
+          "description": "The lowest version of this format the document needs."
+        },
+        "sources": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Source"
+          },
+          "default": {},
+          "description": "The sources citations name, by id.",
+          "propertyNames": {
+            "$ref": "#/$defs/QualifiedId"
+          },
+          "type": "object",
+          "x-keyed-by": "id"
+        },
+        "values": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ValueDefinition"
+          },
+          "default": {},
+          "description": "Values the ruleset derives per object from an expression, by name.",
+          "propertyNames": {
+            "$ref": "#/$defs/NonBlankText"
+          },
+          "type": "object"
+        }
+      },
+      "required": [
+        "schemaVersion",
+        "package",
+        "definitionPackages",
+        "root"
+      ],
+      "type": "object"
+    },
+    "ScalarValue": {
+      "description": "A literal: one value of a scalar `ParameterValue` kind, in the same wire form. Lists, tables, references and selectors are not literals.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A truth.",
+          "properties": {
+            "type": {
+              "const": "boolean",
+              "type": "string"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A whole number.",
+          "properties": {
+            "type": {
+              "const": "integer",
+              "type": "string"
+            },
+            "value": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A number without a unit.",
+          "properties": {
+            "type": {
+              "const": "number",
+              "type": "string"
+            },
+            "value": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A number with its unit.",
+          "properties": {
+            "type": {
+              "const": "quantity",
+              "type": "string"
+            },
+            "unit": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The unit, such as `mm`, `m2` or `W/(m2.K)`."
+            },
+            "value": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "type",
+            "value",
+            "unit"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Text.",
+          "properties": {
+            "type": {
+              "const": "string",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "One of a set of names.",
+          "properties": {
+            "type": {
+              "const": "enum",
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A calendar date.",
+          "properties": {
+            "type": {
+              "const": "date",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Date"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A point in time with its offset from UTC.",
+          "properties": {
+            "type": {
+              "const": "dateTime",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/DateTime"
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Selector": {
+      "description": "Which objects are meant, tagged by `kind`.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Every object.",
+          "properties": {
+            "kind": {
+              "const": "all",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Objects of a type, with its subtypes unless `includeSubtypes` is false.",
+          "properties": {
+            "includeSubtypes": {
+              "default": true,
+              "description": "Whether its subtypes count too.",
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "entityType",
+              "type": "string"
+            },
+            "objectType": {
+              "$ref": "#/$defs/QualifiedId",
+              "description": "The id of the object type."
+            }
+          },
+          "required": [
+            "kind",
+            "objectType"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Objects by the value of a property.",
+          "properties": {
+            "caseSensitive": {
+              "default": true,
+              "description": "Whether text comparisons respect case; `false` folds both sides.",
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "property",
+              "type": "string"
+            },
+            "operator": {
+              "$ref": "#/$defs/ComparisonOperator",
+              "description": "The comparison."
+            },
+            "precision": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/TemporalPrecision"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How finely dates and date-times compare. `day` reads a date-time as the calendar day it states, so it compares with a date; without it a date-time compared with a date is not evaluated. Applies to a `date` or `dateTime` value only."
+            },
+            "property": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The id of the property, or a name in a reserved set."
+            },
+            "propertySet": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/QualifiedId"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The property set it must lie in, or a reserved set; without it, it counts wherever it lies."
+            },
+            "quantifier": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Quantifier"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How a list value is compared: `any` element or `all` of them must satisfy the operator. A scalar value counts as a list of one. Without it a list value is not evaluated, never compared as a whole; `exists` takes none."
+            },
+            "trim": {
+              "default": false,
+              "description": "Whether a text value is trimmed of surrounding whitespace first.",
+              "type": "boolean"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ParameterValue"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "What it is compared with; `exists`, `isEmpty` and `isNotEmpty` take none."
+            }
+          },
+          "required": [
+            "kind",
+            "property",
+            "operator"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Objects by the properties whose set and name match XML Schema patterns, as IDS names them (`Pset_.*Common`).\nA pattern matches the whole name the source states; it names no concept and is never bound through the package vocabulary. Without `propertySetPattern` every property set is searched. The selector holds when at least one property matches and the comparison holds for `matched` of them (`any` or `all`); no matching property is no match. The other fields compare each matched property's value as a `property` selector does.",
+          "properties": {
+            "caseSensitive": {
+              "default": true,
+              "description": "Whether text comparisons respect case; `false` folds both sides.",
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "propertyPattern",
+              "type": "string"
+            },
+            "matched": {
+              "$ref": "#/$defs/Quantifier",
+              "description": "Which matched properties must satisfy the comparison."
+            },
+            "operator": {
+              "$ref": "#/$defs/ComparisonOperator",
+              "description": "The comparison."
+            },
+            "precision": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/TemporalPrecision"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How finely dates and date-times compare, as in a `property` selector."
+            },
+            "propertyPattern": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The pattern of the property's name."
+            },
+            "propertySetPattern": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The pattern of the property set's name; any set without it."
+            },
+            "quantifier": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Quantifier"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How each matched list, bounded or table value is compared."
+            },
+            "trim": {
+              "default": false,
+              "description": "Whether a text value is trimmed of surrounding whitespace first.",
+              "type": "boolean"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ParameterValue"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "What it is compared with; `exists`, `isEmpty` and `isNotEmpty` take none."
+            }
+          },
+          "required": [
+            "kind",
+            "propertyPattern",
+            "matched",
+            "operator"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Objects carrying a classification in `system`, as their source states it.\n`code` names one code exactly and `codePattern` matches codes by an XML Schema pattern over the whole code (`Ss_25_.*`), as IDS writes classification patterns; at most one of them is given. With neither, any classification in `system` matches. `includeDescendants` also matches the codes an assignment's ancestors carry, and needs a code or a pattern.",
+          "properties": {
+            "code": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The code, exactly."
+            },
+            "codePattern": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/NonBlankText"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A pattern over the whole code."
+            },
+            "includeDescendants": {
+              "default": false,
+              "description": "Whether codes below it count too.",
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "classification",
+              "type": "string"
+            },
+            "system": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The classification system, as the model states it."
+            }
+          },
+          "required": [
+            "kind",
+            "system"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Objects a classification of the ruleset (`classifications`) assigns `class`, or, with `includeDescendants`, `class` or any class below it in the classification's tree.\nAn all-match classification selects an object when any class it assigns does. An unclassified object is not selected; one whose class cannot be derived is not evaluated. `class` is a declared class of a hierarchical classification, or a class a flat one's rows assign, which has no descendants.",
+          "properties": {
+            "class": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The class."
+            },
+            "classification": {
+              "$ref": "#/$defs/NonBlankText",
+              "description": "The id of the classification."
+            },
+            "includeDescendants": {
+              "default": false,
+              "description": "Whether classes below it count too.",
+              "type": "boolean"
+            },
+            "kind": {
+              "const": "derivedClass",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "classification",
+            "class"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The groups a grouping of the ruleset (`groupings`) derives: derived objects, one per group, never a model object. Only this selector reaches them, as only an `entityType` reaches resource objects.",
+          "properties": {
+            "grouping": {
+              "$ref": "#/$defs/DerivedId",
+              "description": "The id of the grouping."
+            },
+            "kind": {
+              "const": "derivedGroup",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "grouping"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Objects every operand selects.",
+          "properties": {
+            "kind": {
+              "const": "allOf",
+              "type": "string"
+            },
+            "operands": {
+              "items": {
+                "$ref": "#/$defs/Selector"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "operands"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Objects some operand selects.",
+          "properties": {
+            "kind": {
+              "const": "anyOf",
+              "type": "string"
+            },
+            "operands": {
+              "items": {
+                "$ref": "#/$defs/Selector"
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "operands"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Objects the operand does not select.",
+          "properties": {
+            "kind": {
+              "const": "not",
+              "type": "string"
+            },
+            "operand": {
+              "$ref": "#/$defs/Selector"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Objects by the objects a relationship `path` reaches from them.\nEach step is `Relationship` or `Relationship:direction` (`forward`, the default, `backward` or `either`), walked one after another; a step ending in `+` is taken one or more times, reaching every object along the relationship's chain. A step may name several relationships separated by `|`, with one direction after the last applying to all (`IfcRelFillsElement|IfcRelVoidsElement:backward+`); it takes any of them, mixing them along a chain. The reached objects are tested against `selector` under `quantifier`.",
+          "properties": {
+            "kind": {
+              "const": "related",
+              "type": "string"
+            },
+            "path": {
+              "description": "The steps, walked one after another.",
+              "items": {
+                "$ref": "#/$defs/RelationshipStep"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            "quantifier": {
+              "$ref": "#/$defs/RelatedQuantifier",
+              "default": "any",
+              "description": "Which reached objects must match; `any` is the default."
+            },
+            "selector": {
+              "$ref": "#/$defs/Selector",
+              "description": "What the reached objects are tested against."
+            }
+          },
+          "required": [
+            "kind",
+            "path",
+            "selector"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Objects of the sources the host declared to play `value`, such as `structure`.\nA discipline is source metadata, not an object fact: every object of a source matches or none does. An object whose source declares no discipline is not evaluated, never a non-match, so a discipline-scoped rule cannot pass vacuously over a model nobody classified.",
+          "properties": {
+            "kind": {
+              "const": "discipline",
+              "type": "string"
+            },
+            "value": {
+              "$ref": "#/$defs/Discipline",
+              "description": "The discipline."
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Objects of the sources whose metadata `field` satisfies the comparison, such as the application that wrote a model.\nSource metadata is not an object fact: every object of a source matches or none does. A field compares as a property selector's value does: one holding several values (a model written by two applications) needs `quantifier`, and one the source states it lacks matches nothing, as an absent property does. A source whose field was never read is not evaluated, never a non-match.",
+          "properties": {
+            "caseSensitive": {
+              "default": true,
+              "description": "Whether text comparisons respect case; `false` folds both sides.",
+              "type": "boolean"
+            },
+            "field": {
+              "$ref": "#/$defs/SourceField",
+              "description": "What is compared."
+            },
+            "kind": {
+              "const": "source",
+              "type": "string"
+            },
+            "operator": {
+              "$ref": "#/$defs/ComparisonOperator",
+              "description": "The comparison."
+            },
+            "quantifier": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Quantifier"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "How a field holding several values is compared."
+            },
+            "trim": {
+              "default": false,
+              "description": "Whether a text value is trimmed of surrounding whitespace first.",
+              "type": "boolean"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ParameterValue"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "What it is compared with; `exists`, `isEmpty` and `isNotEmpty` take none."
+            }
+          },
+          "required": [
+            "kind",
+            "field",
+            "operator"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Objects by how another rule of the same ruleset judged them.\n`passed` holds for an object the rule `rule` selected and reported nothing about; `failed` for an object it reported a finding about. An object the other rule left not evaluated, or could not decide whether it selected, is not evaluated, never a match or a non-match; so is every object of a source or project the other rule reported about as a whole. `rule` runs first; rules that wait for each other are refused.",
+          "properties": {
+            "kind": {
+              "const": "ruleOutcome",
+              "type": "string"
+            },
+            "outcome": {
+              "$ref": "#/$defs/RuleOutcomeKind",
+              "description": "The judgement selected."
+            },
+            "rule": {
+              "$ref": "#/$defs/Identifier",
+              "description": "The id of the other rule."
+            }
+          },
+          "required": [
+            "kind",
+            "rule",
+            "outcome"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Objects for which `expression`, a truth, holds.\nIt is evaluated per candidate object with three-valued truth: true selects, false and `null` do not, and a value that cannot be read or decided (a measured interval straddling a bound) leaves the object not evaluated, never skipped. It reads properties, measured and derived values, never a rule's parameters; its types are checked before anything is evaluated.",
+          "properties": {
+            "expression": {
+              "$ref": "#/$defs/Expression",
+              "description": "The condition, a truth."
+            },
+            "kind": {
+              "const": "expression",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "expression"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SemanticVersion": {
+      "description": "A semantic version, such as `1.4.0`.",
+      "pattern": "^(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)\\.(?:0|[1-9][0-9]*)(?:-[0-9A-Za-z.-]+)?(?:\\+[0-9A-Za-z.-]+)?$",
+      "type": "string"
+    },
+    "Severity": {
+      "description": "How severe a finding is.",
+      "oneOf": [
+        {
+          "const": "error"
+        },
+        {
+          "const": "warning"
+        },
+        {
+          "const": "info"
+        }
+      ],
+      "type": "string"
+    },
+    "SeverityBand": {
+      "additionalProperties": false,
+      "description": "One band of a rule's `severityBands`: a finding whose relative deviation from its bound lies below `below` (and at or above the previous band's `below`, or zero for the first) takes `severity`.\nBands are ascending; a deviation at or beyond the last band keeps the rule's severity. The deviation is `|value - bound| / |bound|` for the bound the value misses. A check measures it as an interval; one that straddles bands takes the most severe band it may reach.",
+      "properties": {
+        "below": {
+          "description": "The deviation the band ends below.",
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity",
+          "description": "The severity within the band."
+        }
+      },
+      "required": [
+        "below",
+        "severity"
+      ],
+      "type": "object"
+    },
+    "SeverityOverride": {
+      "additionalProperties": false,
+      "description": "One entry of a rule's `severityOverrides`: a finding whose subject or any related object `selector` selects takes `severity`.\nEntries are tried in order and the first that holds decides, over the severity the rule (and its bands) gave. An entry that cannot be decided for an involved object leaves the finding's severity undecided whenever it could change it: the finding is then reported not evaluated, never given a default.",
+      "properties": {
+        "selector": {
+          "$ref": "#/$defs/Selector",
+          "description": "The objects."
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity",
+          "description": "The severity."
+        }
+      },
+      "required": [
+        "selector",
+        "severity"
+      ],
+      "type": "object"
+    },
+    "Sha256": {
+      "description": "A SHA-256 in lowercase hexadecimal.",
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "SlopeForm": {
+      "description": "How a slope is stated.",
+      "oneOf": [
+        {
+          "const": "ratio",
+          "description": "Rise over run, a plain number."
+        },
+        {
+          "const": "percent",
+          "description": "Rise over run times 100, a plain number."
+        },
+        {
+          "const": "angle",
+          "description": "The inclination, a plane angle."
+        }
+      ],
+      "type": "string"
+    },
+    "Source": {
+      "additionalProperties": false,
+      "description": "A bibliographic source a package may cite. Provenance only: it never changes selection, evidence, or outcomes.",
+      "properties": {
+        "designation": {
+          "$ref": "#/$defs/NonBlankText",
+          "description": "Its number or short name."
+        },
+        "edition": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NonBlankText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Its edition."
+        },
+        "id": {
+          "$ref": "#/$defs/QualifiedId",
+          "description": "Its id."
+        },
+        "kind": {
+          "$ref": "#/$defs/SourceKind",
+          "description": "What kind of document it is."
+        },
+        "publicationDate": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PublicationDate"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When it was published."
+        },
+        "publisher": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NonBlankText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Who published it."
+        },
+        "title": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Its title."
+        },
+        "url": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HttpsAddress"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Where to find it."
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "designation",
+        "title"
+      ],
+      "type": "object"
+    },
+    "SourceField": {
+      "description": "A fact about a whole source that a `source` selector compares.",
+      "oneOf": [
+        {
+          "const": "fileName",
+          "description": "The file name the host read the source from."
+        },
+        {
+          "const": "application",
+          "description": "The name of every application the source states wrote it."
+        },
+        {
+          "const": "schema",
+          "description": "The schema the source declares, such as `IFC4`."
+        },
+        {
+          "const": "project",
+          "description": "The name of the project the source describes."
+        },
+        {
+          "const": "timestamp",
+          "description": "When the source states it was written, as written: for IFC the header's `FILE_NAME.time_stamp`."
+        },
+        {
+          "const": "viewDefinition",
+          "description": "Every view definition the source declares it follows, such as `ReferenceView_V1.2`.",
+          "x-since": "0.2.0"
+        },
+        {
+          "const": "lengthUnit",
+          "description": "The unit lengths are stated in, such as `metre` or `millimetre`.",
+          "x-since": "0.2.0"
+        },
+        {
+          "const": "areaUnit",
+          "description": "The unit areas are stated in, such as `square metre`.",
+          "x-since": "0.2.0"
+        },
+        {
+          "const": "volumeUnit",
+          "description": "The unit volumes are stated in, such as `cubic metre`.",
+          "x-since": "0.2.0"
+        },
+        {
+          "const": "fileSize",
+          "description": "The size of the file the host read, in bytes: a whole number.",
+          "x-since": "0.2.0"
+        },
+        {
+          "const": "author",
+          "description": "Every author the source names.",
+          "x-since": "0.2.0"
+        },
+        {
+          "const": "organization",
+          "description": "Every organisation the source names as its author's.",
+          "x-since": "0.2.0"
+        }
+      ],
+      "type": "string"
+    },
+    "SourceKind": {
+      "description": "What kind of document a source is.",
+      "oneOf": [
+        {
+          "const": "standard"
+        },
+        {
+          "const": "regulation"
+        },
+        {
+          "const": "technicalSpecification"
+        },
+        {
+          "const": "contract"
+        },
+        {
+          "const": "projectPolicy"
+        },
+        {
+          "const": "guidance"
+        },
+        {
+          "const": "other"
+        }
+      ],
+      "type": "string"
+    },
+    "TableColumnDefinition": {
+      "additionalProperties": false,
+      "description": "One named, typed column of a `table` parameter.",
+      "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it is, in more words."
+        },
+        "id": {
+          "$ref": "#/$defs/Identifier",
+          "description": "Its id."
+        },
+        "kind": {
+          "$ref": "#/$defs/ColumnKind",
+          "description": "The kind of its cells."
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Its name."
+        },
+        "required": {
+          "default": true,
+          "description": "Whether every row must carry a cell in this column.",
+          "type": "boolean"
+        },
+        "unitDimension": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NonBlankText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The dimension of a `quantity` column."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "TableFileColumn": {
+      "additionalProperties": false,
+      "description": "One column of a `tableFile`: the table column `id` it fills, its `kind` (which must be the parameter column's), the file's header naming it (`id` when omitted) and, for a `quantity` column, the unit every cell is stated in.\nA `selector` column cannot be read from a file.",
+      "properties": {
+        "header": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NonBlankText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The header naming it in the file; its id when left out."
+        },
+        "id": {
+          "$ref": "#/$defs/Identifier",
+          "description": "Its id."
+        },
+        "kind": {
+          "$ref": "#/$defs/ColumnKind",
+          "description": "The kind of its cells."
+        },
+        "unit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NonBlankText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The unit its cells are stated in."
+        }
+      },
+      "required": [
+        "id",
+        "kind"
+      ],
+      "type": "object"
+    },
+    "TargetGroup": {
+      "additionalProperties": false,
+      "description": "One named population participating in a rule.",
+      "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it is, in more words."
+        },
+        "id": {
+          "$ref": "#/$defs/Identifier",
+          "description": "Its id."
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Its name."
+        },
+        "selector": {
+          "$ref": "#/$defs/Selector",
+          "description": "The objects in it."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "selector"
+      ],
+      "type": "object"
+    },
+    "TemporalPrecision": {
+      "description": "How finely a comparison involving a date-time reads it.\nWithout a precision a date compares with a date and a date-time with a date-time, as instants. `day` reads every date-time as the calendar day it states in its own offset (`2026-09-27T23:30:00-05:00` is on the 27th), so a date-time can then be compared with a date, or two date-times by day.",
+      "oneOf": [
+        {
+          "const": "day",
+          "description": "Compare calendar days only."
+        }
+      ],
+      "type": "string"
+    },
+    "TestExpectation": {
+      "additionalProperties": false,
+      "description": "What a `PackageTest` expects of one rule.\nAn object is named by the id it has outside the model file, such as an IFC `GlobalId`. An outcome about a whole model is named by the model's `path`, and one about all of them together by `project`.",
+      "properties": {
+        "failed": {
+          "default": [],
+          "description": "Exactly the objects the rule finds something about.",
+          "items": {
+            "$ref": "#/$defs/NonBlankText"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "notEvaluated": {
+          "default": [],
+          "description": "Exactly the objects it cannot decide.",
+          "items": {
+            "$ref": "#/$defs/NonBlankText"
+          },
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "type": "object",
+      "x-since": "0.2.0"
+    },
+    "TestModel": {
+      "additionalProperties": false,
+      "description": "A model of a `PackageTest`.",
+      "properties": {
+        "discipline": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Discipline"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The discipline it plays, for rules that select by one."
+        },
+        "path": {
+          "$ref": "#/$defs/PackagePath",
+          "description": "Its file, relative to the package's `tests` folder."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object",
+      "x-since": "0.2.0"
+    },
+    "UsedDefinitions": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/QualifiedId",
+          "description": "The id of a package the rule set's own package carries, or that is given together with it."
+        },
+        {
+          "$ref": "#/$defs/PinnedDefinitions",
+          "description": "By its id, version and content."
+        }
+      ],
+      "description": "A definition package a rule set uses. A package the archive carries is named by its id; one it relies on without carrying is pinned, so the rule set checks the same thing wherever it runs."
+    },
+    "ValueDefinition": {
+      "additionalProperties": false,
+      "description": "A value the ruleset names once and derives for every object from an expression, such as `slope_percent`.\nIt is read like a property of the set `axioval:value` by selectors, expressions, takeoff columns, groupings and classifications, and as a `derived` node by expressions. A value may read other values, but never itself, however indirectly. It is evaluated at most once per object in a run, and cites the evidence it was computed from.",
+      "properties": {
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it is, in more words."
+        },
+        "expression": {
+          "$ref": "#/$defs/Expression",
+          "description": "How it is computed."
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Its name."
+        }
+      },
+      "required": [
+        "name",
+        "expression"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://axioval.github.io/mcs/contract/0.2.0/mcs.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The normalized documents of a rule package: a rule set, a definition package or a test.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/RuleSetPackage"
+    },
+    {
+      "$ref": "#/$defs/DefinitionPackage"
+    },
+    {
+      "$ref": "#/$defs/PackageTest"
+    }
+  ],
+  "title": "Axioval Model Checking Specification",
+  "x-version": "0.2.0"
+}

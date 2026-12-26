@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use axioval::engine::draft::{
     DraftValidation, ExpressionTraces, validate_expression, validate_rule,
 };
-use axioval::engine::{CapabilityRegistry, Runtime, compile_rulesets};
+use axioval::engine::{CapabilityRegistry, Runtime, check_definitions, compile_rulesets};
 use axioval::ir::{DefinitionPackage, RuleSetPackage};
 use clap::Args;
 use serde_json::{Value, json};
@@ -24,14 +24,14 @@ pub(crate) struct ValidateArgs {
     definitions: Vec<PathBuf>,
     /// A ruleset (JSON, or an MCS `ruleset` archive); repeat to bind
     /// several together, as `check` does. With a draft, they are its
-    /// context.
-    #[arg(long = "ruleset", required = true)]
+    /// context. Without one, the definition packages are checked alone.
+    #[arg(long = "ruleset", required_unless_present = "definitions")]
     rulesets: Vec<PathBuf>,
     /// A rule draft (one rule as a ruleset writes it, JSON; `-` reads
     /// standard input): it replaces the context's rule of the same id or
     /// joins the first ruleset. Prints its diagnostics as JSON. Exit
     /// status: 0 valid, 3 refused, 1 the context cannot be read.
-    #[arg(long, value_name = "FILE", conflicts_with_all = ["expression", "serve"])]
+    #[arg(long, value_name = "FILE", requires = "rulesets", conflicts_with_all = ["expression", "serve"])]
     rule: Option<PathBuf>,
     /// An expression draft (JSON; `-` reads standard input), checked as
     /// the `--parameter` of the context's rule `--into`.
@@ -46,7 +46,7 @@ pub(crate) struct ValidateArgs {
     /// Serve drafts as JSON lines: each line read is `{"rule": …}` or
     /// `{"expression": …, "into": "rule", "parameter": "requirement"}`,
     /// each answered by one line of diagnostics, until standard input ends.
-    #[arg(long)]
+    #[arg(long, requires = "rulesets")]
     serve: bool,
     /// Dry-run a valid draft on this model (`PATH[:DISCIPLINE]`, as for
     /// `check`; repeat for several): print how the drafted rule judged
@@ -190,6 +190,11 @@ pub(crate) fn run(args: &ValidateArgs) -> Result<Outcome, Box<dyn Error>> {
     if args.rule.is_none() && args.expression.is_none() && !args.serve {
         if !args.models.is_empty() {
             return Err("`--model` dry-runs a draft: give `--rule` or `--expression`".into());
+        }
+        if rulesets.is_empty() {
+            let count = check_definitions(&registry, &definitions)?;
+            println!("validated {count} rule definition(s)");
+            return Ok(Outcome::Passed);
         }
         let plan = compile_rulesets(&registry, &definitions, &rulesets)?;
         println!("validated {} executable rule(s)", plan.rules().len());

@@ -6893,9 +6893,6 @@ fn with_geometry_an_unguarded_landing_edge_is_found() {
         "measure_barrier_from_curb".into(),
         declare("measure_barrier_from_curb", "boolean"),
     );
-    let mut opening = declare("maximum_barrier_opening_metres", "number");
-    opening["required"] = json!(false);
-    parameters.insert("maximum_barrier_opening_metres".into(), opening);
     for role in ["barrier_selector", "landing_selector", "climbable_selector"] {
         let mut optional = declare(role, "selector");
         optional["required"] = json!(false);
@@ -11709,6 +11706,7 @@ impl Case {
             &std::fs::read_to_string(format!("{FIXTURES}/ruleset.json")).unwrap(),
         )
         .unwrap();
+        ruleset["schemaVersion"] = json!("0.2.0");
         ruleset["root"]["rules"][0]["applicability"]["groups"]["walls"]["selector"] = json!({
             "kind": "allOf",
             "operands": [
@@ -11959,8 +11957,8 @@ impl Case {
 fn several_rulesets_run_in_one_check_under_ids_qualified_by_package() {
     let case = Case::new("several-rulesets");
     let rulesets = [
-        case.ruleset_as("org.example.client"),
-        case.ruleset_as("org.example.discipline"),
+        case.ruleset_as("org.example:client"),
+        case.ruleset_as("org.example:discipline"),
     ];
     let output = case.check_rulesets(&rulesets);
     assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
@@ -11981,8 +11979,8 @@ fn several_rulesets_run_in_one_check_under_ids_qualified_by_package() {
     assert_eq!(
         findings,
         [
-            ("org.example.client/r1", "#2"),
-            ("org.example.discipline/r1", "#2"),
+            ("org.example:client/r1", "#2"),
+            ("org.example:discipline/r1", "#2"),
         ],
         "{result:#}"
     );
@@ -11994,7 +11992,7 @@ fn several_rulesets_run_in_one_check_under_ids_qualified_by_package() {
     let output = case.check_rulesets(&[rulesets[0].clone(), rulesets[0].clone()]);
     assert_eq!(output.status.code(), Some(1), "{}", stderr(&output));
     assert!(
-        stderr(&output).contains("duplicate ruleset package `org.example.client`"),
+        stderr(&output).contains("duplicate ruleset package `org.example:client`"),
         "{}",
         stderr(&output)
     );
@@ -23489,8 +23487,8 @@ fn bcf_topics_are_labelled_by_folder_and_tags_of_each_ruleset() {
         case.write(&format!("{package}.json"), &ruleset.to_string())
     };
     let rulesets = [
-        nested("org.example.client", "Handover"),
-        nested("org.example.discipline", "Walls"),
+        nested("org.example:client", "Handover"),
+        nested("org.example:discipline", "Walls"),
     ];
     let model = case.write("model.ifc", &ifc("0000000000000000000002", false));
     let bcf = case.path("issues.bcfzip");
@@ -23518,8 +23516,8 @@ fn bcf_topics_are_labelled_by_folder_and_tags_of_each_ruleset() {
     assert_eq!(
         labels,
         [
-            ["org.example.client/r1", "Folder: Handover", "example"],
-            ["org.example.discipline/r1", "Folder: Walls", "example"],
+            ["org.example:client/r1", "Folder: Handover", "example"],
+            ["org.example:discipline/r1", "Folder: Walls", "example"],
         ]
     );
 }
@@ -25596,7 +25594,7 @@ fn zip_entry(bytes: &[u8], name: &str) -> String {
 /// as a workbook: a findings sheet and one sheet per table, whose counts
 /// and areas are numeric cells.
 #[test]
-fn two_takeoff_tables_are_written_as_a_workbook_of_three_sheets() {
+fn two_takeoff_tables_and_the_packages_are_written_as_a_workbook_of_four_sheets() {
     let case = Case::new("takeoff-xlsx");
     let definitions = takeoff_definitions(&case);
     let ruleset = takeoff_ruleset(&case);
@@ -25638,8 +25636,13 @@ fn two_takeoff_tables_are_written_as_a_workbook_of_three_sheets() {
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
     let bytes = std::fs::read(&workbook).unwrap();
     let names = zip_entry(&bytes, "xl/workbook.xml");
-    assert_eq!(names.matches("<sheet ").count(), 3, "{names}");
-    for name in ["Findings", "wall-count takeoff", "wall-takeoff takeoff"] {
+    assert_eq!(names.matches("<sheet ").count(), 4, "{names}");
+    for name in [
+        "Findings",
+        "wall-count takeoff",
+        "wall-takeoff takeoff",
+        "Packages",
+    ] {
         assert!(names.contains(&format!("name=\"{name}\"")), "{names}");
     }
     let strings = zip_entry(&bytes, "xl/sharedStrings.xml");

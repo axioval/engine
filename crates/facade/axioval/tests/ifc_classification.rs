@@ -331,27 +331,28 @@ fn a_system_alone_selects_every_object_classified_in_it() {
 
 #[test]
 fn a_classification_selector_states_one_code_test() {
-    let session = import_ifc_session("model.ifc", &step("IFC4", UNICLASS_WALLS)).unwrap();
-    for selector in [
-        uniclass(None, true),
-        uniclass(Some("Ss_[a-z-[aeiou]]"), false),
-        Selector::Classification {
-            system: "Uniclass".into(),
-            code: Some("Ss_25_10".into()),
-            code_pattern: Some("Ss_.*".into()),
-            include_descendants: false,
-        },
+    let registry = register_builtins(CapabilityRegistry::new()).unwrap();
+    for (selector, reason) in [
+        (uniclass(None, true), "needs a `code` or a `codePattern`"),
+        (
+            uniclass(Some("Ss_[a-z-[aeiou]]"), false),
+            "character-class subtraction is not supported",
+        ),
+        (
+            Selector::Classification {
+                system: "Uniclass".into(),
+                code: Some("Ss_25_10".into()),
+                code_pattern: Some("Ss_.*".into()),
+                include_descendants: false,
+            },
+            "`code` and `codePattern` exclude each other",
+        ),
     ] {
-        let report = run(&session, IFC4_TYPE_SYSTEM, selector);
-        assert!(report.findings().is_empty(), "{:?}", report.findings());
-        assert!(!report.not_evaluated().is_empty());
-        assert!(
-            report
-                .not_evaluated()
-                .iter()
-                .all(|outcome| outcome.reason == NotEvaluatedReason::InvalidDeclaration),
-            "{:?}",
-            report.not_evaluated()
-        );
+        let (definitions, rules) = packages(IFC4_TYPE_SYSTEM, selector);
+        let refused = compile(&registry, &[definitions], &rules)
+            .err()
+            .map(|error| error.to_string())
+            .unwrap_or_default();
+        assert!(refused.contains(reason), "{refused:?} lacks {reason:?}");
     }
 }

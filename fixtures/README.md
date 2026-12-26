@@ -1,5 +1,14 @@
 # Contract fixtures
 
+## The package format
+
+`mcs/` holds the contract and the conformance cases of the Model Checking
+Specification at the commit `mcs/revision.json` names, byte for byte. Never edit
+them: change MCS, commit there, and run `scripts/mcs_contract.py pin ../mcs`.
+`crates/facade/axioval/tests/mcs_conformance.rs` runs the cases.
+
+## The minimal package
+
 `schema-v0.1.0/` is copied byte-for-byte from the checked normalized output of
 the Axioval MCS `examples/minimal` package (`examples/minimal/expected/*.json`)
 at commit `307ce0805b7ae782d0c39a98b6442a4e6b9325c8`.

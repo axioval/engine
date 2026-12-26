@@ -1,13 +1,16 @@
 # JSON Schemas
 
-The package contract is published as two JSON Schema (draft 2020-12)
-documents, so an editor, a form or a pre-commit hook can validate a draft
-without linking Rust:
+The engine's contract types are published as JSON Schemas (draft 2020-12).
+They state what this release of the engine reads. The format itself is stated by
+the [MCS contract](https://axioval.github.io/mcs/package-contract/), which an
+editor or a form should follow; the gate compares the two
+([One contract](./mcs-archives.md#one-contract)):
 
 | Package | Schema |
 | --- | --- |
 | Definition package (`DefinitionPackage`) | [`schema/definitions.schema.json`](./schema/definitions.schema.json) |
 | Ruleset package (`RuleSetPackage`) | [`schema/ruleset.schema.json`](./schema/ruleset.schema.json) |
+| Test of a ruleset package (`PackageTest`) | [`schema/test.schema.json`](./schema/test.schema.json) |
 
 Each schema's `$id` is its address on this site,
 `https://axioval.github.io/engine/schema/<file>`. Every type a package
@@ -32,7 +35,7 @@ The schemas are generated from the `axioval-ir` contract types by
 - what the host supplies at run time and never appears in a package (a
   selector of explicit objects, the rows of a loaded table file) is absent.
 
-The `ir` test `json_schema` regenerates both schemas and compares them byte
+The `ir` test `json_schema` regenerates every schema and compares them byte
 for byte with the published copies in `docs/src/schema/`, and validates every
 package fixture (`fixtures/schema-v0.1.0`, the not-evaluated inventory
 packages) and every golden expression fixture against them. The gate runs it
@@ -43,8 +46,8 @@ on every commit, so a contract change that is not regenerated fails CI.
 The schemas are versioned with the `axioval-ir` crate: their `$comment`
 names the crate version that generated them, and the site is deployed from
 minor and major release tags only, so the published schemas are those of the
-latest release. The `schemaVersion` field inside a package is the package
-contract version the compiler accepts; the schema does not pin it.
+latest release. The `schemaVersion` field inside a package is the lowest
+MCS version it needs; the schema does not pin it.
 
 ## What a schema does not check
 

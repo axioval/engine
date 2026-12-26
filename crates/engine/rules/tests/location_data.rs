@@ -121,12 +121,12 @@ fn vocabulary(registry: &CapabilityRegistry) -> DefinitionPackage {
         &["DesignSnowLoad", "Station"],
         &["Pset"],
     );
-    let station = package.properties.get_mut("t.Station").unwrap();
+    let station = package.properties.get_mut("t:Station").unwrap();
     station.value_kind = PropertyValueKind::Quantity;
     station.unit_dimension = Some("length".into());
     package
         .properties
-        .get_mut("t.DesignSnowLoad")
+        .get_mut("t:DesignSnowLoad")
         .unwrap()
         .value_kind = PropertyValueKind::Number;
     let loads: ParameterDefinition = serde_json::from_value(json!({
@@ -146,7 +146,7 @@ fn vocabulary(registry: &CapabilityRegistry) -> DefinitionPackage {
 }
 
 fn property(name: &str) -> Value {
-    json!({"kind": "property", "propertySet": "t.Pset", "property": format!("t.{name}")})
+    json!({"kind": "property", "propertySet": "t:Pset", "property": format!("t:{name}")})
 }
 
 fn zone(value: Option<&str>) -> Value {

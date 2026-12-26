@@ -4,8 +4,8 @@
 use std::collections::BTreeMap;
 
 use axioval_ir::contract::{
-    CatalogueDefinition, ColumnKind, Expression, ParameterDefinition, ParameterKind,
-    ParameterValue, PropertyDefinition, PropertyValueKind,
+    AggregateSource, CatalogueDefinition, ColumnKind, Expression, ParameterDefinition,
+    ParameterKind, ParameterValue, PropertyDefinition, PropertyValueKind,
 };
 
 use axioval_ir::QuantityDimension;
@@ -35,6 +35,7 @@ impl TypeEnvironment for RuleEnvironment<'_> {
         if set == Some(axioval_ir::MEASURED_SET) {
             let found = measured_type(name)?;
             references(name, self.parameters)?;
+            crate::compiler::measured_paths(self.concepts, name)?;
             return Ok(found);
         }
         if set == Some(axioval_ir::VALUE_SET) {
@@ -48,6 +49,23 @@ impl TypeEnvironment for RuleEnvironment<'_> {
         Ok(self.properties.get(name).map_or(Type::Any, |property| {
             property_type(&property.value_kind, property.unit_dimension.as_deref())
         }))
+    }
+
+    fn members(&self, over: &AggregateSource) -> Result<(), String> {
+        match over {
+            AggregateSource::Path { path } => crate::path::check_steps(self.concepts, path),
+            AggregateSource::Group { grouping } if !self.concepts.grouping(grouping) => Err(
+                message!("the ruleset declares no grouping `{grouping}`", grouping),
+            ),
+            AggregateSource::Group { .. } => Ok(()),
+            AggregateSource::Selector { selector } => {
+                crate::compiler::validate_selector_concepts(self.concepts, self.rule, selector)
+                    .map_err(|error| error.to_string())
+            }
+            AggregateSource::Measured { name } => axioval_ir::measured::parse_members(name)
+                .map_err(|error| error.to_string())
+                .and_then(|call| crate::compiler::call_paths(self.concepts, &call)),
+        }
     }
 
     fn parameter(&self, name: &str) -> Result<Type, String> {
@@ -248,14 +266,20 @@ fn references(name: &str, parameters: &BTreeMap<String, ParameterValue>) -> Resu
 }
 
 /// The unit a declared `unitDimension` names (`length`, `area`, `volume`,
-/// `plane_angle`, `level`, or a unit such as `W/m2K`), if it names one.
+/// `plane_angle`, `level`, a unit such as `W/m2K`, or the QUDT quantity kind
+/// of one of the first four), if it names one. Any other quantity kind is
+/// known when a value is read.
 fn dimension_unit(dimension: Option<&str>) -> Option<Unit> {
     let dimension = dimension?.trim();
-    let named = match dimension {
-        "length" => Some(QuantityDimension::Length),
-        "area" => Some(QuantityDimension::Area),
-        "volume" => Some(QuantityDimension::Volume),
-        "plane_angle" | "planeAngle" => Some(QuantityDimension::PlaneAngle),
+    let quantity_kind = ["https://", "http://"]
+        .iter()
+        .find_map(|scheme| dimension.strip_prefix(scheme))
+        .and_then(|rest| rest.strip_prefix("qudt.org/vocab/quantitykind/"));
+    let named = match quantity_kind.unwrap_or(dimension) {
+        "length" | "Length" => Some(QuantityDimension::Length),
+        "area" | "Area" => Some(QuantityDimension::Area),
+        "volume" | "Volume" => Some(QuantityDimension::Volume),
+        "plane_angle" | "planeAngle" | "PlaneAngle" => Some(QuantityDimension::PlaneAngle),
         "level" => Some(QuantityDimension::Level),
         _ => None,
     };
@@ -685,4 +709,27 @@ pub(crate) fn check_ruleset_selectors(
         check_selector(vocabulary, id, "to", &relation.to)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod dimension_tests {
+    use super::{QuantityDimension, Unit, dimension_unit};
+
+    #[test]
+    fn a_quantity_kind_is_the_dimension_it_names() {
+        let kind = |name: &str| format!("https://qudt.org/vocab/quantitykind/{name}");
+        for (name, dimension) in [
+            ("Length", QuantityDimension::Length),
+            ("Area", QuantityDimension::Area),
+            ("Volume", QuantityDimension::Volume),
+            ("PlaneAngle", QuantityDimension::PlaneAngle),
+        ] {
+            assert_eq!(
+                dimension_unit(Some(&kind(name))),
+                Some(Unit::of(Some(dimension)))
+            );
+        }
+        assert_eq!(dimension_unit(Some(&kind("Luminance"))), None);
+        assert_eq!(dimension_unit(None), None);
+    }
 }

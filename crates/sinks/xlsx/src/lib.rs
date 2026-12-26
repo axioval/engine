@@ -14,7 +14,9 @@
 //!   cause, with how many outcomes and objects it leaves open, and which
 //!   rules;
 //! - one sheet per [report table](axioval_ir::ReportTable), in report
-//!   order (by rule, then table name).
+//!   order (by rule, then table name);
+//! - the [`PACKAGES_SHEET`], when the host names them: the rulesets checked
+//!   and the definition packages they used, by version and content.
 //!
 //! # Table cells
 //!
@@ -47,8 +49,9 @@ use axioval_ir::causes::{Cause, accounted};
 use axioval_ir::names::{CITED, Names};
 use axioval_ir::wording::Locale;
 use axioval_ir::{
-    EvidenceCheck, Finding, Location, NotEvaluated, NotEvaluatedReason, ObjectId, Project, Report,
-    ReportColumn, ReportColumnKind, ReportTable, ReportValue, RuleId, Scope, Severity,
+    CheckedRuleSet, EvidenceCheck, Finding, Location, NotEvaluated, NotEvaluatedReason, ObjectId,
+    Project, Report, ReportColumn, ReportColumnKind, ReportTable, ReportValue, RuleId, Scope,
+    Severity,
 };
 use rust_xlsxwriter::{
     Color, DocProperties, ExcelDateTime, Format, FormatPattern, Workbook, Worksheet, XlsxError,
@@ -87,6 +90,9 @@ pub enum ExportError {
     Write(#[from] XlsxError),
 }
 
+/// Name of the sheet naming the rule packages that were checked.
+pub const PACKAGES_SHEET: &str = "Packages";
+
 /// How a workbook is written.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Options {
@@ -105,6 +111,10 @@ pub struct Options {
     /// without causes, or with ones that miss an outcome, the sink sums up
     /// the report itself.
     pub causes: Vec<Cause>,
+    /// The rulesets the report was computed from
+    /// (`axioval_engine::ExecutionPlan::packages`), for the
+    /// [`PACKAGES_SHEET`]. Without any the workbook has none.
+    pub packages: Vec<CheckedRuleSet>,
     /// How many of the objects a finding relates its subject to are listed
     /// ([`CITED`] by default); the rest is counted. The JSON report holds all.
     pub cited: usize,
@@ -126,6 +136,7 @@ impl Options {
             external_id_scheme: None,
             names: Names::default(),
             causes: Vec::new(),
+            packages: Vec::new(),
             cited: CITED,
             title: "Check report".to_owned(),
             locale: Locale::En,
@@ -181,12 +192,16 @@ pub fn export(
     if !report.not_evaluated().is_empty() {
         workbook.push_worksheet(causes_sheet(report, options, &formats)?);
     }
-    let taken = [FINDINGS_SHEET, CAUSES_SHEET].map(|name| say(options.locale, name));
+    let taken =
+        [FINDINGS_SHEET, CAUSES_SHEET, PACKAGES_SHEET].map(|name| say(options.locale, name));
     let names = sheet_names_beside(report.tables(), taken);
     for (table, name) in report.tables().iter().zip(names) {
         workbook.push_worksheet(table_sheet(
             report, project, options, &formats, table, &name,
         )?);
+    }
+    if !options.packages.is_empty() {
+        workbook.push_worksheet(packages_sheet(options, &formats)?);
     }
     Ok(workbook.save_to_buffer()?)
 }
@@ -194,14 +209,15 @@ pub fn export(
 /// Sheet names for `tables`, in order: the table's name when no other table
 /// shares it, else its rule id and name, each made a valid sheet name and
 /// unique (case-insensitively, as spreadsheet applications compare them)
-/// among themselves, the [`FINDINGS_SHEET`] and the [`CAUSES_SHEET`].
+/// among themselves, the [`FINDINGS_SHEET`], the [`CAUSES_SHEET`] and the
+/// [`PACKAGES_SHEET`].
 #[must_use]
 pub fn sheet_names(tables: &[ReportTable]) -> Vec<String> {
-    sheet_names_beside(tables, [FINDINGS_SHEET, CAUSES_SHEET])
+    sheet_names_beside(tables, [FINDINGS_SHEET, CAUSES_SHEET, PACKAGES_SHEET])
 }
 
 /// [`sheet_names`] beside the sheets named `taken`.
-fn sheet_names_beside(tables: &[ReportTable], taken: [&str; 2]) -> Vec<String> {
+fn sheet_names_beside(tables: &[ReportTable], taken: [&str; 3]) -> Vec<String> {
     let mut taken: BTreeSet<String> = taken.map(str::to_lowercase).into();
     tables
         .iter()
@@ -340,6 +356,13 @@ fn say(locale: Locale, word: &'static str) -> &'static str {
 const GERMAN: &[(&str, &str)] = &[
     ("Findings", "Befunde"),
     ("Not evaluated", "Nicht ausgewertet"),
+    ("Packages", "Pakete"),
+    ("package", "Paket"),
+    ("version", "Version"),
+    ("used by", "genutzt von"),
+    ("pinned", "festgelegt"),
+    ("format", "Format"),
+    ("digest", "Prüfwert"),
     ("cause", "Ursache"),
     ("outcomes", "Ergebnisse"),
     ("objects", "Objekte"),
@@ -514,6 +537,54 @@ fn causes_sheet(
         }
     }
     finish(&mut sheet, 0, row, header.len())?;
+    Ok(sheet)
+}
+
+/// The packages that decided the report, one row each: a ruleset, then the
+/// definition packages it uses, with `used by` naming the ruleset and
+/// `pinned` whether it pins the version.
+fn packages_sheet(options: &Options, formats: &Formats) -> Result<Worksheet, ExportError> {
+    let locale = options.locale;
+    let mut sheet = Worksheet::new();
+    sheet.set_name(say(locale, PACKAGES_SHEET))?;
+    let header = [
+        "package", "version", "used by", "pinned", "format", "digest",
+    ]
+    .map(|text| say(locale, text).to_owned());
+    text_row(locale, &mut sheet, 0, &header, Some(&formats.header))?;
+    let rows = options.packages.iter().flat_map(|ruleset| {
+        let own = [
+            ruleset.id.as_str(),
+            &ruleset.version,
+            "",
+            "",
+            &ruleset.schema_version,
+            &ruleset.digest,
+        ];
+        let used = ruleset.definitions.iter().map(|definitions| {
+            [
+                definitions.id.as_str(),
+                &definitions.version,
+                &ruleset.id,
+                if definitions.pinned {
+                    say(locale, "yes")
+                } else {
+                    ""
+                },
+                &definitions.schema_version,
+                &definitions.digest,
+            ]
+        });
+        std::iter::once(own).chain(used)
+    });
+    let mut last = 0;
+    for (row, cells) in (1..).zip(rows) {
+        for (column, text) in (0u16..).zip(cells) {
+            optional(locale, &mut sheet, row, column, text)?;
+        }
+        last = row;
+    }
+    finish(&mut sheet, 0, last, header.len())?;
     Ok(sheet)
 }
 

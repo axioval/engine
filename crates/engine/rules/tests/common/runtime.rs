@@ -92,7 +92,7 @@ fn text(value: &str) -> Value {
 }
 
 fn concept(name: &str) -> (String, Value) {
-    let id = format!("t.{name}");
+    let id = format!("t:{name}");
     let value = json!({
         "id": id,
         "name": text(name),
@@ -165,9 +165,9 @@ pub fn definitions(
         property["valueKind"] = json!("string");
     }
     serde_json::from_value(json!({
-        "schemaVersion": "0.1.0",
+        "schemaVersion": "0.2.0",
         "package": {
-            "id": "t.definitions",
+            "id": "t:definitions",
             "name": text("test"),
             "version": "0.1.0",
             "authors": [],
@@ -183,14 +183,14 @@ pub fn definitions(
 /// The definition id [`definitions`] gives `capability`.
 pub fn definition(capability: &str) -> String {
     format!(
-        "t.def.{}",
+        "t:def.{}",
         capability.trim_start_matches("axioval:capability.")
     )
 }
 
 /// An entity-type selector of the concept `t.<name>`.
 pub fn entity(name: &str) -> Value {
-    json!({ "kind": "entityType", "objectType": format!("t.{name}"), "includeSubtypes": false })
+    json!({ "kind": "entityType", "objectType": format!("t:{name}"), "includeSubtypes": false })
 }
 
 /// One rule of `capability` over `applicability`, with `extra` fields (such
@@ -219,14 +219,14 @@ pub fn rule(
 
 pub fn ruleset(rules: Vec<Value>) -> RuleSetPackage {
     serde_json::from_value(json!({
-        "schemaVersion": "0.1.0",
+        "schemaVersion": "0.2.0",
         "package": {
-            "id": "t.ruleset",
+            "id": "t:ruleset",
             "name": text("test"),
             "version": "0.1.0",
             "authors": [],
         },
-        "definitionPackages": ["t.definitions"],
+        "definitionPackages": ["t:definitions"],
         "root": { "id": "root", "name": text("root"), "folders": [], "rules": rules },
     }))
     .unwrap()

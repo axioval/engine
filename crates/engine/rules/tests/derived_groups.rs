@@ -39,7 +39,7 @@ fn flats() -> Value {
             "id": "flats",
             "name": { "default": "Flats", "translations": {} },
             "members": entity("space"),
-            "by": { "kind": "property", "propertySet": "t.Pset", "property": "t.FlatNumber" },
+            "by": { "kind": "property", "propertySet": "t:Pset", "property": "t:FlatNumber" },
         }
     })
 }

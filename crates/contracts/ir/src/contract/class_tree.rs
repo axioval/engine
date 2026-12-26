@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use super::ClassificationDefinition;
+use super::{ClassificationDefinition, ClassificationMode};
 
 /// The checked classes of one classification, with each class's parent and
 /// level.
@@ -16,6 +16,8 @@ use super::ClassificationDefinition;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClassTree {
     hierarchical: bool,
+    /// Whether an object takes every matching row's class, not the first.
+    several: bool,
     classes: BTreeMap<String, ClassNode>,
     depth: usize,
 }
@@ -32,6 +34,7 @@ impl ClassTree {
     /// an undeclared or cyclic parent, and a row naming an undeclared class.
     /// The error describes the first problem found, in declaration order.
     pub fn of(definition: &ClassificationDefinition) -> Result<Self, String> {
+        let several = matches!(definition.mode, ClassificationMode::AllMatch);
         if definition.classes.is_empty() {
             let classes = definition
                 .rows
@@ -48,6 +51,7 @@ impl ClassTree {
             let depth = usize::from(!classes.is_empty());
             return Ok(Self {
                 hierarchical: false,
+                several,
                 classes,
                 depth,
             });
@@ -126,9 +130,17 @@ impl ClassTree {
         }
         Ok(Self {
             hierarchical: true,
+            several,
             classes,
             depth,
         })
+    }
+
+    /// Whether an object takes the class of every matching row, a list,
+    /// rather than the first one's.
+    #[must_use]
+    pub fn assigns_several(&self) -> bool {
+        self.several
     }
 
     /// Whether the classification declares its classes as a tree.

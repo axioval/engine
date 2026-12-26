@@ -29,7 +29,7 @@ fn vocabulary(registry: &CapabilityRegistry) -> DefinitionPackage {
         &["Rise", "Level"],
         &["Pset"],
     );
-    for name in ["t.Rise", "t.Level"] {
+    for name in ["t:Rise", "t:Level"] {
         let property = package.properties.get_mut(name).unwrap();
         property.value_kind = PropertyValueKind::Quantity;
         property.unit_dimension = Some("length".into());
@@ -38,7 +38,7 @@ fn vocabulary(registry: &CapabilityRegistry) -> DefinitionPackage {
 }
 
 fn property(name: &str) -> Value {
-    json!({"kind": "property", "propertySet": "t.Pset", "property": format!("t.{name}")})
+    json!({"kind": "property", "propertySet": "t:Pset", "property": format!("t:{name}")})
 }
 
 fn mm(value: f64) -> Value {

@@ -263,6 +263,8 @@ impl Template {
 pub enum InputRole {
     /// A ruleset package.
     Ruleset,
+    /// A definition package a ruleset uses.
+    Definitions,
     /// A document of requirements translated into rules.
     Requirements,
     /// Entries supplied to a catalogue.

@@ -1,0 +1,1083 @@
+{
+  "about": "Selectors.",
+  "cases": [
+    {
+      "id": "selectors-01",
+      "title": "Pkl omits the default quantifier",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.1.0",
+              "package": {
+                "id": "axioval:example.related-selector",
+                "name": {"default": "Related selector"},
+                "version": "0.1.0",
+                "description": {"default": "Related selectors and their quantifiers."}
+              },
+              "objectTypes": {
+                "axioval:example.door": {
+                  "id": "axioval:example.door",
+                  "name": {"default": "Door"},
+                  "externalNames": [{"typeSystem": "axioval:example.bim", "name": "Door"}]
+                }
+              },
+              "properties": {
+                "axioval:example.compartmentation": {
+                  "id": "axioval:example.compartmentation",
+                  "name": {"default": "Compartmentation"},
+                  "valueKind": "boolean",
+                  "externalNames": [{"typeSystem": "axioval:example.bim", "name": "Compartmentation"}]
+                }
+              },
+              "definitions": {
+                "axioval:example.selected": {
+                  "id": "axioval:example.selected",
+                  "name": {"default": "Selected objects"},
+                  "capability": "axioval:capability.expression",
+                  "parameters": {
+                    "compared": {
+                      "id": "compared",
+                      "name": {"default": "Compared objects"},
+                      "kind": "selector",
+                      "defaultValue": {
+                        "type": "selector",
+                        "value": {
+                          "kind": "allOf",
+                          "operands": [
+                            {
+                              "kind": "related",
+                              "path": ["IfcRelFillsElement:backward", "IfcRelVoidsElement:backward"],
+                              "selector": {
+                                "kind": "property",
+                                "property": "axioval:example.compartmentation",
+                                "operator": "equals",
+                                "value": {"type": "boolean", "value": true}
+                              }
+                            },
+                            {
+                              "kind": "related",
+                              "path": ["IfcRelVoidsElement", "IfcRelFillsElement:forward"],
+                              "quantifier": "all",
+                              "selector": {"kind": "entityType", "objectType": "axioval:example.door"}
+                            },
+                            {
+                              "kind": "related",
+                              "path": ["IfcRelAggregates:either"],
+                              "quantifier": "none",
+                              "selector": {
+                                "kind": "not",
+                                "operand": {"kind": "property", "property": "axioval:example.compartmentation", "operator": "exists"}
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "requirement": {"id": "requirement", "name": {"default": "Requirement"}, "kind": "expression"}
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": ["sha256:666ac45448212da4f69e76074b8a4d8a12cc79b23bfc5c3e75dcbc003eea4473"]
+    },
+    {
+      "id": "selectors-02",
+      "title": "Pkl omits an unset quantifier",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.1.0",
+              "package": {
+                "id": "axioval:example.selector-quantifier",
+                "name": {"default": "Selector quantifier"},
+                "version": "0.1.0",
+                "description": {"default": "Property selector list quantifiers."}
+              },
+              "properties": {
+                "axioval:example.layers": {
+                  "id": "axioval:example.layers",
+                  "name": {"default": "Layers"},
+                  "valueKind": "stringList",
+                  "externalNames": [{"typeSystem": "axioval:example.cad", "name": "Layer"}]
+                }
+              },
+              "definitions": {
+                "axioval:example.selected": {
+                  "id": "axioval:example.selected",
+                  "name": {"default": "Selected objects"},
+                  "capability": "axioval:capability.expression",
+                  "parameters": {
+                    "compared": {
+                      "id": "compared",
+                      "name": {"default": "Compared objects"},
+                      "kind": "selector",
+                      "defaultValue": {
+                        "type": "selector",
+                        "value": {
+                          "kind": "allOf",
+                          "operands": [
+                            {
+                              "kind": "property",
+                              "property": "axioval:example.layers",
+                              "operator": "oneOf",
+                              "value": {"type": "stringList", "value": ["A-WALL", "A-DOOR"]},
+                              "quantifier": "all"
+                            },
+                            {"kind": "property", "property": "axioval:example.layers", "operator": "exists"}
+                          ]
+                        }
+                      }
+                    },
+                    "requirement": {"id": "requirement", "name": {"default": "Requirement"}, "kind": "expression"}
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": ["sha256:26795444f321668d40da265665a8dd3c9cfb16ea59de0cfb30f0c43e904ed849"]
+    },
+    {
+      "id": "selectors-03",
+      "title": "Pkl omits default text options",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.1.0",
+              "package": {
+                "id": "axioval:example.selector-flags",
+                "name": {"default": "Selector flags"},
+                "version": "0.1.0",
+                "description": {"default": "Property selector text options."}
+              },
+              "definitions": {
+                "axioval:example.selected": {
+                  "id": "axioval:example.selected",
+                  "name": {"default": "Selected objects"},
+                  "capability": "axioval:capability.expression",
+                  "parameters": {
+                    "compared": {
+                      "id": "compared",
+                      "name": {"default": "Compared objects"},
+                      "kind": "selector",
+                      "defaultValue": {
+                        "type": "selector",
+                        "value": {
+                          "kind": "allOf",
+                          "operands": [
+                            {
+                              "kind": "property",
+                              "property": "axioval:example.ifc.reference",
+                              "operator": "like",
+                              "value": {"type": "string", "value": "EI*"}
+                            },
+                            {
+                              "kind": "property",
+                              "property": "axioval:example.ifc.reference",
+                              "operator": "noneOf",
+                              "value": {"type": "stringList", "value": ["a", "b"]},
+                              "caseSensitive": false,
+                              "trim": true
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "requirement": {"id": "requirement", "name": {"default": "Requirement"}, "kind": "expression"}
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": ["sha256:f0d6219a893b51b8ea876ac8503a4fa20f06a67cc8d6011d3efe5133e943389b"]
+    },
+    {
+      "id": "selectors-04",
+      "title": "Selector defaults and allowed values bind concepts",
+      "base": "programme",
+      "change": [
+        {"op": "add", "path": "/ruleset/package/authors", "value": []},
+        {"op": "add", "path": "/ruleset/root/name/translations", "value": {}},
+        {"op": "add", "path": "/ruleset/root/rules/0/name/translations", "value": {}},
+        {"op": "remove", "path": "/ruleset/root/rules/0/parameters/limits"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/compared",
+          "value": {
+            "type": "selector",
+            "value": {"kind": "entityType", "objectType": "axioval:example.ifc.wall", "includeSubtypes": true}
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/groups/walls/selector/includeSubtypes",
+          "value": true
+        },
+        {"op": "add", "path": "/ruleset/root/rules/0/requirements/0/citations/0/locators", "value": []},
+        {"op": "add", "path": "/ruleset/root/rules/0/enabled", "value": true},
+        {"op": "add", "path": "/ruleset/root/rules/0/severity", "value": "error"},
+        {"op": "add", "path": "/ruleset/root/rules/0/citations", "value": []},
+        {"op": "add", "path": "/ruleset/root/rules/0/parameterCitations", "value": []},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/explanatoryImages",
+          "value": [
+            {
+              "id": "wall-reference",
+              "path": "assets/wall-reference.svg",
+              "mediaType": "image/svg+xml",
+              "alternativeText": {
+                "default": "A selected wall linked to its required reference.",
+                "translations": {"de": "Eine ausgewählte Wand mit ihrer erforderlichen Referenz."}
+              },
+              "caption": {
+                "default": "Applicability selects the wall; the requirement targets that group.",
+                "translations": {"de": "Die Anwendbarkeit wählt die Wand aus; die Anforderung zielt auf diese Gruppe."}
+              }
+            }
+          ]
+        },
+        {"op": "add", "path": "/ruleset/root/folders", "value": []},
+        {"op": "add", "path": "/definitions/0/package/authors", "value": []},
+        {
+          "op": "add",
+          "path": "/definitions/0/objectTypes/axioval:example.ifc.wall/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/properties/axioval:example.ifc.reference/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/propertySets/axioval:example.ifc.pset-wall-common/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/description/translations",
+          "value": {}
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters",
+          "value": {
+            "requirement": {
+              "id": "requirement",
+              "name": {"default": "Requirement", "translations": {}},
+              "kind": "expression",
+              "required": true
+            },
+            "compared": {
+              "id": "compared",
+              "name": {"default": "Compared objects", "translations": {}},
+              "kind": "selector",
+              "required": true,
+              "allowedValues": [],
+              "defaultValue": {
+                "type": "selector",
+                "value": {"kind": "entityType", "objectType": "axioval:unknown.object-type", "includeSubtypes": true}
+              }
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/citations",
+          "value": []
+        }
+      ],
+      "files": {
+        "assets/wall-reference.svg": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MDAiIGhlaWdodD0iNDIwIiB2aWV3Qm94PSIwIDAgODAwIDQyMCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsbGVkYnk9InRpdGxlIGRlc2NyaXB0aW9uIj4KICA8dGl0bGUgaWQ9InRpdGxlIj5BcHBsaWNhYmlsaXR5IGdyb3VwIGFuZCByZXF1aXJlbWVudDwvdGl0bGU+CiAgPGRlc2MgaWQ9ImRlc2NyaXB0aW9uIj5BIHdhbGwgc2VsZWN0ZWQgaW50byBhIHRhcmdldCBncm91cCBwb2ludHMgdG8gYSByZXF1aXJlZCByZWZlcmVuY2UgdmFsdWUuPC9kZXNjPgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJiYWNrZ3JvdW5kIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzEwMTgyNyIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNzI1M2QiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bWFya2VyIGlkPSJhcnJvdyIgbWFya2VyV2lkdGg9IjEwIiBtYXJrZXJIZWlnaHQ9IjEwIiByZWZYPSI4IiByZWZZPSI1IiBvcmllbnQ9ImF1dG8iPgogICAgICA8cGF0aCBkPSJNMCAwIDEwIDUgMCAxMHoiIGZpbGw9IiM3ZGQzZmMiLz4KICAgIDwvbWFya2VyPgogIDwvZGVmcz4KICA8cmVjdCB3aWR0aD0iODAwIiBoZWlnaHQ9IjQyMCIgcng9IjI0IiBmaWxsPSJ1cmwoI2JhY2tncm91bmQpIi8+CiAgPHJlY3QgeD0iNTYiIHk9IjcyIiB3aWR0aD0iMjcwIiBoZWlnaHQ9IjI3NiIgcng9IjE4IiBmaWxsPSIjMWYzMzRmIiBzdHJva2U9IiM3ZGQzZmMiIHN0cm9rZS13aWR0aD0iMyIvPgogIDx0ZXh0IHg9Ijg0IiB5PSIxMTYiIGZpbGw9IiNlMmU4ZjAiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjI1IiBmb250LXdlaWdodD0iNzAwIj5BcHBsaWNhYmlsaXR5IC8gQW53ZW5kYmFya2VpdDwvdGV4dD4KICA8cmVjdCB4PSI5NCIgeT0iMTU0IiB3aWR0aD0iMTk0IiBoZWlnaHQ9IjE0NiIgcng9IjEyIiBmaWxsPSIjMzM0MTU1IiBzdHJva2U9IiM5NGEzYjgiIHN0cm9rZS13aWR0aD0iMiIvPgogIDxwYXRoIGQ9Ik0xMjYgMTgyaDEzMHY5MEgxMjZ6IiBmaWxsPSIjNjQ3NDhiIi8+CiAgPHBhdGggZD0iTTE1MCAxODJ2OTBNMTc4IDE4MnY5ME0yMDYgMTgydjkwTTIzNCAxODJ2OTAiIHN0cm9rZT0iI2NiZDVlMSIgc3Ryb2tlLXdpZHRoPSI0Ii8+CiAgPHRleHQgeD0iMTkxIiB5PSIzMjYiIGZpbGw9IiNiYWU2ZmQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjIwIj53YWxscyAvIFfDpG5kZTwvdGV4dD4KICA8cGF0aCBkPSJNMzQwIDIxMGgxMTYiIHN0cm9rZT0iIzdkZDNmYyIgc3Ryb2tlLXdpZHRoPSI1IiBtYXJrZXItZW5kPSJ1cmwoI2Fycm93KSIvPgogIDxyZWN0IHg9IjQ3NCIgeT0iMTEyIiB3aWR0aD0iMjcwIiBoZWlnaHQ9IjE5NiIgcng9IjE4IiBmaWxsPSIjMjQzYjMyIiBzdHJva2U9IiM4NmVmYWMiIHN0cm9rZS13aWR0aD0iMyIvPgogIDx0ZXh0IHg9IjYwOSIgeT0iMTU4IiBmaWxsPSIjZGNmY2U3IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIyNSIgZm9udC13ZWlnaHQ9IjcwMCI+UmVxdWlyZW1lbnQ8L3RleHQ+CiAgPHRleHQgeD0iNjA5IiB5PSIxOTAiIGZpbGw9IiNkY2ZjZTciIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjIxIj5BbmZvcmRlcnVuZzwvdGV4dD4KICA8cmVjdCB4PSI1MjAiIHk9IjIyMCIgd2lkdGg9IjE3OCIgaGVpZ2h0PSI0OCIgcng9IjEwIiBmaWxsPSIjMTY2NTM0Ii8+CiAgPHRleHQgeD0iNjA5IiB5PSIyNTEiIGZpbGw9IiNmMGZkZjQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJtb25vc3BhY2UiIGZvbnQtc2l6ZT0iMjAiPlJlZmVyZW5jZSDinJM8L3RleHQ+CiAgPHRleHQgeD0iNDAwIiB5PSIzODgiIGZpbGw9IiNjYmQ1ZTEiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjE4Ij5OYW1lZCBncm91cHMgYXJlIHN0YWJsZSB0YXJnZXRzIGZvciByZXF1aXJlbWVudHMuPC90ZXh0Pgo8L3N2Zz4K"
+      },
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:6687507d6df0318eccd971f13213fd6bdb83d4e75142db60ab541cd8fc91294f",
+        "sha256:10d8f24065171c8e7756c0dd4b39948d7750a43c0de04220e703ab7201ddded2"
+      ]
+    },
+    {
+      "id": "selectors-05",
+      "title": "Pkl renders dates and omits an unset precision",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.1.0",
+              "package": {
+                "id": "axioval:example.date-values",
+                "name": {"default": "Date values"},
+                "version": "0.1.0",
+                "description": {"default": "Date and date-time parameters, properties, and selectors."}
+              },
+              "properties": {
+                "axioval:example.inspected-on": {
+                  "id": "axioval:example.inspected-on",
+                  "name": {"default": "Inspected on"},
+                  "valueKind": "date",
+                  "externalNames": [{"typeSystem": "axioval:example.source", "name": "InspectedOn"}]
+                },
+                "axioval:example.installed-at": {
+                  "id": "axioval:example.installed-at",
+                  "name": {"default": "Installed at"},
+                  "valueKind": "dateTime",
+                  "externalNames": [{"typeSystem": "axioval:example.source", "name": "InstalledAt"}]
+                }
+              },
+              "definitions": {
+                "axioval:example.dated": {
+                  "id": "axioval:example.dated",
+                  "name": {"default": "Dated objects"},
+                  "capability": "axioval:capability.expression",
+                  "parameters": {
+                    "target_date": {
+                      "id": "target_date",
+                      "name": {"default": "Target date"},
+                      "kind": "date",
+                      "defaultValue": {"type": "date", "value": "2024-02-29"}
+                    },
+                    "target_date_time": {
+                      "id": "target_date_time",
+                      "name": {"default": "Target date-time"},
+                      "kind": "dateTime",
+                      "required": false,
+                      "defaultValue": {"type": "dateTime", "value": "2026-09-27T10:00:00.5+02:00"}
+                    },
+                    "compared": {
+                      "id": "compared",
+                      "name": {"default": "Compared objects"},
+                      "kind": "selector",
+                      "defaultValue": {
+                        "type": "selector",
+                        "value": {
+                          "kind": "allOf",
+                          "operands": [
+                            {
+                              "kind": "property",
+                              "property": "axioval:example.installed-at",
+                              "operator": "lessThan",
+                              "value": {"type": "date", "value": "2026-09-27"},
+                              "precision": "day"
+                            },
+                            {
+                              "kind": "property",
+                              "property": "axioval:example.inspected-on",
+                              "operator": "greaterThanOrEquals",
+                              "value": {"type": "date", "value": "2000-01-01"}
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "requirement": {"id": "requirement", "name": {"default": "Requirement"}, "kind": "expression"}
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": ["sha256:216d312dc8a4d4193dae936c8e9692b3f31b0c48d2ae5973c827052b03b72719"]
+    },
+    {
+      "id": "selectors-06",
+      "title": "Pkl omits defaults and unset codes",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.1.0",
+              "package": {
+                "id": "axioval:example.presence-classification-source-selectors",
+                "name": {"default": "Presence, classification, and source selectors"},
+                "version": "0.1.0",
+                "description": {"default": "Emptiness operators, classification patterns, and source metadata."}
+              },
+              "properties": {
+                "axioval:example.reference": {
+                  "id": "axioval:example.reference",
+                  "name": {"default": "Reference"},
+                  "valueKind": "string",
+                  "externalNames": [{"typeSystem": "axioval:example.bim", "name": "Reference"}]
+                }
+              },
+              "definitions": {
+                "axioval:example.selected": {
+                  "id": "axioval:example.selected",
+                  "name": {"default": "Selected objects"},
+                  "capability": "axioval:capability.expression",
+                  "parameters": {
+                    "compared": {
+                      "id": "compared",
+                      "name": {"default": "Compared objects"},
+                      "kind": "selector",
+                      "defaultValue": {
+                        "type": "selector",
+                        "value": {
+                          "kind": "anyOf",
+                          "operands": [
+                            {"kind": "property", "property": "axioval:example.reference", "operator": "isEmpty"},
+                            {"kind": "propertyPattern", "propertyPattern": "Fire.*", "matched": "any", "operator": "isNotEmpty"},
+                            {"kind": "classification", "system": "din276", "code": "331"},
+                            {
+                              "kind": "classification",
+                              "system": "uniclass",
+                              "codePattern": "Ss_25_.*",
+                              "includeDescendants": true
+                            },
+                            {"kind": "classification", "system": "uniclass"},
+                            {
+                              "kind": "source",
+                              "field": "application",
+                              "operator": "like",
+                              "value": {"type": "string", "value": "Modeller*"},
+                              "caseSensitive": false,
+                              "trim": true,
+                              "quantifier": "any"
+                            },
+                            {
+                              "kind": "source",
+                              "field": "schema",
+                              "operator": "equals",
+                              "value": {"type": "string", "value": "IFC4"}
+                            },
+                            {"kind": "source", "field": "project", "operator": "isNotEmpty"},
+                            {
+                              "kind": "source",
+                              "field": "timestamp",
+                              "operator": "like",
+                              "value": {"type": "string", "value": "2026-*"}
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "requirement": {"id": "requirement", "name": {"default": "Requirement"}, "kind": "expression"}
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": ["sha256:d83cb274e76ca2d97ed5eff4b04393c85d771fb2d2a14c2523deb1f857753637"]
+    },
+    {
+      "id": "selectors-07",
+      "title": "Selector defaults and allowed values bind concepts",
+      "base": "programme",
+      "change": [
+        {"op": "add", "path": "/ruleset/package/authors", "value": []},
+        {"op": "add", "path": "/ruleset/root/name/translations", "value": {}},
+        {"op": "add", "path": "/ruleset/root/rules/0/name/translations", "value": {}},
+        {"op": "remove", "path": "/ruleset/root/rules/0/parameters/limits"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/compared",
+          "value": {
+            "type": "selector",
+            "value": {"kind": "entityType", "objectType": "axioval:example.ifc.wall", "includeSubtypes": true}
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/groups/walls/selector/includeSubtypes",
+          "value": true
+        },
+        {"op": "add", "path": "/ruleset/root/rules/0/requirements/0/citations/0/locators", "value": []},
+        {"op": "add", "path": "/ruleset/root/rules/0/enabled", "value": true},
+        {"op": "add", "path": "/ruleset/root/rules/0/severity", "value": "error"},
+        {"op": "add", "path": "/ruleset/root/rules/0/citations", "value": []},
+        {"op": "add", "path": "/ruleset/root/rules/0/parameterCitations", "value": []},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/explanatoryImages",
+          "value": [
+            {
+              "id": "wall-reference",
+              "path": "assets/wall-reference.svg",
+              "mediaType": "image/svg+xml",
+              "alternativeText": {
+                "default": "A selected wall linked to its required reference.",
+                "translations": {"de": "Eine ausgewählte Wand mit ihrer erforderlichen Referenz."}
+              },
+              "caption": {
+                "default": "Applicability selects the wall; the requirement targets that group.",
+                "translations": {"de": "Die Anwendbarkeit wählt die Wand aus; die Anforderung zielt auf diese Gruppe."}
+              }
+            }
+          ]
+        },
+        {"op": "add", "path": "/ruleset/root/folders", "value": []},
+        {"op": "add", "path": "/definitions/0/package/authors", "value": []},
+        {
+          "op": "add",
+          "path": "/definitions/0/objectTypes/axioval:example.ifc.wall/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/properties/axioval:example.ifc.reference/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/propertySets/axioval:example.ifc.pset-wall-common/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/description/translations",
+          "value": {}
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters",
+          "value": {
+            "requirement": {
+              "id": "requirement",
+              "name": {"default": "Requirement", "translations": {}},
+              "kind": "expression",
+              "required": true
+            },
+            "compared": {
+              "id": "compared",
+              "name": {"default": "Compared objects", "translations": {}},
+              "kind": "selector",
+              "required": true,
+              "allowedValues": [
+                {
+                  "type": "selector",
+                  "value": {"kind": "entityType", "objectType": "axioval:unknown.object-type", "includeSubtypes": true}
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/citations",
+          "value": []
+        }
+      ],
+      "files": {
+        "assets/wall-reference.svg": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MDAiIGhlaWdodD0iNDIwIiB2aWV3Qm94PSIwIDAgODAwIDQyMCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsbGVkYnk9InRpdGxlIGRlc2NyaXB0aW9uIj4KICA8dGl0bGUgaWQ9InRpdGxlIj5BcHBsaWNhYmlsaXR5IGdyb3VwIGFuZCByZXF1aXJlbWVudDwvdGl0bGU+CiAgPGRlc2MgaWQ9ImRlc2NyaXB0aW9uIj5BIHdhbGwgc2VsZWN0ZWQgaW50byBhIHRhcmdldCBncm91cCBwb2ludHMgdG8gYSByZXF1aXJlZCByZWZlcmVuY2UgdmFsdWUuPC9kZXNjPgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJiYWNrZ3JvdW5kIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzEwMTgyNyIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNzI1M2QiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bWFya2VyIGlkPSJhcnJvdyIgbWFya2VyV2lkdGg9IjEwIiBtYXJrZXJIZWlnaHQ9IjEwIiByZWZYPSI4IiByZWZZPSI1IiBvcmllbnQ9ImF1dG8iPgogICAgICA8cGF0aCBkPSJNMCAwIDEwIDUgMCAxMHoiIGZpbGw9IiM3ZGQzZmMiLz4KICAgIDwvbWFya2VyPgogIDwvZGVmcz4KICA8cmVjdCB3aWR0aD0iODAwIiBoZWlnaHQ9IjQyMCIgcng9IjI0IiBmaWxsPSJ1cmwoI2JhY2tncm91bmQpIi8+CiAgPHJlY3QgeD0iNTYiIHk9IjcyIiB3aWR0aD0iMjcwIiBoZWlnaHQ9IjI3NiIgcng9IjE4IiBmaWxsPSIjMWYzMzRmIiBzdHJva2U9IiM3ZGQzZmMiIHN0cm9rZS13aWR0aD0iMyIvPgogIDx0ZXh0IHg9Ijg0IiB5PSIxMTYiIGZpbGw9IiNlMmU4ZjAiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjI1IiBmb250LXdlaWdodD0iNzAwIj5BcHBsaWNhYmlsaXR5IC8gQW53ZW5kYmFya2VpdDwvdGV4dD4KICA8cmVjdCB4PSI5NCIgeT0iMTU0IiB3aWR0aD0iMTk0IiBoZWlnaHQ9IjE0NiIgcng9IjEyIiBmaWxsPSIjMzM0MTU1IiBzdHJva2U9IiM5NGEzYjgiIHN0cm9rZS13aWR0aD0iMiIvPgogIDxwYXRoIGQ9Ik0xMjYgMTgyaDEzMHY5MEgxMjZ6IiBmaWxsPSIjNjQ3NDhiIi8+CiAgPHBhdGggZD0iTTE1MCAxODJ2OTBNMTc4IDE4MnY5ME0yMDYgMTgydjkwTTIzNCAxODJ2OTAiIHN0cm9rZT0iI2NiZDVlMSIgc3Ryb2tlLXdpZHRoPSI0Ii8+CiAgPHRleHQgeD0iMTkxIiB5PSIzMjYiIGZpbGw9IiNiYWU2ZmQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjIwIj53YWxscyAvIFfDpG5kZTwvdGV4dD4KICA8cGF0aCBkPSJNMzQwIDIxMGgxMTYiIHN0cm9rZT0iIzdkZDNmYyIgc3Ryb2tlLXdpZHRoPSI1IiBtYXJrZXItZW5kPSJ1cmwoI2Fycm93KSIvPgogIDxyZWN0IHg9IjQ3NCIgeT0iMTEyIiB3aWR0aD0iMjcwIiBoZWlnaHQ9IjE5NiIgcng9IjE4IiBmaWxsPSIjMjQzYjMyIiBzdHJva2U9IiM4NmVmYWMiIHN0cm9rZS13aWR0aD0iMyIvPgogIDx0ZXh0IHg9IjYwOSIgeT0iMTU4IiBmaWxsPSIjZGNmY2U3IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIyNSIgZm9udC13ZWlnaHQ9IjcwMCI+UmVxdWlyZW1lbnQ8L3RleHQ+CiAgPHRleHQgeD0iNjA5IiB5PSIxOTAiIGZpbGw9IiNkY2ZjZTciIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjIxIj5BbmZvcmRlcnVuZzwvdGV4dD4KICA8cmVjdCB4PSI1MjAiIHk9IjIyMCIgd2lkdGg9IjE3OCIgaGVpZ2h0PSI0OCIgcng9IjEwIiBmaWxsPSIjMTY2NTM0Ii8+CiAgPHRleHQgeD0iNjA5IiB5PSIyNTEiIGZpbGw9IiNmMGZkZjQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJtb25vc3BhY2UiIGZvbnQtc2l6ZT0iMjAiPlJlZmVyZW5jZSDinJM8L3RleHQ+CiAgPHRleHQgeD0iNDAwIiB5PSIzODgiIGZpbGw9IiNjYmQ1ZTEiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjE4Ij5OYW1lZCBncm91cHMgYXJlIHN0YWJsZSB0YXJnZXRzIGZvciByZXF1aXJlbWVudHMuPC90ZXh0Pgo8L3N2Zz4K"
+      },
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:6687507d6df0318eccd971f13213fd6bdb83d4e75142db60ab541cd8fc91294f",
+        "sha256:65e85ddbb8c3ba2ddddee590abc62629d562d887419d1dd86bbf600eabd4c335"
+      ]
+    },
+    {
+      "id": "selectors-08",
+      "title": "Pkl omits defaults",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.1.0",
+              "package": {
+                "id": "axioval:example.property-pattern-selector",
+                "name": {"default": "Property-pattern selector"},
+                "version": "0.1.0",
+                "description": {"default": "Property-pattern selectors and their defaults."}
+              },
+              "definitions": {
+                "axioval:example.selected": {
+                  "id": "axioval:example.selected",
+                  "name": {"default": "Selected objects"},
+                  "capability": "axioval:capability.expression",
+                  "parameters": {
+                    "compared": {
+                      "id": "compared",
+                      "name": {"default": "Compared objects"},
+                      "kind": "selector",
+                      "defaultValue": {
+                        "type": "selector",
+                        "value": {
+                          "kind": "anyOf",
+                          "operands": [
+                            {"kind": "propertyPattern", "propertyPattern": "FireRating", "matched": "any", "operator": "exists"},
+                            {
+                              "kind": "propertyPattern",
+                              "propertySetPattern": "Pset_.*Common",
+                              "propertyPattern": "Is(External|LoadBearing)",
+                              "matched": "all",
+                              "operator": "equals",
+                              "value": {"type": "boolean", "value": true}
+                            },
+                            {
+                              "kind": "propertyPattern",
+                              "propertyPattern": "[A-Z]\\w*Code",
+                              "matched": "any",
+                              "operator": "oneOf",
+                              "value": {"type": "stringList", "value": ["EI 90", "EI 120"]},
+                              "caseSensitive": false,
+                              "trim": true,
+                              "quantifier": "all"
+                            },
+                            {
+                              "kind": "propertyPattern",
+                              "propertySetPattern": "Pset_.*",
+                              "propertyPattern": ".*Date",
+                              "matched": "all",
+                              "operator": "lessThan",
+                              "value": {"type": "date", "value": "2030-01-01"},
+                              "precision": "day"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "requirement": {"id": "requirement", "name": {"default": "Requirement"}, "kind": "expression"}
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": ["sha256:298e14603c2f93d7f39f9c3592bf2e751ee015f86fbb1423b37c597d21f2c643"]
+    },
+    {
+      "id": "selectors-09",
+      "title": "root.rules[wall-reference-required].parameters[compared].value: unknown kind `unknown`",
+      "base": "programme",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/parameters/limits"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/compared",
+          "value": {"type": "selector", "value": {"kind": "unknown"}}
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/explanatoryImages",
+          "value": [
+            {
+              "id": "wall-reference",
+              "path": "assets/wall-reference.svg",
+              "mediaType": "image/svg+xml",
+              "alternativeText": {
+                "default": "A selected wall linked to its required reference.",
+                "translations": {"de": "Eine ausgewählte Wand mit ihrer erforderlichen Referenz."}
+              },
+              "caption": {
+                "default": "Applicability selects the wall; the requirement targets that group.",
+                "translations": {"de": "Die Anwendbarkeit wählt die Wand aus; die Anforderung zielt auf diese Gruppe."}
+              }
+            }
+          ]
+        },
+        {
+          "op": "remove",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits"
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/compared",
+          "value": {"id": "compared", "name": {"default": "Compared objects"}, "kind": "selector"}
+        }
+      ],
+      "files": {
+        "assets/wall-reference.svg": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MDAiIGhlaWdodD0iNDIwIiB2aWV3Qm94PSIwIDAgODAwIDQyMCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsbGVkYnk9InRpdGxlIGRlc2NyaXB0aW9uIj4KICA8dGl0bGUgaWQ9InRpdGxlIj5BcHBsaWNhYmlsaXR5IGdyb3VwIGFuZCByZXF1aXJlbWVudDwvdGl0bGU+CiAgPGRlc2MgaWQ9ImRlc2NyaXB0aW9uIj5BIHdhbGwgc2VsZWN0ZWQgaW50byBhIHRhcmdldCBncm91cCBwb2ludHMgdG8gYSByZXF1aXJlZCByZWZlcmVuY2UgdmFsdWUuPC9kZXNjPgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJiYWNrZ3JvdW5kIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzEwMTgyNyIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNzI1M2QiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bWFya2VyIGlkPSJhcnJvdyIgbWFya2VyV2lkdGg9IjEwIiBtYXJrZXJIZWlnaHQ9IjEwIiByZWZYPSI4IiByZWZZPSI1IiBvcmllbnQ9ImF1dG8iPgogICAgICA8cGF0aCBkPSJNMCAwIDEwIDUgMCAxMHoiIGZpbGw9IiM3ZGQzZmMiLz4KICAgIDwvbWFya2VyPgogIDwvZGVmcz4KICA8cmVjdCB3aWR0aD0iODAwIiBoZWlnaHQ9IjQyMCIgcng9IjI0IiBmaWxsPSJ1cmwoI2JhY2tncm91bmQpIi8+CiAgPHJlY3QgeD0iNTYiIHk9IjcyIiB3aWR0aD0iMjcwIiBoZWlnaHQ9IjI3NiIgcng9IjE4IiBmaWxsPSIjMWYzMzRmIiBzdHJva2U9IiM3ZGQzZmMiIHN0cm9rZS13aWR0aD0iMyIvPgogIDx0ZXh0IHg9Ijg0IiB5PSIxMTYiIGZpbGw9IiNlMmU4ZjAiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjI1IiBmb250LXdlaWdodD0iNzAwIj5BcHBsaWNhYmlsaXR5IC8gQW53ZW5kYmFya2VpdDwvdGV4dD4KICA8cmVjdCB4PSI5NCIgeT0iMTU0IiB3aWR0aD0iMTk0IiBoZWlnaHQ9IjE0NiIgcng9IjEyIiBmaWxsPSIjMzM0MTU1IiBzdHJva2U9IiM5NGEzYjgiIHN0cm9rZS13aWR0aD0iMiIvPgogIDxwYXRoIGQ9Ik0xMjYgMTgyaDEzMHY5MEgxMjZ6IiBmaWxsPSIjNjQ3NDhiIi8+CiAgPHBhdGggZD0iTTE1MCAxODJ2OTBNMTc4IDE4MnY5ME0yMDYgMTgydjkwTTIzNCAxODJ2OTAiIHN0cm9rZT0iI2NiZDVlMSIgc3Ryb2tlLXdpZHRoPSI0Ii8+CiAgPHRleHQgeD0iMTkxIiB5PSIzMjYiIGZpbGw9IiNiYWU2ZmQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjIwIj53YWxscyAvIFfDpG5kZTwvdGV4dD4KICA8cGF0aCBkPSJNMzQwIDIxMGgxMTYiIHN0cm9rZT0iIzdkZDNmYyIgc3Ryb2tlLXdpZHRoPSI1IiBtYXJrZXItZW5kPSJ1cmwoI2Fycm93KSIvPgogIDxyZWN0IHg9IjQ3NCIgeT0iMTEyIiB3aWR0aD0iMjcwIiBoZWlnaHQ9IjE5NiIgcng9IjE4IiBmaWxsPSIjMjQzYjMyIiBzdHJva2U9IiM4NmVmYWMiIHN0cm9rZS13aWR0aD0iMyIvPgogIDx0ZXh0IHg9IjYwOSIgeT0iMTU4IiBmaWxsPSIjZGNmY2U3IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIyNSIgZm9udC13ZWlnaHQ9IjcwMCI+UmVxdWlyZW1lbnQ8L3RleHQ+CiAgPHRleHQgeD0iNjA5IiB5PSIxOTAiIGZpbGw9IiNkY2ZjZTciIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjIxIj5BbmZvcmRlcnVuZzwvdGV4dD4KICA8cmVjdCB4PSI1MjAiIHk9IjIyMCIgd2lkdGg9IjE3OCIgaGVpZ2h0PSI0OCIgcng9IjEwIiBmaWxsPSIjMTY2NTM0Ii8+CiAgPHRleHQgeD0iNjA5IiB5PSIyNTEiIGZpbGw9IiNmMGZkZjQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJtb25vc3BhY2UiIGZvbnQtc2l6ZT0iMjAiPlJlZmVyZW5jZSDinJM8L3RleHQ+CiAgPHRleHQgeD0iNDAwIiB5PSIzODgiIGZpbGw9IiNjYmQ1ZTEiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjE4Ij5OYW1lZCBncm91cHMgYXJlIHN0YWJsZSB0YXJnZXRzIGZvciByZXF1aXJlbWVudHMuPC90ZXh0Pgo8L3N2Zz4K"
+      },
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "selectors-10",
+      "title": "rule `wall-reference-required` references unknown object-type concept `axioval:unknown.object-type`",
+      "base": "programme",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/parameters/limits"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/compared",
+          "value": {"type": "selector", "value": {"kind": "entityType", "objectType": "axioval:unknown.object-type"}}
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/explanatoryImages",
+          "value": [
+            {
+              "id": "wall-reference",
+              "path": "assets/wall-reference.svg",
+              "mediaType": "image/svg+xml",
+              "alternativeText": {
+                "default": "A selected wall linked to its required reference.",
+                "translations": {"de": "Eine ausgewählte Wand mit ihrer erforderlichen Referenz."}
+              },
+              "caption": {
+                "default": "Applicability selects the wall; the requirement targets that group.",
+                "translations": {"de": "Die Anwendbarkeit wählt die Wand aus; die Anforderung zielt auf diese Gruppe."}
+              }
+            }
+          ]
+        },
+        {
+          "op": "remove",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits"
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/compared",
+          "value": {"id": "compared", "name": {"default": "Compared objects"}, "kind": "selector"}
+        }
+      ],
+      "files": {
+        "assets/wall-reference.svg": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MDAiIGhlaWdodD0iNDIwIiB2aWV3Qm94PSIwIDAgODAwIDQyMCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsbGVkYnk9InRpdGxlIGRlc2NyaXB0aW9uIj4KICA8dGl0bGUgaWQ9InRpdGxlIj5BcHBsaWNhYmlsaXR5IGdyb3VwIGFuZCByZXF1aXJlbWVudDwvdGl0bGU+CiAgPGRlc2MgaWQ9ImRlc2NyaXB0aW9uIj5BIHdhbGwgc2VsZWN0ZWQgaW50byBhIHRhcmdldCBncm91cCBwb2ludHMgdG8gYSByZXF1aXJlZCByZWZlcmVuY2UgdmFsdWUuPC9kZXNjPgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJiYWNrZ3JvdW5kIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzEwMTgyNyIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNzI1M2QiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bWFya2VyIGlkPSJhcnJvdyIgbWFya2VyV2lkdGg9IjEwIiBtYXJrZXJIZWlnaHQ9IjEwIiByZWZYPSI4IiByZWZZPSI1IiBvcmllbnQ9ImF1dG8iPgogICAgICA8cGF0aCBkPSJNMCAwIDEwIDUgMCAxMHoiIGZpbGw9IiM3ZGQzZmMiLz4KICAgIDwvbWFya2VyPgogIDwvZGVmcz4KICA8cmVjdCB3aWR0aD0iODAwIiBoZWlnaHQ9IjQyMCIgcng9IjI0IiBmaWxsPSJ1cmwoI2JhY2tncm91bmQpIi8+CiAgPHJlY3QgeD0iNTYiIHk9IjcyIiB3aWR0aD0iMjcwIiBoZWlnaHQ9IjI3NiIgcng9IjE4IiBmaWxsPSIjMWYzMzRmIiBzdHJva2U9IiM3ZGQzZmMiIHN0cm9rZS13aWR0aD0iMyIvPgogIDx0ZXh0IHg9Ijg0IiB5PSIxMTYiIGZpbGw9IiNlMmU4ZjAiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjI1IiBmb250LXdlaWdodD0iNzAwIj5BcHBsaWNhYmlsaXR5IC8gQW53ZW5kYmFya2VpdDwvdGV4dD4KICA8cmVjdCB4PSI5NCIgeT0iMTU0IiB3aWR0aD0iMTk0IiBoZWlnaHQ9IjE0NiIgcng9IjEyIiBmaWxsPSIjMzM0MTU1IiBzdHJva2U9IiM5NGEzYjgiIHN0cm9rZS13aWR0aD0iMiIvPgogIDxwYXRoIGQ9Ik0xMjYgMTgyaDEzMHY5MEgxMjZ6IiBmaWxsPSIjNjQ3NDhiIi8+CiAgPHBhdGggZD0iTTE1MCAxODJ2OTBNMTc4IDE4MnY5ME0yMDYgMTgydjkwTTIzNCAxODJ2OTAiIHN0cm9rZT0iI2NiZDVlMSIgc3Ryb2tlLXdpZHRoPSI0Ii8+CiAgPHRleHQgeD0iMTkxIiB5PSIzMjYiIGZpbGw9IiNiYWU2ZmQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjIwIj53YWxscyAvIFfDpG5kZTwvdGV4dD4KICA8cGF0aCBkPSJNMzQwIDIxMGgxMTYiIHN0cm9rZT0iIzdkZDNmYyIgc3Ryb2tlLXdpZHRoPSI1IiBtYXJrZXItZW5kPSJ1cmwoI2Fycm93KSIvPgogIDxyZWN0IHg9IjQ3NCIgeT0iMTEyIiB3aWR0aD0iMjcwIiBoZWlnaHQ9IjE5NiIgcng9IjE4IiBmaWxsPSIjMjQzYjMyIiBzdHJva2U9IiM4NmVmYWMiIHN0cm9rZS13aWR0aD0iMyIvPgogIDx0ZXh0IHg9IjYwOSIgeT0iMTU4IiBmaWxsPSIjZGNmY2U3IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIyNSIgZm9udC13ZWlnaHQ9IjcwMCI+UmVxdWlyZW1lbnQ8L3RleHQ+CiAgPHRleHQgeD0iNjA5IiB5PSIxOTAiIGZpbGw9IiNkY2ZjZTciIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjIxIj5BbmZvcmRlcnVuZzwvdGV4dD4KICA8cmVjdCB4PSI1MjAiIHk9IjIyMCIgd2lkdGg9IjE3OCIgaGVpZ2h0PSI0OCIgcng9IjEwIiBmaWxsPSIjMTY2NTM0Ii8+CiAgPHRleHQgeD0iNjA5IiB5PSIyNTEiIGZpbGw9IiNmMGZkZjQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJtb25vc3BhY2UiIGZvbnQtc2l6ZT0iMjAiPlJlZmVyZW5jZSDinJM8L3RleHQ+CiAgPHRleHQgeD0iNDAwIiB5PSIzODgiIGZpbGw9IiNjYmQ1ZTEiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjE4Ij5OYW1lZCBncm91cHMgYXJlIHN0YWJsZSB0YXJnZXRzIGZvciByZXF1aXJlbWVudHMuPC90ZXh0Pgo8L3N2Zz4K"
+      },
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "selectors-11",
+      "title": "Bound selector parameter",
+      "base": "programme",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/parameters/limits"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/compared",
+          "value": {"type": "selector", "value": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"}}
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/explanatoryImages",
+          "value": [
+            {
+              "id": "wall-reference",
+              "path": "assets/wall-reference.svg",
+              "mediaType": "image/svg+xml",
+              "alternativeText": {
+                "default": "A selected wall linked to its required reference.",
+                "translations": {"de": "Eine ausgewählte Wand mit ihrer erforderlichen Referenz."}
+              },
+              "caption": {
+                "default": "Applicability selects the wall; the requirement targets that group.",
+                "translations": {"de": "Die Anwendbarkeit wählt die Wand aus; die Anforderung zielt auf diese Gruppe."}
+              }
+            }
+          ]
+        },
+        {
+          "op": "remove",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits"
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/compared",
+          "value": {"id": "compared", "name": {"default": "Compared objects"}, "kind": "selector"}
+        }
+      ],
+      "files": {
+        "assets/wall-reference.svg": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MDAiIGhlaWdodD0iNDIwIiB2aWV3Qm94PSIwIDAgODAwIDQyMCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsbGVkYnk9InRpdGxlIGRlc2NyaXB0aW9uIj4KICA8dGl0bGUgaWQ9InRpdGxlIj5BcHBsaWNhYmlsaXR5IGdyb3VwIGFuZCByZXF1aXJlbWVudDwvdGl0bGU+CiAgPGRlc2MgaWQ9ImRlc2NyaXB0aW9uIj5BIHdhbGwgc2VsZWN0ZWQgaW50byBhIHRhcmdldCBncm91cCBwb2ludHMgdG8gYSByZXF1aXJlZCByZWZlcmVuY2UgdmFsdWUuPC9kZXNjPgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJiYWNrZ3JvdW5kIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzEwMTgyNyIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNzI1M2QiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bWFya2VyIGlkPSJhcnJvdyIgbWFya2VyV2lkdGg9IjEwIiBtYXJrZXJIZWlnaHQ9IjEwIiByZWZYPSI4IiByZWZZPSI1IiBvcmllbnQ9ImF1dG8iPgogICAgICA8cGF0aCBkPSJNMCAwIDEwIDUgMCAxMHoiIGZpbGw9IiM3ZGQzZmMiLz4KICAgIDwvbWFya2VyPgogIDwvZGVmcz4KICA8cmVjdCB3aWR0aD0iODAwIiBoZWlnaHQ9IjQyMCIgcng9IjI0IiBmaWxsPSJ1cmwoI2JhY2tncm91bmQpIi8+CiAgPHJlY3QgeD0iNTYiIHk9IjcyIiB3aWR0aD0iMjcwIiBoZWlnaHQ9IjI3NiIgcng9IjE4IiBmaWxsPSIjMWYzMzRmIiBzdHJva2U9IiM3ZGQzZmMiIHN0cm9rZS13aWR0aD0iMyIvPgogIDx0ZXh0IHg9Ijg0IiB5PSIxMTYiIGZpbGw9IiNlMmU4ZjAiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjI1IiBmb250LXdlaWdodD0iNzAwIj5BcHBsaWNhYmlsaXR5IC8gQW53ZW5kYmFya2VpdDwvdGV4dD4KICA8cmVjdCB4PSI5NCIgeT0iMTU0IiB3aWR0aD0iMTk0IiBoZWlnaHQ9IjE0NiIgcng9IjEyIiBmaWxsPSIjMzM0MTU1IiBzdHJva2U9IiM5NGEzYjgiIHN0cm9rZS13aWR0aD0iMiIvPgogIDxwYXRoIGQ9Ik0xMjYgMTgyaDEzMHY5MEgxMjZ6IiBmaWxsPSIjNjQ3NDhiIi8+CiAgPHBhdGggZD0iTTE1MCAxODJ2OTBNMTc4IDE4MnY5ME0yMDYgMTgydjkwTTIzNCAxODJ2OTAiIHN0cm9rZT0iI2NiZDVlMSIgc3Ryb2tlLXdpZHRoPSI0Ii8+CiAgPHRleHQgeD0iMTkxIiB5PSIzMjYiIGZpbGw9IiNiYWU2ZmQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjIwIj53YWxscyAvIFfDpG5kZTwvdGV4dD4KICA8cGF0aCBkPSJNMzQwIDIxMGgxMTYiIHN0cm9rZT0iIzdkZDNmYyIgc3Ryb2tlLXdpZHRoPSI1IiBtYXJrZXItZW5kPSJ1cmwoI2Fycm93KSIvPgogIDxyZWN0IHg9IjQ3NCIgeT0iMTEyIiB3aWR0aD0iMjcwIiBoZWlnaHQ9IjE5NiIgcng9IjE4IiBmaWxsPSIjMjQzYjMyIiBzdHJva2U9IiM4NmVmYWMiIHN0cm9rZS13aWR0aD0iMyIvPgogIDx0ZXh0IHg9IjYwOSIgeT0iMTU4IiBmaWxsPSIjZGNmY2U3IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIyNSIgZm9udC13ZWlnaHQ9IjcwMCI+UmVxdWlyZW1lbnQ8L3RleHQ+CiAgPHRleHQgeD0iNjA5IiB5PSIxOTAiIGZpbGw9IiNkY2ZjZTciIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjIxIj5BbmZvcmRlcnVuZzwvdGV4dD4KICA8cmVjdCB4PSI1MjAiIHk9IjIyMCIgd2lkdGg9IjE3OCIgaGVpZ2h0PSI0OCIgcng9IjEwIiBmaWxsPSIjMTY2NTM0Ii8+CiAgPHRleHQgeD0iNjA5IiB5PSIyNTEiIGZpbGw9IiNmMGZkZjQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJtb25vc3BhY2UiIGZvbnQtc2l6ZT0iMjAiPlJlZmVyZW5jZSDinJM8L3RleHQ+CiAgPHRleHQgeD0iNDAwIiB5PSIzODgiIGZpbGw9IiNjYmQ1ZTEiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjE4Ij5OYW1lZCBncm91cHMgYXJlIHN0YWJsZSB0YXJnZXRzIGZvciByZXF1aXJlbWVudHMuPC90ZXh0Pgo8L3N2Zz4K"
+      },
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:6687507d6df0318eccd971f13213fd6bdb83d4e75142db60ab541cd8fc91294f",
+        "sha256:1787127520b3d1375efc122e1c87dc0d418795a6192b498638387b5f71adf460"
+      ]
+    },
+    {
+      "id": "selectors-12",
+      "title": "Pkl renders discipline selectors",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.1.0",
+              "package": {
+                "id": "axioval:example.discipline-selector",
+                "name": {"default": "Discipline selector"},
+                "version": "0.1.0",
+                "description": {"default": "Discipline selectors alone and nested."}
+              },
+              "objectTypes": {
+                "axioval:example.wall": {
+                  "id": "axioval:example.wall",
+                  "name": {"default": "Wall"},
+                  "externalNames": [{"typeSystem": "axioval:example.bim", "name": "Wall"}]
+                }
+              },
+              "definitions": {
+                "axioval:example.selected": {
+                  "id": "axioval:example.selected",
+                  "name": {"default": "Selected objects"},
+                  "capability": "axioval:capability.expression",
+                  "parameters": {
+                    "compared": {
+                      "id": "compared",
+                      "name": {"default": "Compared objects"},
+                      "kind": "selector",
+                      "defaultValue": {
+                        "type": "selector",
+                        "value": {
+                          "kind": "allOf",
+                          "operands": [
+                            {"kind": "entityType", "objectType": "axioval:example.wall"},
+                            {"kind": "discipline", "value": "architecture"},
+                            {"kind": "not", "operand": {"kind": "discipline", "value": "mep_hvac-2"}},
+                            {
+                              "kind": "related",
+                              "path": ["IfcRelAggregates:either"],
+                              "selector": {"kind": "discipline", "value": "structure"}
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    "requirement": {"id": "requirement", "name": {"default": "Requirement"}, "kind": "expression"}
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": ["sha256:3c804ecba8c712719a97ec533dd5840cd23ccb0fecc3744aa0bc5e851fe698dd"]
+    },
+    {
+      "id": "selectors-13",
+      "title": "Sources by what 0.2.0 tells of them",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.2.0"},
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "allOf",
+            "operands": [
+              {
+                "kind": "source",
+                "field": "viewDefinition",
+                "operator": "contains",
+                "value": {"type": "string", "value": "ReferenceView"},
+                "quantifier": "any"
+              },
+              {
+                "kind": "source",
+                "field": "lengthUnit",
+                "operator": "equals",
+                "value": {"type": "string", "value": "metre"}
+              },
+              {
+                "kind": "source",
+                "field": "areaUnit",
+                "operator": "equals",
+                "value": {"type": "string", "value": "square metre"}
+              },
+              {
+                "kind": "source",
+                "field": "volumeUnit",
+                "operator": "notEquals",
+                "value": {"type": "string", "value": "litre"}
+              },
+              {
+                "kind": "source",
+                "field": "fileSize",
+                "operator": "lessThanOrEquals",
+                "value": {"type": "integer", "value": 100000000}
+              },
+              {
+                "kind": "source",
+                "field": "author",
+                "operator": "matches",
+                "value": {"type": "string", "value": "[A-Z].*"},
+                "quantifier": "any"
+              },
+              {"kind": "source", "field": "organization", "operator": "isNotEmpty"}
+            ]
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.2.0",
+      "digests": [
+        "sha256:e657cf4bbc404e73ee2cf8dae408bcc86012c4dbfcb0c7e9a9afd05fef831db8",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "selectors-14",
+      "title": "A field of 0.2.0 needs that version",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "source",
+            "field": "lengthUnit",
+            "operator": "equals",
+            "value": {"type": "string", "value": "metre"}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "selectors-15",
+      "title": "The size of a file is no text",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.2.0"},
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "source",
+            "field": "fileSize",
+            "operator": "equals",
+            "value": {"type": "string", "value": "large"}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "selectors-16",
+      "title": "A source by its file name",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "source",
+            "field": "fileName",
+            "operator": "like",
+            "value": {"type": "string", "value": "*_ARC_*.ifc"}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:6f6cec209f1ccdbf410c867a7cabdd15550c19068167b13658c461d1ebe53419",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "selectors-17",
+      "title": "The text comparisons",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "anyOf",
+            "operands": [
+              {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "contains",
+                "value": {"type": "string", "value": "60"}
+              },
+              {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "matches",
+                "value": {"type": "string", "value": "EI[0-9]+"}
+              },
+              {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "notEquals",
+                "value": {"type": "string", "value": "EI30"}
+              },
+              {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "lessThanOrEquals",
+                "value": {"type": "string", "value": "M"}
+              }
+            ]
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:881c849e246f81bbb8e785f5c4c26dde6715a471dcbc8912083095b0559e37ff",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    }
+  ]
+}

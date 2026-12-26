@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 const EXPRESSION: &str = "axioval:capability.expression";
 
 fn property(name: &str) -> Value {
-    json!({"kind": "property", "propertySet": "t.Pset", "property": format!("t.{name}")})
+    json!({"kind": "property", "propertySet": "t:Pset", "property": format!("t:{name}")})
 }
 
 fn number(value: f64) -> Value {
@@ -46,7 +46,7 @@ fn check(
         &["Pset"],
     );
     for (name, kind, dimension) in kinds {
-        let property = package.properties.get_mut(&format!("t.{name}")).unwrap();
+        let property = package.properties.get_mut(&format!("t:{name}")).unwrap();
         property.value_kind = kind.clone();
         property.unit_dimension = dimension.map(str::to_owned);
     }

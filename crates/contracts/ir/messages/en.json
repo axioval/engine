@@ -237,6 +237,7 @@
   "the-class-names-the-undeclared-parent": "the class `{class}` names the undeclared parent `{parent}`",
   "the-decision-about-finding-has-a-blank": "the decision about finding {finding} has a blank {field}",
   "the-decision-about-finding-has-a-blank-author": "the decision about finding {value} has a blank author",
+  "the-id-of-a-definition-package-or-its": "the id of a definition package, or its `id`, `version` and `digest`",
   "the-level-is-not-a-positive-integer": "the level `{level}` is not a positive integer",
   "the-parents-of-the-class-form-a-cycle": "the parents of the class `{class}` form a cycle",
   "the-utc-offset-is-missing": "the UTC offset is missing",

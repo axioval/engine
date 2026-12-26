@@ -32,7 +32,7 @@ fn class(id: &str, parent: Option<&str>) -> Value {
 }
 
 fn named(type_name: &str) -> Value {
-    json!({ "kind": "property", "property": "t.TypeName", "operator": "like",
+    json!({ "kind": "property", "property": "t:TypeName", "operator": "like",
             "value": { "type": "string", "value": type_name } })
 }
 
@@ -119,7 +119,7 @@ fn selecting(selector: Value) -> Value {
         EXISTS,
         "error",
         selector,
-        json!({ "property": { "type": "propertyReference", "property": "t.Missing" } }),
+        json!({ "property": { "type": "propertyReference", "property": "t:Missing" } }),
         json!({}),
     )
 }
@@ -139,7 +139,7 @@ type Row = (Vec<String>, Vec<ReportValue>);
 
 fn takeoff(groups: &[&str]) -> Value {
     let mut parameters = json!({ "measure_1": { "type": "propertyReference",
-                                                "property": "t.NetSideArea" } });
+                                                "property": "t:NetSideArea" } });
     for (n, group) in groups.iter().enumerate() {
         parameters[format!("group_{}", n + 1)] = classification(group);
     }

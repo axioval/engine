@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 const EXPRESSION: &str = "axioval:capability.expression";
 
 fn property(name: &str) -> Value {
-    json!({"kind": "property", "propertySet": "t.Pset", "property": format!("t.{name}")})
+    json!({"kind": "property", "propertySet": "t:Pset", "property": format!("t:{name}")})
 }
 
 fn extract(operand: &Value, pattern: &str) -> Value {

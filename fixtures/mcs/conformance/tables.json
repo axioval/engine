@@ -1,0 +1,1148 @@
+{
+  "about": "Tables written in the package.",
+  "cases": [
+    {
+      "id": "tables-01",
+      "title": "capability `axioval:capability.expression` parameter `limits` row 0: column `strict` takes a boolean cell",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "Office"},
+                "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"},
+                "strict": {"type": "string", "value": "true"}
+              }
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "tables-02",
+      "title": "Rows of every column kind",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "Office"},
+                "minimum_area": {"type": "quantity", "value": 12.5, "unit": "m2"},
+                "label": {"type": "string", "value": "single office"},
+                "count": {"type": "integer", "value": 2},
+                "ratio": {"type": "number", "value": 0.5},
+                "strict": {"type": "boolean", "value": true},
+                "scope": {"type": "selector", "value": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"}},
+                "reference": {"type": "reference", "value": "axioval:example.office"}
+              },
+              {
+                "space_type": {"type": "string", "value": "Office\\*"},
+                "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"}
+              },
+              {
+                "space_type": {"type": "string", "value": "*"},
+                "minimum_area": {"type": "quantity", "value": 6, "unit": "m2"}
+              }
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:b49bc17dd7d0e9bfb934e67597e3f22fdbca9031dd694a2a24aa0ea7cfa8d4ec",
+        "sha256:3cf1b16c82e3b98b398f0e8af8202c20790015a39b2c79e6e4861397cc1c7f84"
+      ]
+    },
+    {
+      "id": "tables-03",
+      "title": "Pkl renders date columns",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.1.0",
+              "package": {
+                "id": "axioval:example.table-date-columns",
+                "name": {"default": "Table date columns"},
+                "version": "0.1.0",
+                "description": {"default": "A table-valued parameter with date and date-time columns."}
+              },
+              "definitions": {
+                "axioval:example.inspection-limits": {
+                  "id": "axioval:example.inspection-limits",
+                  "name": {"default": "Inspection limits"},
+                  "capability": "axioval:capability.expression",
+                  "parameters": {
+                    "limits": {
+                      "id": "limits",
+                      "name": {"default": "Latest inspection per space type"},
+                      "kind": "table",
+                      "defaultValue": {
+                        "type": "table",
+                        "value": [
+                          {
+                            "space_type": {"type": "string", "value": "Office*"},
+                            "inspected": {"type": "date", "value": "2026-09-27"},
+                            "stamped": {"type": "dateTime", "value": "2026-09-27T10:00:00+02:00"}
+                          }
+                        ]
+                      },
+                      "columns": [
+                        {"id": "space_type", "name": {"default": "Space type"}, "kind": "textPattern"},
+                        {"id": "inspected", "name": {"default": "Inspected by"}, "kind": "date"},
+                        {"id": "stamped", "name": {"default": "Stamped by"}, "kind": "dateTime", "required": false}
+                      ]
+                    },
+                    "requirement": {"id": "requirement", "name": {"default": "Requirement"}, "kind": "expression"}
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": ["sha256:f669939f06fc1588b6acc775cb8a8805a7ffdd2f70447d443ceee58a4e584238"]
+    },
+    {
+      "id": "tables-04",
+      "title": "definitions[axioval:example.property-exists].parameters[limits].columns[rows].kind: \"table\" is none of string, textPattern, number, quantity, integer, boolean, selector, reference, date, dateTime",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {"type": "table", "value": []}
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/columns",
+          "value": [{"id": "rows", "name": {"default": "rows"}, "kind": "table"}]
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "tables-05",
+      "title": "definitions[axioval:example.property-exists].parameters[limits].columns[label]: unknown member `width`",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {"type": "table", "value": []}
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/columns",
+          "value": [{"id": "label", "name": {"default": "label"}, "kind": "string", "width": 3}]
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "tables-06",
+      "title": "Rejects invalid column declarations",
+      "base": "walls",
+      "change": [
+        {"op": "add", "path": "/ruleset/package/authors", "value": []},
+        {"op": "add", "path": "/ruleset/root/name/translations", "value": {}},
+        {"op": "add", "path": "/ruleset/root/rules/0/name/translations", "value": {}},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters",
+          "value": {
+            "limits": {"type": "table", "value": []},
+            "requirement": {
+              "type": "expression",
+              "value": {"kind": "isDefined", "operand": {"kind": "property", "property": "axioval:example.ifc.reference"}}
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/groups/walls/selector/includeSubtypes",
+          "value": true
+        },
+        {"op": "add", "path": "/ruleset/root/rules/0/requirements/0/citations/0/locators", "value": []},
+        {"op": "add", "path": "/ruleset/root/rules/0/enabled", "value": true},
+        {"op": "add", "path": "/ruleset/root/rules/0/severity", "value": "error"},
+        {"op": "add", "path": "/ruleset/root/rules/0/citations", "value": []},
+        {"op": "add", "path": "/ruleset/root/rules/0/parameterCitations", "value": []},
+        {"op": "add", "path": "/ruleset/root/folders", "value": []},
+        {"op": "add", "path": "/definitions/0/package/authors", "value": []},
+        {
+          "op": "add",
+          "path": "/definitions/0/objectTypes/axioval:example.ifc.wall/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/properties/axioval:example.ifc.reference/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/propertySets/axioval:example.ifc.pset-wall-common/name/translations",
+          "value": {}
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/definitions/axioval:example.property-exists",
+          "value": {
+            "id": "axioval:example.property-exists",
+            "name": {"default": "Required property", "translations": {}},
+            "description": {"default": "Checks that a typed property exists on selected entities.", "translations": {}},
+            "capability": "axioval:capability.expression",
+            "parameters": {
+              "limits": {
+                "id": "limits",
+                "name": {"default": "Limits", "translations": {}},
+                "kind": "table",
+                "required": true,
+                "allowedValues": [],
+                "citations": [],
+                "columns": [
+                  {
+                    "id": "area",
+                    "name": {"default": "area", "translations": {}},
+                    "kind": "quantity",
+                    "required": true
+                  }
+                ]
+              },
+              "requirement": {
+                "id": "requirement",
+                "name": {"default": "Requirement", "translations": {}},
+                "kind": "expression",
+                "required": true
+              }
+            },
+            "tags": ["example", "property"],
+            "citations": []
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:198438feeac43be2a0a84b0e6d99e147c22a51d98d77c226ccddf0461582f96c",
+        "sha256:09fa214f0152200eeb12ae85fb22b17c67c9a4b615b92e2c46320cb6b3f49d2d"
+      ]
+    },
+    {
+      "id": "tables-07",
+      "title": "A default table checked against the columns",
+      "base": "programme",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/parameters/limits"},
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/required",
+          "value": false
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/defaultValue",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "*"},
+                "minimum_area": {"type": "quantity", "value": 6, "unit": "m2"}
+              }
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:b80250940da6cd4540921acd1967b83b2811025b4b2fd0f4a2af30db501d9570",
+        "sha256:b55dccb393eda9349e23a1a53b572f14c3154b559eb3221e5e1aa71f93189f68"
+      ]
+    },
+    {
+      "id": "tables-08",
+      "title": "capability `axioval:capability.expression` parameter `limits` row 0: column `reference` takes a reference cell",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "Office"},
+                "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"},
+                "reference": {"type": "string", "value": "x"}
+              }
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "tables-09",
+      "title": "definition package `axioval:example.definitions` at `definitions[axioval:example.property-exists].parameters[limits].columns[label].unitDimension`: only a quantity has a dimension",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {"type": "table", "value": []}
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/columns",
+          "value": [{"id": "label", "name": {"default": "label"}, "kind": "string", "unitDimension": "area"}]
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "tables-10",
+      "title": "definitions[axioval:example.property-exists].parameters[limits].columns[label].required: must be a boolean, not \"yes\"",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {"type": "table", "value": []}
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/columns",
+          "value": [{"id": "label", "name": {"default": "label"}, "kind": "string", "required": "yes"}]
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "tables-11",
+      "title": "capability `axioval:capability.expression` parameter `limits` row 0: column `inspected` takes a date cell",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "Office"},
+                "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"},
+                "inspected": {"type": "dateTime", "value": "2026-09-27T10:00:00Z"}
+              }
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "tables-12",
+      "title": "definitions[axioval:example.property-exists].parameters[limits].columns[area].unitDimension: \"\" is not valid: Text that is not blank.",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {"type": "table", "value": []}
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/columns",
+          "value": [{"id": "area", "name": {"default": "area"}, "kind": "quantity", "unitDimension": ""}]
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "tables-13",
+      "title": "\"2026-09-27T10:00:00-00:00\" is not an ISO 8601 date-time with a UTC offset (YYYY-MM-DDThh:mm:ss±hh:mm): -00:00 states no offset at line 1 column 1266",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "Office"},
+                "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"},
+                "stamped": {"type": "dateTime", "value": "2026-09-27T10:00:00-00:00"}
+              }
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "tables-14",
+      "title": "definitions[axioval:example.property-exists].parameters[limits].columns[Space Type].id: \"Space Type\" is not valid: A name within its package: a lowercase letter, then letters and digits, in parts joined by single `.`, `_` or `-`.",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {"type": "table", "value": []}
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/columns",
+          "value": [{"id": "Space Type", "name": {"default": "Space Type"}, "kind": "textPattern"}]
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "tables-15",
+      "title": "Pkl renders columns only on tables",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.1.0",
+              "package": {
+                "id": "axioval:example.table-parameter",
+                "name": {"default": "Table parameter"},
+                "version": "0.1.0",
+                "description": {"default": "A table-valued parameter with typed columns."}
+              },
+              "definitions": {
+                "axioval:example.area-limits": {
+                  "id": "axioval:example.area-limits",
+                  "name": {"default": "Area limits"},
+                  "capability": "axioval:capability.expression",
+                  "parameters": {
+                    "limits": {
+                      "id": "limits",
+                      "name": {"default": "Limits per space type"},
+                      "kind": "table",
+                      "defaultValue": {
+                        "type": "table",
+                        "value": [
+                          {
+                            "space_type": {"type": "string", "value": "Office*"},
+                            "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"}
+                          },
+                          {
+                            "space_type": {"type": "string", "value": "*"},
+                            "minimum_area": {"type": "quantity", "value": 6, "unit": "m2"},
+                            "scope": {"type": "selector", "value": {"kind": "all"}}
+                          }
+                        ]
+                      },
+                      "columns": [
+                        {"id": "space_type", "name": {"default": "Space type"}, "kind": "textPattern"},
+                        {
+                          "id": "minimum_area",
+                          "name": {"default": "Minimum area"},
+                          "kind": "quantity",
+                          "unitDimension": "area"
+                        },
+                        {"id": "scope", "name": {"default": "Scope"}, "kind": "selector", "required": false}
+                      ]
+                    },
+                    "label": {"id": "label", "name": {"default": "Label"}, "kind": "string", "required": false},
+                    "requirement": {"id": "requirement", "name": {"default": "Requirement"}, "kind": "expression"}
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": ["sha256:c1f571a5eeb24ad94eb2ea11482e177af05c4f6589862516fcc234fc536f3b49"]
+    },
+    {
+      "id": "tables-16",
+      "title": "capability `axioval:capability.expression` parameter `limits` row 0: unknown column `colour`",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "Office"},
+                "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"},
+                "colour": {"type": "string", "value": "red"}
+              }
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "tables-17",
+      "title": "root.rules[wall-reference-required].parameters[limits].value[0][stamped].value: \"2026-09-27T24:00:00Z\" is not valid: An ISO 8601 date-time with an explicit UTC offset, `YYYY-MM-DDThh:mm:ss[.f](Z|±hh:mm)`.",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "Office"},
+                "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"},
+                "stamped": {"type": "dateTime", "value": "2026-09-27T24:00:00Z"}
+              }
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "tables-18",
+      "title": "capability `axioval:capability.expression` parameter `limits` row 0: column `space_type` takes a textPattern cell",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "integer", "value": 1},
+                "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"}
+              }
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "tables-19",
+      "title": "Date columns take date and date time cells",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "Office"},
+                "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"},
+                "inspected": {"type": "date", "value": "2024-02-29"},
+                "stamped": {"type": "dateTime", "value": "2026-09-27T10:00:00.5+02:00"}
+              },
+              {
+                "space_type": {"type": "string", "value": "*"},
+                "minimum_area": {"type": "quantity", "value": 6, "unit": "m2"},
+                "stamped": {"type": "dateTime", "value": "2026-09-27T08:00:00Z"}
+              }
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:385e936e1be0162aab98583d84286d1e269d481a80804f70d008264e57b4af1e",
+        "sha256:3cf1b16c82e3b98b398f0e8af8202c20790015a39b2c79e6e4861397cc1c7f84"
+      ]
+    },
+    {
+      "id": "tables-20",
+      "title": "capability `axioval:capability.expression` parameter `limits` row 0: column `space_type` takes a textPattern cell",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "Office\\"},
+                "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"}
+              }
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "tables-21",
+      "title": "capability `axioval:capability.expression` parameter `limits` row 0: column `minimum_area` takes a quantity cell",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "Office"},
+                "minimum_area": {"type": "number", "value": 1}
+              }
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "tables-22",
+      "title": "definition package `axioval:example.definitions` at `definitions[axioval:example.property-exists].parameters[limits].allowedValues`: a table has no allowed values",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "Office*"},
+                "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"}
+              }
+            ]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/allowedValues",
+          "value": [
+            {
+              "type": "table",
+              "value": [
+                {
+                  "space_type": {"type": "string", "value": "Office*"},
+                  "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"}
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "tables-23",
+      "title": "capability `axioval:capability.expression` parameter `limits` row 0: column `inspected` takes a date cell",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "Office"},
+                "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"},
+                "inspected": {"type": "string", "value": "2026-09-27"}
+              }
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "tables-24",
+      "title": "capability `axioval:capability.expression` parameter `limits` row 0: required column `minimum_area` is empty",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {"type": "table", "value": [{"space_type": {"type": "string", "value": "Office"}}]}
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "tables-25",
+      "title": "definitions[axioval:example.property-exists].parameters[limits].columns[label]: lacks `name`",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {"type": "table", "value": []}
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/columns",
+          "value": [{"id": "label", "kind": "string"}]
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "tables-26",
+      "title": "capability `axioval:capability.expression` parameter `limits` row 0: column `ratio` takes a number cell",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "Office"},
+                "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"},
+                "ratio": {"type": "integer", "value": 1}
+              }
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "tables-27",
+      "title": "capability `axioval:capability.expression` parameter `limits` row 0: column `label` takes a string cell",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "Office"},
+                "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"},
+                "label": {"type": "table", "value": []}
+              }
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "tables-28",
+      "title": "definitions[axioval:example.property-exists].parameters[limits].columns[space_type]: is used twice in one list",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {"type": "table", "value": []}
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "name": {"default": "space_type"}, "kind": "textPattern"},
+            {"id": "space_type", "name": {"default": "space_type"}, "kind": "string"}
+          ]
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "tables-29",
+      "title": "definition package `axioval:example.definitions` at `definitions[axioval:example.property-exists].parameters[limits].columns`: a table declares its columns, and no other kind has any",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "Office*"},
+                "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"}
+              }
+            ]
+          }
+        },
+        {
+          "op": "remove",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/columns"
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "tables-30",
+      "title": "capability `axioval:capability.expression` parameter `limits` row 0: column `stamped` takes a dateTime cell",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "Office"},
+                "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"},
+                "stamped": {"type": "date", "value": "2026-09-27"}
+              }
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "tables-31",
+      "title": "definition package `axioval:example.definitions` at `definitions[axioval:example.property-exists].parameters[limits].defaultValue.value[0]`: unknown column `colour`",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/required",
+          "value": false
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/defaultValue",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "*"},
+                "minimum_area": {"type": "quantity", "value": 6, "unit": "m2"},
+                "colour": {"type": "string", "value": "red"}
+              }
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "tables-32",
+      "title": "Rows of every column kind",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {"type": "table", "value": []}
+        }
+      ],
+      "files": {},
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:198438feeac43be2a0a84b0e6d99e147c22a51d98d77c226ccddf0461582f96c",
+        "sha256:3cf1b16c82e3b98b398f0e8af8202c20790015a39b2c79e6e4861397cc1c7f84"
+      ]
+    },
+    {
+      "id": "tables-33",
+      "title": "root.rules[wall-reference-required].parameters[limits].value[0][inspected].value: \"2026-9-27\" is not valid: An ISO 8601 calendar date, `YYYY-MM-DD`, optionally with a time zone `Z` or `±hh:mm`.",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "Office"},
+                "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"},
+                "inspected": {"type": "date", "value": "2026-9-27"}
+              }
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "tables-34",
+      "title": "root.rules[wall-reference-required].parameters[limits].value[0]: must be an object, not \"not a row\"",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {"type": "table", "value": ["not a row"]}
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "tables-35",
+      "title": "definition package `axioval:example.definitions` at `definitions[axioval:example.property-exists].parameters[limits].columns`: a table declares its columns, and no other kind has any",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {"type": "table", "value": []}
+        },
+        {
+          "op": "remove",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/columns"
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "tables-36",
+      "title": "definitions[axioval:example.property-exists].parameters[limits].columns[rows].kind: \"stringList\" is none of string, textPattern, number, quantity, integer, boolean, selector, reference, date, dateTime",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {"type": "table", "value": []}
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/columns",
+          "value": [{"id": "rows", "name": {"default": "rows"}, "kind": "stringList"}]
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "tables-37",
+      "title": "capability `axioval:capability.expression` parameter `limits` row 0: column `scope` takes a selector cell",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "Office"},
+                "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"},
+                "scope": {"type": "string", "value": "walls"}
+              }
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "tables-38",
+      "title": "rule `wall-reference-required` references unknown object-type concept `axioval:example.unknown`",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "Office"},
+                "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"},
+                "scope": {"type": "selector", "value": {"kind": "entityType", "objectType": "axioval:example.unknown"}}
+              }
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "tables-39",
+      "title": "capability `axioval:capability.expression` parameter `limits` row 0: column `label` takes a string cell",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "Office"},
+                "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"},
+                "label": {"type": "enum", "value": "office"}
+              }
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "tables-40",
+      "title": "\"2026-02-29\" is not an ISO 8601 date (YYYY-MM-DD, optionally with a time zone Z or ±hh:mm): no such day at line 1 column 1249",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "Office"},
+                "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"},
+                "inspected": {"type": "date", "value": "2026-02-29"}
+              }
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "tables-41",
+      "title": "root.rules[wall-reference-required].parameters[limits].value[0][stamped].value: \"2026-09-27T10:00:00\" is not valid: An ISO 8601 date-time with an explicit UTC offset, `YYYY-MM-DDThh:mm:ss[.f](Z|±hh:mm)`.",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "Office"},
+                "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"},
+                "stamped": {"type": "dateTime", "value": "2026-09-27T10:00:00"}
+              }
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "tables-42",
+      "title": "capability `axioval:capability.expression` parameter `limits` row 0: column `count` takes a integer cell",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "space_type": {"type": "string", "value": "Office"},
+                "minimum_area": {"type": "quantity", "value": 10, "unit": "m2"},
+                "count": {"type": "number", "value": 2.0}
+              }
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    }
+  ]
+}

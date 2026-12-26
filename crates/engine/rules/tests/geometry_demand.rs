@@ -234,7 +234,7 @@ fn no_rule_after_the_last_free_floor_rule_asks_the_free_space_service() {
 /// nothing else: what its reach is bounded by at most.
 fn probe(registry: &CapabilityRegistry, capability: &str) -> CompiledRule {
     let space = Selector::EntityType {
-        object_type: "t.Space".into(),
+        object_type: "t:Space".into(),
         include_subtypes: false,
     };
     CompiledRule {
@@ -346,7 +346,7 @@ fn clash_over(
     counterpart: &str,
 ) -> GeometryDemand {
     let registry = registry();
-    let subtypes = |name: &str| json!({"kind": "entityType", "objectType": format!("t.{name}"), "includeSubtypes": true});
+    let subtypes = |name: &str| json!({"kind": "entityType", "objectType": format!("t:{name}"), "includeSubtypes": true});
     let rule = rule(
         "clash",
         CLASH,

@@ -1,0 +1,2201 @@
+{
+  "about": "Package identity, provenance, images and definitions.",
+  "cases": [
+    {
+      "id": "packages-01",
+      "title": "Rule set binds an installed library it does not carry",
+      "base": "installed",
+      "change": [],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:64c311585c20227d368667bb1aed61f3be13cc83c9123cff9f5b714815552a3c",
+        "sha256:8df3b9cbe6d485e590be4b1baed599ea1a0c6d3fe840c3683c2ef8ea1003e53b",
+        "sha256:da1d4b976b9465d762b15147a0dc854dbd035a651395829c18c86c03ad492c86"
+      ]
+    },
+    {
+      "id": "packages-02",
+      "title": "capability `axioval:capability.property-exists` does not declare parameter `surprise`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/surprise",
+          "value": {"type": "string", "value": "x"}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "packages-03",
+      "title": "Table files are declared assets and verified",
+      "base": "programme",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/parameters/limits"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/explanatoryImages",
+          "value": [
+            {
+              "id": "wall-reference",
+              "path": "assets/wall-reference.svg",
+              "mediaType": "image/svg+xml",
+              "alternativeText": {
+                "default": "A selected wall linked to its required reference.",
+                "translations": {"de": "Eine ausgewählte Wand mit ihrer erforderlichen Referenz."}
+              },
+              "caption": {
+                "default": "Applicability selects the wall; the requirement targets that group.",
+                "translations": {"de": "Die Anwendbarkeit wählt die Wand aus; die Anforderung zielt auf diese Gruppe."}
+              }
+            }
+          ]
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "Serves"},
+              "from": {"kind": "all"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "pairs",
+                "pairs": {
+                  "type": "tableFile",
+                  "path": "pairs.csv",
+                  "sha256": "6b4376823bb13f6eea8151641ae533118b7d9574c27a1874971ae937ac347535",
+                  "columns": [{"id": "from", "kind": "string"}, {"id": "to", "kind": "string"}]
+                }
+              }
+            }
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "name": {"default": "Type"}, "kind": "textPattern"},
+            {"id": "minimum_area", "name": {"default": "Area"}, "kind": "quantity", "unitDimension": "area"}
+          ]
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/required",
+          "value": false
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/defaultValue",
+          "value": {
+            "type": "tableFile",
+            "path": "tables/limits.csv",
+            "sha256": "a43b0acbbf2364d015b81bcc8e78019630575d7be1fbfd534870c52975b8d1e8",
+            "columns": [
+              {"id": "space_type", "header": "type", "kind": "textPattern"},
+              {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"}
+            ]
+          }
+        }
+      ],
+      "files": {
+        "assets/wall-reference.svg": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MDAiIGhlaWdodD0iNDIwIiB2aWV3Qm94PSIwIDAgODAwIDQyMCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsbGVkYnk9InRpdGxlIGRlc2NyaXB0aW9uIj4KICA8dGl0bGUgaWQ9InRpdGxlIj5BcHBsaWNhYmlsaXR5IGdyb3VwIGFuZCByZXF1aXJlbWVudDwvdGl0bGU+CiAgPGRlc2MgaWQ9ImRlc2NyaXB0aW9uIj5BIHdhbGwgc2VsZWN0ZWQgaW50byBhIHRhcmdldCBncm91cCBwb2ludHMgdG8gYSByZXF1aXJlZCByZWZlcmVuY2UgdmFsdWUuPC9kZXNjPgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJiYWNrZ3JvdW5kIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzEwMTgyNyIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNzI1M2QiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bWFya2VyIGlkPSJhcnJvdyIgbWFya2VyV2lkdGg9IjEwIiBtYXJrZXJIZWlnaHQ9IjEwIiByZWZYPSI4IiByZWZZPSI1IiBvcmllbnQ9ImF1dG8iPgogICAgICA8cGF0aCBkPSJNMCAwIDEwIDUgMCAxMHoiIGZpbGw9IiM3ZGQzZmMiLz4KICAgIDwvbWFya2VyPgogIDwvZGVmcz4KICA8cmVjdCB3aWR0aD0iODAwIiBoZWlnaHQ9IjQyMCIgcng9IjI0IiBmaWxsPSJ1cmwoI2JhY2tncm91bmQpIi8+CiAgPHJlY3QgeD0iNTYiIHk9IjcyIiB3aWR0aD0iMjcwIiBoZWlnaHQ9IjI3NiIgcng9IjE4IiBmaWxsPSIjMWYzMzRmIiBzdHJva2U9IiM3ZGQzZmMiIHN0cm9rZS13aWR0aD0iMyIvPgogIDx0ZXh0IHg9Ijg0IiB5PSIxMTYiIGZpbGw9IiNlMmU4ZjAiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjI1IiBmb250LXdlaWdodD0iNzAwIj5BcHBsaWNhYmlsaXR5IC8gQW53ZW5kYmFya2VpdDwvdGV4dD4KICA8cmVjdCB4PSI5NCIgeT0iMTU0IiB3aWR0aD0iMTk0IiBoZWlnaHQ9IjE0NiIgcng9IjEyIiBmaWxsPSIjMzM0MTU1IiBzdHJva2U9IiM5NGEzYjgiIHN0cm9rZS13aWR0aD0iMiIvPgogIDxwYXRoIGQ9Ik0xMjYgMTgyaDEzMHY5MEgxMjZ6IiBmaWxsPSIjNjQ3NDhiIi8+CiAgPHBhdGggZD0iTTE1MCAxODJ2OTBNMTc4IDE4MnY5ME0yMDYgMTgydjkwTTIzNCAxODJ2OTAiIHN0cm9rZT0iI2NiZDVlMSIgc3Ryb2tlLXdpZHRoPSI0Ii8+CiAgPHRleHQgeD0iMTkxIiB5PSIzMjYiIGZpbGw9IiNiYWU2ZmQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjIwIj53YWxscyAvIFfDpG5kZTwvdGV4dD4KICA8cGF0aCBkPSJNMzQwIDIxMGgxMTYiIHN0cm9rZT0iIzdkZDNmYyIgc3Ryb2tlLXdpZHRoPSI1IiBtYXJrZXItZW5kPSJ1cmwoI2Fycm93KSIvPgogIDxyZWN0IHg9IjQ3NCIgeT0iMTEyIiB3aWR0aD0iMjcwIiBoZWlnaHQ9IjE5NiIgcng9IjE4IiBmaWxsPSIjMjQzYjMyIiBzdHJva2U9IiM4NmVmYWMiIHN0cm9rZS13aWR0aD0iMyIvPgogIDx0ZXh0IHg9IjYwOSIgeT0iMTU4IiBmaWxsPSIjZGNmY2U3IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIyNSIgZm9udC13ZWlnaHQ9IjcwMCI+UmVxdWlyZW1lbnQ8L3RleHQ+CiAgPHRleHQgeD0iNjA5IiB5PSIxOTAiIGZpbGw9IiNkY2ZjZTciIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjIxIj5BbmZvcmRlcnVuZzwvdGV4dD4KICA8cmVjdCB4PSI1MjAiIHk9IjIyMCIgd2lkdGg9IjE3OCIgaGVpZ2h0PSI0OCIgcng9IjEwIiBmaWxsPSIjMTY2NTM0Ii8+CiAgPHRleHQgeD0iNjA5IiB5PSIyNTEiIGZpbGw9IiNmMGZkZjQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJtb25vc3BhY2UiIGZvbnQtc2l6ZT0iMjAiPlJlZmVyZW5jZSDinJM8L3RleHQ+CiAgPHRleHQgeD0iNDAwIiB5PSIzODgiIGZpbGw9IiNjYmQ1ZTEiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjE4Ij5OYW1lZCBncm91cHMgYXJlIHN0YWJsZSB0YXJnZXRzIGZvciByZXF1aXJlbWVudHMuPC90ZXh0Pgo8L3N2Zz4K",
+        "pairs.csv": "ZnJvbSx0bwppZmMtc3RlcDphLmlmYy8jMSxpZmMtc3RlcDphLmlmYy8jMgo=",
+        "tables/limits.csv": "dHlwZSxtaW5fYXJlYQpPZmZpY2UqLDEwCg=="
+      },
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:553dd378a038c473549fdd043fcd84280faaf96d605b71b1db9d3418b6e49536",
+        "sha256:d52e2489b1b9c84b1a1d28cf87091a95eb640005e34fdd383e44e24d5b5f99a9"
+      ]
+    },
+    {
+      "id": "packages-04",
+      "title": "root.rules[wall-reference-required].explanatoryImages[target-groups].path: \"assets\\\\diagram.svg\" is not valid: The path of a file in the package: relative, with `/`, and without empty, `.` or `..` parts.",
+      "base": "plain",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/explanatoryImages/0/path",
+          "value": "assets\\diagram.svg"
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "packages-05",
+      "title": "sources[axioval:example.project-policy].url: \"https://example.com:bad\" is not valid: An absolute `https:` address without credentials.",
+      "base": "walls",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/sources/axioval:example.project-policy/url",
+          "value": "https://example.com:bad"
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/sources/https:~1~1example.com~1standards~1example-1",
+          "value": {
+            "id": "https://example.com/standards/example-1",
+            "kind": "standard",
+            "designation": "EXAMPLE 1:2026",
+            "title": {"default": "Example standard"},
+            "publisher": "Example Standards Body",
+            "edition": "2026",
+            "publicationDate": "2026-01",
+            "url": "https://example.com/standards/example-1"
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/requirements/0/citations/0",
+          "value": {
+            "id": "requirement-source",
+            "sourceId": "https://example.com/standards/example-1",
+            "locators": [{"kind": "clause", "value": "4.3.2"}]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameterCitations",
+          "value": [
+            {
+              "parameterIds": ["property"],
+              "citation": {
+                "id": "property-source",
+                "sourceId": "https://example.com/standards/example-1",
+                "locators": [{"kind": "clause", "value": "4.3.2"}, {"kind": "paragraph", "value": "2"}],
+                "note": {"default": "Parameter provenance."}
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "packages-06",
+      "title": "sources[axioval:example.project-policy].url: \"https://exa mple.com\" is not valid: An absolute `https:` address without credentials.",
+      "base": "walls",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/sources/axioval:example.project-policy/url",
+          "value": "https://exa mple.com"
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/sources/https:~1~1example.com~1standards~1example-1",
+          "value": {
+            "id": "https://example.com/standards/example-1",
+            "kind": "standard",
+            "designation": "EXAMPLE 1:2026",
+            "title": {"default": "Example standard"},
+            "publisher": "Example Standards Body",
+            "edition": "2026",
+            "publicationDate": "2026-01",
+            "url": "https://example.com/standards/example-1"
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/requirements/0/citations/0",
+          "value": {
+            "id": "requirement-source",
+            "sourceId": "https://example.com/standards/example-1",
+            "locators": [{"kind": "clause", "value": "4.3.2"}]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameterCitations",
+          "value": [
+            {
+              "parameterIds": ["property"],
+              "citation": {
+                "id": "property-source",
+                "sourceId": "https://example.com/standards/example-1",
+                "locators": [{"kind": "clause", "value": "4.3.2"}, {"kind": "paragraph", "value": "2"}],
+                "note": {"default": "Parameter provenance."}
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "packages-07",
+      "title": "ruleset package `axioval:example.ruleset` at `root.rules[wall-reference-required].parameterCitations[0].parameterIds`: the rule states no parameter `missing`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/sources/https:~1~1example.com~1standards~1example-1",
+          "value": {
+            "id": "https://example.com/standards/example-1",
+            "kind": "standard",
+            "designation": "EXAMPLE 1:2026",
+            "title": {"default": "Example standard"},
+            "publisher": "Example Standards Body",
+            "edition": "2026",
+            "publicationDate": "2026-01",
+            "url": "https://example.com/standards/example-1"
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/requirements/0/citations/0",
+          "value": {
+            "id": "requirement-source",
+            "sourceId": "https://example.com/standards/example-1",
+            "locators": [{"kind": "clause", "value": "4.3.2"}]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameterCitations",
+          "value": [
+            {
+              "parameterIds": ["missing"],
+              "citation": {
+                "id": "property-source",
+                "sourceId": "https://example.com/standards/example-1",
+                "locators": [{"kind": "clause", "value": "4.3.2"}, {"kind": "paragraph", "value": "2"}],
+                "note": {"default": "Parameter provenance."}
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "packages-08",
+      "title": "ruleset package `axioval:example.ruleset` at `root.rules[wall-reference-required].parameterCitations[0].citation.sourceId`: the package declares no source `axioval:missing.source`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/sources/https:~1~1example.com~1standards~1example-1",
+          "value": {
+            "id": "https://example.com/standards/example-1",
+            "kind": "standard",
+            "designation": "EXAMPLE 1:2026",
+            "title": {"default": "Example standard"},
+            "publisher": "Example Standards Body",
+            "edition": "2026",
+            "publicationDate": "2026-01",
+            "url": "https://example.com/standards/example-1"
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/requirements/0/citations/0",
+          "value": {
+            "id": "requirement-source",
+            "sourceId": "https://example.com/standards/example-1",
+            "locators": [{"kind": "clause", "value": "4.3.2"}]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameterCitations",
+          "value": [
+            {
+              "parameterIds": ["property"],
+              "citation": {
+                "id": "property-source",
+                "sourceId": "axioval:missing.source",
+                "locators": [{"kind": "clause", "value": "4.3.2"}, {"kind": "paragraph", "value": "2"}],
+                "note": {"default": "Parameter provenance."}
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "packages-09",
+      "title": "sources[axioval:wrong-key]: its `id` is \"https://example.com/standards/example-1\"",
+      "base": "walls",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/sources/axioval:wrong-key",
+          "value": {
+            "id": "https://example.com/standards/example-1",
+            "kind": "standard",
+            "designation": "EXAMPLE 1:2026",
+            "title": {"default": "Example standard"},
+            "publisher": "Example Standards Body",
+            "edition": "2026",
+            "publicationDate": "2026-01",
+            "url": "https://example.com/standards/example-1"
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/requirements/0/citations/0",
+          "value": {
+            "id": "requirement-source",
+            "sourceId": "https://example.com/standards/example-1",
+            "locators": [{"kind": "clause", "value": "4.3.2"}]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameterCitations",
+          "value": [
+            {
+              "parameterIds": ["property"],
+              "citation": {
+                "id": "property-source",
+                "sourceId": "https://example.com/standards/example-1",
+                "locators": [{"kind": "clause", "value": "4.3.2"}, {"kind": "paragraph", "value": "2"}],
+                "note": {"default": "Parameter provenance."}
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "packages-10",
+      "title": "Quantity property requires unit dimension",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/definitions/0/properties/axioval:example.ifc.reference/valueKind",
+          "value": "quantity"
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/properties/axioval:example.ifc.reference/unitDimension",
+          "value": "axioval:dimension.length"
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:85920840300cd8c20dc7924601ef62d9a17c639a97fdde1912eb1bb4f9b928cc",
+        "sha256:c90d604162749985b78279ec5905c6b2018b99b2a562af591186d7b00be0b9f3"
+      ]
+    },
+    {
+      "id": "packages-11",
+      "title": "Archived manifest kind and identity must match",
+      "base": "walls",
+      "change": [{"op": "replace", "path": "/ruleset", "value": null}],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": ["sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"]
+    },
+    {
+      "id": "packages-12",
+      "title": "missing definition package `axioval:example.template-library`",
+      "base": "installed",
+      "change": [{"op": "remove", "path": "/definitions/1"}],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "packages-13",
+      "title": "Rejects unknown and missing parameters",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/parameters"},
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/property/defaultValue",
+          "value": {"type": "propertyReference", "property": "axioval:example.ifc.reference"}
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:673fbeb8c9a0582a76ded9c68f36df637b3b933e2656400c54ea3b582a182728",
+        "sha256:059fe6a8a040f4e92c067963b3848794811ffe51599f3588ba248b43d28f9dcc"
+      ]
+    },
+    {
+      "id": "packages-14",
+      "title": "sources[axioval:example.project-policy].publicationDate: \"2026-99\" is not valid: A year, a month or a day: `2018`, `2018-12` or `2018-12-31`.",
+      "base": "walls",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/sources/axioval:example.project-policy/publicationDate",
+          "value": "2026-99"
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/sources/https:~1~1example.com~1standards~1example-1",
+          "value": {
+            "id": "https://example.com/standards/example-1",
+            "kind": "standard",
+            "designation": "EXAMPLE 1:2026",
+            "title": {"default": "Example standard"},
+            "publisher": "Example Standards Body",
+            "edition": "2026",
+            "publicationDate": "2026-01",
+            "url": "https://example.com/standards/example-1"
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/requirements/0/citations/0",
+          "value": {
+            "id": "requirement-source",
+            "sourceId": "https://example.com/standards/example-1",
+            "locators": [{"kind": "clause", "value": "4.3.2"}]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameterCitations",
+          "value": [
+            {
+              "parameterIds": ["property"],
+              "citation": {
+                "id": "property-source",
+                "sourceId": "https://example.com/standards/example-1",
+                "locators": [{"kind": "clause", "value": "4.3.2"}, {"kind": "paragraph", "value": "2"}],
+                "note": {"default": "Parameter provenance."}
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "packages-15",
+      "title": "package asset root is required for explanatory images",
+      "base": "plain",
+      "change": [],
+      "files": {},
+      "valid": false,
+      "refusedBy": "archive"
+    },
+    {
+      "id": "packages-16",
+      "title": "Supplied relations pack no data file",
+      "base": "walls",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/explanatoryImages",
+          "value": [
+            {
+              "id": "wall-reference",
+              "path": "assets/wall-reference.svg",
+              "mediaType": "image/svg+xml",
+              "alternativeText": {
+                "default": "A selected wall linked to its required reference.",
+                "translations": {"de": "Eine ausgewählte Wand mit ihrer erforderlichen Referenz."}
+              },
+              "caption": {
+                "default": "Applicability selects the wall; the requirement targets that group.",
+                "translations": {"de": "Die Anwendbarkeit wählt die Wand aus; die Anforderung zielt auf diese Gruppe."}
+              }
+            }
+          ]
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "Serves"},
+              "from": {"kind": "all"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "supplied",
+                "columns": [
+                  {"id": "from", "header": "pump", "kind": "string"},
+                  {"id": "to", "header": "room", "kind": "string"}
+                ],
+                "scheme": "ifc-globalid"
+              }
+            }
+          }
+        }
+      ],
+      "files": {
+        "assets/wall-reference.svg": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MDAiIGhlaWdodD0iNDIwIiB2aWV3Qm94PSIwIDAgODAwIDQyMCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsbGVkYnk9InRpdGxlIGRlc2NyaXB0aW9uIj4KICA8dGl0bGUgaWQ9InRpdGxlIj5BcHBsaWNhYmlsaXR5IGdyb3VwIGFuZCByZXF1aXJlbWVudDwvdGl0bGU+CiAgPGRlc2MgaWQ9ImRlc2NyaXB0aW9uIj5BIHdhbGwgc2VsZWN0ZWQgaW50byBhIHRhcmdldCBncm91cCBwb2ludHMgdG8gYSByZXF1aXJlZCByZWZlcmVuY2UgdmFsdWUuPC9kZXNjPgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJiYWNrZ3JvdW5kIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzEwMTgyNyIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNzI1M2QiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bWFya2VyIGlkPSJhcnJvdyIgbWFya2VyV2lkdGg9IjEwIiBtYXJrZXJIZWlnaHQ9IjEwIiByZWZYPSI4IiByZWZZPSI1IiBvcmllbnQ9ImF1dG8iPgogICAgICA8cGF0aCBkPSJNMCAwIDEwIDUgMCAxMHoiIGZpbGw9IiM3ZGQzZmMiLz4KICAgIDwvbWFya2VyPgogIDwvZGVmcz4KICA8cmVjdCB3aWR0aD0iODAwIiBoZWlnaHQ9IjQyMCIgcng9IjI0IiBmaWxsPSJ1cmwoI2JhY2tncm91bmQpIi8+CiAgPHJlY3QgeD0iNTYiIHk9IjcyIiB3aWR0aD0iMjcwIiBoZWlnaHQ9IjI3NiIgcng9IjE4IiBmaWxsPSIjMWYzMzRmIiBzdHJva2U9IiM3ZGQzZmMiIHN0cm9rZS13aWR0aD0iMyIvPgogIDx0ZXh0IHg9Ijg0IiB5PSIxMTYiIGZpbGw9IiNlMmU4ZjAiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjI1IiBmb250LXdlaWdodD0iNzAwIj5BcHBsaWNhYmlsaXR5IC8gQW53ZW5kYmFya2VpdDwvdGV4dD4KICA8cmVjdCB4PSI5NCIgeT0iMTU0IiB3aWR0aD0iMTk0IiBoZWlnaHQ9IjE0NiIgcng9IjEyIiBmaWxsPSIjMzM0MTU1IiBzdHJva2U9IiM5NGEzYjgiIHN0cm9rZS13aWR0aD0iMiIvPgogIDxwYXRoIGQ9Ik0xMjYgMTgyaDEzMHY5MEgxMjZ6IiBmaWxsPSIjNjQ3NDhiIi8+CiAgPHBhdGggZD0iTTE1MCAxODJ2OTBNMTc4IDE4MnY5ME0yMDYgMTgydjkwTTIzNCAxODJ2OTAiIHN0cm9rZT0iI2NiZDVlMSIgc3Ryb2tlLXdpZHRoPSI0Ii8+CiAgPHRleHQgeD0iMTkxIiB5PSIzMjYiIGZpbGw9IiNiYWU2ZmQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjIwIj53YWxscyAvIFfDpG5kZTwvdGV4dD4KICA8cGF0aCBkPSJNMzQwIDIxMGgxMTYiIHN0cm9rZT0iIzdkZDNmYyIgc3Ryb2tlLXdpZHRoPSI1IiBtYXJrZXItZW5kPSJ1cmwoI2Fycm93KSIvPgogIDxyZWN0IHg9IjQ3NCIgeT0iMTEyIiB3aWR0aD0iMjcwIiBoZWlnaHQ9IjE5NiIgcng9IjE4IiBmaWxsPSIjMjQzYjMyIiBzdHJva2U9IiM4NmVmYWMiIHN0cm9rZS13aWR0aD0iMyIvPgogIDx0ZXh0IHg9IjYwOSIgeT0iMTU4IiBmaWxsPSIjZGNmY2U3IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIyNSIgZm9udC13ZWlnaHQ9IjcwMCI+UmVxdWlyZW1lbnQ8L3RleHQ+CiAgPHRleHQgeD0iNjA5IiB5PSIxOTAiIGZpbGw9IiNkY2ZjZTciIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjIxIj5BbmZvcmRlcnVuZzwvdGV4dD4KICA8cmVjdCB4PSI1MjAiIHk9IjIyMCIgd2lkdGg9IjE3OCIgaGVpZ2h0PSI0OCIgcng9IjEwIiBmaWxsPSIjMTY2NTM0Ii8+CiAgPHRleHQgeD0iNjA5IiB5PSIyNTEiIGZpbGw9IiNmMGZkZjQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJtb25vc3BhY2UiIGZvbnQtc2l6ZT0iMjAiPlJlZmVyZW5jZSDinJM8L3RleHQ+CiAgPHRleHQgeD0iNDAwIiB5PSIzODgiIGZpbGw9IiNjYmQ1ZTEiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjE4Ij5OYW1lZCBncm91cHMgYXJlIHN0YWJsZSB0YXJnZXRzIGZvciByZXF1aXJlbWVudHMuPC90ZXh0Pgo8L3N2Zz4K"
+      },
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:e00b8cd35d2e513381856d619379ea84b679c456a3a3cc41dd219f155bb9ad6e",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "packages-17",
+      "title": "rule `wall-reference-required` references unknown object-type concept `axioval:unknown.object-type`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability/groups/walls/selector/objectType",
+          "value": "axioval:unknown.object-type"
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "packages-18",
+      "title": "rule `walls-are-external` references unknown property-set concept `axioval:example.installed-library.pset-wall-common`",
+      "base": "installed",
+      "change": [{"op": "remove", "path": "/ruleset/definitionPackages/0"}],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "packages-19",
+      "title": "rule `wall-reference-required` references unknown property-set concept `axioval:unknown.propertySet`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:unknown.propertySet"
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "packages-20",
+      "title": "ruleset package `axioval:example.ruleset` at `root.rules[wall-reference-required].parameterCitations[0].citation`: two citations have the id `property-source`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/sources/https:~1~1example.com~1standards~1example-1",
+          "value": {
+            "id": "https://example.com/standards/example-1",
+            "kind": "standard",
+            "designation": "EXAMPLE 1:2026",
+            "title": {"default": "Example standard"},
+            "publisher": "Example Standards Body",
+            "edition": "2026",
+            "publicationDate": "2026-01",
+            "url": "https://example.com/standards/example-1"
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/requirements/0/citations/0",
+          "value": {
+            "id": "property-source",
+            "sourceId": "https://example.com/standards/example-1",
+            "locators": [{"kind": "clause", "value": "4.3.2"}]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameterCitations",
+          "value": [
+            {
+              "parameterIds": ["property"],
+              "citation": {
+                "id": "property-source",
+                "sourceId": "https://example.com/standards/example-1",
+                "locators": [{"kind": "clause", "value": "4.3.2"}, {"kind": "paragraph", "value": "2"}],
+                "note": {"default": "Parameter provenance."}
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "packages-21",
+      "title": "root.rules[wall-reference-required].explanatoryImages[target-groups]: is used twice in one list",
+      "base": "plain",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/explanatoryImages/1",
+          "value": {
+            "id": "target-groups",
+            "path": "assets/target-groups.svg",
+            "mediaType": "image/svg+xml",
+            "alternativeText": {
+              "default": "Subjects selected by the rule.",
+              "translations": {"de": "Von der Regel ausgewählte Prüfobjekte."}
+            },
+            "caption": {"default": "Subjects", "translations": {"de": "Prüfobjekte"}}
+          }
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "packages-22",
+      "title": "Fully bound ruleset",
+      "base": "walls",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/sources/https:~1~1example.com~1standards~1example-1",
+          "value": {
+            "id": "https://example.com/standards/example-1",
+            "kind": "standard",
+            "designation": "EXAMPLE 1:2026",
+            "title": {"default": "Example standard"},
+            "publisher": "Example Standards Body",
+            "edition": "2026",
+            "publicationDate": "2026-01",
+            "url": "https://example.com/standards/example-1"
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/requirements/0/citations/0",
+          "value": {
+            "id": "requirement-source",
+            "sourceId": "https://example.com/standards/example-1",
+            "locators": [{"kind": "clause", "value": "4.3.2"}]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameterCitations",
+          "value": [
+            {
+              "parameterIds": ["property"],
+              "citation": {
+                "id": "property-source",
+                "sourceId": "https://example.com/standards/example-1",
+                "locators": [{"kind": "clause", "value": "4.3.2"}, {"kind": "paragraph", "value": "2"}],
+                "note": {"default": "Parameter provenance."}
+              }
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:954eaead7038a9d99676b630bb3954fc70e3499bec248a1768c538ea8aa43d62",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "packages-23",
+      "title": "Target groups requirements and existing image",
+      "base": "plain",
+      "change": [],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:4aadc64c45a5fb1bb280b2d80376354c07847e8e43af0ca4ba284caed2a7d6c2",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "packages-24",
+      "title": "Definitions package carrying a rule set is refused",
+      "base": "installed",
+      "change": [{"op": "replace", "path": "/ruleset", "value": null}, {"op": "remove", "path": "/definitions/0"}],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": ["sha256:da1d4b976b9465d762b15147a0dc854dbd035a651395829c18c86c03ad492c86"]
+    },
+    {
+      "id": "packages-25",
+      "title": "Rule set binds an installed library it does not carry",
+      "base": "installed",
+      "change": [{"op": "replace", "path": "/ruleset", "value": null}, {"op": "remove", "path": "/definitions/1"}],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": ["sha256:8df3b9cbe6d485e590be4b1baed599ea1a0c6d3fe840c3683c2ef8ea1003e53b"]
+    },
+    {
+      "id": "packages-26",
+      "title": "Archived manifest kind and identity must match",
+      "base": "walls",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/explanatoryImages",
+          "value": [
+            {
+              "id": "wall-reference",
+              "path": "assets/wall-reference.svg",
+              "mediaType": "image/svg+xml",
+              "alternativeText": {
+                "default": "A selected wall linked to its required reference.",
+                "translations": {"de": "Eine ausgewählte Wand mit ihrer erforderlichen Referenz."}
+              },
+              "caption": {
+                "default": "Applicability selects the wall; the requirement targets that group.",
+                "translations": {"de": "Die Anwendbarkeit wählt die Wand aus; die Anforderung zielt auf diese Gruppe."}
+              }
+            }
+          ]
+        }
+      ],
+      "files": {
+        "assets/wall-reference.svg": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MDAiIGhlaWdodD0iNDIwIiB2aWV3Qm94PSIwIDAgODAwIDQyMCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsbGVkYnk9InRpdGxlIGRlc2NyaXB0aW9uIj4KICA8dGl0bGUgaWQ9InRpdGxlIj5BcHBsaWNhYmlsaXR5IGdyb3VwIGFuZCByZXF1aXJlbWVudDwvdGl0bGU+CiAgPGRlc2MgaWQ9ImRlc2NyaXB0aW9uIj5BIHdhbGwgc2VsZWN0ZWQgaW50byBhIHRhcmdldCBncm91cCBwb2ludHMgdG8gYSByZXF1aXJlZCByZWZlcmVuY2UgdmFsdWUuPC9kZXNjPgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJiYWNrZ3JvdW5kIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzEwMTgyNyIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNzI1M2QiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bWFya2VyIGlkPSJhcnJvdyIgbWFya2VyV2lkdGg9IjEwIiBtYXJrZXJIZWlnaHQ9IjEwIiByZWZYPSI4IiByZWZZPSI1IiBvcmllbnQ9ImF1dG8iPgogICAgICA8cGF0aCBkPSJNMCAwIDEwIDUgMCAxMHoiIGZpbGw9IiM3ZGQzZmMiLz4KICAgIDwvbWFya2VyPgogIDwvZGVmcz4KICA8cmVjdCB3aWR0aD0iODAwIiBoZWlnaHQ9IjQyMCIgcng9IjI0IiBmaWxsPSJ1cmwoI2JhY2tncm91bmQpIi8+CiAgPHJlY3QgeD0iNTYiIHk9IjcyIiB3aWR0aD0iMjcwIiBoZWlnaHQ9IjI3NiIgcng9IjE4IiBmaWxsPSIjMWYzMzRmIiBzdHJva2U9IiM3ZGQzZmMiIHN0cm9rZS13aWR0aD0iMyIvPgogIDx0ZXh0IHg9Ijg0IiB5PSIxMTYiIGZpbGw9IiNlMmU4ZjAiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjI1IiBmb250LXdlaWdodD0iNzAwIj5BcHBsaWNhYmlsaXR5IC8gQW53ZW5kYmFya2VpdDwvdGV4dD4KICA8cmVjdCB4PSI5NCIgeT0iMTU0IiB3aWR0aD0iMTk0IiBoZWlnaHQ9IjE0NiIgcng9IjEyIiBmaWxsPSIjMzM0MTU1IiBzdHJva2U9IiM5NGEzYjgiIHN0cm9rZS13aWR0aD0iMiIvPgogIDxwYXRoIGQ9Ik0xMjYgMTgyaDEzMHY5MEgxMjZ6IiBmaWxsPSIjNjQ3NDhiIi8+CiAgPHBhdGggZD0iTTE1MCAxODJ2OTBNMTc4IDE4MnY5ME0yMDYgMTgydjkwTTIzNCAxODJ2OTAiIHN0cm9rZT0iI2NiZDVlMSIgc3Ryb2tlLXdpZHRoPSI0Ii8+CiAgPHRleHQgeD0iMTkxIiB5PSIzMjYiIGZpbGw9IiNiYWU2ZmQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjIwIj53YWxscyAvIFfDpG5kZTwvdGV4dD4KICA8cGF0aCBkPSJNMzQwIDIxMGgxMTYiIHN0cm9rZT0iIzdkZDNmYyIgc3Ryb2tlLXdpZHRoPSI1IiBtYXJrZXItZW5kPSJ1cmwoI2Fycm93KSIvPgogIDxyZWN0IHg9IjQ3NCIgeT0iMTEyIiB3aWR0aD0iMjcwIiBoZWlnaHQ9IjE5NiIgcng9IjE4IiBmaWxsPSIjMjQzYjMyIiBzdHJva2U9IiM4NmVmYWMiIHN0cm9rZS13aWR0aD0iMyIvPgogIDx0ZXh0IHg9IjYwOSIgeT0iMTU4IiBmaWxsPSIjZGNmY2U3IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIyNSIgZm9udC13ZWlnaHQ9IjcwMCI+UmVxdWlyZW1lbnQ8L3RleHQ+CiAgPHRleHQgeD0iNjA5IiB5PSIxOTAiIGZpbGw9IiNkY2ZjZTciIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjIxIj5BbmZvcmRlcnVuZzwvdGV4dD4KICA8cmVjdCB4PSI1MjAiIHk9IjIyMCIgd2lkdGg9IjE3OCIgaGVpZ2h0PSI0OCIgcng9IjEwIiBmaWxsPSIjMTY2NTM0Ii8+CiAgPHRleHQgeD0iNjA5IiB5PSIyNTEiIGZpbGw9IiNmMGZkZjQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJtb25vc3BhY2UiIGZvbnQtc2l6ZT0iMjAiPlJlZmVyZW5jZSDinJM8L3RleHQ+CiAgPHRleHQgeD0iNDAwIiB5PSIzODgiIGZpbGw9IiNjYmQ1ZTEiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjE4Ij5OYW1lZCBncm91cHMgYXJlIHN0YWJsZSB0YXJnZXRzIGZvciByZXF1aXJlbWVudHMuPC90ZXh0Pgo8L3N2Zz4K"
+      },
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:d795b9aa5247a0a28488395afdd864d83e3b5efa6d078ea45dcc5e001965b1c0",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "packages-27",
+      "title": "capability `axioval:capability.property-exists` parameter `property` has invalid type",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property",
+          "value": {"type": "boolean", "value": true}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "packages-28",
+      "title": "root.rules[wall-reference-required].explanatoryImages[target-groups].path: \"../outside.svg\" is not valid: The path of a file in the package: relative, with `/`, and without empty, `.` or `..` parts.",
+      "base": "plain",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/explanatoryImages/0/path",
+          "value": "../outside.svg"
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "packages-29",
+      "title": "sources[axioval:example.project-policy].publicationDate: \"0000\" is not valid: A year, a month or a day: `2018`, `2018-12` or `2018-12-31`.",
+      "base": "walls",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/sources/axioval:example.project-policy/publicationDate",
+          "value": "0000"
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/sources/https:~1~1example.com~1standards~1example-1",
+          "value": {
+            "id": "https://example.com/standards/example-1",
+            "kind": "standard",
+            "designation": "EXAMPLE 1:2026",
+            "title": {"default": "Example standard"},
+            "publisher": "Example Standards Body",
+            "edition": "2026",
+            "publicationDate": "2026-01",
+            "url": "https://example.com/standards/example-1"
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/requirements/0/citations/0",
+          "value": {
+            "id": "requirement-source",
+            "sourceId": "https://example.com/standards/example-1",
+            "locators": [{"kind": "clause", "value": "4.3.2"}]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameterCitations",
+          "value": [
+            {
+              "parameterIds": ["property"],
+              "citation": {
+                "id": "property-source",
+                "sourceId": "https://example.com/standards/example-1",
+                "locators": [{"kind": "clause", "value": "4.3.2"}, {"kind": "paragraph", "value": "2"}],
+                "note": {"default": "Parameter provenance."}
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "packages-30",
+      "title": "rule `wall-reference-required`: parameter `property` takes a property stating a truth, and `axioval:example.ifc.reference` states a text",
+      "base": "walls",
+      "change": [
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/property/referencedValueKind",
+          "value": "boolean"
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "packages-31",
+      "title": "package.name: must be an object, not \"Not localized\"",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/package/name", "value": "Not localized"},
+        {
+          "op": "add",
+          "path": "/ruleset/sources/https:~1~1example.com~1standards~1example-1",
+          "value": {
+            "id": "https://example.com/standards/example-1",
+            "kind": "standard",
+            "designation": "EXAMPLE 1:2026",
+            "title": {"default": "Example standard"},
+            "publisher": "Example Standards Body",
+            "edition": "2026",
+            "publicationDate": "2026-01",
+            "url": "https://example.com/standards/example-1"
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/requirements/0/citations/0",
+          "value": {
+            "id": "requirement-source",
+            "sourceId": "https://example.com/standards/example-1",
+            "locators": [{"kind": "clause", "value": "4.3.2"}]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameterCitations",
+          "value": [
+            {
+              "parameterIds": ["property"],
+              "citation": {
+                "id": "property-source",
+                "sourceId": "https://example.com/standards/example-1",
+                "locators": [{"kind": "clause", "value": "4.3.2"}, {"kind": "paragraph", "value": "2"}],
+                "note": {"default": "Parameter provenance."}
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "packages-32",
+      "title": "duplicate concept `axioval:example.ifc.wall` across definition packages",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/definitions/0/properties/axioval:example.ifc.reference"},
+        {
+          "op": "add",
+          "path": "/definitions/0/properties/axioval:example.ifc.wall",
+          "value": {
+            "id": "axioval:example.ifc.wall",
+            "name": {"default": "Reference"},
+            "valueKind": "string",
+            "externalNames": [
+              {
+                "typeSystem": "https://github.com/axioval/mcs/tree/main/examples",
+                "name": "axioval:example.ifc.reference"
+              }
+            ],
+            "citations": [
+              {
+                "id": "wall-reference-property",
+                "sourceId": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+                "locators": [{"kind": "section", "value": "Pset_WallCommon.Reference"}]
+              }
+            ]
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "packages-33",
+      "title": "Property set qualifier is optional but exact when present",
+      "base": "walls",
+      "change": [],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:85920840300cd8c20dc7924601ef62d9a17c639a97fdde1912eb1bb4f9b928cc",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "packages-34",
+      "title": "SVG contains active or foreign content",
+      "base": "plain",
+      "change": [],
+      "files": {
+        "assets/target-groups.svg": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxzY3JpcHQ+YWxlcnQoMSk8L3NjcmlwdD48L3N2Zz4="
+      },
+      "valid": false,
+      "refusedBy": "archive"
+    },
+    {
+      "id": "packages-35",
+      "title": "definition package `axioval:example.definitions` at `definitions[axioval:example.property-exists].parameters[property].defaultValue`: it is no value of the parameter's kind",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/property/defaultValue",
+          "value": {"type": "boolean", "value": true}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "packages-36",
+      "title": "ruleset package `axioval:example.ruleset` at `root.rules[wall-reference-required].requirements[has-reference].targetGroups`: the rule has no target group `missing`",
+      "base": "plain",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/requirements/0/targetGroups/0", "value": "missing"}
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "packages-37",
+      "title": "rule `wall-reference-required` references unknown object-type concept `axioval:unknown`",
+      "base": "plain",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability/groups/subjects/selector/objectType",
+          "value": "axioval:unknown"
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "packages-38",
+      "title": "Supplied package the rule set does not declare is ignored",
+      "base": "installed",
+      "change": [
+        {
+          "op": "add",
+          "path": "/definitions/2",
+          "value": {
+            "schemaVersion": "0.1.0",
+            "package": {
+              "id": "axioval:example.unrelated",
+              "name": {"default": "Example wall terms", "translations": {"de": "Beispielbegriffe für Wände"}},
+              "version": "0.1.0",
+              "description": {
+                "default": "Non-production terminology the installed-library example carries.",
+                "translations": {"de": "Nicht produktive Terminologie, die das Beispiel mitliefert."}
+              },
+              "repository": "https://github.com/axioval/mcs"
+            },
+            "objectTypes": {
+              "axioval:example.installed-library.wall": {
+                "id": "axioval:example.installed-library.wall",
+                "name": {"default": "Wall", "translations": {"de": "Wand"}},
+                "externalNames": [{"typeSystem": "https://github.com/axioval/mcs/tree/main/examples", "name": "IfcWall"}]
+              }
+            },
+            "properties": {
+              "axioval:example.installed-library.is-external": {
+                "id": "axioval:example.installed-library.is-external",
+                "name": {"default": "Is external", "translations": {"de": "Außenbauteil"}},
+                "valueKind": "boolean",
+                "externalNames": [{"typeSystem": "https://github.com/axioval/mcs/tree/main/examples", "name": "IsExternal"}]
+              }
+            },
+            "propertySets": {
+              "axioval:example.installed-library.pset-wall-common": {
+                "id": "axioval:example.installed-library.pset-wall-common",
+                "name": {"default": "Pset_WallCommon"},
+                "externalNames": [{"typeSystem": "https://github.com/axioval/mcs/tree/main/examples", "name": "Pset_WallCommon"}]
+              }
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:64c311585c20227d368667bb1aed61f3be13cc83c9123cff9f5b714815552a3c",
+        "sha256:8df3b9cbe6d485e590be4b1baed599ea1a0c6d3fe840c3683c2ef8ea1003e53b",
+        "sha256:da1d4b976b9465d762b15147a0dc854dbd035a651395829c18c86c03ad492c86",
+        "sha256:1c9c53dba43486ca0312c35191cc8541488ca008e61ad7ee542317ae28308bc2"
+      ]
+    },
+    {
+      "id": "packages-39",
+      "title": "rule `wall-reference-required` references unknown property concept `axioval:unknown.property`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/property",
+          "value": "axioval:unknown.property"
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "packages-40",
+      "title": "ruleset package `axioval:example.ruleset` at `root.rules[wall-reference-required].explanatoryImages[target-groups].mediaType`: `assets/diagram.png` is no file name of the media type `image/svg+xml`",
+      "base": "plain",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/explanatoryImages/0/path",
+          "value": "assets/diagram.png"
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "packages-41",
+      "title": "definition `axioval:example.property-exists` conflicts with capability `axioval:capability.property-exists`: parameter `property` is outside allowedValues",
+      "base": "walls",
+      "change": [
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/property/allowedValues",
+          "value": [{"type": "propertyReference", "property": "axioval:example.ifc.reference"}]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "packages-42",
+      "title": "referenced package image is missing or escapes package",
+      "base": "plain",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/explanatoryImages/0/path",
+          "value": "assets/missing.svg"
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "archive"
+    },
+    {
+      "id": "packages-43",
+      "title": "root.rules[wall-reference-required].requirements[has-reference].targetGroups: must not be empty",
+      "base": "plain",
+      "change": [{"op": "remove", "path": "/ruleset/root/rules/0/requirements/0/targetGroups/0"}],
+      "files": {},
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "packages-44",
+      "title": "capability `axioval:capability.property-exists` requires parameter `property`",
+      "base": "walls",
+      "change": [{"op": "remove", "path": "/ruleset/root/rules/0/parameters"}],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "packages-45",
+      "title": "root.rules[wall-reference-required].parameterCitations[0].citation.locators[2]: {\"kind\": \"clause\", \"value\": \"4.3.2\"} is listed twice",
+      "base": "walls",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/sources/https:~1~1example.com~1standards~1example-1",
+          "value": {
+            "id": "https://example.com/standards/example-1",
+            "kind": "standard",
+            "designation": "EXAMPLE 1:2026",
+            "title": {"default": "Example standard"},
+            "publisher": "Example Standards Body",
+            "edition": "2026",
+            "publicationDate": "2026-01",
+            "url": "https://example.com/standards/example-1"
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/requirements/0/citations/0",
+          "value": {
+            "id": "requirement-source",
+            "sourceId": "https://example.com/standards/example-1",
+            "locators": [{"kind": "clause", "value": "4.3.2"}]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameterCitations",
+          "value": [
+            {
+              "parameterIds": ["property"],
+              "citation": {
+                "id": "property-source",
+                "sourceId": "https://example.com/standards/example-1",
+                "locators": [
+                  {"kind": "clause", "value": "4.3.2"},
+                  {"kind": "paragraph", "value": "2"},
+                  {"kind": "clause", "value": "4.3.2"}
+                ],
+                "note": {"default": "Parameter provenance."}
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "packages-46",
+      "title": "Schema optional descriptions and messages",
+      "base": "walls",
+      "change": [
+        {"op": "add", "path": "/ruleset/root/rules/0/description", "value": {"default": "Optional"}},
+        {"op": "add", "path": "/ruleset/root/rules/0/message", "value": {"default": "Optional"}},
+        {"op": "add", "path": "/ruleset/root/description", "value": {"default": "Optional"}},
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.property-exists/description"},
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/property/description",
+          "value": {"default": "Optional"}
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:f4cd04c04edee45323f0a637ad7b39fb9f11abea03c08f09edb57422e1442aa0",
+        "sha256:087dabb7d1cbcdbfc1e3fbc49e85dd96274910f853bd3d81aaf00c4f0759ef41"
+      ]
+    },
+    {
+      "id": "packages-47",
+      "title": "missing definition package `axioval:other`",
+      "base": "walls",
+      "change": [{"op": "replace", "path": "/ruleset/definitionPackages/0", "value": "axioval:other"}],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "packages-48",
+      "title": "SVG contains active or foreign content",
+      "base": "plain",
+      "change": [],
+      "files": {
+        "assets/target-groups.svg": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxzdHlsZT5AaW1wb3J0IHVybChodHRwczovL2F0dGFja2VyLmludmFsaWQveC5jc3MpPC9zdHlsZT48L3N2Zz4="
+      },
+      "valid": false,
+      "refusedBy": "archive"
+    },
+    {
+      "id": "packages-49",
+      "title": "definition `axioval:test.object-type` conflicts with capability `axioval:capability.expression`: authored parameter `objectType` must be a scalar value, a string list, a selector or a table (used by rule `kg331-is-wall`)",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset/package/id", "value": "axioval:example.din-276-331"},
+        {
+          "op": "replace",
+          "path": "/ruleset/package/name/default",
+          "value": "DIN 276 KG 331 load-bearing external wall example"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/package/name/translations/de",
+          "value": "DIN-276-KG-331-Beispiel für tragende Außenwände"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/package/description/default",
+          "value": "Instructional DIN 276 KG 331 rule instances."
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/package/description/translations/de",
+          "value": "Lehrbeispiele für Regelinstanzen zur DIN 276 KG 331."
+        },
+        {"op": "add", "path": "/ruleset/package/license", "value": "Apache-2.0"},
+        {"op": "add", "path": "/ruleset/package/authors", "value": ["Axioval contributors"]},
+        {
+          "op": "replace",
+          "path": "/ruleset/definitionPackages",
+          "value": ["axioval:example.din-276-331-definitions"]
+        },
+        {"op": "replace", "path": "/ruleset/root/id", "value": "din-276-331"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/name/default",
+          "value": "Instructional project profile for DIN 276 KG 331"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/name/translations/de",
+          "value": "Lehrbeispiel eines Projektprofils für DIN 276 KG 331"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "kg331-is-wall",
+              "definitionId": "axioval:test.object-type",
+              "name": {
+                "default": "Project profile maps KG 331 objects to walls",
+                "translations": {"de": "Projektprofil ordnet KG-331-Objekte Wänden zu"}
+              },
+              "message": {
+                "default": "The instructional project profile expects a KG 331 object to map to IfcWall.",
+                "translations": {"de": "Das beispielhafte Projektprofil erwartet für ein KG-331-Objekt die Zuordnung zu IfcWall."}
+              },
+              "parameters": {
+                "objectType": {"type": "objectTypeReference", "objectType": "axioval:unknown.object-type"},
+                "requirement": {
+                  "type": "expression",
+                  "value": {"kind": "isDefined", "operand": {"kind": "property", "property": "axioval:example.ifc.reference"}}
+                }
+              },
+              "applicability": {"kind": "classification", "system": "DIN 276:2018-12", "code": "331"},
+              "citations": [
+                {
+                  "id": "kg331-object-kind-source",
+                  "sourceId": "urn:din:276:2018-12",
+                  "locators": [{"kind": "item", "value": "KG 331"}],
+                  "note": {
+                    "default": "KG 331 is the cited classification item; the IFC mapping is project-defined.",
+                    "translations": {"de": "KG 331 ist die zitierte Kostengruppe; die IFC-Zuordnung ist projektdefiniert."}
+                  }
+                }
+              ],
+              "tags": ["din-276", "cost-group-331", "object-type"]
+            },
+            {
+              "id": "kg331-load-bearing",
+              "definitionId": "axioval:example.boolean-property-equals",
+              "name": {
+                "default": "Project profile marks KG 331 walls as load bearing",
+                "translations": {"de": "Projektprofil kennzeichnet KG-331-Wände als tragend"}
+              },
+              "message": {
+                "default": "The instructional project profile expects LoadBearing = TRUE in Pset_WallCommon.",
+                "translations": {"de": "Das beispielhafte Projektprofil erwartet LoadBearing = TRUE in Pset_WallCommon."}
+              },
+              "parameters": {
+                "property": {
+                  "type": "propertyReference",
+                  "property": "axioval:example.ifc.load-bearing",
+                  "propertySet": "axioval:example.ifc.pset-wall-common"
+                },
+                "expected": {"type": "boolean", "value": true}
+              },
+              "applicability": {"kind": "classification", "system": "DIN 276:2018-12", "code": "331"},
+              "citations": [
+                {
+                  "id": "kg331-load-bearing-source",
+                  "sourceId": "urn:din:276:2018-12",
+                  "locators": [{"kind": "item", "value": "KG 331"}],
+                  "note": {
+                    "default": "KG 331 is the cited classification item; the IFC mapping is project-defined.",
+                    "translations": {"de": "KG 331 ist die zitierte Kostengruppe; die IFC-Zuordnung ist projektdefiniert."}
+                  }
+                }
+              ],
+              "tags": ["din-276", "cost-group-331", "strict-container"]
+            },
+            {
+              "id": "kg331-is-external",
+              "definitionId": "axioval:example.boolean-property-equals",
+              "name": {
+                "default": "Project profile marks KG 331 walls as external",
+                "translations": {"de": "Projektprofil kennzeichnet KG-331-Wände als außenliegend"}
+              },
+              "message": {
+                "default": "The instructional project profile expects IsExternal = TRUE.",
+                "translations": {"de": "Das beispielhafte Projektprofil erwartet IsExternal = TRUE."}
+              },
+              "parameters": {
+                "property": {"type": "propertyReference", "property": "axioval:example.ifc.is-external"},
+                "expected": {"type": "boolean", "value": true}
+              },
+              "applicability": {"kind": "classification", "system": "DIN 276:2018-12", "code": "331"},
+              "citations": [
+                {
+                  "id": "kg331-external-source",
+                  "sourceId": "urn:din:276:2018-12",
+                  "locators": [{"kind": "item", "value": "KG 331"}],
+                  "note": {
+                    "default": "KG 331 is the cited classification item; the IFC mapping is project-defined.",
+                    "translations": {"de": "KG 331 ist die zitierte Kostengruppe; die IFC-Zuordnung ist projektdefiniert."}
+                  }
+                }
+              ],
+              "tags": ["din-276", "cost-group-331", "container-agnostic"]
+            }
+          ]
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/description",
+          "value": {
+            "default": "Project-defined IFC checks for objects classified as KG 331.",
+            "translations": {"de": "Projektdefinierte IFC-Prüfungen für als KG 331 klassifizierte Objekte."}
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/sources",
+          "value": {
+            "urn:din:276:2018-12": {
+              "id": "urn:din:276:2018-12",
+              "kind": "standard",
+              "designation": "DIN 276:2018-12",
+              "title": {"default": "Building costs", "translations": {"de": "Kosten im Bauwesen"}},
+              "publisher": "DIN",
+              "edition": "2018-12",
+              "publicationDate": "2018-12"
+            }
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.1.0",
+              "package": {
+                "id": "axioval:example.din-276-331-definitions",
+                "name": {
+                  "default": "DIN 276 KG 331 example definitions",
+                  "translations": {"de": "Beispieldefinitionen für DIN 276 KG 331"}
+                },
+                "version": "0.1.0",
+                "description": {
+                  "default": "Instructional property vocabulary and reusable rule definition.",
+                  "translations": {"de": "Lehrvokabular für Eigenschaften und wiederverwendbare Regeldefinitionen."}
+                },
+                "repository": "https://github.com/axioval/mcs",
+                "license": "Apache-2.0",
+                "authors": ["Axioval contributors"]
+              },
+              "sources": {
+                "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/": {
+                  "id": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+                  "kind": "technicalSpecification",
+                  "designation": "IFC4X3 ADD2",
+                  "title": {"default": "Industry Foundation Classes 4.3"},
+                  "publisher": "buildingSMART International",
+                  "edition": "IFC4X3_ADD2",
+                  "url": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/"
+                }
+              },
+              "objectTypes": {
+                "axioval:example.ifc.wall": {
+                  "id": "axioval:example.ifc.wall",
+                  "name": {"default": "Wall"},
+                  "externalNames": [
+                    {"typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3", "name": "IfcWall"}
+                  ]
+                }
+              },
+              "properties": {
+                "axioval:example.ifc.load-bearing": {
+                  "id": "axioval:example.ifc.load-bearing",
+                  "name": {"default": "Load bearing"},
+                  "description": {"default": "Whether an object is intended to carry loads."},
+                  "valueKind": "boolean",
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://github.com/axioval/mcs/tree/main/examples",
+                      "name": "axioval:example.ifc.load-bearing"
+                    }
+                  ]
+                },
+                "axioval:example.ifc.is-external": {
+                  "id": "axioval:example.ifc.is-external",
+                  "name": {"default": "Is external"},
+                  "description": {"default": "Whether an object is designed for exterior use."},
+                  "valueKind": "boolean",
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://github.com/axioval/mcs/tree/main/examples",
+                      "name": "axioval:example.ifc.is-external"
+                    }
+                  ]
+                }
+              },
+              "propertySets": {
+                "axioval:example.ifc.pset-wall-common": {
+                  "id": "axioval:example.ifc.pset-wall-common",
+                  "name": {"default": "Wall common properties"},
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://github.com/axioval/mcs/tree/main/examples",
+                      "name": "axioval:example.ifc.pset-wall-common"
+                    }
+                  ]
+                }
+              },
+              "definitions": {
+                "axioval:example.selector-conformance": {
+                  "id": "axioval:example.selector-conformance",
+                  "name": {"default": "Selector conformance"},
+                  "description": {"default": "Require every selected object to also match a requirement selector."},
+                  "capability": "axioval:capability.selector-conformance",
+                  "parameters": {
+                    "requirement": {"id": "requirement", "name": {"default": "Required selection"}, "kind": "selector"},
+                    "message": {"id": "message", "name": {"default": "Message"}, "kind": "string", "required": false}
+                  },
+                  "tags": ["object-type"]
+                },
+                "axioval:example.boolean-property-equals": {
+                  "id": "axioval:example.boolean-property-equals",
+                  "name": {"default": "Boolean property equals"},
+                  "description": {"default": "Require a canonical boolean property to equal an expected value."},
+                  "capability": "axioval:capability.property-value-equals",
+                  "parameters": {
+                    "property": {
+                      "id": "property",
+                      "name": {"default": "Property reference"},
+                      "kind": "propertyReference",
+                      "referencedValueKind": "boolean"
+                    },
+                    "expected": {"id": "expected", "name": {"default": "Expected value"}, "kind": "boolean"}
+                  },
+                  "tags": ["property", "boolean"]
+                },
+                "axioval:test.object-type": {
+                  "id": "axioval:test.object-type",
+                  "name": {"default": "Object type"},
+                  "capability": "axioval:capability.expression",
+                  "parameters": {
+                    "objectType": {"id": "objectType", "name": {"default": "Object type"}, "kind": "objectTypeReference"},
+                    "requirement": {"id": "requirement", "name": {"default": "Requirement"}, "kind": "expression"}
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "packages-50",
+      "title": "Rejects incompatible definition default",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {"op": "add", "path": "/definitions/0/package/authors", "value": []},
+        {
+          "op": "add",
+          "path": "/definitions/0/objectTypes/axioval:example.ifc.wall/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/properties/axioval:example.ifc.reference/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/propertySets/axioval:example.ifc.pset-wall-common/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/description/translations",
+          "value": {}
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/property",
+          "value": {
+            "id": "property",
+            "name": {"default": "Property reference", "translations": {}},
+            "kind": "propertyReference",
+            "required": true,
+            "allowedValues": [],
+            "citations": [],
+            "defaultValue": null
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/citations",
+          "value": []
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": ["sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"]
+    },
+    {
+      "id": "packages-51",
+      "title": "duplicate concept `axioval:example.installed-library.wall` across definition packages",
+      "base": "installed",
+      "change": [
+        {
+          "op": "add",
+          "path": "/definitions/1/objectTypes",
+          "value": {
+            "axioval:example.installed-library.wall": {
+              "id": "axioval:example.installed-library.wall",
+              "name": {"default": "Wall", "translations": {"de": "Wand"}},
+              "externalNames": [{"typeSystem": "https://github.com/axioval/mcs/tree/main/examples", "name": "IfcWall"}]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "packages-52",
+      "title": "Property set qualifier is optional but exact when present",
+      "base": "walls",
+      "change": [{"op": "remove", "path": "/ruleset/root/rules/0/parameters/property/propertySet"}],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:f21d567f5d37c7ce321e0bc6085c367cd4839139afba5977c4b2e950c1549875",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "packages-53",
+      "title": "SVG contains active or foreign content",
+      "base": "plain",
+      "change": [],
+      "files": {
+        "assets/target-groups.svg": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbDpiYXNlPSIuLi9vdXRzaWRlLnN2ZyI+PHVzZSBocmVmPSIjc2hhcGUiLz48L3N2Zz4="
+      },
+      "valid": false,
+      "refusedBy": "archive"
+    },
+    {
+      "id": "packages-54",
+      "title": "Quantity property requires unit dimension",
+      "base": "walls",
+      "change": [
+        {"op": "add", "path": "/ruleset/package/authors", "value": []},
+        {"op": "add", "path": "/ruleset/root/name/translations", "value": {}},
+        {"op": "add", "path": "/ruleset/root/rules/0/name/translations", "value": {}},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/groups/walls/selector/includeSubtypes",
+          "value": true
+        },
+        {"op": "add", "path": "/ruleset/root/rules/0/requirements/0/citations/0/locators", "value": []},
+        {"op": "add", "path": "/ruleset/root/rules/0/enabled", "value": true},
+        {"op": "add", "path": "/ruleset/root/rules/0/severity", "value": "error"},
+        {"op": "add", "path": "/ruleset/root/rules/0/citations", "value": []},
+        {"op": "add", "path": "/ruleset/root/rules/0/parameterCitations", "value": []},
+        {"op": "add", "path": "/ruleset/root/folders", "value": []},
+        {"op": "add", "path": "/definitions/0/package/authors", "value": []},
+        {
+          "op": "add",
+          "path": "/definitions/0/objectTypes/axioval:example.ifc.wall/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/properties/axioval:example.ifc.reference/name/translations",
+          "value": {}
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/properties/axioval:example.ifc.reference/valueKind",
+          "value": "quantity"
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/propertySets/axioval:example.ifc.pset-wall-common/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/description/translations",
+          "value": {}
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/property",
+          "value": {
+            "id": "property",
+            "name": {"default": "Property reference", "translations": {}},
+            "kind": "propertyReference",
+            "required": true,
+            "allowedValues": [],
+            "citations": []
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/citations",
+          "value": []
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:85920840300cd8c20dc7924601ef62d9a17c639a97fdde1912eb1bb4f9b928cc",
+        "sha256:c2473af7a2764286c9706c68a75e268163f9e2ab2ee636a35b7bf630129badec"
+      ]
+    },
+    {
+      "id": "packages-55",
+      "title": "Table files are declared assets and verified",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "name": {"default": "Type"}, "kind": "textPattern"},
+            {"id": "minimum_area", "name": {"default": "Area"}, "kind": "quantity", "unitDimension": "area"}
+          ]
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/required",
+          "value": false
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/defaultValue",
+          "value": {
+            "type": "tableFile",
+            "path": "tables/limits.csv",
+            "sha256": "a43b0acbbf2364d015b81bcc8e78019630575d7be1fbfd534870c52975b8d1e8",
+            "columns": [
+              {"id": "space_type", "header": "type", "kind": "textPattern"},
+              {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"}
+            ]
+          }
+        }
+      ],
+      "files": {"tables/limits.csv": "dHlwZSxtaW5fYXJlYQpPZmZpY2UqLDEwCg=="},
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": ["sha256:d52e2489b1b9c84b1a1d28cf87091a95eb640005e34fdd383e44e24d5b5f99a9"]
+    },
+    {
+      "id": "packages-56",
+      "title": "SVG contains active or foreign content",
+      "base": "plain",
+      "change": [],
+      "files": {
+        "assets/target-groups.svg": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxyZWN0IGZpbGw9InVybChvdGhlci5zdmcjZ3JhZGllbnQpIi8+PC9zdmc+"
+      },
+      "valid": false,
+      "refusedBy": "archive"
+    },
+    {
+      "id": "packages-57",
+      "title": "root.rules[wall-reference-required].requirements[has-reference]: is used twice in one list",
+      "base": "plain",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/requirements/1",
+          "value": {
+            "id": "has-reference",
+            "statement": {
+              "default": "Subjects have a reference.",
+              "translations": {"de": "Prüfobjekte haben eine Referenz."}
+            },
+            "targetGroups": ["subjects"]
+          }
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "packages-58",
+      "title": "Carried package wins over a supplied one of the same id",
+      "base": "installed",
+      "change": [
+        {
+          "op": "add",
+          "path": "/definitions/2",
+          "value": {
+            "schemaVersion": "0.1.0",
+            "package": {
+              "id": "axioval:example.installed-library.terms",
+              "name": {"default": "Example wall terms", "translations": {"de": "Beispielbegriffe für Wände"}},
+              "version": "0.1.0",
+              "description": {
+                "default": "Non-production terminology the installed-library example carries.",
+                "translations": {"de": "Nicht produktive Terminologie, die das Beispiel mitliefert."}
+              },
+              "repository": "https://github.com/axioval/mcs"
+            },
+            "objectTypes": {
+              "axioval:example.installed-library.wall": {
+                "id": "axioval:example.installed-library.wall",
+                "name": {"default": "Wall", "translations": {"de": "Wand"}},
+                "externalNames": [{"typeSystem": "https://github.com/axioval/mcs/tree/main/examples", "name": "IfcWall"}]
+              }
+            },
+            "properties": {
+              "axioval:example.installed-library.is-external": {
+                "id": "axioval:example.installed-library.is-external",
+                "name": {"default": "Is external", "translations": {"de": "Außenbauteil"}},
+                "valueKind": "boolean",
+                "externalNames": [{"typeSystem": "https://github.com/axioval/mcs/tree/main/examples", "name": "IsExternal"}]
+              }
+            },
+            "propertySets": {
+              "axioval:example.installed-library.pset-wall-common": {
+                "id": "axioval:example.installed-library.pset-wall-common",
+                "name": {"default": "Pset_WallCommon"},
+                "externalNames": [{"typeSystem": "https://github.com/axioval/mcs/tree/main/examples", "name": "Pset_WallCommon"}]
+              }
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:64c311585c20227d368667bb1aed61f3be13cc83c9123cff9f5b714815552a3c",
+        "sha256:8df3b9cbe6d485e590be4b1baed599ea1a0c6d3fe840c3683c2ef8ea1003e53b",
+        "sha256:da1d4b976b9465d762b15147a0dc854dbd035a651395829c18c86c03ad492c86",
+        "sha256:8df3b9cbe6d485e590be4b1baed599ea1a0c6d3fe840c3683c2ef8ea1003e53b"
+      ]
+    },
+    {
+      "id": "packages-59",
+      "title": "SVG contains active or foreign content",
+      "base": "plain",
+      "change": [],
+      "files": {
+        "assets/target-groups.svg": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxyZWN0IHN0eWxlPSJmaWxsOnVybChkYXRhOmltYWdlL3N2Zyt4bWwsYmFkKSIvPjwvc3ZnPg=="
+      },
+      "valid": false,
+      "refusedBy": "archive"
+    },
+    {
+      "id": "packages-60",
+      "title": "SVG contains active or foreign content",
+      "base": "plain",
+      "change": [],
+      "files": {
+        "assets/target-groups.svg": "PD94bWwtc3R5bGVzaGVldCBocmVmPSJodHRwczovL2F0dGFja2VyLmludmFsaWQveC5jc3MiIHR5cGU9InRleHQvY3NzIj8+PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4="
+      },
+      "valid": false,
+      "refusedBy": "archive"
+    },
+    {
+      "id": "packages-61",
+      "title": "image bytes do not match the declared media type",
+      "base": "plain",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/explanatoryImages/0/path",
+          "value": "assets/diagram.png"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/explanatoryImages/0/mediaType",
+          "value": "image/png"
+        }
+      ],
+      "files": {"assets/diagram.png": "bm90IGEgcG5n"},
+      "valid": false,
+      "refusedBy": "archive"
+    },
+    {
+      "id": "packages-62",
+      "title": "SVG contains active or foreign content",
+      "base": "plain",
+      "change": [],
+      "files": {
+        "assets/target-groups.svg": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjxhbmltYXRlIGF0dHJpYnV0ZU5hbWU9Im9wYWNpdHkiIHZhbHVlcz0iMDsxIi8+PC9zdmc+"
+      },
+      "valid": false,
+      "refusedBy": "archive"
+    },
+    {
+      "id": "packages-63",
+      "title": "relation `serves` pairs: table file `pairs.csv`: the file's SHA-256 is de6394dffba8e3647336c48e38d6c300ecb64b7b5d26b3e20199b4b41d1de98f, not the declared 6b4376823bb13f6eea8151641ae533118b7d9574c27a1874971ae937ac347535",
+      "base": "programme",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/parameters/limits"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/explanatoryImages",
+          "value": [
+            {
+              "id": "wall-reference",
+              "path": "assets/wall-reference.svg",
+              "mediaType": "image/svg+xml",
+              "alternativeText": {
+                "default": "A selected wall linked to its required reference.",
+                "translations": {"de": "Eine ausgewählte Wand mit ihrer erforderlichen Referenz."}
+              },
+              "caption": {
+                "default": "Applicability selects the wall; the requirement targets that group.",
+                "translations": {"de": "Die Anwendbarkeit wählt die Wand aus; die Anforderung zielt auf diese Gruppe."}
+              }
+            }
+          ]
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "Serves"},
+              "from": {"kind": "all"},
+              "to": {"kind": "all"},
+              "by": {
+                "kind": "pairs",
+                "pairs": {
+                  "type": "tableFile",
+                  "path": "pairs.csv",
+                  "sha256": "6b4376823bb13f6eea8151641ae533118b7d9574c27a1874971ae937ac347535",
+                  "columns": [{"id": "from", "kind": "string"}, {"id": "to", "kind": "string"}]
+                }
+              }
+            }
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "name": {"default": "Type"}, "kind": "textPattern"},
+            {"id": "minimum_area", "name": {"default": "Area"}, "kind": "quantity", "unitDimension": "area"}
+          ]
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/required",
+          "value": false
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/defaultValue",
+          "value": {
+            "type": "tableFile",
+            "path": "tables/limits.csv",
+            "sha256": "a43b0acbbf2364d015b81bcc8e78019630575d7be1fbfd534870c52975b8d1e8",
+            "columns": [
+              {"id": "space_type", "header": "type", "kind": "textPattern"},
+              {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"}
+            ]
+          }
+        }
+      ],
+      "files": {
+        "assets/wall-reference.svg": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MDAiIGhlaWdodD0iNDIwIiB2aWV3Qm94PSIwIDAgODAwIDQyMCIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsbGVkYnk9InRpdGxlIGRlc2NyaXB0aW9uIj4KICA8dGl0bGUgaWQ9InRpdGxlIj5BcHBsaWNhYmlsaXR5IGdyb3VwIGFuZCByZXF1aXJlbWVudDwvdGl0bGU+CiAgPGRlc2MgaWQ9ImRlc2NyaXB0aW9uIj5BIHdhbGwgc2VsZWN0ZWQgaW50byBhIHRhcmdldCBncm91cCBwb2ludHMgdG8gYSByZXF1aXJlZCByZWZlcmVuY2UgdmFsdWUuPC9kZXNjPgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJiYWNrZ3JvdW5kIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzEwMTgyNyIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNzI1M2QiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgICA8bWFya2VyIGlkPSJhcnJvdyIgbWFya2VyV2lkdGg9IjEwIiBtYXJrZXJIZWlnaHQ9IjEwIiByZWZYPSI4IiByZWZZPSI1IiBvcmllbnQ9ImF1dG8iPgogICAgICA8cGF0aCBkPSJNMCAwIDEwIDUgMCAxMHoiIGZpbGw9IiM3ZGQzZmMiLz4KICAgIDwvbWFya2VyPgogIDwvZGVmcz4KICA8cmVjdCB3aWR0aD0iODAwIiBoZWlnaHQ9IjQyMCIgcng9IjI0IiBmaWxsPSJ1cmwoI2JhY2tncm91bmQpIi8+CiAgPHJlY3QgeD0iNTYiIHk9IjcyIiB3aWR0aD0iMjcwIiBoZWlnaHQ9IjI3NiIgcng9IjE4IiBmaWxsPSIjMWYzMzRmIiBzdHJva2U9IiM3ZGQzZmMiIHN0cm9rZS13aWR0aD0iMyIvPgogIDx0ZXh0IHg9Ijg0IiB5PSIxMTYiIGZpbGw9IiNlMmU4ZjAiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjI1IiBmb250LXdlaWdodD0iNzAwIj5BcHBsaWNhYmlsaXR5IC8gQW53ZW5kYmFya2VpdDwvdGV4dD4KICA8cmVjdCB4PSI5NCIgeT0iMTU0IiB3aWR0aD0iMTk0IiBoZWlnaHQ9IjE0NiIgcng9IjEyIiBmaWxsPSIjMzM0MTU1IiBzdHJva2U9IiM5NGEzYjgiIHN0cm9rZS13aWR0aD0iMiIvPgogIDxwYXRoIGQ9Ik0xMjYgMTgyaDEzMHY5MEgxMjZ6IiBmaWxsPSIjNjQ3NDhiIi8+CiAgPHBhdGggZD0iTTE1MCAxODJ2OTBNMTc4IDE4MnY5ME0yMDYgMTgydjkwTTIzNCAxODJ2OTAiIHN0cm9rZT0iI2NiZDVlMSIgc3Ryb2tlLXdpZHRoPSI0Ii8+CiAgPHRleHQgeD0iMTkxIiB5PSIzMjYiIGZpbGw9IiNiYWU2ZmQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjIwIj53YWxscyAvIFfDpG5kZTwvdGV4dD4KICA8cGF0aCBkPSJNMzQwIDIxMGgxMTYiIHN0cm9rZT0iIzdkZDNmYyIgc3Ryb2tlLXdpZHRoPSI1IiBtYXJrZXItZW5kPSJ1cmwoI2Fycm93KSIvPgogIDxyZWN0IHg9IjQ3NCIgeT0iMTEyIiB3aWR0aD0iMjcwIiBoZWlnaHQ9IjE5NiIgcng9IjE4IiBmaWxsPSIjMjQzYjMyIiBzdHJva2U9IiM4NmVmYWMiIHN0cm9rZS13aWR0aD0iMyIvPgogIDx0ZXh0IHg9IjYwOSIgeT0iMTU4IiBmaWxsPSIjZGNmY2U3IiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0ic2Fucy1zZXJpZiIgZm9udC1zaXplPSIyNSIgZm9udC13ZWlnaHQ9IjcwMCI+UmVxdWlyZW1lbnQ8L3RleHQ+CiAgPHRleHQgeD0iNjA5IiB5PSIxOTAiIGZpbGw9IiNkY2ZjZTciIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjIxIj5BbmZvcmRlcnVuZzwvdGV4dD4KICA8cmVjdCB4PSI1MjAiIHk9IjIyMCIgd2lkdGg9IjE3OCIgaGVpZ2h0PSI0OCIgcng9IjEwIiBmaWxsPSIjMTY2NTM0Ii8+CiAgPHRleHQgeD0iNjA5IiB5PSIyNTEiIGZpbGw9IiNmMGZkZjQiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJtb25vc3BhY2UiIGZvbnQtc2l6ZT0iMjAiPlJlZmVyZW5jZSDinJM8L3RleHQ+CiAgPHRleHQgeD0iNDAwIiB5PSIzODgiIGZpbGw9IiNjYmQ1ZTEiIHRleHQtYW5jaG9yPSJtaWRkbGUiIGZvbnQtZmFtaWx5PSJzYW5zLXNlcmlmIiBmb250LXNpemU9IjE4Ij5OYW1lZCBncm91cHMgYXJlIHN0YWJsZSB0YXJnZXRzIGZvciByZXF1aXJlbWVudHMuPC90ZXh0Pgo8L3N2Zz4K",
+        "pairs.csv": "ZnJvbSx0bwppZmMtc3RlcDphLmlmYy8jMSxpZmMtc3RlcDphLmlmYy8jMgppZmMtc3RlcDphLmlmYy8jMyxpZmMtc3RlcDphLmlmYy8jNAo=",
+        "tables/limits.csv": "dHlwZSxtaW5fYXJlYQpPZmZpY2UqLDEwCg=="
+      },
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "packages-64",
+      "title": "root.rules[wall-reference-required].requirements[has-reference].targetGroups[1]: \"subjects\" is listed twice",
+      "base": "plain",
+      "change": [{"op": "add", "path": "/ruleset/root/rules/0/requirements/0/targetGroups/1", "value": "subjects"}],
+      "files": {},
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "packages-65",
+      "title": "root.rules[wall-reference-required].applicability.groups[subjects]: its `id` is \"different\"",
+      "base": "plain",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability/groups/subjects/id",
+          "value": "different"
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "packages-66",
+      "title": "Compatible default and allowed value",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/property/allowedValues",
+          "value": [{"type": "propertyReference", "property": "axioval:example.ifc.reference"}]
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/property/defaultValue",
+          "value": {"type": "propertyReference", "property": "axioval:example.ifc.reference"}
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": ["sha256:bc33e7859df400ae58b3bcd3840a61b46472d0e60d10ba3ce3621fd0b273ea76"]
+    },
+    {
+      "id": "packages-67",
+      "title": "unknown rule definition `axioval:missing`",
+      "base": "walls",
+      "change": [{"op": "replace", "path": "/ruleset/root/rules/0/definitionId", "value": "axioval:missing"}],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "packages-68",
+      "title": "Images of every media type",
+      "base": "walls",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/explanatoryImages",
+          "value": [
+            {
+              "id": "one",
+              "path": "assets/one.png",
+              "mediaType": "image/png",
+              "alternativeText": {"default": "one"}
+            },
+            {
+              "id": "two",
+              "path": "assets/two.jpg",
+              "mediaType": "image/jpeg",
+              "alternativeText": {"default": "two"}
+            },
+            {
+              "id": "three",
+              "path": "assets/three.webp",
+              "mediaType": "image/webp",
+              "alternativeText": {"default": "three"}
+            },
+            {
+              "id": "four",
+              "path": "assets/four.svg",
+              "mediaType": "image/svg+xml",
+              "alternativeText": {"default": "four"}
+            }
+          ]
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/requirements/0/description",
+          "value": {"default": "Why it is required."}
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/groups/walls/description",
+          "value": {"default": "Every wall."}
+        }
+      ],
+      "files": {
+        "assets/one.png": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==",
+        "assets/two.jpg": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AN//Z",
+        "assets/three.webp": "UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAEAcQERGIiP4HAAAAAAA=",
+        "assets/four.svg": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxIDEiPjxwYXRoIGQ9Ik0wIDBoMXYxeiIvPjwvc3ZnPg=="
+      },
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:dffc2a5965ca8e4bc997c6eb24c9ff55221268bad926df8f6dd72e6ad331f0c2",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "packages-69",
+      "title": "A folder may have the id of a rule in it",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/folders",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "name": {"default": "Walls"},
+              "rules": [
+                {
+                  "id": "wall-reference-required",
+                  "definitionId": "axioval:example.property-exists",
+                  "name": {"default": "Walls require a reference"},
+                  "parameters": {
+                    "property": {
+                      "type": "propertyReference",
+                      "property": "axioval:example.ifc.reference",
+                      "propertySet": "axioval:example.ifc.pset-wall-common"
+                    }
+                  },
+                  "applicability": {
+                    "groups": {
+                      "walls": {
+                        "id": "walls",
+                        "name": {"default": "Walls", "translations": {"de": "Wände"}},
+                        "selector": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"}
+                      }
+                    }
+                  },
+                  "requirements": [
+                    {
+                      "id": "reference-required",
+                      "statement": {
+                        "default": "Every selected wall has a reference.",
+                        "translations": {"de": "Jede ausgewählte Wand hat eine Referenz."}
+                      },
+                      "targetGroups": ["walls"],
+                      "citations": [
+                        {
+                          "id": "reference-policy",
+                          "sourceId": "axioval:example.project-policy",
+                          "note": {
+                            "default": "The example policy supplies the expected state.",
+                            "translations": {"de": "Die Beispielrichtlinie liefert den erwarteten Zustand."}
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "tags": ["example"]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:4e0035bbd40ff639310c02a3aa9e5e5fbdde51a1be281e4afb906605ae21a25d",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "packages-70",
+      "title": "Two rules in different folders have one id",
+      "base": "walls",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/root/folders",
+          "value": [
+            {
+              "id": "more",
+              "name": {"default": "More"},
+              "rules": [
+                {
+                  "id": "wall-reference-required",
+                  "definitionId": "axioval:example.property-exists",
+                  "name": {"default": "Walls require a reference"},
+                  "parameters": {
+                    "property": {
+                      "type": "propertyReference",
+                      "property": "axioval:example.ifc.reference",
+                      "propertySet": "axioval:example.ifc.pset-wall-common"
+                    }
+                  },
+                  "applicability": {
+                    "groups": {
+                      "walls": {
+                        "id": "walls",
+                        "name": {"default": "Walls", "translations": {"de": "Wände"}},
+                        "selector": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"}
+                      }
+                    }
+                  },
+                  "requirements": [
+                    {
+                      "id": "reference-required",
+                      "statement": {
+                        "default": "Every selected wall has a reference.",
+                        "translations": {"de": "Jede ausgewählte Wand hat eine Referenz."}
+                      },
+                      "targetGroups": ["walls"],
+                      "citations": [
+                        {
+                          "id": "reference-policy",
+                          "sourceId": "axioval:example.project-policy",
+                          "note": {
+                            "default": "The example policy supplies the expected state.",
+                            "translations": {"de": "Die Beispielrichtlinie liefert den erwarteten Zustand."}
+                          }
+                        }
+                      ]
+                    }
+                  ],
+                  "tags": ["example"]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    }
+  ]
+}

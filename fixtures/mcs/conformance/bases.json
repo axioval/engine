@@ -1,0 +1,1615 @@
+{
+  "about": "The packages the cases change: a rule set, the definition packages it is given with, and the files they name, in Base64.",
+  "bases": {
+    "walls": {
+      "ruleset": {
+        "schemaVersion": "0.1.0",
+        "package": {
+          "id": "axioval:example.ruleset",
+          "name": {"default": "Example ruleset", "translations": {"de": "Beispielregelsatz"}},
+          "version": "0.1.0",
+          "description": {
+            "default": "Non-production example of a modular Axioval ruleset.",
+            "translations": {"de": "Nicht produktives Beispiel eines modularen Axioval-Regelsatzes."}
+          },
+          "repository": "https://github.com/axioval/mcs"
+        },
+        "sources": {
+          "axioval:example.project-policy": {
+            "id": "axioval:example.project-policy",
+            "kind": "projectPolicy",
+            "designation": "AXV-EXAMPLE-POLICY",
+            "title": {
+              "default": "Axioval schema example policy",
+              "translations": {"de": "Axioval-Schemabeispielrichtlinie"}
+            }
+          }
+        },
+        "definitionPackages": ["axioval:example.definitions"],
+        "root": {
+          "id": "root",
+          "name": {"default": "Example checks"},
+          "rules": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {
+                  "type": "propertyReference",
+                  "property": "axioval:example.ifc.reference",
+                  "propertySet": "axioval:example.ifc.pset-wall-common"
+                }
+              },
+              "applicability": {
+                "groups": {
+                  "walls": {
+                    "id": "walls",
+                    "name": {"default": "Walls", "translations": {"de": "Wände"}},
+                    "selector": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"}
+                  }
+                }
+              },
+              "requirements": [
+                {
+                  "id": "reference-required",
+                  "statement": {
+                    "default": "Every selected wall has a reference.",
+                    "translations": {"de": "Jede ausgewählte Wand hat eine Referenz."}
+                  },
+                  "targetGroups": ["walls"],
+                  "citations": [
+                    {
+                      "id": "reference-policy",
+                      "sourceId": "axioval:example.project-policy",
+                      "note": {
+                        "default": "The example policy supplies the expected state.",
+                        "translations": {"de": "Die Beispielrichtlinie liefert den erwarteten Zustand."}
+                      }
+                    }
+                  ]
+                }
+              ],
+              "tags": ["example"]
+            }
+          ]
+        }
+      },
+      "definitions": [
+        {
+          "schemaVersion": "0.1.0",
+          "package": {
+            "id": "axioval:example.definitions",
+            "name": {"default": "Example definitions", "translations": {"de": "Beispieldefinitionen"}},
+            "version": "0.1.0",
+            "description": {
+              "default": "Non-production terminology used by the schema examples.",
+              "translations": {"de": "Nicht produktive Terminologie für die Schemabeispiele."}
+            },
+            "repository": "https://github.com/axioval/mcs"
+          },
+          "sources": {
+            "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/": {
+              "id": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+              "kind": "technicalSpecification",
+              "designation": "IFC4X3 ADD2",
+              "title": {
+                "default": "Industry Foundation Classes 4.3",
+                "translations": {"de": "Industry Foundation Classes 4.3"}
+              },
+              "publisher": "buildingSMART International",
+              "edition": "IFC4X3_ADD2",
+              "url": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/"
+            }
+          },
+          "objectTypes": {
+            "axioval:example.ifc.wall": {
+              "id": "axioval:example.ifc.wall",
+              "name": {"default": "Wall"},
+              "externalNames": [
+                {"typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3", "name": "IfcWall"}
+              ],
+              "citations": [
+                {
+                  "id": "ifc-wall-definition",
+                  "sourceId": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+                  "locators": [{"kind": "section", "value": "IfcWall"}]
+                }
+              ]
+            }
+          },
+          "properties": {
+            "axioval:example.ifc.reference": {
+              "id": "axioval:example.ifc.reference",
+              "name": {"default": "Reference"},
+              "valueKind": "string",
+              "externalNames": [
+                {
+                  "typeSystem": "https://github.com/axioval/mcs/tree/main/examples",
+                  "name": "axioval:example.ifc.reference"
+                }
+              ],
+              "citations": [
+                {
+                  "id": "wall-reference-property",
+                  "sourceId": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+                  "locators": [{"kind": "section", "value": "Pset_WallCommon.Reference"}]
+                }
+              ]
+            }
+          },
+          "propertySets": {
+            "axioval:example.ifc.pset-wall-common": {
+              "id": "axioval:example.ifc.pset-wall-common",
+              "name": {"default": "Pset_WallCommon"},
+              "externalNames": [
+                {
+                  "typeSystem": "https://github.com/axioval/mcs/tree/main/examples",
+                  "name": "axioval:example.ifc.pset-wall-common"
+                }
+              ],
+              "citations": [
+                {
+                  "id": "wall-common-property-set",
+                  "sourceId": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+                  "locators": [{"kind": "section", "value": "Pset_WallCommon"}]
+                }
+              ]
+            }
+          },
+          "definitions": {
+            "axioval:example.property-exists": {
+              "id": "axioval:example.property-exists",
+              "name": {"default": "Required property"},
+              "description": {"default": "Checks that a typed property exists on selected entities."},
+              "capability": "axioval:capability.property-exists",
+              "parameters": {
+                "property": {"id": "property", "name": {"default": "Property reference"}, "kind": "propertyReference"}
+              },
+              "tags": ["example", "property"]
+            }
+          }
+        }
+      ]
+    },
+    "ramp": {
+      "ruleset": {
+        "schemaVersion": "0.1.0",
+        "package": {
+          "id": "axioval:example.expressions",
+          "name": {"default": "Expression example", "translations": {"de": "Ausdrucksbeispiel"}},
+          "version": "0.1.0",
+          "description": {
+            "default": "Non-production example: a ramp's slope derived once and checked by an expression rule.",
+            "translations": {
+              "de": "Nicht produktives Beispiel: Die Neigung einer Rampe wird einmal abgeleitet und von einer Ausdrucksregel geprüft."
+            }
+          },
+          "repository": "https://github.com/axioval/mcs"
+        },
+        "definitionPackages": ["axioval:example.expression-definitions"],
+        "root": {
+          "id": "root",
+          "name": {"default": "Ramps", "translations": {"de": "Rampen"}},
+          "rules": [
+            {
+              "id": "ramp-slope",
+              "definitionId": "axioval:example.expression-requirement",
+              "name": {
+                "default": "Ramps are no steeper than the limit",
+                "translations": {"de": "Rampen sind nicht steiler als die Grenze"}
+              },
+              "parameters": {
+                "maximum_slope": {"type": "number", "value": 6.0},
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "compare",
+                    "operator": "lessThanOrEquals",
+                    "left": {"kind": "derived", "name": "slope_percent", "label": "slope"},
+                    "right": {"kind": "parameter", "name": "maximum_slope", "label": "steepest slope"}
+                  }
+                }
+              },
+              "applicability": {
+                "kind": "allOf",
+                "operands": [
+                  {"kind": "entityType", "objectType": "axioval:example.expressions.ramp"},
+                  {
+                    "kind": "expression",
+                    "expression": {
+                      "kind": "and",
+                      "operands": [
+                        {
+                          "kind": "isDefined",
+                          "operand": {"kind": "property", "property": "axioval:example.expressions.rise"}
+                        },
+                        {
+                          "kind": "isDefined",
+                          "operand": {"kind": "property", "property": "axioval:example.expressions.run"}
+                        }
+                      ],
+                      "label": "rise and run stated"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "values": {
+          "slope_percent": {
+            "name": {"default": "Slope in percent", "translations": {"de": "Neigung in Prozent"}},
+            "description": {
+              "default": "The ramp's rise over its run, restated as a percentage.",
+              "translations": {"de": "Steigungshöhe durch Lauflänge der Rampe, in Prozent ausgedrückt."}
+            },
+            "expression": {
+              "kind": "convertSlope",
+              "operand": {
+                "kind": "divide",
+                "left": {"kind": "property", "property": "axioval:example.expressions.rise"},
+                "right": {"kind": "property", "property": "axioval:example.expressions.run"},
+                "label": "rise over run"
+              },
+              "from": "ratio",
+              "to": "percent"
+            }
+          }
+        }
+      },
+      "definitions": [
+        {
+          "schemaVersion": "0.1.0",
+          "package": {
+            "id": "axioval:example.expression-definitions",
+            "name": {
+              "default": "Expression example definitions",
+              "translations": {"de": "Definitionen des Ausdrucksbeispiels"}
+            },
+            "version": "0.1.0",
+            "description": {
+              "default": "Non-production terminology for a ramp computed with expressions.",
+              "translations": {"de": "Nicht produktive Terminologie für eine mit Ausdrücken berechnete Rampe."}
+            },
+            "repository": "https://github.com/axioval/mcs"
+          },
+          "objectTypes": {
+            "axioval:example.expressions.ramp": {
+              "id": "axioval:example.expressions.ramp",
+              "name": {"default": "Ramp", "translations": {"de": "Rampe"}},
+              "externalNames": [
+                {
+                  "typeSystem": "https://github.com/axioval/mcs/tree/main/examples",
+                  "name": "axioval:example.expressions.ramp"
+                }
+              ]
+            }
+          },
+          "properties": {
+            "axioval:example.expressions.rise": {
+              "id": "axioval:example.expressions.rise",
+              "name": {"default": "Rise", "translations": {"de": "Steigungshöhe"}},
+              "valueKind": "quantity",
+              "unitDimension": "https://qudt.org/vocab/quantitykind/Length",
+              "externalNames": [
+                {
+                  "typeSystem": "https://github.com/axioval/mcs/tree/main/examples",
+                  "name": "axioval:example.expressions.rise"
+                }
+              ]
+            },
+            "axioval:example.expressions.run": {
+              "id": "axioval:example.expressions.run",
+              "name": {"default": "Run", "translations": {"de": "Lauflänge"}},
+              "valueKind": "quantity",
+              "unitDimension": "https://qudt.org/vocab/quantitykind/Length",
+              "externalNames": [
+                {
+                  "typeSystem": "https://github.com/axioval/mcs/tree/main/examples",
+                  "name": "axioval:example.expressions.run"
+                }
+              ]
+            }
+          },
+          "definitions": {
+            "axioval:example.expression-requirement": {
+              "id": "axioval:example.expression-requirement",
+              "name": {"default": "Expression requirement", "translations": {"de": "Ausdrucksanforderung"}},
+              "description": {
+                "default": "Holds for every selected object whose requirement, a truth, holds.",
+                "translations": {"de": "Gilt für jedes ausgewählte Objekt, dessen Anforderung, ein Wahrheitswert, gilt."}
+              },
+              "capability": "axioval:capability.expression",
+              "parameters": {
+                "requirement": {
+                  "id": "requirement",
+                  "name": {"default": "Requirement", "translations": {"de": "Anforderung"}},
+                  "kind": "expression"
+                },
+                "maximum_slope": {
+                  "id": "maximum_slope",
+                  "name": {"default": "Steepest slope in percent", "translations": {"de": "Größte Neigung in Prozent"}},
+                  "kind": "number"
+                },
+                "deviation": {
+                  "id": "deviation",
+                  "name": {"default": "Deviation", "translations": {"de": "Abweichung"}},
+                  "kind": "expression",
+                  "required": false
+                },
+                "message": {
+                  "id": "message",
+                  "name": {"default": "Message", "translations": {"de": "Meldung"}},
+                  "kind": "string",
+                  "required": false
+                }
+              },
+              "tags": ["example", "expression"]
+            }
+          }
+        }
+      ]
+    },
+    "programme": {
+      "ruleset": {
+        "schemaVersion": "0.1.0",
+        "package": {
+          "id": "axioval:example.ruleset",
+          "name": {"default": "Example ruleset", "translations": {"de": "Beispielregelsatz"}},
+          "version": "0.1.0",
+          "description": {
+            "default": "Non-production example of a modular Axioval ruleset.",
+            "translations": {"de": "Nicht produktives Beispiel eines modularen Axioval-Regelsatzes."}
+          },
+          "repository": "https://github.com/axioval/mcs"
+        },
+        "sources": {
+          "axioval:example.project-policy": {
+            "id": "axioval:example.project-policy",
+            "kind": "projectPolicy",
+            "designation": "AXV-EXAMPLE-POLICY",
+            "title": {
+              "default": "Axioval schema example policy",
+              "translations": {"de": "Axioval-Schemabeispielrichtlinie"}
+            }
+          }
+        },
+        "definitionPackages": ["axioval:example.definitions"],
+        "root": {
+          "id": "root",
+          "name": {"default": "Example checks"},
+          "rules": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "limits": {
+                  "type": "tableFile",
+                  "path": "rooms.csv",
+                  "sha256": "735ba12174cee546eee76993e4d3542aadb440626b12a908077e712eba0af6f2",
+                  "columns": [
+                    {"id": "space_type", "header": "type", "kind": "textPattern"},
+                    {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"}
+                  ]
+                },
+                "requirement": {
+                  "type": "expression",
+                  "value": {"kind": "isDefined", "operand": {"kind": "property", "property": "axioval:example.ifc.reference"}}
+                }
+              },
+              "applicability": {
+                "groups": {
+                  "walls": {
+                    "id": "walls",
+                    "name": {"default": "Walls", "translations": {"de": "Wände"}},
+                    "selector": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"}
+                  }
+                }
+              },
+              "requirements": [
+                {
+                  "id": "reference-required",
+                  "statement": {
+                    "default": "Every selected wall has a reference.",
+                    "translations": {"de": "Jede ausgewählte Wand hat eine Referenz."}
+                  },
+                  "targetGroups": ["walls"],
+                  "citations": [
+                    {
+                      "id": "reference-policy",
+                      "sourceId": "axioval:example.project-policy",
+                      "note": {
+                        "default": "The example policy supplies the expected state.",
+                        "translations": {"de": "Die Beispielrichtlinie liefert den erwarteten Zustand."}
+                      }
+                    }
+                  ]
+                }
+              ],
+              "tags": ["example"]
+            }
+          ]
+        }
+      },
+      "definitions": [
+        {
+          "schemaVersion": "0.1.0",
+          "package": {
+            "id": "axioval:example.definitions",
+            "name": {"default": "Example definitions", "translations": {"de": "Beispieldefinitionen"}},
+            "version": "0.1.0",
+            "description": {
+              "default": "Non-production terminology used by the schema examples.",
+              "translations": {"de": "Nicht produktive Terminologie für die Schemabeispiele."}
+            },
+            "repository": "https://github.com/axioval/mcs"
+          },
+          "sources": {
+            "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/": {
+              "id": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+              "kind": "technicalSpecification",
+              "designation": "IFC4X3 ADD2",
+              "title": {
+                "default": "Industry Foundation Classes 4.3",
+                "translations": {"de": "Industry Foundation Classes 4.3"}
+              },
+              "publisher": "buildingSMART International",
+              "edition": "IFC4X3_ADD2",
+              "url": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/"
+            }
+          },
+          "objectTypes": {
+            "axioval:example.ifc.wall": {
+              "id": "axioval:example.ifc.wall",
+              "name": {"default": "Wall"},
+              "externalNames": [
+                {"typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3", "name": "IfcWall"}
+              ],
+              "citations": [
+                {
+                  "id": "ifc-wall-definition",
+                  "sourceId": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+                  "locators": [{"kind": "section", "value": "IfcWall"}]
+                }
+              ]
+            }
+          },
+          "properties": {
+            "axioval:example.ifc.reference": {
+              "id": "axioval:example.ifc.reference",
+              "name": {"default": "Reference"},
+              "valueKind": "string",
+              "externalNames": [
+                {
+                  "typeSystem": "https://github.com/axioval/mcs/tree/main/examples",
+                  "name": "axioval:example.ifc.reference"
+                }
+              ],
+              "citations": [
+                {
+                  "id": "wall-reference-property",
+                  "sourceId": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+                  "locators": [{"kind": "section", "value": "Pset_WallCommon.Reference"}]
+                }
+              ]
+            }
+          },
+          "propertySets": {
+            "axioval:example.ifc.pset-wall-common": {
+              "id": "axioval:example.ifc.pset-wall-common",
+              "name": {"default": "Pset_WallCommon"},
+              "externalNames": [
+                {
+                  "typeSystem": "https://github.com/axioval/mcs/tree/main/examples",
+                  "name": "axioval:example.ifc.pset-wall-common"
+                }
+              ],
+              "citations": [
+                {
+                  "id": "wall-common-property-set",
+                  "sourceId": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+                  "locators": [{"kind": "section", "value": "Pset_WallCommon"}]
+                }
+              ]
+            }
+          },
+          "definitions": {
+            "axioval:example.property-exists": {
+              "id": "axioval:example.property-exists",
+              "name": {"default": "Required property"},
+              "description": {"default": "Checks that a typed property exists on selected entities."},
+              "capability": "axioval:capability.expression",
+              "parameters": {
+                "limits": {
+                  "id": "limits",
+                  "name": {"default": "Limits"},
+                  "kind": "table",
+                  "columns": [
+                    {"id": "space_type", "name": {"default": "space_type"}, "kind": "textPattern"},
+                    {
+                      "id": "minimum_area",
+                      "name": {"default": "minimum_area"},
+                      "kind": "quantity",
+                      "unitDimension": "area"
+                    },
+                    {"id": "label", "name": {"default": "label"}, "kind": "string", "required": false},
+                    {"id": "count", "name": {"default": "count"}, "kind": "integer", "required": false},
+                    {"id": "ratio", "name": {"default": "ratio"}, "kind": "number", "required": false},
+                    {"id": "strict", "name": {"default": "strict"}, "kind": "boolean", "required": false},
+                    {"id": "scope", "name": {"default": "scope"}, "kind": "selector", "required": false},
+                    {"id": "reference", "name": {"default": "reference"}, "kind": "reference", "required": false},
+                    {"id": "inspected", "name": {"default": "inspected"}, "kind": "date", "required": false},
+                    {"id": "stamped", "name": {"default": "stamped"}, "kind": "dateTime", "required": false}
+                  ]
+                },
+                "requirement": {"id": "requirement", "name": {"default": "Requirement"}, "kind": "expression"}
+              },
+              "tags": ["example", "property"]
+            }
+          }
+        }
+      ],
+      "files": {"rooms.csv": "dHlwZSxtaW5fYXJlYQoqLDYK"}
+    },
+    "gated": {
+      "ruleset": {
+        "schemaVersion": "0.1.0",
+        "package": {
+          "id": "axioval:example.ruleset",
+          "name": {"default": "Example ruleset", "translations": {"de": "Beispielregelsatz"}},
+          "version": "0.1.0",
+          "description": {
+            "default": "Non-production example of a modular Axioval ruleset.",
+            "translations": {"de": "Nicht produktives Beispiel eines modularen Axioval-Regelsatzes."}
+          },
+          "repository": "https://github.com/axioval/mcs"
+        },
+        "sources": {
+          "axioval:example.project-policy": {
+            "id": "axioval:example.project-policy",
+            "kind": "projectPolicy",
+            "designation": "AXV-EXAMPLE-POLICY",
+            "title": {
+              "default": "Axioval schema example policy",
+              "translations": {"de": "Axioval-Schemabeispielrichtlinie"}
+            }
+          }
+        },
+        "definitionPackages": ["axioval:example.definitions"],
+        "root": {
+          "id": "root",
+          "name": {"default": "Example checks"},
+          "rules": [
+            {
+              "id": "a",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {
+                  "type": "propertyReference",
+                  "property": "axioval:example.ifc.reference",
+                  "propertySet": "axioval:example.ifc.pset-wall-common"
+                }
+              },
+              "applicability": {
+                "groups": {
+                  "walls": {
+                    "id": "walls",
+                    "name": {"default": "Walls", "translations": {"de": "Wände"}},
+                    "selector": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"}
+                  }
+                }
+              },
+              "tags": ["example"]
+            },
+            {
+              "id": "b",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {
+                  "type": "propertyReference",
+                  "property": "axioval:example.ifc.reference",
+                  "propertySet": "axioval:example.ifc.pset-wall-common"
+                }
+              },
+              "applicability": {
+                "groups": {
+                  "walls": {
+                    "id": "walls",
+                    "name": {"default": "Walls", "translations": {"de": "Wände"}},
+                    "selector": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"}
+                  }
+                }
+              },
+              "tags": ["example"]
+            }
+          ],
+          "folders": [
+            {
+              "id": "sub",
+              "name": {"default": "Sub"},
+              "rules": [
+                {
+                  "id": "c",
+                  "definitionId": "axioval:example.property-exists",
+                  "name": {"default": "Walls require a reference"},
+                  "parameters": {
+                    "property": {
+                      "type": "propertyReference",
+                      "property": "axioval:example.ifc.reference",
+                      "propertySet": "axioval:example.ifc.pset-wall-common"
+                    }
+                  },
+                  "applicability": {
+                    "groups": {
+                      "walls": {
+                        "id": "walls",
+                        "name": {"default": "Walls", "translations": {"de": "Wände"}},
+                        "selector": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"}
+                      }
+                    }
+                  },
+                  "tags": ["example"]
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "definitions": [
+        {
+          "schemaVersion": "0.1.0",
+          "package": {
+            "id": "axioval:example.definitions",
+            "name": {"default": "Example definitions", "translations": {"de": "Beispieldefinitionen"}},
+            "version": "0.1.0",
+            "description": {
+              "default": "Non-production terminology used by the schema examples.",
+              "translations": {"de": "Nicht produktive Terminologie für die Schemabeispiele."}
+            },
+            "repository": "https://github.com/axioval/mcs"
+          },
+          "sources": {
+            "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/": {
+              "id": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+              "kind": "technicalSpecification",
+              "designation": "IFC4X3 ADD2",
+              "title": {
+                "default": "Industry Foundation Classes 4.3",
+                "translations": {"de": "Industry Foundation Classes 4.3"}
+              },
+              "publisher": "buildingSMART International",
+              "edition": "IFC4X3_ADD2",
+              "url": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/"
+            }
+          },
+          "objectTypes": {
+            "axioval:example.ifc.wall": {
+              "id": "axioval:example.ifc.wall",
+              "name": {"default": "Wall"},
+              "externalNames": [
+                {"typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3", "name": "IfcWall"}
+              ],
+              "citations": [
+                {
+                  "id": "ifc-wall-definition",
+                  "sourceId": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+                  "locators": [{"kind": "section", "value": "IfcWall"}]
+                }
+              ]
+            }
+          },
+          "properties": {
+            "axioval:example.ifc.reference": {
+              "id": "axioval:example.ifc.reference",
+              "name": {"default": "Reference"},
+              "valueKind": "string",
+              "externalNames": [
+                {
+                  "typeSystem": "https://github.com/axioval/mcs/tree/main/examples",
+                  "name": "axioval:example.ifc.reference"
+                }
+              ],
+              "citations": [
+                {
+                  "id": "wall-reference-property",
+                  "sourceId": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+                  "locators": [{"kind": "section", "value": "Pset_WallCommon.Reference"}]
+                }
+              ]
+            }
+          },
+          "propertySets": {
+            "axioval:example.ifc.pset-wall-common": {
+              "id": "axioval:example.ifc.pset-wall-common",
+              "name": {"default": "Pset_WallCommon"},
+              "externalNames": [
+                {
+                  "typeSystem": "https://github.com/axioval/mcs/tree/main/examples",
+                  "name": "axioval:example.ifc.pset-wall-common"
+                }
+              ],
+              "citations": [
+                {
+                  "id": "wall-common-property-set",
+                  "sourceId": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+                  "locators": [{"kind": "section", "value": "Pset_WallCommon"}]
+                }
+              ]
+            }
+          },
+          "definitions": {
+            "axioval:example.property-exists": {
+              "id": "axioval:example.property-exists",
+              "name": {"default": "Required property"},
+              "description": {"default": "Checks that a typed property exists on selected entities."},
+              "capability": "axioval:capability.property-exists",
+              "parameters": {
+                "property": {"id": "property", "name": {"default": "Property reference"}, "kind": "propertyReference"}
+              },
+              "tags": ["example", "property"]
+            },
+            "axioval:example.selected": {
+              "id": "axioval:example.selected",
+              "name": {"default": "Selected"},
+              "capability": "axioval:capability.expression",
+              "parameters": {
+                "subject": {"id": "subject", "name": {"default": "Subject"}, "kind": "selector"},
+                "requirement": {"id": "requirement", "name": {"default": "Requirement"}, "kind": "expression"}
+              }
+            }
+          }
+        }
+      ]
+    },
+    "flats": {
+      "ruleset": {
+        "schemaVersion": "0.1.0",
+        "package": {
+          "id": "axioval:example.ruleset",
+          "name": {"default": "Example ruleset", "translations": {"de": "Beispielregelsatz"}},
+          "version": "0.1.0",
+          "description": {
+            "default": "Non-production example of a modular Axioval ruleset.",
+            "translations": {"de": "Nicht produktives Beispiel eines modularen Axioval-Regelsatzes."}
+          },
+          "repository": "https://github.com/axioval/mcs"
+        },
+        "sources": {
+          "axioval:example.project-policy": {
+            "id": "axioval:example.project-policy",
+            "kind": "projectPolicy",
+            "designation": "AXV-EXAMPLE-POLICY",
+            "title": {
+              "default": "Axioval schema example policy",
+              "translations": {"de": "Axioval-Schemabeispielrichtlinie"}
+            }
+          }
+        },
+        "definitionPackages": ["axioval:example.definitions"],
+        "root": {
+          "id": "root",
+          "name": {"default": "Example checks"},
+          "rules": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {
+                  "type": "propertyReference",
+                  "property": "axioval:example.ifc.reference",
+                  "propertySet": "axioval:example.ifc.pset-wall-common"
+                }
+              },
+              "applicability": {
+                "groups": {
+                  "walls": {
+                    "id": "walls",
+                    "name": {"default": "Walls", "translations": {"de": "Wände"}},
+                    "selector": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"}
+                  }
+                }
+              },
+              "tags": ["example"]
+            }
+          ]
+        },
+        "groupings": {
+          "flats": {
+            "id": "flats",
+            "name": {"default": "flats"},
+            "members": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+            "by": {
+              "kind": "property",
+              "propertySet": "axioval:example.ifc.pset-wall-common",
+              "property": "axioval:example.ifc.reference"
+            },
+            "description": {"default": "Flats"}
+          },
+          "zones": {
+            "id": "zones",
+            "name": {"default": "zones"},
+            "members": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+            "by": {"kind": "classification", "system": "Uniclass"}
+          },
+          "uses": {
+            "id": "uses",
+            "name": {"default": "uses"},
+            "members": {"kind": "all"},
+            "by": {"kind": "property", "propertySet": "axioval:classification", "property": "use"}
+          },
+          "by-area": {
+            "id": "by-area",
+            "name": {"default": "by-area"},
+            "members": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+            "by": {"kind": "property", "propertySet": "axioval:measured", "property": "area"}
+          },
+          "unscoped": {
+            "id": "unscoped",
+            "name": {"default": "unscoped"},
+            "members": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+            "by": {"kind": "property", "property": "axioval:example.ifc.reference"}
+          },
+          "fire": {
+            "id": "fire",
+            "name": {"default": "fire"},
+            "members": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+            "by": {
+              "kind": "compartment",
+              "separators": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "boundary": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "like",
+                "value": {"type": "string", "value": "EI*"},
+                "propertySet": "axioval:example.ifc.pset-wall-common"
+              }
+            }
+          },
+          "fire-tuned": {
+            "id": "fire-tuned",
+            "name": {"default": "fire-tuned"},
+            "members": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+            "by": {
+              "kind": "compartment",
+              "separators": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+              "boundary": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "like",
+                "value": {"type": "string", "value": "EI*"},
+                "propertySet": "axioval:example.ifc.pset-wall-common"
+              },
+              "tolerance": 0,
+              "overlap": 0.5
+            }
+          },
+          "fire.2": {
+            "id": "fire.2",
+            "name": {"default": "fire.2"},
+            "members": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+            "by": {
+              "kind": "compartment",
+              "separators": {
+                "kind": "anyOf",
+                "operands": [
+                  {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+                  {"kind": "derivedClass", "classification": "use", "class": "wall"}
+                ]
+              },
+              "boundary": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "like",
+                "value": {"type": "string", "value": "EI*"},
+                "propertySet": "axioval:example.ifc.pset-wall-common"
+              },
+              "tolerance": 0.1
+            }
+          }
+        },
+        "classifications": {
+          "use": {
+            "id": "use",
+            "name": {"default": "use"},
+            "rows": [
+              {
+                "selector": {
+                  "kind": "property",
+                  "property": "axioval:example.ifc.reference",
+                  "operator": "like",
+                  "value": {"type": "string", "value": "W*"}
+                },
+                "class": "wall"
+              }
+            ]
+          }
+        }
+      },
+      "definitions": [
+        {
+          "schemaVersion": "0.1.0",
+          "package": {
+            "id": "axioval:example.definitions",
+            "name": {"default": "Example definitions", "translations": {"de": "Beispieldefinitionen"}},
+            "version": "0.1.0",
+            "description": {
+              "default": "Non-production terminology used by the schema examples.",
+              "translations": {"de": "Nicht produktive Terminologie für die Schemabeispiele."}
+            },
+            "repository": "https://github.com/axioval/mcs"
+          },
+          "sources": {
+            "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/": {
+              "id": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+              "kind": "technicalSpecification",
+              "designation": "IFC4X3 ADD2",
+              "title": {
+                "default": "Industry Foundation Classes 4.3",
+                "translations": {"de": "Industry Foundation Classes 4.3"}
+              },
+              "publisher": "buildingSMART International",
+              "edition": "IFC4X3_ADD2",
+              "url": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/"
+            }
+          },
+          "objectTypes": {
+            "axioval:example.ifc.wall": {
+              "id": "axioval:example.ifc.wall",
+              "name": {"default": "Wall"},
+              "externalNames": [
+                {"typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3", "name": "IfcWall"}
+              ],
+              "citations": [
+                {
+                  "id": "ifc-wall-definition",
+                  "sourceId": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+                  "locators": [{"kind": "section", "value": "IfcWall"}]
+                }
+              ]
+            }
+          },
+          "properties": {
+            "axioval:example.ifc.reference": {
+              "id": "axioval:example.ifc.reference",
+              "name": {"default": "Reference"},
+              "valueKind": "string",
+              "externalNames": [
+                {
+                  "typeSystem": "https://github.com/axioval/mcs/tree/main/examples",
+                  "name": "axioval:example.ifc.reference"
+                }
+              ],
+              "citations": [
+                {
+                  "id": "wall-reference-property",
+                  "sourceId": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+                  "locators": [{"kind": "section", "value": "Pset_WallCommon.Reference"}]
+                }
+              ]
+            }
+          },
+          "propertySets": {
+            "axioval:example.ifc.pset-wall-common": {
+              "id": "axioval:example.ifc.pset-wall-common",
+              "name": {"default": "Pset_WallCommon"},
+              "externalNames": [
+                {
+                  "typeSystem": "https://github.com/axioval/mcs/tree/main/examples",
+                  "name": "axioval:example.ifc.pset-wall-common"
+                }
+              ],
+              "citations": [
+                {
+                  "id": "wall-common-property-set",
+                  "sourceId": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+                  "locators": [{"kind": "section", "value": "Pset_WallCommon"}]
+                }
+              ]
+            }
+          },
+          "definitions": {
+            "axioval:example.property-exists": {
+              "id": "axioval:example.property-exists",
+              "name": {"default": "Required property"},
+              "description": {"default": "Checks that a typed property exists on selected entities."},
+              "capability": "axioval:capability.property-exists",
+              "parameters": {
+                "property": {"id": "property", "name": {"default": "Property reference"}, "kind": "propertyReference"}
+              },
+              "tags": ["example", "property"]
+            }
+          }
+        }
+      ]
+    },
+    "installed": {
+      "ruleset": {
+        "schemaVersion": "0.1.0",
+        "package": {
+          "id": "axioval:example.installed-library",
+          "name": {
+            "default": "Example rule set using an installed template library",
+            "translations": {"de": "Beispielregelwerk mit installierter Vorlagenbibliothek"}
+          },
+          "version": "0.1.0",
+          "description": {
+            "default": "Non-production rule set that instantiates a template library it does not carry.",
+            "translations": {"de": "Nicht produktives Regelwerk, das eine nicht mitgelieferte Vorlagenbibliothek instanziiert."}
+          },
+          "repository": "https://github.com/axioval/mcs"
+        },
+        "definitionPackages": ["axioval:example.installed-library.terms", "axioval:example.template-library"],
+        "root": {
+          "id": "root",
+          "name": {"default": "External walls", "translations": {"de": "Außenwände"}},
+          "rules": [
+            {
+              "id": "walls-are-external",
+              "definitionId": "axioval:example.template.boolean-property-equals",
+              "name": {
+                "default": "Walls are marked external",
+                "translations": {"de": "Wände sind als Außenbauteil markiert"}
+              },
+              "severity": "warning",
+              "parameters": {
+                "property": {
+                  "type": "propertyReference",
+                  "property": "axioval:example.installed-library.is-external",
+                  "propertySet": "axioval:example.installed-library.pset-wall-common"
+                },
+                "expected": {"type": "boolean", "value": true}
+              },
+              "applicability": {
+                "groups": {
+                  "walls": {
+                    "id": "walls",
+                    "name": {"default": "Walls", "translations": {"de": "Wände"}},
+                    "selector": {"kind": "entityType", "objectType": "axioval:example.installed-library.wall"}
+                  }
+                }
+              },
+              "tags": ["example"]
+            }
+          ]
+        }
+      },
+      "definitions": [
+        {
+          "schemaVersion": "0.1.0",
+          "package": {
+            "id": "axioval:example.installed-library.terms",
+            "name": {"default": "Example wall terms", "translations": {"de": "Beispielbegriffe für Wände"}},
+            "version": "0.1.0",
+            "description": {
+              "default": "Non-production terminology the installed-library example carries.",
+              "translations": {"de": "Nicht produktive Terminologie, die das Beispiel mitliefert."}
+            },
+            "repository": "https://github.com/axioval/mcs"
+          },
+          "objectTypes": {
+            "axioval:example.installed-library.wall": {
+              "id": "axioval:example.installed-library.wall",
+              "name": {"default": "Wall", "translations": {"de": "Wand"}},
+              "externalNames": [{"typeSystem": "https://github.com/axioval/mcs/tree/main/examples", "name": "IfcWall"}]
+            }
+          },
+          "properties": {
+            "axioval:example.installed-library.is-external": {
+              "id": "axioval:example.installed-library.is-external",
+              "name": {"default": "Is external", "translations": {"de": "Außenbauteil"}},
+              "valueKind": "boolean",
+              "externalNames": [{"typeSystem": "https://github.com/axioval/mcs/tree/main/examples", "name": "IsExternal"}]
+            }
+          },
+          "propertySets": {
+            "axioval:example.installed-library.pset-wall-common": {
+              "id": "axioval:example.installed-library.pset-wall-common",
+              "name": {"default": "Pset_WallCommon"},
+              "externalNames": [{"typeSystem": "https://github.com/axioval/mcs/tree/main/examples", "name": "Pset_WallCommon"}]
+            }
+          }
+        },
+        {
+          "definitions": {
+            "axioval:example.template.boolean-property-equals": {
+              "capability": "axioval:capability.property-value-equals",
+              "description": {
+                "default": "Checks that a boolean property has the expected value.",
+                "translations": {"de": "Prüft, ob ein boolesches Merkmal den erwarteten Wert hat."}
+              },
+              "id": "axioval:example.template.boolean-property-equals",
+              "name": {"default": "Boolean property equals", "translations": {"de": "Boolesches Merkmal hat Wert"}},
+              "parameters": {
+                "expected": {
+                  "id": "expected",
+                  "kind": "boolean",
+                  "name": {"default": "Expected value", "translations": {"de": "Erwarteter Wert"}}
+                },
+                "property": {
+                  "id": "property",
+                  "kind": "propertyReference",
+                  "name": {"default": "Property", "translations": {"de": "Merkmal"}},
+                  "referencedValueKind": "boolean"
+                }
+              },
+              "tags": ["property", "boolean"]
+            },
+            "axioval:example.template.property-exists": {
+              "capability": "axioval:capability.property-exists",
+              "description": {
+                "default": "Checks that a property exists on the selected objects.",
+                "translations": {"de": "Prüft, ob ein Merkmal an den ausgewählten Objekten vorhanden ist."}
+              },
+              "id": "axioval:example.template.property-exists",
+              "name": {"default": "Required property", "translations": {"de": "Pflichtmerkmal"}},
+              "parameters": {
+                "property": {
+                  "id": "property",
+                  "kind": "propertyReference",
+                  "name": {"default": "Property", "translations": {"de": "Merkmal"}}
+                }
+              },
+              "tags": ["property"]
+            }
+          },
+          "package": {
+            "description": {
+              "default": "Non-production rule templates published without a rule set.",
+              "translations": {"de": "Nicht produktive Regelvorlagen, veröffentlicht ohne Regelsatz."}
+            },
+            "id": "axioval:example.template-library",
+            "name": {"default": "Example template library", "translations": {"de": "Beispiel-Vorlagenbibliothek"}},
+            "repository": "https://github.com/axioval/mcs",
+            "version": "0.1.0"
+          },
+          "schemaVersion": "0.1.0"
+        }
+      ]
+    },
+    "pumps": {
+      "ruleset": {
+        "schemaVersion": "0.1.0",
+        "package": {
+          "id": "axioval:example.ruleset",
+          "name": {"default": "Example ruleset", "translations": {"de": "Beispielregelsatz"}},
+          "version": "0.1.0",
+          "description": {
+            "default": "Non-production example of a modular Axioval ruleset.",
+            "translations": {"de": "Nicht produktives Beispiel eines modularen Axioval-Regelsatzes."}
+          },
+          "repository": "https://github.com/axioval/mcs"
+        },
+        "sources": {
+          "axioval:example.project-policy": {
+            "id": "axioval:example.project-policy",
+            "kind": "projectPolicy",
+            "designation": "AXV-EXAMPLE-POLICY",
+            "title": {
+              "default": "Axioval schema example policy",
+              "translations": {"de": "Axioval-Schemabeispielrichtlinie"}
+            }
+          }
+        },
+        "definitionPackages": ["axioval:example.definitions"],
+        "root": {
+          "id": "root",
+          "name": {"default": "Example checks"},
+          "rules": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {
+                  "type": "propertyReference",
+                  "property": "axioval:example.ifc.reference",
+                  "propertySet": "axioval:example.ifc.pset-wall-common"
+                }
+              },
+              "applicability": {
+                "groups": {
+                  "walls": {
+                    "id": "walls",
+                    "name": {"default": "Walls", "translations": {"de": "Wände"}},
+                    "selector": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"}
+                  }
+                }
+              },
+              "tags": ["example"]
+            }
+          ]
+        },
+        "relations": {
+          "serves": {
+            "id": "serves",
+            "name": {"default": "serves"},
+            "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+            "to": {"kind": "all"},
+            "by": {
+              "kind": "property",
+              "from": {"propertySet": "axioval:example.ifc.pset-wall-common", "property": "axioval:example.ifc.reference"},
+              "to": {"property": "axioval:example.ifc.reference"}
+            },
+            "description": {"default": "Serves"}
+          },
+          "listed": {
+            "id": "listed",
+            "name": {"default": "listed"},
+            "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+            "to": {"kind": "all"},
+            "by": {
+              "kind": "pairs",
+              "pairs": {
+                "type": "table",
+                "value": [
+                  {"from": {"type": "string", "value": "a"}, "to": {"type": "string", "value": "b"}},
+                  {"from": {"type": "string", "value": "a"}, "to": {"type": "string", "value": "c"}}
+                ]
+              }
+            }
+          },
+          "filed": {
+            "id": "filed",
+            "name": {"default": "filed"},
+            "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+            "to": {"kind": "derivedGroup", "grouping": "flats"},
+            "by": {
+              "kind": "pairs",
+              "pairs": {
+                "type": "tableFile",
+                "path": "serves.csv",
+                "sha256": "690ed6a84a9b1c56ee32526a76a1f9958f9a0f33457dd093fb2fde6e0334d141",
+                "columns": [
+                  {"id": "from", "header": "pump", "kind": "string"},
+                  {"id": "to", "header": "room", "kind": "string"}
+                ]
+              },
+              "scheme": "ifc-globalid"
+            }
+          },
+          "empty": {
+            "id": "empty",
+            "name": {"default": "empty"},
+            "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+            "to": {"kind": "all"},
+            "by": {"kind": "pairs", "pairs": {"type": "table", "value": []}}
+          },
+          "supplied": {
+            "id": "supplied",
+            "name": {"default": "supplied"},
+            "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+            "to": {"kind": "all"},
+            "by": {"kind": "supplied"}
+          },
+          "supplied-by-scheme": {
+            "id": "supplied-by-scheme",
+            "name": {"default": "supplied-by-scheme"},
+            "from": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+            "to": {"kind": "all"},
+            "by": {
+              "kind": "supplied",
+              "columns": [{"id": "to", "header": "room", "kind": "string"}, {"id": "from", "kind": "string"}],
+              "scheme": "ifc-globalid"
+            }
+          },
+          "by-class": {
+            "id": "by-class",
+            "name": {"default": "by-class"},
+            "from": {"kind": "derivedClass", "classification": "use", "class": "wall"},
+            "to": {"kind": "all"},
+            "by": {
+              "kind": "property",
+              "from": {"propertySet": "axioval:classification", "property": "use"},
+              "to": {"propertySet": "axioval:group", "property": "key"}
+            }
+          }
+        },
+        "groupings": {
+          "flats": {
+            "id": "flats",
+            "name": {"default": "flats"},
+            "members": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"},
+            "by": {
+              "kind": "property",
+              "propertySet": "axioval:example.ifc.pset-wall-common",
+              "property": "axioval:example.ifc.reference"
+            }
+          }
+        },
+        "classifications": {
+          "use": {
+            "id": "use",
+            "name": {"default": "use"},
+            "rows": [
+              {
+                "selector": {
+                  "kind": "property",
+                  "property": "axioval:example.ifc.reference",
+                  "operator": "like",
+                  "value": {"type": "string", "value": "W*"}
+                },
+                "class": "wall"
+              }
+            ]
+          }
+        }
+      },
+      "definitions": [
+        {
+          "schemaVersion": "0.1.0",
+          "package": {
+            "id": "axioval:example.definitions",
+            "name": {"default": "Example definitions", "translations": {"de": "Beispieldefinitionen"}},
+            "version": "0.1.0",
+            "description": {
+              "default": "Non-production terminology used by the schema examples.",
+              "translations": {"de": "Nicht produktive Terminologie für die Schemabeispiele."}
+            },
+            "repository": "https://github.com/axioval/mcs"
+          },
+          "sources": {
+            "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/": {
+              "id": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+              "kind": "technicalSpecification",
+              "designation": "IFC4X3 ADD2",
+              "title": {
+                "default": "Industry Foundation Classes 4.3",
+                "translations": {"de": "Industry Foundation Classes 4.3"}
+              },
+              "publisher": "buildingSMART International",
+              "edition": "IFC4X3_ADD2",
+              "url": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/"
+            }
+          },
+          "objectTypes": {
+            "axioval:example.ifc.wall": {
+              "id": "axioval:example.ifc.wall",
+              "name": {"default": "Wall"},
+              "externalNames": [
+                {"typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3", "name": "IfcWall"}
+              ],
+              "citations": [
+                {
+                  "id": "ifc-wall-definition",
+                  "sourceId": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+                  "locators": [{"kind": "section", "value": "IfcWall"}]
+                }
+              ]
+            }
+          },
+          "properties": {
+            "axioval:example.ifc.reference": {
+              "id": "axioval:example.ifc.reference",
+              "name": {"default": "Reference"},
+              "valueKind": "string",
+              "externalNames": [
+                {
+                  "typeSystem": "https://github.com/axioval/mcs/tree/main/examples",
+                  "name": "axioval:example.ifc.reference"
+                }
+              ],
+              "citations": [
+                {
+                  "id": "wall-reference-property",
+                  "sourceId": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+                  "locators": [{"kind": "section", "value": "Pset_WallCommon.Reference"}]
+                }
+              ]
+            }
+          },
+          "propertySets": {
+            "axioval:example.ifc.pset-wall-common": {
+              "id": "axioval:example.ifc.pset-wall-common",
+              "name": {"default": "Pset_WallCommon"},
+              "externalNames": [
+                {
+                  "typeSystem": "https://github.com/axioval/mcs/tree/main/examples",
+                  "name": "axioval:example.ifc.pset-wall-common"
+                }
+              ],
+              "citations": [
+                {
+                  "id": "wall-common-property-set",
+                  "sourceId": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+                  "locators": [{"kind": "section", "value": "Pset_WallCommon"}]
+                }
+              ]
+            }
+          },
+          "definitions": {
+            "axioval:example.property-exists": {
+              "id": "axioval:example.property-exists",
+              "name": {"default": "Required property"},
+              "description": {"default": "Checks that a typed property exists on selected entities."},
+              "capability": "axioval:capability.property-exists",
+              "parameters": {
+                "property": {"id": "property", "name": {"default": "Property reference"}, "kind": "propertyReference"}
+              },
+              "tags": ["example", "property"]
+            }
+          }
+        }
+      ],
+      "files": {"serves.csv": "cHVtcCxyb29tCmlmYy1zdGVwOmEuaWZjLyMxLGlmYy1zdGVwOmEuaWZjLyMyCg=="}
+    },
+    "plain": {
+      "ruleset": {
+        "schemaVersion": "0.1.0",
+        "package": {
+          "id": "axioval:example.ruleset",
+          "name": {"default": "Example ruleset", "translations": {"de": "Beispielregelsatz"}},
+          "version": "0.1.0",
+          "description": {
+            "default": "Non-production example of a modular Axioval ruleset.",
+            "translations": {"de": "Nicht produktives Beispiel eines modularen Axioval-Regelsatzes."}
+          },
+          "repository": "https://github.com/axioval/mcs"
+        },
+        "sources": {
+          "axioval:example.project-policy": {
+            "id": "axioval:example.project-policy",
+            "kind": "projectPolicy",
+            "designation": "AXV-EXAMPLE-POLICY",
+            "title": {
+              "default": "Axioval schema example policy",
+              "translations": {"de": "Axioval-Schemabeispielrichtlinie"}
+            }
+          }
+        },
+        "definitionPackages": ["axioval:example.definitions"],
+        "root": {
+          "id": "root",
+          "name": {"default": "Example checks"},
+          "rules": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference"},
+              "parameters": {
+                "property": {
+                  "type": "propertyReference",
+                  "property": "axioval:example.ifc.reference",
+                  "propertySet": "axioval:example.ifc.pset-wall-common"
+                }
+              },
+              "applicability": {
+                "groups": {
+                  "subjects": {
+                    "id": "subjects",
+                    "name": {"default": "Subjects", "translations": {"de": "Prüfobjekte"}},
+                    "selector": {"kind": "entityType", "objectType": "axioval:example.ifc.wall"}
+                  }
+                }
+              },
+              "requirements": [
+                {
+                  "id": "has-reference",
+                  "statement": {
+                    "default": "Subjects have a reference.",
+                    "translations": {"de": "Prüfobjekte haben eine Referenz."}
+                  },
+                  "targetGroups": ["subjects"]
+                }
+              ],
+              "tags": ["example"],
+              "explanatoryImages": [
+                {
+                  "id": "target-groups",
+                  "path": "assets/target-groups.svg",
+                  "mediaType": "image/svg+xml",
+                  "alternativeText": {
+                    "default": "Subjects selected by the rule.",
+                    "translations": {"de": "Von der Regel ausgewählte Prüfobjekte."}
+                  },
+                  "caption": {"default": "Subjects", "translations": {"de": "Prüfobjekte"}}
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "definitions": [
+        {
+          "schemaVersion": "0.1.0",
+          "package": {
+            "id": "axioval:example.definitions",
+            "name": {"default": "Example definitions", "translations": {"de": "Beispieldefinitionen"}},
+            "version": "0.1.0",
+            "description": {
+              "default": "Non-production terminology used by the schema examples.",
+              "translations": {"de": "Nicht produktive Terminologie für die Schemabeispiele."}
+            },
+            "repository": "https://github.com/axioval/mcs"
+          },
+          "sources": {
+            "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/": {
+              "id": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+              "kind": "technicalSpecification",
+              "designation": "IFC4X3 ADD2",
+              "title": {
+                "default": "Industry Foundation Classes 4.3",
+                "translations": {"de": "Industry Foundation Classes 4.3"}
+              },
+              "publisher": "buildingSMART International",
+              "edition": "IFC4X3_ADD2",
+              "url": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/"
+            }
+          },
+          "objectTypes": {
+            "axioval:example.ifc.wall": {
+              "id": "axioval:example.ifc.wall",
+              "name": {"default": "Wall"},
+              "externalNames": [
+                {"typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3", "name": "IfcWall"}
+              ],
+              "citations": [
+                {
+                  "id": "ifc-wall-definition",
+                  "sourceId": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+                  "locators": [{"kind": "section", "value": "IfcWall"}]
+                }
+              ]
+            }
+          },
+          "properties": {
+            "axioval:example.ifc.reference": {
+              "id": "axioval:example.ifc.reference",
+              "name": {"default": "Reference"},
+              "valueKind": "string",
+              "externalNames": [
+                {
+                  "typeSystem": "https://github.com/axioval/mcs/tree/main/examples",
+                  "name": "axioval:example.ifc.reference"
+                }
+              ],
+              "citations": [
+                {
+                  "id": "wall-reference-property",
+                  "sourceId": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+                  "locators": [{"kind": "section", "value": "Pset_WallCommon.Reference"}]
+                }
+              ]
+            }
+          },
+          "propertySets": {
+            "axioval:example.ifc.pset-wall-common": {
+              "id": "axioval:example.ifc.pset-wall-common",
+              "name": {"default": "Pset_WallCommon"},
+              "externalNames": [
+                {
+                  "typeSystem": "https://github.com/axioval/mcs/tree/main/examples",
+                  "name": "axioval:example.ifc.pset-wall-common"
+                }
+              ],
+              "citations": [
+                {
+                  "id": "wall-common-property-set",
+                  "sourceId": "https://standards.buildingsmart.org/IFC/RELEASE/IFC4_3/",
+                  "locators": [{"kind": "section", "value": "Pset_WallCommon"}]
+                }
+              ]
+            }
+          },
+          "definitions": {
+            "axioval:example.property-exists": {
+              "id": "axioval:example.property-exists",
+              "name": {"default": "Required property"},
+              "description": {"default": "Checks that a typed property exists on selected entities."},
+              "capability": "axioval:capability.property-exists",
+              "parameters": {
+                "property": {"id": "property", "name": {"default": "Property reference"}, "kind": "propertyReference"}
+              },
+              "tags": ["example", "property"]
+            }
+          }
+        }
+      ],
+      "files": {"assets/target-groups.svg": "PHN2Zy8+"}
+    }
+  }
+}

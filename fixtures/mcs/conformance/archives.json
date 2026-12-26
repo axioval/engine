@@ -1,0 +1,602 @@
+{
+  "about": "Archives an engine must read or refuse, as files. `scripts/archive_cases.py` writes them.",
+  "cases": [
+    {
+      "id": "archives-layout-0.1.0-ruleset",
+      "title": "A rule set in layout 0.1.0",
+      "valid": true,
+      "file": "archives/layout-0.1.0-ruleset.mcs",
+      "sha256": "4d79cd7e1f5fc940a7e3316b9b177c3b98792f409b09fa094e7713106f568eac"
+    },
+    {
+      "id": "archives-layout-0.1.0-definitions",
+      "title": "A library in layout 0.1.0",
+      "valid": true,
+      "file": "archives/layout-0.1.0-definitions.mcs",
+      "sha256": "ea962da121314e2cc50c8d3de17a339a2bd5d4f99e8b1a638fa08f015f03f695"
+    },
+    {
+      "id": "archives-ruleset",
+      "title": "A rule set with the definitions it uses",
+      "valid": true,
+      "file": "archives/ruleset.mcs",
+      "sha256": "524d444a02820340b17107bf4312f9ed77089f9d0d55ec810bd075aea5c35744"
+    },
+    {
+      "id": "archives-library",
+      "title": "A library is a package without rules",
+      "valid": true,
+      "file": "archives/library.mcs",
+      "sha256": "76076945161571e6512cebba800961c45ea723c26d3202bb074921a7b34d79cb"
+    },
+    {
+      "id": "archives-image",
+      "title": "An image a rule names, under `files/`",
+      "valid": true,
+      "file": "archives/image.mcs",
+      "sha256": "f56e71910541051d33ec55602b43ce1d04d940087dc568b77bbc61631805a664"
+    },
+    {
+      "id": "archives-tests",
+      "title": "A test with its model",
+      "valid": true,
+      "file": "archives/tests.mcs",
+      "sha256": "6528a9299cfbe7099915ba0e02323f880b71fa35cce211a6a9b9c6ab785b1fc2"
+    },
+    {
+      "id": "archives-about",
+      "title": "Readme, licence and notices, with any ending",
+      "valid": true,
+      "file": "archives/about.mcs",
+      "sha256": "4742ca0af436806620be66050b31e795bf78dd3c6d9789bb6ff9ff4ab0f1f81d"
+    },
+    {
+      "id": "archives-carried-and-pinned",
+      "title": "A definition package carried and pinned too",
+      "valid": true,
+      "file": "archives/carried-and-pinned.mcs",
+      "sha256": "25c6ec1c273f5b0a93893fb9fdbb433b63b35102eecb8d62721f52a8c8578501"
+    },
+    {
+      "id": "archives-pinned-elsewhere",
+      "title": "A pinned definition package need not be carried",
+      "valid": true,
+      "file": "archives/pinned-elsewhere.mcs",
+      "sha256": "82a067e08e2e1843a3f07f644fcbf5331faab847990f0c5d0438654b6bba3cf0"
+    },
+    {
+      "id": "archives-name-beyond-ascii",
+      "title": "A member whose name is not ASCII",
+      "valid": true,
+      "file": "archives/name-beyond-ascii.mcs",
+      "sha256": "832437ad80fbf940976b314342d0b9b6cdefa8131d1e532ffdd9ff647f810b5d"
+    },
+    {
+      "id": "archives-sources",
+      "title": "The sources the documents were evaluated from",
+      "valid": true,
+      "file": "archives/sources.mcs",
+      "sha256": "2e4886089b3917dd8f4f1a7b9239b76560011d72d7b84e930396f2ef1e797457"
+    },
+    {
+      "id": "archives-document-not-normal",
+      "title": "A document not in its normal form",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/document-not-normal.mcs",
+      "sha256": "8a3333d3803ffb4ba59b10a09be4cfe8e5053b446c904998745f83c5a2f5329e"
+    },
+    {
+      "id": "archives-document-with-default",
+      "title": "A document that states a default",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/document-with-default.mcs",
+      "sha256": "aa52b9ffa51bf917f4c71787af53bca32deee7af50bb63e414b8884aee2f64d1"
+    },
+    {
+      "id": "archives-document-not-conforming",
+      "title": "A document the contract refuses",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/document-not-conforming.mcs",
+      "sha256": "68de7bfeef7144c7ef28e27c550b5ff1e14a0ce0450f7cb373a90801b626201f"
+    },
+    {
+      "id": "archives-definition-misnamed",
+      "title": "A definition package not kept under its id's name",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/definition-misnamed.mcs",
+      "sha256": "0d14bb71b00219fe39fc84bddc37d19377931c1f21e2a90a993221a0a20bf61f"
+    },
+    {
+      "id": "archives-carried-undeclared",
+      "title": "A definition package the rule set does not name",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/carried-undeclared.mcs",
+      "sha256": "3b3b2d483dc52b71a8e693e52954a66f161613ff77a75482d10dfc098ccf0431"
+    },
+    {
+      "id": "archives-neither-carried-nor-pinned",
+      "title": "A definition package neither carried nor pinned",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/neither-carried-nor-pinned.mcs",
+      "sha256": "487a097e0ae8879ff7333484c74a196e7bb34bef52b664bc812f855785837f0b"
+    },
+    {
+      "id": "archives-carried-not-as-pinned",
+      "title": "A carried definition package of another version than pinned",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/carried-not-as-pinned.mcs",
+      "sha256": "5e278c625547743c5a237f673aab52d5d79e130ca24ffd6006a95fc645a9542b"
+    },
+    {
+      "id": "archives-kind-without-ruleset",
+      "title": "A rule set package without a rule set",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/kind-without-ruleset.mcs",
+      "sha256": "7a39e02d34a302991000cd3287af40fcc01dc53d42a3963bfd5ad62b0ed2b967"
+    },
+    {
+      "id": "archives-kind-with-ruleset",
+      "title": "A library with a rule set",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/kind-with-ruleset.mcs",
+      "sha256": "a855ce76cd930a10600ba15d5d5fb81c73b039aa16ec222067f334bfd63ed927"
+    },
+    {
+      "id": "archives-other-id",
+      "title": "Metadata naming another package",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/other-id.mcs",
+      "sha256": "6ae5c27540c7d132fd36c8394eb914ccf96349caa4c693775cdf9211bc88f0d9"
+    },
+    {
+      "id": "archives-other-version",
+      "title": "Metadata naming another version",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/other-version.mcs",
+      "sha256": "e8dff4d03689c9e19db27d893ba6be111841b476060c4207647995316e80c6c3"
+    },
+    {
+      "id": "archives-schema-version-not-newest",
+      "title": "A `schemaVersion` that is not the newest of the documents",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/schema-version-not-newest.mcs",
+      "sha256": "a36c4962d82aacb0c7a1a64fb60a4f1fe27ad240228d313bfb0410daad8ca606"
+    },
+    {
+      "id": "archives-layout-of-later-version",
+      "title": "A later version of the archive layout",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/layout-of-later-version.mcs",
+      "sha256": "1e31e3540208f51b59e03e770746461219120d713abd0c3b40c43e805bbef47b"
+    },
+    {
+      "id": "archives-other-format",
+      "title": "Another format",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/other-format.mcs",
+      "sha256": "52746234bd4d62c653efb6d916aad7174eb2cacaa2fab0756dafb8d3d3f4bf7a"
+    },
+    {
+      "id": "archives-metadata-unknown-member",
+      "title": "A member the metadata does not have",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/metadata-unknown-member.mcs",
+      "sha256": "521b04809a2a68c54737f242018090a7b8da86ff415936799b1187f0fba2f6f1"
+    },
+    {
+      "id": "archives-metadata-missing-member",
+      "title": "Metadata without a media type",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/metadata-missing-member.mcs",
+      "sha256": "6ec58f5513798c177dde60396132fc76b81921badacca9d71d007942c5063550"
+    },
+    {
+      "id": "archives-metadata-member-twice",
+      "title": "A member stated twice in the metadata",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/metadata-member-twice.mcs",
+      "sha256": "c91ca04c2c333b9c04611df35bdb299c3c27bbc16881470e4892b821831720c6"
+    },
+    {
+      "id": "archives-inventory-hash",
+      "title": "A file whose hash differs",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/inventory-hash.mcs",
+      "sha256": "2e64793fb51821e2a400dbc9e99a16a9948830cce98bd8a2179083d32c2d66cd"
+    },
+    {
+      "id": "archives-inventory-size",
+      "title": "A file whose size differs",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/inventory-size.mcs",
+      "sha256": "faacdf5ec7e356a517f6556f36c5c064fbb81f8bd3bc2e1696676b0baedd687c"
+    },
+    {
+      "id": "archives-inventory-role",
+      "title": "A file stated to be something else",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/inventory-role.mcs",
+      "sha256": "10c9e51826fc93a809bd5c543c3a00a26503a7ccb01a999b997a7e9ef3d98721"
+    },
+    {
+      "id": "archives-inventory-missing",
+      "title": "A file the inventory does not list",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/inventory-missing.mcs",
+      "sha256": "e4779f15011f52b2713e7d9d335acd9d6cac00e2e4e7736dfd54e64409148831"
+    },
+    {
+      "id": "archives-inventory-extra",
+      "title": "A file listed that is not there",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/inventory-extra.mcs",
+      "sha256": "21b11c7afdf4f22f02199db585b0ee985844bd2e4fbbad3fe45a5dd97309fe96"
+    },
+    {
+      "id": "archives-inventory-unsorted",
+      "title": "An inventory out of order",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/inventory-unsorted.mcs",
+      "sha256": "52ac6e5a621e1cb0892450acbde8ddf6129ba2922e2dcfbf6e468f22e14a8675"
+    },
+    {
+      "id": "archives-inventory-twice",
+      "title": "A file listed twice",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/inventory-twice.mcs",
+      "sha256": "ba986e35a9a6ad27ee7e5ca61e48c07ddb45620bcab9c449a04ee65e555fc803"
+    },
+    {
+      "id": "archives-file-not-named",
+      "title": "A file no document names",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/file-not-named.mcs",
+      "sha256": "867916ab8d1231aae434092b8ff949887b1d1ceaadfb3f9e477268dd42052ba8"
+    },
+    {
+      "id": "archives-file-missing",
+      "title": "A named file the archive does not hold",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/file-missing.mcs",
+      "sha256": "ad8afe53a9685a647f50dd68b6d07883541f9175055cfb239974765a37c78714"
+    },
+    {
+      "id": "archives-image-of-other-type",
+      "title": "An image that is not of its media type",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/image-of-other-type.mcs",
+      "sha256": "ebb17d63c68e87a139da024cc47d13bf3c8bb9db12ab23a19dc98d24266355c5"
+    },
+    {
+      "id": "archives-image-with-script",
+      "title": "An SVG with a script",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/image-with-script.mcs",
+      "sha256": "1d3407b7eb1a26ac7067efcda72948f435c83214d02a69b920e48b06f2f0de33"
+    },
+    {
+      "id": "archives-image-with-handler",
+      "title": "An SVG with an event handler",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/image-with-handler.mcs",
+      "sha256": "f840c6a402abe14acf13ea87a2a4e4e8a9eee0875959647c0fa17d5ddb5364a2"
+    },
+    {
+      "id": "archives-image-with-link",
+      "title": "An SVG that fetches another image",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/image-with-link.mcs",
+      "sha256": "bc53e3eee2b2832153c3cc3ca7293e1af93de23ab663ceb2a6456db7954a9fe1"
+    },
+    {
+      "id": "archives-image-with-doctype",
+      "title": "An SVG that declares a document type",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/image-with-doctype.mcs",
+      "sha256": "4bfa613d5db1d626d6e1fb136fc3c2a5a023ae66d19b19d90c387c90db45e4d5"
+    },
+    {
+      "id": "archives-folder-unknown",
+      "title": "A folder the layout does not have",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/folder-unknown.mcs",
+      "sha256": "4cc427611a20d9a0c6bbe172d90b549401440859b294830c6768cd7cb17a7cbd"
+    },
+    {
+      "id": "archives-about-other-file",
+      "title": "Another file under `about/`",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/about-other-file.mcs",
+      "sha256": "1d139715b7aa6124d5c1a91c0be90ab4a82f712a5559b83001b6e85f0b5b4575"
+    },
+    {
+      "id": "archives-test-unknown-rule",
+      "title": "A test of a rule the package does not have",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/test-unknown-rule.mcs",
+      "sha256": "a5d7109685ecfffa1363eab8cc40d4c9c88bf77edd3e670b87e6a3245e377dd0"
+    },
+    {
+      "id": "archives-test-misnamed",
+      "title": "A test not kept under its id",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/test-misnamed.mcs",
+      "sha256": "57c6b9c101a12e526f20a1c52afb7652e850bff12e85d2d781a6ba047ebe5377"
+    },
+    {
+      "id": "archives-test-model-missing",
+      "title": "A test without its model",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/test-model-missing.mcs",
+      "sha256": "58c7b3a5f8ceb5263f19058774d32f02bc647c6a25971d76085ad4860e6ecee0"
+    },
+    {
+      "id": "archives-test-model-unnamed",
+      "title": "A model no test names",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/test-model-unnamed.mcs",
+      "sha256": "bb66f8c34d2f964ee70f0f1bc6377a1d68ab790acd8c41e3c68f02e53181d347"
+    },
+    {
+      "id": "archives-test-of-library",
+      "title": "A test in a library, which has no rules",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/test-of-library.mcs",
+      "sha256": "e697fc0fb98305b44a3e6b14396b9fd53eeb8fed5da2be29c8856e00c4cdb297"
+    },
+    {
+      "id": "archives-sources-unstated",
+      "title": "Sources the metadata does not state",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/sources-unstated.mcs",
+      "sha256": "ad643a3aa4405e66b3008d8317ce95c55fed1f40dbb5df1507abb4616c35a598"
+    },
+    {
+      "id": "archives-sources-missing",
+      "title": "Stated sources that are not there",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/sources-missing.mcs",
+      "sha256": "a546d77c18fe7fca6ae8735bcfec622a2ea34bb73829ca4232e3210619929e56"
+    },
+    {
+      "id": "archives-sources-module-missing",
+      "title": "A document without its source",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/sources-module-missing.mcs",
+      "sha256": "a9789023ea4c0577b717b63071bae3fe9bbdba43c218dfbc4842b88c393b6c0f"
+    },
+    {
+      "id": "archives-sources-module-unknown",
+      "title": "A module the sources do not hold",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/sources-module-unknown.mcs",
+      "sha256": "f570646c21e2db019cd4f5195805d3c743b05323daeeb8789692d64dd4eb9756"
+    },
+    {
+      "id": "archives-sources-without-manifest",
+      "title": "Sources without the package's manifest",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/sources-without-manifest.mcs",
+      "sha256": "65ad6d5eca85bdd350cdacfbb49132c5682ae3931068d2165708ef7fcaf86daa"
+    },
+    {
+      "id": "archives-zip-trailing-bytes",
+      "title": "Bytes after the end of the archive",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/zip-trailing-bytes.mcs",
+      "sha256": "0967d56b22459716c15979f2e10e4d33e92f11d7beaef96c0f69044106cf43d9"
+    },
+    {
+      "id": "archives-zip-leading-bytes",
+      "title": "Bytes before the archive",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/zip-leading-bytes.mcs",
+      "sha256": "cd21c5bf13c71b9305df74a7b83fdb1bbe4b5501c0f7d2946c19db2ad7cffdb9"
+    },
+    {
+      "id": "archives-zip-comment",
+      "title": "An archive comment",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/zip-comment.mcs",
+      "sha256": "cb7615030b3f43cc1405abc9efa5c9d17608339a24a4607ddbaede1b6c5f4060"
+    },
+    {
+      "id": "archives-zip-truncated",
+      "title": "A truncated archive",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/zip-truncated.mcs",
+      "sha256": "1c6cfb8a33ef7d063a613dd89ed0ff4f501c08c21d0fe6cc785ed44b26f52a88"
+    },
+    {
+      "id": "archives-zip-mimetype-not-first",
+      "title": "`mimetype` is not the first member",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/zip-mimetype-not-first.mcs",
+      "sha256": "21ebaddcf6788b816382e89c47588f89129580006cc1afb0a2e1c8f4ce221f79"
+    },
+    {
+      "id": "archives-zip-mimetype-compressed",
+      "title": "`mimetype` is compressed",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/zip-mimetype-compressed.mcs",
+      "sha256": "a90e15f187600f7f8f4dfd025d198cfe83ef9f80f990851a73bf974914119fa6"
+    },
+    {
+      "id": "archives-zip-mimetype-other",
+      "title": "Another media type",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/zip-mimetype-other.mcs",
+      "sha256": "801f922eb4de1a321e502c92ca6aab09c1d84cf43ef2797efd3ed233247e6b0a"
+    },
+    {
+      "id": "archives-zip-metadata-not-second",
+      "title": "The metadata is not the second member",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/zip-metadata-not-second.mcs",
+      "sha256": "973d73921d86ccb574a2959581b324893c03e466c66c4ff30d4f0f3377740b03"
+    },
+    {
+      "id": "archives-zip-stored-member",
+      "title": "A member that is not compressed",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/zip-stored-member.mcs",
+      "sha256": "600e473028b134dd6b6d00155cd8439e05a0690ace64fd3594b5a57d855e5862"
+    },
+    {
+      "id": "archives-zip-member-date",
+      "title": "A member with a date of its own",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/zip-member-date.mcs",
+      "sha256": "7d414da59db785cd066457a269a3ca25507efb3bf8adecfb2da38736128ebf16"
+    },
+    {
+      "id": "archives-zip-member-link",
+      "title": "A member that is a symbolic link",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/zip-member-link.mcs",
+      "sha256": "646df2d4a31d85140de1fc6c359130bb536c71c617710183ecdef1b80aaa0322"
+    },
+    {
+      "id": "archives-zip-member-extra",
+      "title": "A member with an extra field",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/zip-member-extra.mcs",
+      "sha256": "c58d70c2f0bc14ce8e5af74d6fd3b601b30ff818c504928ccb09c84e62ca7b6f"
+    },
+    {
+      "id": "archives-zip-member-encrypted",
+      "title": "A member marked as encrypted",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/zip-member-encrypted.mcs",
+      "sha256": "f18f17f5dc59e8b183961ddc68da08b6e1a550ae1aaf08f31c12758991a969fc"
+    },
+    {
+      "id": "archives-zip-member-checksum",
+      "title": "A member whose checksum differs",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/zip-member-checksum.mcs",
+      "sha256": "f6ac24aac8c4eefdb6945a668308af76c7b7597315172b76662e4f356cbc1ad5"
+    },
+    {
+      "id": "archives-zip-member-twice",
+      "title": "Two members of one name",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/zip-member-twice.mcs",
+      "sha256": "57fe7e5ae4a9e8b99c322fd9ad49ea3858bbbb8616d0d494b1409d28a1927d16"
+    },
+    {
+      "id": "archives-name-parent",
+      "title": "A name that leaves the archive",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/name-parent.mcs",
+      "sha256": "8d9afd5c96a7900961d29b422a09e634c29ed92db6a62143083ea6dcb37c77fa"
+    },
+    {
+      "id": "archives-name-absolute",
+      "title": "An absolute name",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/name-absolute.mcs",
+      "sha256": "abad4c24c3b44347eed5987d06c286275e4351ad87ffc578ec8e8574a43cee76"
+    },
+    {
+      "id": "archives-name-backslash",
+      "title": "A name with a backslash",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/name-backslash.mcs",
+      "sha256": "ff2d6fc8a4854a42c7cedcc7ab3e3a1e56cdc6ab723d236b4ef40f4d1aae726b"
+    },
+    {
+      "id": "archives-name-control",
+      "title": "A name with a control character",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/name-control.mcs",
+      "sha256": "28986313c3ae2ea3e10e3494ee2637a4ccd6412ffb9213a785a4f51a66e1e119"
+    },
+    {
+      "id": "archives-name-not-composed",
+      "title": "A name with a combining character that has a composed form",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/name-not-composed.mcs",
+      "sha256": "fb02cd21cfc9cb1275cb0092b164b5d30a0d4aa1266db23fb9e589f7f77b54e1"
+    },
+    {
+      "id": "archives-name-by-case-only",
+      "title": "Two names that differ only by case",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/name-by-case-only.mcs",
+      "sha256": "220fc98781d98a71d5fa5b22f05fe135e485033dab46dae4e7d42d5ec0cf222b"
+    },
+    {
+      "id": "archives-size-of-ratio",
+      "title": "A member that expands beyond a hundred times its size",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/size-of-ratio.mcs",
+      "sha256": "b817842b78e6617f70a92643baa2a80b25193adc26a12fdb34f30e66eaad0c2e"
+    }
+  ]
+}

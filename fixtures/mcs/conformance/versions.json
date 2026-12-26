@@ -1,0 +1,95 @@
+{
+  "about": "The format version a document states.",
+  "cases": [
+    {
+      "id": "versions-01",
+      "title": "A document may state a later version than it needs",
+      "base": "walls",
+      "change": [{"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.2.0"}],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:211cb5432eea1e4e4e186b2904504d08e088b1b15622f9e86daab4ca5b7e2bde",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "versions-02",
+      "title": "What came with 0.2.0 is stated as 0.2.0",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.2.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "lessThan",
+            "left": {
+              "kind": "power",
+              "base": {"kind": "literal", "value": {"type": "number", "value": 2.0}},
+              "exponent": {"kind": "literal", "value": {"type": "integer", "value": 3}}
+            },
+            "right": {"kind": "literal", "value": {"type": "number", "value": 9.0}}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.2.0",
+      "digests": [
+        "sha256:646b0863a6e3975b37ac773c54638947fd4ae2565bf03080ca09a347b923d76d",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "versions-03",
+      "title": "A document states no lower version than it needs",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "lessThan",
+            "left": {
+              "kind": "power",
+              "base": {"kind": "literal", "value": {"type": "number", "value": 2.0}},
+              "exponent": {"kind": "literal", "value": {"type": "integer", "value": 3}}
+            },
+            "right": {"kind": "literal", "value": {"type": "number", "value": 9.0}}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "versions-04",
+      "title": "A document of a later version is refused by its version",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.9.0"},
+        {"op": "add", "path": "/ruleset/somethingNew", "value": []}
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "versions-05",
+      "title": "A version has three parts",
+      "base": "walls",
+      "change": [{"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.2"}],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "versions-06",
+      "title": "A version is stated",
+      "base": "walls",
+      "change": [{"op": "remove", "path": "/ruleset/schemaVersion"}],
+      "valid": false,
+      "refusedBy": "structure"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 [package]
 name = "axioval-mcs"
-description = "Fail-closed reader of Axioval MCS package archives (.mcs), rule sets and definitions packages"
+description = "Reads and writes Axioval MCS package archives (.mcs), rule sets and definitions packages, fail closed"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -19,11 +19,15 @@ categories.workspace = true
 axioval-ir.workspace = true
 # The table files a package's parameters name, loaded from the archive.
 axioval-engine.workspace = true
+# The export profile `mcs`.
+axioval-export.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 # The inventory's SHA-256 of every member.
 sha2.workspace = true
+# The SVG images a package carries: only a picture may come along.
+quick-xml.workspace = true
 # Raw deflate members and their CRC-32.
 flate2.workspace = true
 # Member names must be in NFC.

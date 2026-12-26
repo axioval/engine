@@ -116,7 +116,7 @@ fn small_pipes_labelled() -> Value {
             { "kind": "property", "propertySet": "axioval:measured", "property": "extent_z",
               "operator": "lessThan", "value": { "type": "quantity", "value": 0.05, "unit": "m" } },
         ] }),
-        json!({ "property": { "type": "propertyReference", "property": "t.Label" } }),
+        json!({ "property": { "type": "propertyReference", "property": "t:Label" } }),
         json!({}),
     )
 }
@@ -257,7 +257,7 @@ fn labelled_where(name: &str, operator: &str, bound: f64, unit: &str, kind: &str
             { "kind": "property", "propertySet": "axioval:measured", "property": name,
               "operator": operator, "value": { "type": "quantity", "value": bound, "unit": unit } },
         ] }),
-        json!({ "property": { "type": "propertyReference", "property": "t.Label" } }),
+        json!({ "property": { "type": "propertyReference", "property": "t:Label" } }),
         json!({}),
     )
 }

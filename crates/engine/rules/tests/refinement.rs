@@ -155,7 +155,7 @@ mod severity_bands {
             capability,
             "error",
             entity("space"),
-            json!({ "property": { "type": "propertyReference", "property": "t.Name" } }),
+            json!({ "property": { "type": "propertyReference", "property": "t:Name" } }),
             bands(),
         );
         assert!(matches!(
@@ -247,7 +247,7 @@ mod severity_overrides {
 
     fn load_bearing() -> Value {
         json!({
-            "kind": "property", "propertySet": "t.Pset", "property": "t.LoadBearing",
+            "kind": "property", "propertySet": "t:Pset", "property": "t:LoadBearing",
             "operator": "equals", "value": {"type": "string", "value": "yes"},
         })
     }
@@ -430,8 +430,8 @@ mod categories {
 
     fn nested() -> Value {
         json!({ "categories": [
-            { "propertySet": "t.Pset", "property": "t.System" },
-            { "propertySet": "t.Pset", "property": "t.Use", "path": ["serves"] },
+            { "propertySet": "t:Pset", "property": "t:System" },
+            { "propertySet": "t:Pset", "property": "t:Use", "path": ["serves"] },
         ] })
     }
 
@@ -519,7 +519,7 @@ mod categories {
                 "counterparts": { "type": "selector", "value": entity("wall") },
                 "penetration_tolerance_metres": { "type": "number", "value": 0.01 },
             }),
-            json!({ "categories": [{ "property": "t.Use" }] }),
+            json!({ "categories": [{ "property": "t:Use" }] }),
         );
         assert!(matches!(
             plan(&registry, &definitions, vec![rule]),
@@ -718,7 +718,7 @@ mod rule_summaries {
             "error",
             entity(over),
             json!({ "property": {
-                "type": "propertyReference", "propertySet": "t.Pset", "property": "t.Reference",
+                "type": "propertyReference", "propertySet": "t:Pset", "property": "t:Reference",
             } }),
             json!({}),
         )

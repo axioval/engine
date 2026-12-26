@@ -39,7 +39,7 @@ fn vocabulary(registry: &CapabilityRegistry, extra: &[Value]) -> DefinitionPacka
         &["Cover", "Class"],
         &["Pset"],
     );
-    let cover = package.properties.get_mut("t.Cover").unwrap();
+    let cover = package.properties.get_mut("t:Cover").unwrap();
     cover.value_kind = PropertyValueKind::Quantity;
     cover.unit_dimension = Some("length".into());
     let expression = package
@@ -64,7 +64,7 @@ fn mm(value: f64) -> Value {
 }
 
 fn property(name: &str) -> Value {
-    json!({"kind": "property", "propertySet": "t.Pset", "property": format!("t.{name}")})
+    json!({"kind": "property", "propertySet": "t:Pset", "property": format!("t:{name}")})
 }
 
 fn class_is(class: &str) -> Value {
@@ -137,7 +137,7 @@ fn cover_rule() -> Value {
 /// The same requirement as three single rules, one per exposure class.
 fn single_rules() -> Vec<Value> {
     let class = |operator: &str, value: &str| {
-        json!({"kind": "property", "propertySet": "t.Pset", "property": "t.Class",
+        json!({"kind": "property", "propertySet": "t:Pset", "property": "t:Class",
             "operator": operator, "value": {"type": "string", "value": value}})
     };
     let predicate = |id: &str, selector: Value, minimum: f64| {
@@ -147,8 +147,8 @@ fn single_rules() -> Vec<Value> {
             "error",
             json!({"kind": "allOf", "operands": [entity("slab"), selector]}),
             json!({
-                "property_set": {"type": "string", "value": "t.Pset"},
-                "property": {"type": "string", "value": "t.Cover"},
+                "property_set": {"type": "string", "value": "t:Pset"},
+                "property": {"type": "string", "value": "t:Cover"},
                 "operator": {"type": "string", "value": "greater_or_equal"},
                 "quantity": {"type": "quantity", "value": minimum, "unit": "mm"},
             }),
@@ -188,8 +188,8 @@ fn a_three_branch_requirement_finds_what_three_single_rules_find() {
         .unwrap()
         .message;
     assert!(message.contains("`cover` is false"), "{message}");
-    assert!(message.contains("t.Pset.t.Cover = 0.035 m"), "{message}");
-    assert!(message.contains("t.Pset.t.Class = `XC4`"), "{message}");
+    assert!(message.contains("t:Pset.t:Cover = 0.035 m"), "{message}");
+    assert!(message.contains("t:Pset.t:Class = `XC4`"), "{message}");
 }
 
 /// Bottom and top elevations per object.
@@ -336,6 +336,16 @@ fn table_parameter() -> Value {
         "columns": [column("class", "textPattern"), {"id": "cover", "name": text("cover"), "kind": "quantity", "required": false, "unitDimension": "length"}]})
 }
 
+/// A package holding one table file.
+struct Cover(&'static [u8]);
+
+impl axioval_engine::PackageFiles for Cover {
+    fn read(&self, path: &str) -> Result<Vec<u8>, String> {
+        assert_eq!(path, "cover.csv");
+        Ok(self.0.to_vec())
+    }
+}
+
 #[test]
 fn authored_parameters_are_read_and_checked() {
     let registry = registry();
@@ -358,6 +368,18 @@ fn authored_parameters_are_read_and_checked() {
         &session(slabs()),
     );
     assert_eq!(subjects(&report, "r"), ["s2", "s3", "s5"]);
+    // The same table kept in a file of the package checks the same.
+    let csv = b"class,cover\nXC4,40\nXC3,35\n*,25\n";
+    let mut from_file = parameters.clone();
+    from_file["minimum_cover"] = json!({"type": "tableFile", "path": "cover.csv", "sha256": "1a286cd925f654ee71cd9c4da04292b9aad154871f3f4d5decdf9b29162a19db",
+        "columns": [{"id": "class", "kind": "textPattern"}, {"id": "cover", "kind": "quantity", "unit": "mm"}]});
+    let mut ruleset = common::runtime::ruleset(vec![expression_rule(&requirement, from_file)]);
+    axioval_engine::load_table_files(&mut ruleset, &Cover(csv)).unwrap();
+    let plan =
+        axioval_engine::compile(&registry, std::slice::from_ref(&package), &ruleset).unwrap();
+    let from_file =
+        common::runtime::run(registry, plan, &session(slabs()), |runtime| runtime).unwrap();
+    assert_eq!(subjects(&from_file, "r"), ["s2", "s3", "s5"]);
     // A tolerance stated as text is refused by its declared kind.
     let mut wrong = parameters.clone();
     wrong["tolerance"] = json!({"type": "string", "value": "5 mm"});
@@ -556,7 +578,7 @@ fn an_expression_selector_composes_with_every_selector_combinator() {
 }
 
 fn class_is_selector(class: &str) -> Value {
-    json!({"kind": "property", "propertySet": "t.Pset", "property": "t.Class",
+    json!({"kind": "property", "propertySet": "t:Pset", "property": "t:Class",
         "operator": "equals", "value": {"type": "string", "value": class}})
 }
 
@@ -592,8 +614,8 @@ fn a_straddling_measured_value_leaves_the_object_open_in_every_rule_selecting_by
         "error",
         small.clone(),
         json!({
-            "property_set": {"type": "string", "value": "t.Pset"},
-            "property": {"type": "string", "value": "t.Class"},
+            "property_set": {"type": "string", "value": "t:Pset"},
+            "property": {"type": "string", "value": "t:Class"},
             "operator": {"type": "string", "value": "is_defined"},
         }),
         json!({}),
@@ -662,8 +684,8 @@ fn a_rule_constant_parameter_refuses_an_expression_and_a_computed_one_its_type()
         )
     };
     let mut parameters = json!({
-        "property_set": {"type": "string", "value": "t.Pset"},
-        "property": {"type": "string", "value": "t.Cover"},
+        "property_set": {"type": "string", "value": "t:Pset"},
+        "property": {"type": "string", "value": "t:Cover"},
         "operator": {"type": "string", "value": "greater_or_equal"},
         "quantity": {"type": "expression", "value": mm(30.0)},
     });
@@ -671,7 +693,7 @@ fn a_rule_constant_parameter_refuses_an_expression_and_a_computed_one_its_type()
     // The property is constant for the rule.
     let mut constant = parameters.clone();
     constant["property"] = json!({"type": "expression", "value":
-        {"kind": "literal", "value": {"type": "string", "value": "t.Cover"}}});
+        {"kind": "literal", "value": {"type": "string", "value": "t:Cover"}}});
     match compiled(&package, predicate(constant)) {
         Err(EngineError::InvalidExpression {
             parameter, detail, ..
@@ -701,8 +723,8 @@ fn a_rule_constant_parameter_refuses_an_expression_and_a_computed_one_its_type()
 fn required_besides(capability: &str) -> Value {
     match capability {
         PREDICATE => json!({
-            "property_set": {"type": "string", "value": "t.Pset"},
-            "property": {"type": "string", "value": "t.Cover"},
+            "property_set": {"type": "string", "value": "t:Pset"},
+            "property": {"type": "string", "value": "t:Cover"},
             "operator": {"type": "string", "value": "greater_or_equal"},
         }),
         "axioval:capability.distance" => json!({
@@ -711,7 +733,7 @@ fn required_besides(capability: &str) -> Value {
         "axioval:capability.keyed-limit" => json!({
             "limits": {"type": "table", "value": []},
             "quantity": {"type": "string", "value": "plan-area"},
-            "key_1": {"type": "propertyReference", "property": "t.Class"},
+            "key_1": {"type": "propertyReference", "property": "t:Class"},
         }),
         "axioval:capability.stair-geometry" | "axioval:capability.ramp-geometry" => json!({}),
         other => panic!("give `{other}` its required parameters here"),
@@ -848,7 +870,7 @@ fn an_aggregate_sums_related_objects_and_compares_with_the_subject() {
     let mut package = vocabulary(&registry, &[]);
     package
         .properties
-        .get_mut("t.Cover")
+        .get_mut("t:Cover")
         .unwrap()
         .unit_dimension = Some("area".into());
     // The openings take at most 40 % of the wall's side.
@@ -872,8 +894,8 @@ fn an_aggregate_sums_related_objects_and_compares_with_the_subject() {
         entity("slab"),
         json!({"requirement": {"type": "expression", "value": openings("all", Some(json!(
             {"kind": "compare", "operator": "lessThan", "left": property("Cover"),
-             "right": {"kind": "multiply", "left": {"kind": "property", "propertySet": "t.Pset",
-                       "property": "t.Cover", "of": "subject"},
+             "right": {"kind": "multiply", "left": {"kind": "property", "propertySet": "t:Pset",
+                       "property": "t:Cover", "of": "subject"},
                        "right": {"kind": "literal", "value": {"type": "number", "value": 0.26}}}})))}}),
         json!({}),
     );
@@ -911,7 +933,7 @@ fn a_derived_value_aggregates_as_the_same_expression_inline_does() {
     let mut package = vocabulary(&registry, &[]);
     package
         .properties
-        .get_mut("t.Cover")
+        .get_mut("t:Cover")
         .unwrap()
         .unit_dimension = Some("area".into());
     let square_metres = |value: f64| json!({"kind": "literal", "value": {"type": "quantity", "value": value, "unit": "m2"}});
@@ -1007,7 +1029,7 @@ fn an_undecided_member_widens_a_count_and_leaves_a_straddling_comparison_open() 
     let mut package = vocabulary(&registry, &[]);
     package
         .properties
-        .get_mut("t.Cover")
+        .get_mut("t:Cover")
         .unwrap()
         .unit_dimension = Some("area".into());
     let model = walls_with_openings()
@@ -1055,7 +1077,7 @@ fn judged_by(id: &str, property: &str) -> Value {
         "error",
         entity("slab"),
         json!({"requirement": {"type": "expression", "value":
-            {"kind": "property", "propertySet": "t.Pset", "property": format!("t.{property}")}}}),
+            {"kind": "property", "propertySet": "t:Pset", "property": format!("t:{property}")}}}),
         json!({}),
     )
 }
@@ -1074,7 +1096,7 @@ fn a_composite_rule_reads_other_rules_outcomes_with_kleene_logic() {
         &["Fire", "Escape", "Temporary"],
         &["Pset"],
     );
-    for name in ["t.Fire", "t.Escape", "t.Temporary"] {
+    for name in ["t:Fire", "t:Escape", "t:Temporary"] {
         package.properties.get_mut(name).unwrap().value_kind = PropertyValueKind::Boolean;
     }
     let states = [("T", Some(true)), ("F", Some(false)), ("U", None)];
@@ -1114,7 +1136,7 @@ fn a_composite_rule_reads_other_rules_outcomes_with_kleene_logic() {
         "error",
         entity("slab"),
         json!({"requirement": {"type": "expression", "value": {"kind": "or", "operands": [
-            {"kind": "property", "propertySet": "t.Pset", "property": "t.Temporary"},
+            {"kind": "property", "propertySet": "t:Pset", "property": "t:Temporary"},
             {"kind": "and", "operands": [outcome("fire"), outcome("escape")]}]}}}),
         json!({}),
     );
@@ -1192,7 +1214,7 @@ fn a_finding_count_reads_how_many_findings_another_rule_reported() {
 fn a_slope_rule_grades_its_findings_by_how_far_the_slope_exceeds_the_limit() {
     let registry = registry();
     let mut package = definitions(&registry, &[EXPRESSION], &["ramp"], &["Slope"], &["Pset"]);
-    package.properties.get_mut("t.Slope").unwrap().value_kind = PropertyValueKind::Number;
+    package.properties.get_mut("t:Slope").unwrap().value_kind = PropertyValueKind::Number;
     let mut model = Model::default();
     for (local, slope) in [("gentle", 5.0), ("slight", 6.5), ("steep", 8.0)] {
         model = model.object(local, "ramp").value(
@@ -1202,7 +1224,7 @@ fn a_slope_rule_grades_its_findings_by_how_far_the_slope_exceeds_the_limit() {
             PropertyValue::Decimal(slope),
         );
     }
-    let slope = json!({"kind": "property", "propertySet": "t.Pset", "property": "t.Slope", "label": "slope"});
+    let slope = json!({"kind": "property", "propertySet": "t:Pset", "property": "t:Slope", "label": "slope"});
     let six = json!({"kind": "literal", "value": {"type": "number", "value": 6.0}});
     let ramp = rule(
         "ramp",
@@ -1474,7 +1496,7 @@ fn a_sum_over_no_member_takes_its_members_declared_unit() {
     let mut package = vocabulary(&registry, &[]);
     package
         .properties
-        .get_mut("t.Cover")
+        .get_mut("t:Cover")
         .unwrap()
         .unit_dimension = Some("area".into());
     let square_metres = |value: f64| json!({"kind": "literal", "value": {"type": "quantity", "value": value, "unit": "m2"}});
@@ -1681,7 +1703,7 @@ fn argmax_names_every_face_that_may_be_the_steepest() {
     let mut package = vocabulary(&registry, &[]);
     package
         .properties
-        .get_mut("t.Cover")
+        .get_mut("t:Cover")
         .unwrap()
         .unit_dimension = Some("plane_angle".into());
     let angle = |degrees: f64| PropertyValue::Quantity {
@@ -1773,6 +1795,6 @@ fn argmax_names_every_face_that_may_be_the_steepest() {
 
 /// A selector every face of the roof fixture meets.
 fn class_is_selector_any() -> Value {
-    json!({"kind": "property", "propertySet": "t.Pset", "property": "t.Class",
+    json!({"kind": "property", "propertySet": "t:Pset", "property": "t:Class",
         "operator": "exists"})
 }

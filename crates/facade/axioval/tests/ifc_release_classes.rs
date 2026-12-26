@@ -104,7 +104,7 @@ fn definitions(registry: &CapabilityRegistry) -> DefinitionPackage {
                     (descriptor.name.clone(), parameter)
                 })
                 .collect();
-            let id = format!("t.{name}");
+            let id = format!("t:{name}");
             (
                 id.clone(),
                 json!({
@@ -116,20 +116,20 @@ fn definitions(registry: &CapabilityRegistry) -> DefinitionPackage {
             )
         })
         .collect();
-    let mut tag = concept("t.tag", "Tag");
+    let mut tag = concept("t:tag", "Tag");
     tag["valueKind"] = json!("string");
     serde_json::from_value(json!({
         "schemaVersion": "0.1.0",
         "package": {
-            "id": "t.definitions", "name": text("test"), "version": "0.1.0", "authors": [],
+            "id": "t:definitions", "name": text("test"), "version": "0.1.0", "authors": [],
         },
         "objectTypes": {
-            "t.wall": concept("t.wall", "IfcWall"),
-            "t.segment": concept("t.segment", "IfcFlowSegment"),
-            "t.duct": concept("t.duct", "IfcDuctSegment"),
-            "t.typo": concept("t.typo", "IfcDuctSegmnet"),
+            "t:wall": concept("t:wall", "IfcWall"),
+            "t:segment": concept("t:segment", "IfcFlowSegment"),
+            "t:duct": concept("t:duct", "IfcDuctSegment"),
+            "t:typo": concept("t:typo", "IfcDuctSegmnet"),
         },
-        "properties": { "t.tag": tag },
+        "properties": { "t:tag": tag },
         "propertySets": {},
         "definitions": definitions,
     }))
@@ -147,7 +147,7 @@ fn not(operand: &Value) -> Value {
 fn rule(id: &str, definition: &str, applicability: &Value, parameters: &Value) -> Value {
     json!({
         "id": id,
-        "definitionId": format!("t.{definition}"),
+        "definitionId": format!("t:{definition}"),
         "name": text(id),
         "severity": "error",
         "applicability": applicability,
@@ -161,7 +161,7 @@ fn flag(id: &str, applicability: &Value) -> Value {
         id,
         "property-required",
         applicability,
-        &json!({ "property": { "type": "propertyReference", "property": "t.tag" } }),
+        &json!({ "property": { "type": "propertyReference", "property": "t:tag" } }),
     )
 }
 
@@ -173,7 +173,7 @@ fn distance(id: &str, concept: &str) -> Value {
     rule(
         id,
         "distance",
-        &entity("t.wall"),
+        &entity("t:wall"),
         &json!({
             "counterparts": counterparts(concept),
             "minimum_metres": { "type": "number", "value": 0.5 },
@@ -216,8 +216,8 @@ fn run_with(models: &[(&str, String)], rules: &[Value], extra: &Value) -> Report
     let registry = register_builtins(CapabilityRegistry::new()).unwrap();
     let mut package = json!({
         "schemaVersion": "0.1.0",
-        "package": { "id": "t.rules", "name": text("test"), "version": "0.1.0", "authors": [] },
-        "definitionPackages": ["t.definitions"],
+        "package": { "id": "t:rules", "name": text("test"), "version": "0.1.0", "authors": [] },
+        "definitionPackages": ["t:definitions"],
         "root": { "id": "root", "name": text("root"), "folders": [], "rules": rules },
     });
     for (name, value) in extra.as_object().unwrap() {
@@ -280,17 +280,17 @@ fn assert_noted(report: &Report, rule: &str, document: &str) {
         note.scope,
         Scope::Source(SourceId::new("ifc-step", document).unwrap())
     );
-    for named in ["`t.duct`", "`IfcDuctSegment`", "IFC2X3"] {
+    for named in ["`t:duct`", "`IfcDuctSegment`", "IFC2X3"] {
         assert!(note.message.contains(named), "{}", note.message);
     }
 }
 
 #[test]
 fn a_class_the_release_lacks_selects_nothing_and_says_so_once() {
-    let ducts = entity("t.duct");
-    let either = json!({ "kind": "anyOf", "operands": [ducts, entity("t.segment")] });
+    let ducts = entity("t:duct");
+    let either = json!({ "kind": "anyOf", "operands": [ducts, entity("t:segment")] });
     let walls_not_ducts = json!({
-        "kind": "allOf", "operands": [entity("t.wall"), not(&ducts)],
+        "kind": "allOf", "operands": [entity("t:wall"), not(&ducts)],
     });
     let mut exact = ducts.clone();
     exact["includeSubtypes"] = json!(false);
@@ -301,7 +301,7 @@ fn a_class_the_release_lacks_selects_nothing_and_says_so_once() {
             flag("ducts-exact", &exact),
             flag("either", &either),
             flag("not-ducts", &walls_not_ducts),
-            flag("walls", &entity("t.wall")),
+            flag("walls", &entity("t:wall")),
         ],
     );
     for rule in ["ducts", "either", "not-ducts"] {
@@ -327,13 +327,13 @@ fn a_counterpart_class_the_release_lacks_leaves_no_subject_undecided() {
     let report = run(
         &[("old", ifc2x3())],
         &[
-            distance("near-duct", "t.duct"),
+            distance("near-duct", "t:duct"),
             rule(
                 "in-duct",
                 "containment",
-                &entity("t.wall"),
+                &entity("t:wall"),
                 &json!({
-                    "counterparts": counterparts("t.duct"),
+                    "counterparts": counterparts("t:duct"),
                     "minimum_volume_ratio": { "type": "number", "value": 0.5 },
                     "report_orphans": { "type": "boolean", "value": true },
                 }),
@@ -354,8 +354,8 @@ fn a_mixed_federation_notes_only_the_source_lacking_the_class() {
     let report = run(
         &models,
         &[
-            flag("ducts", &entity("t.duct")),
-            distance("near-duct", "t.duct"),
+            flag("ducts", &entity("t:duct")),
+            distance("near-duct", "t:duct"),
         ],
     );
     assert_noted(&report, "ducts", "old");
@@ -368,13 +368,13 @@ fn a_mixed_federation_notes_only_the_source_lacking_the_class() {
 
 #[test]
 fn a_name_no_release_declares_stays_refused_for_every_object() {
-    let typo = entity("t.typo");
+    let typo = entity("t:typo");
     let report = run(
         &[("old", ifc2x3())],
         &[
             flag("typo", &typo),
             flag("not-typo", &not(&typo)),
-            distance("near-typo", "t.typo"),
+            distance("near-typo", "t:typo"),
         ],
     );
     assert!(report.findings().is_empty());
@@ -399,7 +399,7 @@ fn a_name_no_release_declares_stays_refused_for_every_object() {
 fn a_class_named_through_a_classification_is_noted_on_the_rules_reading_it() {
     let extra = json!({ "classifications": { "trade": {
         "id": "trade", "name": text("trade"), "rows": [
-            { "selector": entity("t.duct"), "class": "ventilation" },
+            { "selector": entity("t:duct"), "class": "ventilation" },
             { "selector": { "kind": "all" }, "class": "other" },
         ],
     }}});
@@ -410,7 +410,7 @@ fn a_class_named_through_a_classification_is_noted_on_the_rules_reading_it() {
         &[
             flag("other", &class("other")),
             flag("ventilation", &class("ventilation")),
-            flag("walls", &entity("t.wall")),
+            flag("walls", &entity("t:wall")),
         ],
         &extra,
     );
@@ -424,13 +424,13 @@ fn a_class_named_through_a_classification_is_noted_on_the_rules_reading_it() {
 /// that runs only if the other passed stays undecided.
 #[test]
 fn a_dependent_rule_reads_the_objects_the_noted_rule_decided() {
-    let mut gated = flag("gated", &entity("t.wall"));
+    let mut gated = flag("gated", &entity("t:wall"));
     gated["gate"] = json!({ "rule": "near-duct", "condition": "allIfPassed" });
     let passed = json!({ "kind": "ruleOutcome", "rule": "near-duct", "outcome": "passed" });
     let report = run(
         &[("old", ifc2x3())],
         &[
-            distance("near-duct", "t.duct"),
+            distance("near-duct", "t:duct"),
             flag("passed", &passed),
             gated,
         ],

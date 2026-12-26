@@ -623,6 +623,7 @@ dependencies = [
  "axioval-rules",
  "axioval-xlsx",
  "openbim-bcf",
+ "serde",
  "serde_json",
 ]
 
@@ -932,10 +933,12 @@ name = "axioval-mcs"
 version = "0.11.0"
 dependencies = [
  "axioval-engine",
+ "axioval-export",
  "axioval-ir",
  "axioval-rules",
  "caseless",
  "flate2",
+ "quick-xml",
  "serde",
  "serde_json",
  "sha2",

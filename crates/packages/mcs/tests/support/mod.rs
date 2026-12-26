@@ -63,12 +63,14 @@ pub fn unpack(raw: &[u8]) -> Parts {
 }
 
 fn role(name: &str) -> &'static str {
-    if name.starts_with("source/") {
-        "source"
-    } else if name == "normalized/ruleset.json" {
-        "ruleset"
-    } else {
-        "definition"
+    match name.split_once('/') {
+        Some(("source", _)) => "source",
+        Some(("files", _)) => "file",
+        Some(("about", _)) => "about",
+        Some(("tests", rest)) if rest.contains('/') => "testFile",
+        Some(("tests", _)) => "test",
+        _ if name == "normalized/ruleset.json" => "ruleset",
+        _ => "definition",
     }
 }
 

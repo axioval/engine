@@ -1,0 +1,2244 @@
+{
+  "about": "Classifications a rule set derives.",
+  "cases": [
+    {
+      "id": "classifications-01",
+      "title": "A tree its levels and derived class selectors",
+      "base": "flats",
+      "change": [
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications/cost-group",
+          "value": {
+            "id": "cost-group",
+            "name": {"default": "cost-group"},
+            "rows": [
+              {
+                "selector": {
+                  "kind": "property",
+                  "property": "axioval:example.ifc.reference",
+                  "operator": "like",
+                  "value": {"type": "string", "value": "W*"}
+                },
+                "class": "kg-331"
+              },
+              {"selector": {"kind": "all"}, "class": "kg-330"}
+            ],
+            "classes": [
+              {"id": "kg-300", "name": {"default": "kg-300"}, "code": "300"},
+              {"id": "kg-330", "name": {"default": "kg-330"}, "parent": "kg-300", "code": "330"},
+              {"id": "kg-331", "name": {"default": "kg-331"}, "parent": "kg-330", "code": "331"},
+              {"id": "kg-332", "name": {"default": "kg-332"}, "parent": "kg-330"}
+            ]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/classifications/zone",
+          "value": {
+            "id": "zone",
+            "name": {"default": "zone"},
+            "rows": [
+              {
+                "selector": {
+                  "kind": "derivedClass",
+                  "classification": "cost-group",
+                  "class": "kg-330",
+                  "includeDescendants": true
+                },
+                "class": "dry"
+              }
+            ]
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:1fe039df0658014d958f128d6c32987bbe3bcf30d269e61d10baf5cb755fcb6c",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "classifications-02",
+      "title": "rule `wall-reference-required` references unknown axioval:classification concept `undeclared`",
+      "base": "flats",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/property",
+          "value": "undeclared"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:classification"
+        },
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications/zones",
+          "value": {
+            "id": "zones",
+            "name": {"default": "zones"},
+            "rows": [
+              {
+                "selector": {
+                  "kind": "property",
+                  "property": "axioval:example.ifc.reference",
+                  "operator": "like",
+                  "value": {"type": "string", "value": "W*"}
+                },
+                "class": "wall"
+              }
+            ],
+            "mode": "allMatch"
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "classifications-03",
+      "title": "rule `wall-reference-required` references unknown axioval:classification concept `undeclared`",
+      "base": "flats",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {"kind": "derivedClass", "classification": "undeclared", "class": "kg-330"}
+        },
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications/cost-group",
+          "value": {
+            "id": "cost-group",
+            "name": {"default": "cost-group"},
+            "rows": [
+              {
+                "selector": {
+                  "kind": "property",
+                  "property": "axioval:example.ifc.reference",
+                  "operator": "like",
+                  "value": {"type": "string", "value": "W*"}
+                },
+                "class": "kg-331"
+              },
+              {"selector": {"kind": "all"}, "class": "kg-330"}
+            ],
+            "classes": [
+              {"id": "kg-300", "name": {"default": "kg-300"}, "code": "300"},
+              {"id": "kg-330", "name": {"default": "kg-330"}, "parent": "kg-300", "code": "330"},
+              {"id": "kg-331", "name": {"default": "kg-331"}, "parent": "kg-330", "code": "331"},
+              {"id": "kg-332", "name": {"default": "kg-332"}, "parent": "kg-330"}
+            ]
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "classifications-04",
+      "title": "A tree its levels and derived class selectors",
+      "base": "flats",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {"kind": "derivedClass", "classification": "use", "class": "wall"}
+        },
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications/cost-group",
+          "value": {
+            "id": "cost-group",
+            "name": {"default": "cost-group"},
+            "rows": [
+              {
+                "selector": {
+                  "kind": "property",
+                  "property": "axioval:example.ifc.reference",
+                  "operator": "like",
+                  "value": {"type": "string", "value": "W*"}
+                },
+                "class": "kg-331"
+              },
+              {"selector": {"kind": "all"}, "class": "kg-330"}
+            ],
+            "classes": [
+              {"id": "kg-300", "name": {"default": "kg-300"}, "code": "300"},
+              {"id": "kg-330", "name": {"default": "kg-330"}, "parent": "kg-300", "code": "330"},
+              {"id": "kg-331", "name": {"default": "kg-331"}, "parent": "kg-330", "code": "331"},
+              {"id": "kg-332", "name": {"default": "kg-332"}, "parent": "kg-330"}
+            ]
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:a803425ae4af210682e65792d768cd4bd873a4d0020af8412c05efa7e7f7f065",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "classifications-05",
+      "title": "rule `use#0` references unknown property-set concept `axioval:example.unknown`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "use": {
+              "id": "use",
+              "name": {"default": "use"},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "axioval:example.ifc.reference",
+                    "operator": "exists",
+                    "propertySet": "axioval:example.unknown"
+                  },
+                  "class": "a"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "classifications-06",
+      "title": "classifications[cost-group].classes[a]: lacks `name`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "cost-group": {
+              "id": "cost-group",
+              "name": {"default": "cost-group"},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "axioval:example.ifc.reference",
+                    "operator": "like",
+                    "value": {"type": "string", "value": "W*"}
+                  },
+                  "class": "a"
+                }
+              ],
+              "classes": [{"id": "a", "code": "1"}]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "classifications-07",
+      "title": "a selector of `wall-reference-required`: comparing `zones`: the value is a list; state `quantifier` `any` or `all` to compare its values",
+      "base": "flats",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "zones",
+            "operator": "equals",
+            "value": {"type": "string", "value": "wet"},
+            "propertySet": "axioval:classification"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications/zones",
+          "value": {
+            "id": "zones",
+            "name": {"default": "zones"},
+            "rows": [
+              {
+                "selector": {
+                  "kind": "property",
+                  "property": "axioval:example.ifc.reference",
+                  "operator": "like",
+                  "value": {"type": "string", "value": "W*"}
+                },
+                "class": "wall"
+              }
+            ],
+            "mode": "allMatch"
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "classifications-08",
+      "title": "a selector of `use#0`: comparing `axioval:example.ifc.reference`: the property states a text, not an integer",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "use": {
+              "id": "use",
+              "name": {"default": "use"},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "axioval:example.ifc.reference",
+                    "operator": "equals",
+                    "value": {"type": "integer", "value": 1}
+                  },
+                  "class": "a"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "classifications-09",
+      "title": "A tree its levels and derived class selectors",
+      "base": "flats",
+      "change": [
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications/cost-group",
+          "value": {
+            "id": "cost-group",
+            "name": {"default": "cost-group"},
+            "rows": [
+              {
+                "selector": {
+                  "kind": "property",
+                  "property": "axioval:example.ifc.reference",
+                  "operator": "like",
+                  "value": {"type": "string", "value": "W*"}
+                },
+                "class": "kg-331"
+              },
+              {"selector": {"kind": "all"}, "class": "kg-330"}
+            ],
+            "classes": [
+              {"id": "kg-300", "name": {"default": "kg-300"}, "code": "300"},
+              {"id": "kg-330", "name": {"default": "kg-330"}, "parent": "kg-300", "code": "330"},
+              {"id": "kg-331", "name": {"default": "kg-331"}, "parent": "kg-330", "code": "331"},
+              {"id": "kg-332", "name": {"default": "kg-332"}, "parent": "kg-330"}
+            ]
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:deb2b79fd19e7976190c99f017ef3cb219f46361a0ddfa0c139662d2e6ff89c3",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "classifications-10",
+      "title": "classification `cost-group`: the class `a` names the undeclared parent `b`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "cost-group": {
+              "id": "cost-group",
+              "name": {"default": "cost-group"},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "axioval:example.ifc.reference",
+                    "operator": "like",
+                    "value": {"type": "string", "value": "W*"}
+                  },
+                  "class": "a"
+                }
+              ],
+              "classes": [{"id": "a", "name": {"default": "a"}, "parent": "b"}]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "classifications-11",
+      "title": "classification `use`: row 0 reads a rule's outcome; classes are derived before any rule runs",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "use": {
+              "id": "use",
+              "name": {"default": "use"},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "not",
+                    "operand": {"kind": "ruleOutcome", "rule": "wall-reference-required", "outcome": "passed"}
+                  },
+                  "class": "a"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "classifications-12",
+      "title": "classifications[use]: its `id` is \"zone\"",
+      "base": "flats",
+      "change": [
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {"op": "replace", "path": "/ruleset/classifications/use/id", "value": "zone"},
+        {"op": "replace", "path": "/ruleset/classifications/use/name/default", "value": "zone"}
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "classifications-13",
+      "title": "Rejects malformed trees",
+      "base": "walls",
+      "change": [
+        {"op": "add", "path": "/ruleset/package/authors", "value": []},
+        {"op": "add", "path": "/ruleset/root/name/translations", "value": {}},
+        {"op": "add", "path": "/ruleset/root/rules/0/name/translations", "value": {}},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/groups/walls/selector/includeSubtypes",
+          "value": true
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {"op": "add", "path": "/ruleset/root/rules/0/enabled", "value": true},
+        {"op": "add", "path": "/ruleset/root/rules/0/severity", "value": "error"},
+        {"op": "add", "path": "/ruleset/root/rules/0/citations", "value": []},
+        {"op": "add", "path": "/ruleset/root/rules/0/parameterCitations", "value": []},
+        {"op": "add", "path": "/ruleset/root/folders", "value": []},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "cost-group": {
+              "id": "cost-group",
+              "name": {"default": "cost-group", "translations": {}},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "axioval:example.ifc.reference",
+                    "operator": "like",
+                    "value": {"type": "string", "value": "W*"}
+                  },
+                  "class": "kg-331"
+                },
+                {"selector": {"kind": "all"}, "class": "kg-330"}
+              ],
+              "classes": []
+            }
+          }
+        },
+        {"op": "add", "path": "/definitions/0/package/authors", "value": []},
+        {
+          "op": "add",
+          "path": "/definitions/0/objectTypes/axioval:example.ifc.wall/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/properties/axioval:example.ifc.reference/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/propertySets/axioval:example.ifc.pset-wall-common/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/description/translations",
+          "value": {}
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/property",
+          "value": {
+            "id": "property",
+            "name": {"default": "Property reference", "translations": {}},
+            "kind": "propertyReference",
+            "required": true,
+            "allowedValues": [],
+            "citations": []
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/citations",
+          "value": []
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:6955c30360017a68c28e6eef73510b81be32e20447c5e9d74b68034c79da3c60",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "classifications-14",
+      "title": "classifications[]: \"\" is not valid: Text that is not blank.",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "": {
+              "id": "",
+              "name": {"default": ""},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "axioval:example.ifc.reference",
+                    "operator": "like",
+                    "value": {"type": "string", "value": "W*"}
+                  },
+                  "class": "wall"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "classifications-15",
+      "title": "classification `cost-group`: the classifications `cost-group` read one another in a cycle",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "cost-group": {
+              "id": "cost-group",
+              "name": {"default": "cost-group"},
+              "rows": [
+                {
+                  "selector": {"kind": "derivedClass", "classification": "cost-group", "class": "kg-330"},
+                  "class": "kg-331"
+                }
+              ],
+              "classes": [
+                {"id": "kg-300", "name": {"default": "kg-300"}, "code": "300"},
+                {"id": "kg-330", "name": {"default": "kg-330"}, "parent": "kg-300", "code": "330"},
+                {"id": "kg-331", "name": {"default": "kg-331"}, "parent": "kg-330", "code": "331"},
+                {"id": "kg-332", "name": {"default": "kg-332"}, "parent": "kg-330"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "classifications-16",
+      "title": "A tree its levels and derived class selectors",
+      "base": "flats",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "not",
+            "operand": {
+              "kind": "derivedClass",
+              "classification": "cost-group",
+              "class": "kg-300",
+              "includeDescendants": true
+            }
+          }
+        },
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications/cost-group",
+          "value": {
+            "id": "cost-group",
+            "name": {"default": "cost-group"},
+            "rows": [
+              {
+                "selector": {
+                  "kind": "property",
+                  "property": "axioval:example.ifc.reference",
+                  "operator": "like",
+                  "value": {"type": "string", "value": "W*"}
+                },
+                "class": "kg-331"
+              },
+              {"selector": {"kind": "all"}, "class": "kg-330"}
+            ],
+            "classes": [
+              {"id": "kg-300", "name": {"default": "kg-300"}, "code": "300"},
+              {"id": "kg-330", "name": {"default": "kg-330"}, "parent": "kg-300", "code": "330"},
+              {"id": "kg-331", "name": {"default": "kg-331"}, "parent": "kg-330", "code": "331"},
+              {"id": "kg-332", "name": {"default": "kg-332"}, "parent": "kg-330"}
+            ]
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:049aabc416a7653719baf9ff554294c682a2f6868c8780108bb33d99323aea6e",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "classifications-17",
+      "title": "classification `cost-group`: two classes have the code `1`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "cost-group": {
+              "id": "cost-group",
+              "name": {"default": "cost-group"},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "axioval:example.ifc.reference",
+                    "operator": "like",
+                    "value": {"type": "string", "value": "W*"}
+                  },
+                  "class": "a"
+                }
+              ],
+              "classes": [
+                {"id": "a", "name": {"default": "a"}, "code": "1"},
+                {"id": "b", "name": {"default": "b"}, "code": "1"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "classifications-18",
+      "title": "References name declared classifications",
+      "base": "flats",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/property/property", "value": "use"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:classification"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "not",
+            "operand": {
+              "kind": "property",
+              "property": "use",
+              "operator": "isEmpty",
+              "propertySet": "axioval:classification"
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/severityOverrides",
+          "value": [
+            {
+              "selector": {
+                "kind": "property",
+                "property": "use",
+                "operator": "equals",
+                "value": {"type": "string", "value": "office"},
+                "propertySet": "axioval:classification"
+              },
+              "severity": "info"
+            },
+            {
+              "selector": {
+                "kind": "property",
+                "property": "zones",
+                "operator": "equals",
+                "value": {"type": "string", "value": "wet"},
+                "propertySet": "axioval:classification",
+                "quantifier": "any"
+              },
+              "severity": "warning"
+            }
+          ]
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:classification", "property": "use"}]
+        },
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications/zones",
+          "value": {
+            "id": "zones",
+            "name": {"default": "zones"},
+            "rows": [
+              {
+                "selector": {
+                  "kind": "property",
+                  "property": "axioval:example.ifc.reference",
+                  "operator": "like",
+                  "value": {"type": "string", "value": "W*"}
+                },
+                "class": "wall"
+              }
+            ],
+            "mode": "allMatch"
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:5e36376c32ef6fb0ca779e847f3bbd47f771bbf1a0e366988f704fa1d533284a",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "classifications-19",
+      "title": "classifications[use].mode: \"lastMatch\" is none of firstMatch, allMatch",
+      "base": "flats",
+      "change": [
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {"op": "add", "path": "/ruleset/classifications/use/mode", "value": "lastMatch"}
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "classifications-20",
+      "title": "rule `wall-reference-required` references unknown axioval:classification class concept `use/office`",
+      "base": "flats",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {"kind": "derivedClass", "classification": "use", "class": "office"}
+        },
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications/cost-group",
+          "value": {
+            "id": "cost-group",
+            "name": {"default": "cost-group"},
+            "rows": [
+              {
+                "selector": {
+                  "kind": "property",
+                  "property": "axioval:example.ifc.reference",
+                  "operator": "like",
+                  "value": {"type": "string", "value": "W*"}
+                },
+                "class": "kg-331"
+              },
+              {"selector": {"kind": "all"}, "class": "kg-330"}
+            ],
+            "classes": [
+              {"id": "kg-300", "name": {"default": "kg-300"}, "code": "300"},
+              {"id": "kg-330", "name": {"default": "kg-330"}, "parent": "kg-300", "code": "330"},
+              {"id": "kg-331", "name": {"default": "kg-331"}, "parent": "kg-330", "code": "331"},
+              {"id": "kg-332", "name": {"default": "kg-332"}, "parent": "kg-330"}
+            ]
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "classifications-21",
+      "title": "root.rules[wall-reference-required].applicability: {\"kind\": \"derivedClass\", \"classification\": \"cost-group\"} has none of the forms allowed here",
+      "base": "flats",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {"kind": "derivedClass", "classification": "cost-group"}
+        },
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications/cost-group",
+          "value": {
+            "id": "cost-group",
+            "name": {"default": "cost-group"},
+            "rows": [
+              {
+                "selector": {
+                  "kind": "property",
+                  "property": "axioval:example.ifc.reference",
+                  "operator": "like",
+                  "value": {"type": "string", "value": "W*"}
+                },
+                "class": "kg-331"
+              },
+              {"selector": {"kind": "all"}, "class": "kg-330"}
+            ],
+            "classes": [
+              {"id": "kg-300", "name": {"default": "kg-300"}, "code": "300"},
+              {"id": "kg-330", "name": {"default": "kg-330"}, "parent": "kg-300", "code": "330"},
+              {"id": "kg-331", "name": {"default": "kg-331"}, "parent": "kg-330", "code": "331"},
+              {"id": "kg-332", "name": {"default": "kg-332"}, "parent": "kg-330"}
+            ]
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "classifications-22",
+      "title": "classifications[use]: lacks `name`",
+      "base": "flats",
+      "change": [
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {"op": "remove", "path": "/ruleset/classifications/use/name"}
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "classifications-23",
+      "title": "root.rules[wall-reference-required].categories[0].property: \" \" is not valid: Text that is not blank.",
+      "base": "flats",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:classification", "property": " "}]
+        },
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications/zones",
+          "value": {
+            "id": "zones",
+            "name": {"default": "zones"},
+            "rows": [
+              {
+                "selector": {
+                  "kind": "property",
+                  "property": "axioval:example.ifc.reference",
+                  "operator": "like",
+                  "value": {"type": "string", "value": "W*"}
+                },
+                "class": "wall"
+              }
+            ],
+            "mode": "allMatch"
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "classifications-24",
+      "title": "Classifications and their absence",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "use": {
+              "id": "use",
+              "name": {"default": "use"},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "axioval:example.ifc.reference",
+                    "operator": "like",
+                    "value": {"type": "string", "value": "W*"}
+                  },
+                  "class": "office"
+                },
+                {"selector": {"kind": "all"}, "class": "other"}
+              ],
+              "description": {"default": "Use"}
+            },
+            "zone": {
+              "id": "zone",
+              "name": {"default": "zone"},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "use",
+                    "operator": "equals",
+                    "value": {"type": "string", "value": "office"},
+                    "propertySet": "axioval:classification"
+                  },
+                  "class": "dry"
+                },
+                {
+                  "selector": {
+                    "kind": "related",
+                    "path": ["IfcRelAggregates:backward"],
+                    "selector": {
+                      "kind": "not",
+                      "operand": {
+                        "kind": "property",
+                        "property": "use",
+                        "operator": "exists",
+                        "propertySet": "axioval:classification"
+                      }
+                    }
+                  },
+                  "class": "wet"
+                }
+              ],
+              "mode": "allMatch"
+            },
+            "any name at all": {
+              "id": "any name at all",
+              "name": {"default": "any name at all"},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "axioval:example.ifc.reference",
+                    "operator": "like",
+                    "value": {"type": "string", "value": "W*"}
+                  },
+                  "class": "wall"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:417f0739e1c65bb09d0f1acee0dfb106a20cb55cae51d7b7ac0c16628a53c32c",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "classifications-25",
+      "title": "classifications[cost-group].classes[kg-300]: is used twice in one list",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "cost-group": {
+              "id": "cost-group",
+              "name": {"default": "cost-group"},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "axioval:example.ifc.reference",
+                    "operator": "like",
+                    "value": {"type": "string", "value": "W*"}
+                  },
+                  "class": "kg-300"
+                }
+              ],
+              "classes": [{"id": "kg-300", "name": {"default": "kg-300"}}, {"id": "kg-300", "name": {"default": "kg-300"}}]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "classifications-26",
+      "title": "rule `use#0` references unknown property concept `axioval:example.unknown`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "use": {
+              "id": "use",
+              "name": {"default": "use"},
+              "rows": [
+                {
+                  "selector": {"kind": "property", "property": "axioval:example.unknown", "operator": "exists"},
+                  "class": "a"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "classifications-27",
+      "title": "classifications[cost-group].classes[a]: unknown member `level`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "cost-group": {
+              "id": "cost-group",
+              "name": {"default": "cost-group"},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "axioval:example.ifc.reference",
+                    "operator": "like",
+                    "value": {"type": "string", "value": "W*"}
+                  },
+                  "class": "a"
+                }
+              ],
+              "classes": [{"id": "a", "name": {"default": "a"}, "level": 1}]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "classifications-28",
+      "title": "Rejects malformed classifications",
+      "base": "flats",
+      "change": [
+        {"op": "add", "path": "/ruleset/package/authors", "value": []},
+        {"op": "add", "path": "/ruleset/root/name/translations", "value": {}},
+        {"op": "add", "path": "/ruleset/root/rules/0/name/translations", "value": {}},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/groups/walls/selector/includeSubtypes",
+          "value": true
+        },
+        {"op": "add", "path": "/ruleset/root/rules/0/enabled", "value": true},
+        {"op": "add", "path": "/ruleset/root/rules/0/severity", "value": "error"},
+        {"op": "add", "path": "/ruleset/root/rules/0/citations", "value": []},
+        {"op": "add", "path": "/ruleset/root/rules/0/parameterCitations", "value": []},
+        {"op": "add", "path": "/ruleset/root/folders", "value": []},
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {"op": "remove", "path": "/ruleset/classifications/use"},
+        {"op": "add", "path": "/definitions/0/package/authors", "value": []},
+        {
+          "op": "add",
+          "path": "/definitions/0/objectTypes/axioval:example.ifc.wall/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/properties/axioval:example.ifc.reference/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/propertySets/axioval:example.ifc.pset-wall-common/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/description/translations",
+          "value": {}
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/property",
+          "value": {
+            "id": "property",
+            "name": {"default": "Property reference", "translations": {}},
+            "kind": "propertyReference",
+            "required": true,
+            "allowedValues": [],
+            "citations": []
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/citations",
+          "value": []
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:5a2032ffcbb296d5bbb74d7e168a0daba073455e533e7ab2844a3da5c22a0e85",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "classifications-29",
+      "title": "A tree its levels and derived class selectors",
+      "base": "flats",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "derivedClass",
+            "classification": "cost-group",
+            "class": "kg-330",
+            "includeDescendants": true
+          }
+        },
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications/cost-group",
+          "value": {
+            "id": "cost-group",
+            "name": {"default": "cost-group"},
+            "rows": [
+              {
+                "selector": {
+                  "kind": "property",
+                  "property": "axioval:example.ifc.reference",
+                  "operator": "like",
+                  "value": {"type": "string", "value": "W*"}
+                },
+                "class": "kg-331"
+              },
+              {"selector": {"kind": "all"}, "class": "kg-330"}
+            ],
+            "classes": [
+              {"id": "kg-300", "name": {"default": "kg-300"}, "code": "300"},
+              {"id": "kg-330", "name": {"default": "kg-330"}, "parent": "kg-300", "code": "330"},
+              {"id": "kg-331", "name": {"default": "kg-331"}, "parent": "kg-330", "code": "331"},
+              {"id": "kg-332", "name": {"default": "kg-332"}, "parent": "kg-330"}
+            ]
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:5b6b461cc888a7d3b60e624d9eca031bd5be17824b7308bbaaf686e36d6073aa",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "classifications-30",
+      "title": "classifications[use].rows[0]: lacks `class`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {"use": {"id": "use", "name": {"default": "use"}, "rows": [{"selector": {"kind": "all"}}]}}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "classifications-31",
+      "title": "root.rules[wall-reference-required].applicability: unknown member `code`",
+      "base": "flats",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {"kind": "derivedClass", "classification": "cost-group", "class": "kg-330", "code": "330"}
+        },
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications/cost-group",
+          "value": {
+            "id": "cost-group",
+            "name": {"default": "cost-group"},
+            "rows": [
+              {
+                "selector": {
+                  "kind": "property",
+                  "property": "axioval:example.ifc.reference",
+                  "operator": "like",
+                  "value": {"type": "string", "value": "W*"}
+                },
+                "class": "kg-331"
+              },
+              {"selector": {"kind": "all"}, "class": "kg-330"}
+            ],
+            "classes": [
+              {"id": "kg-300", "name": {"default": "kg-300"}, "code": "300"},
+              {"id": "kg-330", "name": {"default": "kg-330"}, "parent": "kg-300", "code": "330"},
+              {"id": "kg-331", "name": {"default": "kg-331"}, "parent": "kg-330", "code": "331"},
+              {"id": "kg-332", "name": {"default": "kg-332"}, "parent": "kg-330"}
+            ]
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "classifications-32",
+      "title": "classifications[use].rows[0]: unknown member `weight`",
+      "base": "flats",
+      "change": [
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {"op": "replace", "path": "/ruleset/classifications/use/rows/0/class", "value": "a"},
+        {"op": "add", "path": "/ruleset/classifications/use/rows/0/weight", "value": 1}
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "classifications-33",
+      "title": "A tree its levels and derived class selectors",
+      "base": "flats",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "cost-group;level=3",
+            "operator": "exists",
+            "propertySet": "axioval:classification"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications/cost-group",
+          "value": {
+            "id": "cost-group",
+            "name": {"default": "cost-group"},
+            "rows": [
+              {
+                "selector": {
+                  "kind": "property",
+                  "property": "axioval:example.ifc.reference",
+                  "operator": "like",
+                  "value": {"type": "string", "value": "W*"}
+                },
+                "class": "kg-331"
+              },
+              {"selector": {"kind": "all"}, "class": "kg-330"}
+            ],
+            "classes": [
+              {"id": "kg-300", "name": {"default": "kg-300"}, "code": "300"},
+              {"id": "kg-330", "name": {"default": "kg-330"}, "parent": "kg-300", "code": "330"},
+              {"id": "kg-331", "name": {"default": "kg-331"}, "parent": "kg-330", "code": "331"},
+              {"id": "kg-332", "name": {"default": "kg-332"}, "parent": "kg-330"}
+            ]
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:e666f5f9adca2bd69f077b2a44641de7a846660cc8575626efcaf4c36dc2cca0",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "classifications-34",
+      "title": "classifications[use].rows[0].class: \"\" is not valid: Text that is not blank.",
+      "base": "flats",
+      "change": [
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {"op": "replace", "path": "/ruleset/classifications/use/rows/0/class", "value": ""}
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "classifications-35",
+      "title": "classification `use`: row 0 reads a rule's outcome; classes are derived before any rule runs",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "use": {
+              "id": "use",
+              "name": {"default": "use"},
+              "rows": [
+                {
+                  "selector": {"kind": "ruleOutcome", "rule": "wall-reference-required", "outcome": "failed"},
+                  "class": "a"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "classifications-36",
+      "title": "classifications[cost-group].rows[0].class: \" \" is not valid: Text that is not blank.",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "cost-group": {
+              "id": "cost-group",
+              "name": {"default": "cost-group"},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "axioval:example.ifc.reference",
+                    "operator": "like",
+                    "value": {"type": "string", "value": "W*"}
+                  },
+                  "class": " "
+                }
+              ],
+              "classes": [{"id": " ", "name": {"default": " "}}]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "classifications-37",
+      "title": "rule `use#0` references unknown object-type concept `axioval:example.unknown`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "use": {
+              "id": "use",
+              "name": {"default": "use"},
+              "rows": [{"selector": {"kind": "entityType", "objectType": "axioval:example.unknown"}, "class": "a"}]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "classifications-38",
+      "title": "classification `cost-group`: the parents of the class `a` form a cycle",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "cost-group": {
+              "id": "cost-group",
+              "name": {"default": "cost-group"},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "axioval:example.ifc.reference",
+                    "operator": "like",
+                    "value": {"type": "string", "value": "W*"}
+                  },
+                  "class": "a"
+                }
+              ],
+              "classes": [{"id": "a", "name": {"default": "a"}, "parent": "a"}]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "classifications-39",
+      "title": "classification `cost-group`: the parents of the class `a` form a cycle",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "cost-group": {
+              "id": "cost-group",
+              "name": {"default": "cost-group"},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "axioval:example.ifc.reference",
+                    "operator": "like",
+                    "value": {"type": "string", "value": "W*"}
+                  },
+                  "class": "a"
+                }
+              ],
+              "classes": [
+                {"id": "a", "name": {"default": "a"}, "parent": "b"},
+                {"id": "b", "name": {"default": "b"}, "parent": "a"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "classifications-40",
+      "title": "Classifications and their absence",
+      "base": "walls",
+      "change": [{"op": "remove", "path": "/ruleset/root/rules/0/requirements"}],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:5a2032ffcbb296d5bbb74d7e168a0daba073455e533e7ab2844a3da5c22a0e85",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "classifications-41",
+      "title": "classifications[cost-group].classes[a].code: \" \" is not valid: Text that is not blank.",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "cost-group": {
+              "id": "cost-group",
+              "name": {"default": "cost-group"},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "axioval:example.ifc.reference",
+                    "operator": "like",
+                    "value": {"type": "string", "value": "W*"}
+                  },
+                  "class": "a"
+                }
+              ],
+              "classes": [{"id": "a", "name": {"default": "a"}, "code": " "}]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "classifications-42",
+      "title": "classifications: must be an object, not [{\"id\": \"use\", \"name\": {\"default\": \"use\", \"translations\": {}}, \"rows\": [{\"sel...",
+      "base": "flats",
+      "change": [
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {
+          "op": "replace",
+          "path": "/ruleset/classifications",
+          "value": [
+            {
+              "id": "use",
+              "name": {"default": "use", "translations": {}},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "axioval:example.ifc.reference",
+                    "operator": "like",
+                    "value": {"type": "string", "value": "W*"}
+                  },
+                  "class": "wall"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "classifications-43",
+      "title": "root.rules[wall-reference-required].applicability.includeDescendants: must be a boolean, not \"yes\"",
+      "base": "flats",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "derivedClass",
+            "classification": "cost-group",
+            "class": "kg-330",
+            "includeDescendants": "yes"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications/cost-group",
+          "value": {
+            "id": "cost-group",
+            "name": {"default": "cost-group"},
+            "rows": [
+              {
+                "selector": {
+                  "kind": "property",
+                  "property": "axioval:example.ifc.reference",
+                  "operator": "like",
+                  "value": {"type": "string", "value": "W*"}
+                },
+                "class": "kg-331"
+              },
+              {"selector": {"kind": "all"}, "class": "kg-330"}
+            ],
+            "classes": [
+              {"id": "kg-300", "name": {"default": "kg-300"}, "code": "300"},
+              {"id": "kg-330", "name": {"default": "kg-330"}, "parent": "kg-300", "code": "330"},
+              {"id": "kg-331", "name": {"default": "kg-331"}, "parent": "kg-330", "code": "331"},
+              {"id": "kg-332", "name": {"default": "kg-332"}, "parent": "kg-330"}
+            ]
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "classifications-44",
+      "title": "A tree its levels and derived class selectors",
+      "base": "flats",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/property",
+          "value": "cost-group;level=2"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:classification"
+        },
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications/cost-group",
+          "value": {
+            "id": "cost-group",
+            "name": {"default": "cost-group"},
+            "rows": [
+              {
+                "selector": {
+                  "kind": "property",
+                  "property": "axioval:example.ifc.reference",
+                  "operator": "like",
+                  "value": {"type": "string", "value": "W*"}
+                },
+                "class": "kg-331"
+              },
+              {"selector": {"kind": "all"}, "class": "kg-330"}
+            ],
+            "classes": [
+              {"id": "kg-300", "name": {"default": "kg-300"}, "code": "300"},
+              {"id": "kg-330", "name": {"default": "kg-330"}, "parent": "kg-300", "code": "330"},
+              {"id": "kg-331", "name": {"default": "kg-331"}, "parent": "kg-330", "code": "331"},
+              {"id": "kg-332", "name": {"default": "kg-332"}, "parent": "kg-330"}
+            ]
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:b3b0fe14cd0dffa6e1d6248d0a5a84d6012ab8da6c5dfbc24a684811d2b2cada",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "classifications-45",
+      "title": "rule `wall-reference-required` references unknown axioval:classification class concept `cost-group/kg-999`",
+      "base": "flats",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {"kind": "derivedClass", "classification": "cost-group", "class": "kg-999"}
+        },
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications/cost-group",
+          "value": {
+            "id": "cost-group",
+            "name": {"default": "cost-group"},
+            "rows": [
+              {
+                "selector": {
+                  "kind": "property",
+                  "property": "axioval:example.ifc.reference",
+                  "operator": "like",
+                  "value": {"type": "string", "value": "W*"}
+                },
+                "class": "kg-331"
+              },
+              {"selector": {"kind": "all"}, "class": "kg-330"}
+            ],
+            "classes": [
+              {"id": "kg-300", "name": {"default": "kg-300"}, "code": "300"},
+              {"id": "kg-330", "name": {"default": "kg-330"}, "parent": "kg-300", "code": "330"},
+              {"id": "kg-331", "name": {"default": "kg-331"}, "parent": "kg-330", "code": "331"},
+              {"id": "kg-332", "name": {"default": "kg-332"}, "parent": "kg-330"}
+            ]
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "classifications-46",
+      "title": "classification `use`: the classifications `use`, `zone` read one another in a cycle",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "use": {
+              "id": "use",
+              "name": {"default": "use"},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "zone",
+                    "operator": "exists",
+                    "propertySet": "axioval:classification"
+                  },
+                  "class": "a"
+                }
+              ]
+            },
+            "zone": {
+              "id": "zone",
+              "name": {"default": "zone"},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "anyOf",
+                    "operands": [
+                      {
+                        "kind": "property",
+                        "property": "use",
+                        "operator": "exists",
+                        "propertySet": "axioval:classification"
+                      }
+                    ]
+                  },
+                  "class": "b"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "classifications-47",
+      "title": "A tree its levels and derived class selectors",
+      "base": "flats",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "cost-group;level=1",
+            "operator": "equals",
+            "value": {"type": "string", "value": "kg-300"},
+            "propertySet": "axioval:classification"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications/cost-group",
+          "value": {
+            "id": "cost-group",
+            "name": {"default": "cost-group"},
+            "rows": [
+              {
+                "selector": {
+                  "kind": "property",
+                  "property": "axioval:example.ifc.reference",
+                  "operator": "like",
+                  "value": {"type": "string", "value": "W*"}
+                },
+                "class": "kg-331"
+              },
+              {"selector": {"kind": "all"}, "class": "kg-330"}
+            ],
+            "classes": [
+              {"id": "kg-300", "name": {"default": "kg-300"}, "code": "300"},
+              {"id": "kg-330", "name": {"default": "kg-330"}, "parent": "kg-300", "code": "330"},
+              {"id": "kg-331", "name": {"default": "kg-331"}, "parent": "kg-330", "code": "331"},
+              {"id": "kg-332", "name": {"default": "kg-332"}, "parent": "kg-330"}
+            ]
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:1b48c881aed650042a0b1e4cd9fbea2452f3cd86c02cea66b0f9274bb730c668",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "classifications-48",
+      "title": "root.rules[wall-reference-required].applicability.class: \" \" is not valid: Text that is not blank.",
+      "base": "flats",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {"kind": "derivedClass", "classification": "cost-group", "class": " "}
+        },
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications/cost-group",
+          "value": {
+            "id": "cost-group",
+            "name": {"default": "cost-group"},
+            "rows": [
+              {
+                "selector": {
+                  "kind": "property",
+                  "property": "axioval:example.ifc.reference",
+                  "operator": "like",
+                  "value": {"type": "string", "value": "W*"}
+                },
+                "class": "kg-331"
+              },
+              {"selector": {"kind": "all"}, "class": "kg-330"}
+            ],
+            "classes": [
+              {"id": "kg-300", "name": {"default": "kg-300"}, "code": "300"},
+              {"id": "kg-330", "name": {"default": "kg-330"}, "parent": "kg-300", "code": "330"},
+              {"id": "kg-331", "name": {"default": "kg-331"}, "parent": "kg-330", "code": "331"},
+              {"id": "kg-332", "name": {"default": "kg-332"}, "parent": "kg-330"}
+            ]
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "classifications-49",
+      "title": "Rejects levels and classes outside the tree",
+      "base": "gated",
+      "change": [
+        {"op": "add", "path": "/ruleset/package/authors", "value": []},
+        {"op": "add", "path": "/ruleset/root/name/translations", "value": {}},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "wall-reference-required",
+              "definitionId": "axioval:example.property-exists",
+              "name": {"default": "Walls require a reference", "translations": {}},
+              "enabled": true,
+              "severity": "error",
+              "parameters": {
+                "property": {
+                  "type": "propertyReference",
+                  "property": "axioval:example.ifc.reference",
+                  "propertySet": "axioval:example.ifc.pset-wall-common"
+                }
+              },
+              "applicability": {
+                "kind": "derivedClass",
+                "classification": "cost-group",
+                "class": "kg-330",
+                "includeDescendants": false
+              },
+              "citations": [],
+              "parameterCitations": [],
+              "tags": ["example"]
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/folders/0"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "cost-group": {
+              "id": "cost-group",
+              "name": {"default": "cost-group", "translations": {}},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "axioval:example.ifc.reference",
+                    "operator": "like",
+                    "value": {"type": "string", "value": "W*"}
+                  },
+                  "class": "kg-331"
+                },
+                {"selector": {"kind": "all"}, "class": "kg-330"}
+              ],
+              "classes": [
+                {"id": "kg-300", "name": {"default": "kg-300", "translations": {}}, "code": "300"},
+                {
+                  "id": "kg-330",
+                  "name": {"default": "kg-330", "translations": {}},
+                  "parent": "kg-300",
+                  "code": "330"
+                },
+                {
+                  "id": "kg-331",
+                  "name": {"default": "kg-331", "translations": {}},
+                  "parent": "kg-330",
+                  "code": "331"
+                },
+                {"id": "kg-332", "name": {"default": "kg-332", "translations": {}}, "parent": "kg-330"}
+              ]
+            },
+            "use": {
+              "id": "use",
+              "name": {"default": "use", "translations": {}},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "axioval:example.ifc.reference",
+                    "operator": "like",
+                    "value": {"type": "string", "value": "W*"}
+                  },
+                  "class": "wall"
+                }
+              ]
+            }
+          }
+        },
+        {"op": "add", "path": "/definitions/0/package/authors", "value": []},
+        {
+          "op": "add",
+          "path": "/definitions/0/objectTypes/axioval:example.ifc.wall/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/properties/axioval:example.ifc.reference/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/propertySets/axioval:example.ifc.pset-wall-common/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/description/translations",
+          "value": {}
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/property",
+          "value": {
+            "id": "property",
+            "name": {"default": "Property reference", "translations": {}},
+            "kind": "propertyReference",
+            "required": true,
+            "allowedValues": [],
+            "citations": []
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/citations",
+          "value": []
+        },
+        {"op": "remove", "path": "/definitions/0/definitions/axioval:example.selected"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:8aaccb6e9716d7b8cfdfc5670474e5561fd9842d99455b6b7c91304db20e4dc7",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "classifications-50",
+      "title": "classification `cost-group`: row 0 assigns the undeclared class `kg-999`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "cost-group": {
+              "id": "cost-group",
+              "name": {"default": "cost-group"},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "axioval:example.ifc.reference",
+                    "operator": "like",
+                    "value": {"type": "string", "value": "W*"}
+                  },
+                  "class": "kg-999"
+                }
+              ],
+              "classes": [{"id": "kg-300", "name": {"default": "kg-300"}}]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "classifications-51",
+      "title": "classifications[use].rows: must not be empty",
+      "base": "flats",
+      "change": [
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {"op": "remove", "path": "/ruleset/classifications/use/rows/0"}
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "classifications-52",
+      "title": "classifications[ ]: \" \" is not valid: Text that is not blank.",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            " ": {
+              "id": " ",
+              "name": {"default": " "},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "axioval:example.ifc.reference",
+                    "operator": "like",
+                    "value": {"type": "string", "value": "W*"}
+                  },
+                  "class": "wall"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "classifications-53",
+      "title": "classifications[cost-group].classes[a].code: must be a string, not 300",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "cost-group": {
+              "id": "cost-group",
+              "name": {"default": "cost-group"},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "axioval:example.ifc.reference",
+                    "operator": "like",
+                    "value": {"type": "string", "value": "W*"}
+                  },
+                  "class": "a"
+                }
+              ],
+              "classes": [{"id": "a", "name": {"default": "a"}, "code": 300}]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "classifications-54",
+      "title": "classification `use`: the classifications `use` read one another in a cycle",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "use": {
+              "id": "use",
+              "name": {"default": "use"},
+              "rows": [
+                {
+                  "selector": {
+                    "kind": "property",
+                    "property": "use",
+                    "operator": "exists",
+                    "propertySet": "axioval:classification"
+                  },
+                  "class": "a"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "classifications-55",
+      "title": "A tree its levels and derived class selectors",
+      "base": "flats",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {"kind": "derivedClass", "classification": "cost-group", "class": "kg-332"}
+        },
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications/cost-group",
+          "value": {
+            "id": "cost-group",
+            "name": {"default": "cost-group"},
+            "rows": [
+              {
+                "selector": {
+                  "kind": "property",
+                  "property": "axioval:example.ifc.reference",
+                  "operator": "like",
+                  "value": {"type": "string", "value": "W*"}
+                },
+                "class": "kg-331"
+              },
+              {"selector": {"kind": "all"}, "class": "kg-330"}
+            ],
+            "classes": [
+              {"id": "kg-300", "name": {"default": "kg-300"}, "code": "300"},
+              {"id": "kg-330", "name": {"default": "kg-330"}, "parent": "kg-300", "code": "330"},
+              {"id": "kg-331", "name": {"default": "kg-331"}, "parent": "kg-330", "code": "331"},
+              {"id": "kg-332", "name": {"default": "kg-332"}, "parent": "kg-330"}
+            ]
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:0f8dd514b89a82aaa485c36c0ab489654394c4f1ca171b0bea826de0b6e1b903",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "classifications-56",
+      "title": "classifications[use]: unknown member `priority`",
+      "base": "flats",
+      "change": [
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {"op": "add", "path": "/ruleset/classifications/use/priority", "value": 1}
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "classifications-57",
+      "title": "a selector of `wall-reference-required`: comparing `use`: the property states a text, not an integer",
+      "base": "flats",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "use",
+            "operator": "equals",
+            "value": {"type": "integer", "value": 1},
+            "propertySet": "axioval:classification"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/groupings"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications/zones",
+          "value": {
+            "id": "zones",
+            "name": {"default": "zones"},
+            "rows": [
+              {
+                "selector": {
+                  "kind": "property",
+                  "property": "axioval:example.ifc.reference",
+                  "operator": "like",
+                  "value": {"type": "string", "value": "W*"}
+                },
+                "class": "wall"
+              }
+            ],
+            "mode": "allMatch"
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "classifications-58",
+      "title": "`firstMatch` is what a classification does anyway",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "rated": {
+              "id": "rated",
+              "name": {"default": "Rated"},
+              "mode": "firstMatch",
+              "rows": [
+                {
+                  "selector": {"kind": "property", "property": "axioval:example.ifc.reference", "operator": "exists"},
+                  "class": "yes"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {"kind": "derivedClass", "classification": "rated", "class": "yes"}
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:a33b38dfad6cffbc8d7157020d375558cbdbb1e371c4c8b992ff04fbf0cb9ffd",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    }
+  ]
+}

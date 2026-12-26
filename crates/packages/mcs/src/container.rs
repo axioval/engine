@@ -311,6 +311,65 @@ pub(crate) fn members(raw: &[u8]) -> Result<Vec<Member>, McsError> {
     Ok(members)
 }
 
+/// Writes `members`, the first stored and every other deflated, in the one
+/// layout [`members`] admits.
+pub(crate) fn write(members: &[(String, Vec<u8>)]) -> Result<Vec<u8>, McsError> {
+    let too_large = || McsError::Limit("the archive is too large to write".into());
+    let length = |bytes: usize| u32::try_from(bytes).map_err(|_| too_large());
+    let mut out: Vec<u8> = Vec::new();
+    let mut directory: Vec<u8> = Vec::new();
+    for (index, (name, data)) in members.iter().enumerate() {
+        safe_name(name)?;
+        let flags = if name.is_ascii() { 0 } else { UTF8_NAME };
+        let (compression, stored) = if index == 0 {
+            (STORED, data.clone())
+        } else {
+            let mut encoder =
+                flate2::write::DeflateEncoder::new(Vec::new(), flate2::Compression::best());
+            let stored = std::io::Write::write_all(&mut encoder, data)
+                .and_then(|()| encoder.finish())
+                .map_err(|error| container(&format!("member {name:?} was not written: {error}")))?;
+            (DEFLATED, stored)
+        };
+        let offset = length(out.len())?;
+        let name_length = u16::try_from(name.len()).map_err(|_| too_large())?;
+        // What the local and the central header state alike.
+        let mut shared = Vec::new();
+        for value in [NEEDED, flags, compression, DOS_TIME, DOS_DATE] {
+            shared.extend(value.to_le_bytes());
+        }
+        for value in [crc32(data), length(stored.len())?, length(data.len())?] {
+            shared.extend(value.to_le_bytes());
+        }
+        shared.extend(name_length.to_le_bytes());
+        shared.extend(0_u16.to_le_bytes());
+        out.extend(LOCAL);
+        out.extend(&shared);
+        out.extend(name.as_bytes());
+        out.extend(stored);
+        directory.extend(CENTRAL);
+        directory.extend(MADE_BY.to_le_bytes());
+        directory.extend(&shared);
+        // No comment, the first disk, no internal attributes.
+        directory.extend([0; 6]);
+        directory.extend(EXTERNAL.to_le_bytes());
+        directory.extend(offset.to_le_bytes());
+        directory.extend(name.as_bytes());
+    }
+    let count = u16::try_from(members.len()).map_err(|_| too_large())?;
+    let offset = length(out.len())?;
+    let size = length(directory.len())?;
+    out.extend(directory);
+    out.extend(END);
+    out.extend([0; 4]);
+    out.extend(count.to_le_bytes());
+    out.extend(count.to_le_bytes());
+    out.extend(size.to_le_bytes());
+    out.extend(offset.to_le_bytes());
+    out.extend(0_u16.to_le_bytes());
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::folded;

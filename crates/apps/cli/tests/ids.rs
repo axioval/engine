@@ -290,6 +290,9 @@ fn a_translated_document_runs_as_packages_as_it_does_in_memory() {
     let (mut packaged, in_memory) = (json(&packaged), json(&in_memory));
     assert_eq!(found(&packaged), found(&in_memory));
     packaged["ids"] = in_memory["ids"].clone();
+    // Written as packages, it is known by its digest too.
+    let record = packaged.as_object_mut().unwrap().remove("packages");
+    assert_eq!(record.unwrap()[0]["id"], "ids:rules");
     assert_eq!(packaged, in_memory);
 
     // A complete document exits 0.

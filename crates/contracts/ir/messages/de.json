@@ -237,6 +237,7 @@
   "the-class-names-the-undeclared-parent": "die Klasse `{class}` nennt die nicht deklarierte Oberklasse `{parent}`",
   "the-decision-about-finding-has-a-blank": "in der Entscheidung zu Befund {finding} ist eine Angabe leer: {field}",
   "the-decision-about-finding-has-a-blank-author": "in der Entscheidung zu Befund {value} ist der Verfasser leer",
+  "the-id-of-a-definition-package-or-its": "die Kennung eines Definitionspakets oder seine `id`, `version` und `digest`",
   "the-level-is-not-a-positive-integer": "die Ebene `{level}` ist keine positive ganze Zahl",
   "the-parents-of-the-class-form-a-cycle": "die Oberklassen der Klasse `{class}` bilden einen Zyklus",
   "the-utc-offset-is-missing": "der UTC-Versatz fehlt",

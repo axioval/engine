@@ -1,0 +1,1074 @@
+{
+  "about": "Reserved property sets.",
+  "cases": [
+    {
+      "id": "property-sets-01",
+      "title": "root.rules[wall-reference-required].parameters[property].property: \"\" is not valid: Text that is not blank.",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/property/property", "value": ""},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:body"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "property-sets-02",
+      "title": "rule `wall-reference-required` references unknown property-set concept `axioval:unknown.set`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/applicability/groups"},
+        {"op": "add", "path": "/ruleset/root/rules/0/applicability/kind", "value": "allOf"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/operands",
+          "value": [
+            {
+              "kind": "property",
+              "property": "axioval:example.ifc.reference",
+              "operator": "exists",
+              "propertySet": "axioval:unknown.set"
+            },
+            {
+              "kind": "related",
+              "path": ["IfcRelAggregates:backward"],
+              "selector": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "exists",
+                "propertySet": "axioval:unknown.set"
+              }
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "property-sets-03",
+      "title": "root.rules[wall-reference-required].parameters[property].property: \"\" is not valid: Text that is not blank.",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/property/property", "value": ""},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:type-attributes"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "property-sets-04",
+      "title": "root.rules[wall-reference-required].severityOverrides[0].selector.property: \"\" is not valid: Text that is not blank.",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/severityOverrides",
+          "value": [
+            {
+              "selector": {"kind": "property", "property": "", "operator": "exists", "propertySet": "axioval:material"},
+              "severity": "info"
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "property-sets-05",
+      "title": "rule `wall-reference-required` references unknown property concept `Name`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:type-attributes", "property": "Name"}]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "property-sets-06",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/severityOverrides",
+          "value": [
+            {
+              "selector": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "exists",
+                "propertySet": "axioval:attributes"
+              },
+              "severity": "info"
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:2349453562e836477cf162b80e4ab4f8caf185bb71e84c9eb5d5a3be9dbe13c5",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "property-sets-07",
+      "title": "rule `wall-reference-required` references unknown property-set concept `axioval:attribute`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:attribute"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "property-sets-08",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/applicability/groups"},
+        {"op": "add", "path": "/ruleset/root/rules/0/applicability/kind", "value": "allOf"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/operands",
+          "value": [
+            {
+              "kind": "property",
+              "property": "axioval:example.ifc.reference",
+              "operator": "exists",
+              "propertySet": "axioval:attributes"
+            },
+            {
+              "kind": "related",
+              "path": ["IfcRelAggregates:backward"],
+              "selector": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "exists",
+                "propertySet": "axioval:attributes"
+              }
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:954dee35603e908d6c0cec16c850aa3d75a20f4fac7d3d1e6acaacb4b194fdc3",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "property-sets-09",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:attributes", "property": "axioval:example.ifc.reference"}]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:c530042acc3393834d7c909d49182893d622762ad5f925bab9c78d10504f7135",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "property-sets-10",
+      "title": "rule `wall-reference-required` references unknown property concept `axioval:unknown.property`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:type-attributes", "property": "axioval:unknown.property"}]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "property-sets-11",
+      "title": "root.rules[wall-reference-required].applicability.operands[0].property: \"\" is not valid: Text that is not blank.",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/applicability/groups"},
+        {"op": "add", "path": "/ruleset/root/rules/0/applicability/kind", "value": "allOf"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/operands",
+          "value": [
+            {"kind": "property", "property": "", "operator": "exists", "propertySet": "axioval:attributes"},
+            {
+              "kind": "related",
+              "path": ["IfcRelAggregates:backward"],
+              "selector": {"kind": "property", "property": "", "operator": "exists", "propertySet": "axioval:attributes"}
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "property-sets-12",
+      "title": "root.rules[wall-reference-required].categories[0].property: \"\" is not valid: Text that is not blank.",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:presentation", "property": ""}]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "property-sets-13",
+      "title": "root.rules[wall-reference-required].severityOverrides[0].selector.property: \"\" is not valid: Text that is not blank.",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/severityOverrides",
+          "value": [
+            {
+              "selector": {"kind": "property", "property": "", "operator": "exists", "propertySet": "axioval:attributes"},
+              "severity": "info"
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "property-sets-14",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:attributes"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/applicability/groups"},
+        {"op": "add", "path": "/ruleset/root/rules/0/applicability/kind", "value": "allOf"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/operands",
+          "value": [
+            {
+              "kind": "property",
+              "property": "axioval:example.ifc.reference",
+              "operator": "exists",
+              "propertySet": "axioval:attributes"
+            },
+            {
+              "kind": "related",
+              "path": ["IfcRelAggregates:backward"],
+              "selector": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "exists",
+                "propertySet": "axioval:attributes"
+              }
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/severityOverrides",
+          "value": [
+            {
+              "selector": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "exists",
+                "propertySet": "axioval:attributes"
+              },
+              "severity": "info"
+            }
+          ]
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:attributes", "property": "axioval:example.ifc.reference"}]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:5a59aaed8af7aa8c18acf2af40dbf6f237b450846760097974ca294394b958a7",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "property-sets-15",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:type-attributes"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/applicability/groups"},
+        {"op": "add", "path": "/ruleset/root/rules/0/applicability/kind", "value": "allOf"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/operands",
+          "value": [
+            {
+              "kind": "property",
+              "property": "axioval:example.ifc.reference",
+              "operator": "exists",
+              "propertySet": "axioval:type-attributes"
+            },
+            {
+              "kind": "related",
+              "path": ["IfcRelAggregates:backward"],
+              "selector": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "exists",
+                "propertySet": "axioval:type-attributes"
+              }
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/severityOverrides",
+          "value": [
+            {
+              "selector": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "exists",
+                "propertySet": "axioval:type-attributes"
+              },
+              "severity": "info"
+            }
+          ]
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:type-attributes", "property": "axioval:example.ifc.reference"}]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:9bdac66326c379b70fbb8ef233f8a94a5a5aa773471982e1d5f26809931b47cf",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "property-sets-16",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:body"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/applicability/groups"},
+        {"op": "add", "path": "/ruleset/root/rules/0/applicability/kind", "value": "allOf"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/operands",
+          "value": [
+            {
+              "kind": "property",
+              "property": "axioval:example.ifc.reference",
+              "operator": "exists",
+              "propertySet": "axioval:body"
+            },
+            {
+              "kind": "related",
+              "path": ["IfcRelAggregates:backward"],
+              "selector": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "exists",
+                "propertySet": "axioval:body"
+              }
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/severityOverrides",
+          "value": [
+            {
+              "selector": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "exists",
+                "propertySet": "axioval:body"
+              },
+              "severity": "info"
+            }
+          ]
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:body", "property": "axioval:example.ifc.reference"}]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:3819eb1e0149219014d9b9afc6e19d8d9c6d1375c829ead27924546457afa1ca",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "property-sets-17",
+      "title": "root.rules[wall-reference-required].applicability.operands[0].property: \"\" is not valid: Text that is not blank.",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/applicability/groups"},
+        {"op": "add", "path": "/ruleset/root/rules/0/applicability/kind", "value": "allOf"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/operands",
+          "value": [
+            {"kind": "property", "property": "", "operator": "exists", "propertySet": "axioval:material"},
+            {
+              "kind": "related",
+              "path": ["IfcRelAggregates:backward"],
+              "selector": {"kind": "property", "property": "", "operator": "exists", "propertySet": "axioval:material"}
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "property-sets-18",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/applicability/groups"},
+        {"op": "add", "path": "/ruleset/root/rules/0/applicability/kind", "value": "allOf"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/operands",
+          "value": [
+            {
+              "kind": "property",
+              "property": "axioval:example.ifc.reference",
+              "operator": "exists",
+              "propertySet": "axioval:material"
+            },
+            {
+              "kind": "related",
+              "path": ["IfcRelAggregates:backward"],
+              "selector": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "exists",
+                "propertySet": "axioval:material"
+              }
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:e56c075f975b50d7fc31ed9081b3c6c29a40d80c9cdbf81c23b5e50fcf1b7e74",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "property-sets-19",
+      "title": "root.rules[wall-reference-required].categories[0].property: \"\" is not valid: Text that is not blank.",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:material", "property": ""}]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "property-sets-20",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:presentation", "property": "axioval:example.ifc.reference"}]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:73dda736e4d63f7b57d8f257ea52c35755f17b3fc61631ac66455fb9caafb41e",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "property-sets-21",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:body", "property": "axioval:example.ifc.reference"}]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:90972c1526040f442b2bc3c7709acdbba0475697306de2b0f556b72172c0c1d9",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "property-sets-22",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:presentation"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/applicability/groups"},
+        {"op": "add", "path": "/ruleset/root/rules/0/applicability/kind", "value": "allOf"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/operands",
+          "value": [
+            {
+              "kind": "property",
+              "property": "axioval:example.ifc.reference",
+              "operator": "exists",
+              "propertySet": "axioval:presentation"
+            },
+            {
+              "kind": "related",
+              "path": ["IfcRelAggregates:backward"],
+              "selector": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "exists",
+                "propertySet": "axioval:presentation"
+              }
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/severityOverrides",
+          "value": [
+            {
+              "selector": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "exists",
+                "propertySet": "axioval:presentation"
+              },
+              "severity": "info"
+            }
+          ]
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:presentation", "property": "axioval:example.ifc.reference"}]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:e26883f9b7760d9c646b2e1186a3d2296473e7ce04ba241d088407dfe6eccc47",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "property-sets-23",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/severityOverrides",
+          "value": [
+            {
+              "selector": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "exists",
+                "propertySet": "axioval:body"
+              },
+              "severity": "info"
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:4c7cf9a50054f98d5eee14034fb0d19df5c25a975eb1588d4348a1b3486210bb",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "property-sets-24",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:presentation"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:2e8ad14428d2fb8b3be88fd9c280c99e4995e93ea252821c249e5d323e5c37ba",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "property-sets-25",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/applicability/groups"},
+        {"op": "add", "path": "/ruleset/root/rules/0/applicability/kind", "value": "allOf"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/operands",
+          "value": [
+            {
+              "kind": "property",
+              "property": "axioval:example.ifc.reference",
+              "operator": "exists",
+              "propertySet": "axioval:body"
+            },
+            {
+              "kind": "related",
+              "path": ["IfcRelAggregates:backward"],
+              "selector": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "exists",
+                "propertySet": "axioval:body"
+              }
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:4e39c1b1fba991db5b6cb4682401accc64af18ec3f27b14b2b2e4977dfe8ec63",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "property-sets-26",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:type-attributes", "property": "axioval:example.ifc.reference"}]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:7ea99cd01e6e689dfb8d7a311751dd07ff4e65ea0cd553a24a504f15ccf00206",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "property-sets-27",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:body"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:d598ec42811e1fc1eebea201be2b0ba183cdd6238675ca932836cdb5335a1b18",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "property-sets-28",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/severityOverrides",
+          "value": [
+            {
+              "selector": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "exists",
+                "propertySet": "axioval:material"
+              },
+              "severity": "info"
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:05733463cc15f4c2d079ac8997925557fcb0d6a552657ff436079af5f38d3628",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "property-sets-29",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:material", "property": "axioval:example.ifc.reference"}]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:71dfe896d505833927651a2999f4711b4df736a8f201563674ed0b739cc3d7c6",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "property-sets-30",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/severityOverrides",
+          "value": [
+            {
+              "selector": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "exists",
+                "propertySet": "axioval:type-attributes"
+              },
+              "severity": "info"
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:cdaa9fc68273e30f628ded4df873efee0d2c2c243ec26fc9cbeeda1755b1ef28",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "property-sets-31",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:material"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/applicability/groups"},
+        {"op": "add", "path": "/ruleset/root/rules/0/applicability/kind", "value": "allOf"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/operands",
+          "value": [
+            {
+              "kind": "property",
+              "property": "axioval:example.ifc.reference",
+              "operator": "exists",
+              "propertySet": "axioval:material"
+            },
+            {
+              "kind": "related",
+              "path": ["IfcRelAggregates:backward"],
+              "selector": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "exists",
+                "propertySet": "axioval:material"
+              }
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/severityOverrides",
+          "value": [
+            {
+              "selector": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "exists",
+                "propertySet": "axioval:material"
+              },
+              "severity": "info"
+            }
+          ]
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/categories",
+          "value": [{"propertySet": "axioval:material", "property": "axioval:example.ifc.reference"}]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:a70621f4d509ad883d0a14baa59bfd719fea34869b135393f81c41755041f50c",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "property-sets-32",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:attributes"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:8385a0e90bc3004a083a472465dcb9cd1201116ac8426a621a67a542781bb744",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "property-sets-33",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:material"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:953efb3f39c7e31b18caefc7a7c83f26a92bdcb40b3179b67b5e2fe409e64a46",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "property-sets-34",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/applicability/groups"},
+        {"op": "add", "path": "/ruleset/root/rules/0/applicability/kind", "value": "allOf"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/operands",
+          "value": [
+            {
+              "kind": "property",
+              "property": "axioval:example.ifc.reference",
+              "operator": "exists",
+              "propertySet": "axioval:type-attributes"
+            },
+            {
+              "kind": "related",
+              "path": ["IfcRelAggregates:backward"],
+              "selector": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "exists",
+                "propertySet": "axioval:type-attributes"
+              }
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:4c86adb8cd20edbddb8d764b96b0276dfdb35eaf0424bbb95ae3e1d8209f997d",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "property-sets-35",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/severityOverrides",
+          "value": [
+            {
+              "selector": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "exists",
+                "propertySet": "axioval:presentation"
+              },
+              "severity": "info"
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:1fb1b42d0e6acaff3faaead59ece86509cb5d6e43251843a86b46706940efdc9",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "property-sets-36",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/applicability/groups"},
+        {"op": "add", "path": "/ruleset/root/rules/0/applicability/kind", "value": "allOf"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/operands",
+          "value": [
+            {
+              "kind": "property",
+              "property": "axioval:example.ifc.reference",
+              "operator": "exists",
+              "propertySet": "axioval:presentation"
+            },
+            {
+              "kind": "related",
+              "path": ["IfcRelAggregates:backward"],
+              "selector": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "operator": "exists",
+                "propertySet": "axioval:presentation"
+              }
+            }
+          ]
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:c60fbd2018eb513b58b8a4c8feb54047388fbb4bc65e999ff6c3ae18d48232d2",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "property-sets-37",
+      "title": "Every attribute set around a property concept",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property/propertySet",
+          "value": "axioval:type-attributes"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:bf3aed9c9df8cb17d5220f5f90280ad1586fe5b6d81bb635a227038abfb166b8",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    }
+  ]
+}

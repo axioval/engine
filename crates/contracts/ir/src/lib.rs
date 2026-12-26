@@ -57,6 +57,9 @@ pub mod names;
 pub mod network;
 pub use network::{DistributionNetwork, FlowDirection, NetworkPort, PortConnection};
 
+mod packages;
+pub use packages::{CheckedDefinitions, CheckedRuleSet};
+
 /// Which objects of two revisions of a model are the same.
 pub mod renumbering;
 

@@ -94,11 +94,10 @@ const ELEVATION: &str = "Elevation";
 /// The property concept that reads [`ELEVATION`] in `source`.
 ///
 /// A plan compiled from packages names concepts, not source attributes, so
-/// the attribute is the concept whose id is `Elevation` or, as for every
-/// rule property, the one whose external name in the source's type system is
-/// `Elevation` (#511): a package that prefixes its ids works. None, or
-/// several, is refused with the requirement named. Without bindings (a host
-/// evaluating in the source's own vocabulary) the attribute is its own name.
+/// the attribute is, as for every rule property, the one whose external name
+/// in the source's type system is `Elevation` (#511). None, or several, is
+/// refused with the requirement named. Without bindings (a host evaluating in
+/// the source's own vocabulary) the attribute is its own name.
 fn elevation_concept(context: &RuleContext<'_>, source: &SourceId) -> Result<String, Unavailable> {
     let Some(bindings) = context.services.get::<ConceptBindings>() else {
         return Ok(ELEVATION.to_owned());
@@ -110,7 +109,7 @@ fn elevation_concept(context: &RuleContext<'_>, source: &SourceId) -> Result<Str
             let (reason, message) = axioval_engine::binding_reason(&error);
             (
                 reason,
-                message!("storeys are ordered by their `{ELEVATION}` attribute, which needs exactly one property concept named `{ELEVATION}` (its id or its external name): {message}", ELEVATION, message),
+                message!("storeys are ordered by their `{ELEVATION}` attribute, which needs exactly one property concept with that external name: {message}", ELEVATION, message),
             )
         })
 }

@@ -1,0 +1,3859 @@
+{
+  "about": "Expressions.",
+  "cases": [
+    {
+      "id": "expressions-01",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.right.lookup2.rowKey`: a number is needed, not text",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/right",
+          "value": {
+            "kind": "lookup2",
+            "table": "cover",
+            "rowKeyColumn": "class",
+            "rowKey": {"kind": "literal", "value": {"type": "string", "value": "XC1"}},
+            "columnKeyColumn": "span",
+            "columnKey": {"kind": "literal", "value": {"type": "number", "value": 2.4}},
+            "column": "cover",
+            "interpolateColumn": true,
+            "clamp": true,
+            "interpolateRow": true
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/cover",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "class": {"type": "string", "value": "XC1"},
+                "span": {"type": "number", "value": 2.0},
+                "cover": {"type": "integer", "value": 10},
+                "note": {"type": "string", "value": "-"}
+              }
+            ]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/cover",
+          "value": {
+            "id": "cover",
+            "name": {"default": "Cover"},
+            "kind": "table",
+            "columns": [
+              {"id": "class", "name": {"default": "class"}, "kind": "string"},
+              {"id": "span", "name": {"default": "span"}, "kind": "number"},
+              {"id": "cover", "name": {"default": "cover"}, "kind": "integer"},
+              {"id": "note", "name": {"default": "note"}, "kind": "string"}
+            ]
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-02",
+      "title": "classification `steepness`: row 0 reads a rule's outcome; classes are derived before any rule runs",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/classifications",
+          "value": {
+            "steepness": {
+              "id": "steepness",
+              "name": {"default": "Steepness"},
+              "rows": [
+                {
+                  "selector": {"kind": "expression", "expression": {"kind": "ruleOutcome", "rule": "ramp-slope"}},
+                  "class": "steep"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-03",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement`: it combines a number and text, which differ",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/right",
+          "value": {
+            "kind": "lookup2",
+            "table": "cover",
+            "rowKeyColumn": "class",
+            "rowKey": {"kind": "literal", "value": {"type": "string", "value": "XC1"}},
+            "columnKeyColumn": "span",
+            "columnKey": {"kind": "literal", "value": {"type": "number", "value": 2.4}},
+            "column": "note"
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/cover",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "class": {"type": "string", "value": "XC1"},
+                "span": {"type": "number", "value": 2.0},
+                "cover": {"type": "integer", "value": 10},
+                "note": {"type": "string", "value": "-"}
+              }
+            ]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/cover",
+          "value": {
+            "id": "cover",
+            "name": {"default": "Cover"},
+            "kind": "table",
+            "columns": [
+              {"id": "class", "name": {"default": "class"}, "kind": "string"},
+              {"id": "span", "name": {"default": "span"}, "kind": "number"},
+              {"id": "cover", "name": {"default": "cover"}, "kind": "integer"},
+              {"id": "note", "name": {"default": "note"}, "kind": "string"}
+            ]
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-04",
+      "title": "Example packs and verifies",
+      "base": "ramp",
+      "change": [{"op": "replace", "path": "/ruleset", "value": null}],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": ["sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"]
+    },
+    {
+      "id": "expressions-05",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.left`: the ruleset derives no value `steepness`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {"kind": "property", "propertySet": "axioval:value", "property": "steepness"}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-06",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.left.aggregate.value`: `steps` members state no `rise`; they state `riser`, `going`, `step_length`, `nosing`, `winder_angle`, `winder_rounding`, `turning`, `open_riser`, `scale`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {
+            "kind": "aggregate",
+            "function": "max",
+            "over": {"kind": "measured", "name": "steps"},
+            "value": {"kind": "property", "propertySet": "axioval:member", "property": "rise"}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-07",
+      "title": "capability `axioval:capability.expression` parameter `maximum_slope` has invalid type",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/maximum_slope",
+          "value": {"type": "expression", "value": {"kind": "literal", "value": {"type": "number", "value": 6.0}}}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-08",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.left`: rule `ramp-slope` references unknown property concept `IsExternal`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {"kind": "property", "property": "IsExternal"}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-09",
+      "title": "Argmin and argmax range over members",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {
+            "kind": "argmin",
+            "over": {"kind": "path", "path": ["IfcRelAggregates:forward"]},
+            "by": {"kind": "null"},
+            "value": {"kind": "null"},
+            "where": {"kind": "all"}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:7d58633e93b8e28e6d0edf130c42e8c3c45a362f8b09d498bb9ef3df5752ab0b",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "expressions-10",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.left.argmax.over`: the ruleset declares no grouping `flats`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {
+            "kind": "argmax",
+            "over": {"kind": "group", "grouping": "flats"},
+            "by": {"kind": "null"},
+            "value": {"kind": "null"},
+            "where": {"kind": "all"}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-11",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.left.pairs.over`: the ruleset declares no grouping `flats`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {
+            "kind": "pairs",
+            "function": "count",
+            "over": {"kind": "group", "grouping": "flats"},
+            "by": {"kind": "null"},
+            "where": {"kind": "all"}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-12",
+      "title": "Derived set names",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {"kind": "property", "propertySet": "axioval:value", "property": "slope_percent"}
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:c4305ff5d92539d73ade3e8446284b30680182db18d41def989cf24b5518b395",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "expressions-13",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.left`: `axioval:member` `rise` is read only inside an aggregate over measured members",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {"kind": "property", "propertySet": "axioval:member", "property": "rise"}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-14",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.left`: the ruleset derives no value `slope_percent`",
+      "base": "ramp",
+      "change": [{"op": "remove", "path": "/ruleset/values"}],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-15",
+      "title": "rule `ramp-slope`: the rule depends on rule `handrails`, which the ruleset does not define",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability/operands/1/expression",
+          "value": {"kind": "ruleOutcome", "rule": "handrails"}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-16",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.right`: the rule has no parameter `minimum_slope`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/right/name",
+          "value": "minimum_slope"
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-17",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.right`: table `cover` has no column `width`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/right",
+          "value": {
+            "kind": "lookup2",
+            "table": "cover",
+            "rowKeyColumn": "class",
+            "rowKey": {"kind": "literal", "value": {"type": "string", "value": "XC1"}},
+            "columnKeyColumn": "width",
+            "columnKey": {"kind": "literal", "value": {"type": "number", "value": 2.4}},
+            "column": "cover",
+            "interpolateColumn": true,
+            "clamp": true
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/cover",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "class": {"type": "string", "value": "XC1"},
+                "span": {"type": "number", "value": 2.0},
+                "cover": {"type": "integer", "value": 10},
+                "note": {"type": "string", "value": "-"}
+              }
+            ]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/cover",
+          "value": {
+            "id": "cover",
+            "name": {"default": "Cover"},
+            "kind": "table",
+            "columns": [
+              {"id": "class", "name": {"default": "class"}, "kind": "string"},
+              {"id": "span", "name": {"default": "span"}, "kind": "number"},
+              {"id": "cover", "name": {"default": "cover"}, "kind": "integer"},
+              {"id": "note", "name": {"default": "note"}, "kind": "string"}
+            ]
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-18",
+      "title": "rule `ramp-slope` parameter `requirement`: an aggregate `Count` takes a `value` unless it counts, and a count takes none",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {
+            "kind": "pairs",
+            "function": "count",
+            "over": {"kind": "path", "path": ["IfcRelAggregates:forward"]},
+            "by": {"kind": "null"},
+            "value": {"kind": "previous", "operand": {"kind": "null"}},
+            "where": {"kind": "all"}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-19",
+      "title": "rule `ramp-slope` parameter `requirement`: an aggregate over measured members: it takes no `where`; state the condition in its `value`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {
+            "kind": "argmax",
+            "over": {"kind": "measured", "name": "steps"},
+            "by": {"kind": "property", "propertySet": "axioval:member", "property": "rise"},
+            "value": {"kind": "property", "propertySet": "axioval:member", "property": "rise"},
+            "where": {"kind": "all"}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-20",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.right`: the rule has no table parameter `maximum_slope`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/right",
+          "value": {
+            "kind": "lookup",
+            "table": "maximum_slope",
+            "keys": {"usage": {"kind": "literal", "value": {"type": "string", "value": "public"}}},
+            "column": "maximum"
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [{"usage": {"type": "string", "value": "public"}, "maximum": {"type": "number", "value": 6.0}}]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/limits",
+          "value": {
+            "id": "limits",
+            "name": {"default": "Limits"},
+            "kind": "table",
+            "columns": [
+              {"id": "usage", "name": {"default": "Usage"}, "kind": "textPattern"},
+              {"id": "maximum", "name": {"default": "Maximum"}, "kind": "number"}
+            ]
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-21",
+      "title": "grouping `flights`: its members read derived groups; groups are derived from the model alone",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/groupings",
+          "value": {
+            "flights": {
+              "id": "flights",
+              "name": {"default": "Flights"},
+              "members": {
+                "kind": "expression",
+                "expression": {
+                  "kind": "aggregate",
+                  "function": "any",
+                  "over": {"kind": "group", "grouping": "flights"},
+                  "value": {"kind": "literal", "value": {"type": "boolean", "value": true}}
+                }
+              },
+              "by": {"kind": "classification", "system": "Uniclass"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-22",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.right`: the rule has no table parameter `cover`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/right",
+          "value": {
+            "kind": "interpolate",
+            "table": "cover",
+            "keyColumn": "span",
+            "key": {"kind": "literal", "value": {"type": "number", "value": 2.4}},
+            "column": "cover"
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-23",
+      "title": "value `slope_percent`: the values read one another: slope_percent → slope_ratio → slope_percent",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/values/slope_percent/expression",
+          "value": {"kind": "property", "propertySet": "axioval:value", "property": "slope_ratio"}
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/values/slope_ratio",
+          "value": {"name": {"default": "Slope ratio"}, "expression": {"kind": "derived", "name": "slope_percent"}}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-24",
+      "title": "rule `ramp-slope` parameter `requirement`: an aggregate over measured members: it takes no `where`; state the condition in its `value`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {
+            "kind": "pairs",
+            "function": "all",
+            "over": {"kind": "measured", "name": "steps"},
+            "by": {"kind": "property", "propertySet": "axioval:member", "property": "rise"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {
+                "kind": "next",
+                "operand": {"kind": "property", "propertySet": "axioval:member", "property": "rise"}
+              },
+              "right": {
+                "kind": "previous",
+                "operand": {"kind": "property", "propertySet": "axioval:member", "property": "rise"}
+              }
+            },
+            "where": {"kind": "all"}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-25",
+      "title": "Table reads bind numeric columns",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/right",
+          "value": {
+            "kind": "lookup2",
+            "table": "cover",
+            "rowKeyColumn": "class",
+            "rowKey": {"kind": "literal", "value": {"type": "string", "value": "XC1"}},
+            "columnKeyColumn": "span",
+            "columnKey": {"kind": "literal", "value": {"type": "number", "value": 2.4}},
+            "column": "cover",
+            "interpolateColumn": true,
+            "clamp": true
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/cover",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "class": {"type": "string", "value": "XC1"},
+                "span": {"type": "number", "value": 2.0},
+                "cover": {"type": "integer", "value": 10},
+                "note": {"type": "string", "value": "-"}
+              }
+            ]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/cover",
+          "value": {
+            "id": "cover",
+            "name": {"default": "Cover"},
+            "kind": "table",
+            "columns": [
+              {"id": "class", "name": {"default": "class"}, "kind": "string"},
+              {"id": "span", "name": {"default": "span"}, "kind": "number"},
+              {"id": "cover", "name": {"default": "cover"}, "kind": "integer"},
+              {"id": "note", "name": {"default": "note"}, "kind": "string"}
+            ]
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:2cb74dcca632e0383db2cb7cad7f2c47faf027e7f42725ec8a11573d61898495",
+        "sha256:92165774aa34cd54231fd023035186fb9b788d7eaf70f77e95418953ec72feff"
+      ]
+    },
+    {
+      "id": "expressions-26",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.left.pairs.by`: `axioval:member` `rise` is read only inside an aggregate over measured members",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {
+            "kind": "pairs",
+            "function": "all",
+            "over": {"kind": "path", "path": ["IfcRelAggregates:forward"]},
+            "by": {"kind": "property", "propertySet": "axioval:member", "property": "rise"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {
+                "kind": "next",
+                "operand": {"kind": "property", "propertySet": "axioval:member", "property": "rise"}
+              },
+              "right": {
+                "kind": "previous",
+                "operand": {"kind": "property", "propertySet": "axioval:member", "property": "rise"}
+              }
+            },
+            "where": {"kind": "all"}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-27",
+      "title": "rule `ramp-slope`: the rule depends on its own outcome; a gate on a folder must name a rule outside it",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/right",
+          "value": {"kind": "deviation", "rule": "ramp-slope"}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-28",
+      "title": "value `slope_percent`: it reads rule `ramp-slope`'s outcome; a value is derived before any rule runs",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/values/slope_percent/expression",
+          "value": {"kind": "findingCount", "rule": "ramp-slope"}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-29",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement`: it combines a truth and a number, which differ",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {
+            "kind": "pairs",
+            "function": "all",
+            "over": {"kind": "path", "path": ["IfcRelAggregates:forward"]},
+            "by": {"kind": "null"},
+            "value": {"kind": "previous", "operand": {"kind": "null"}},
+            "where": {"kind": "all"}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-30",
+      "title": "values[slope_percent]: unknown member `unit`",
+      "base": "ramp",
+      "change": [{"op": "add", "path": "/ruleset/values/slope_percent/unit", "value": "%"}],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "expressions-31",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.left`: rule `ramp-slope` references unknown property-set concept `axioval:unknown.set`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {
+            "kind": "property",
+            "propertySet": "axioval:unknown.set",
+            "property": "axioval:example.expressions.rise"
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-32",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.left.argmin.by`: `steps` members state no `rise`; they state `riser`, `going`, `step_length`, `nosing`, `winder_angle`, `winder_rounding`, `turning`, `open_riser`, `scale`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {
+            "kind": "argmin",
+            "over": {"kind": "measured", "name": "steps"},
+            "by": {"kind": "property", "propertySet": "axioval:member", "property": "rise"},
+            "value": {"kind": "property", "propertySet": "axioval:member", "property": "rise"}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-33",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.right`: a number is needed, not text",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/right",
+          "value": {
+            "kind": "interpolate",
+            "table": "cover",
+            "keyColumn": "class",
+            "key": {"kind": "literal", "value": {"type": "number", "value": 2.4}},
+            "column": "cover"
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/cover",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "class": {"type": "string", "value": "XC1"},
+                "span": {"type": "number", "value": 2.0},
+                "cover": {"type": "integer", "value": 10},
+                "note": {"type": "string", "value": "-"}
+              }
+            ]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/cover",
+          "value": {
+            "id": "cover",
+            "name": {"default": "Cover"},
+            "kind": "table",
+            "columns": [
+              {"id": "class", "name": {"default": "class"}, "kind": "string"},
+              {"id": "span", "name": {"default": "span"}, "kind": "number"},
+              {"id": "cover", "name": {"default": "cover"}, "kind": "integer"},
+              {"id": "note", "name": {"default": "note"}, "kind": "string"}
+            ]
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-34",
+      "title": "rule `ramp-slope` parameter `applicability`: `selector.expression.and[0].isDefined.operand`: rule `ramp-slope` references unknown property concept `axioval:example.expressions.slope`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability/operands/1/expression/operands/0/operand/property",
+          "value": "axioval:example.expressions.slope"
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-35",
+      "title": "rule `ramp-slope`: the rule depends on rule `handrails`, which the ruleset does not define",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {
+            "kind": "argmax",
+            "over": {"kind": "path", "path": ["IfcRelAggregates:forward"]},
+            "by": {"kind": "null"},
+            "value": {"kind": "null"},
+            "where": {"kind": "expression", "expression": {"kind": "ruleOutcome", "rule": "handrails"}}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-36",
+      "title": "Every fixture round trips through mcs byte for byte",
+      "base": "installed",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/package",
+          "value": {
+            "id": "axioval:conformance.expressions",
+            "name": {"default": "Expression conformance"},
+            "version": "0.1.0"
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/definitionPackages",
+          "value": ["axioval:conformance.expression-definitions"]
+        },
+        {"op": "replace", "path": "/ruleset/root/name", "value": {"default": "Fixtures"}},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules",
+          "value": [
+            {
+              "id": "fixture-abs",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-abs"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {"kind": "abs", "operand": {"kind": "property", "propertySet": "axioval:measured", "property": "z"}}
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-add",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-add"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "add",
+                      "left": {"kind": "property", "propertySet": "axioval:measured", "property": "extent_z"},
+                      "right": {"kind": "literal", "value": {"type": "quantity", "value": 0.1, "unit": "m"}}
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-aggregate",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-aggregate"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "aggregate",
+                      "function": "sum",
+                      "over": {"kind": "path", "path": ["IfcRelVoidsElement:forward"]},
+                      "where": {"kind": "entityType", "objectType": "ex:opening"},
+                      "value": {"kind": "property", "propertySet": "axioval:measured", "property": "area"},
+                      "label": "opening area"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-aggregate-flow",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-aggregate-flow"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "aggregate",
+                      "function": "sum",
+                      "over": {"kind": "path", "path": ["axioval:derived.flow:backward+"]},
+                      "where": {"kind": "entityType", "objectType": "ex:sanitary-terminal"},
+                      "value": {"kind": "property", "propertySet": "ex:drainage", "property": "ex:fixture-units"},
+                      "label": "upstream fixture units"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-aggregate-group",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-aggregate-group"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "aggregate",
+                      "function": "distinctCount",
+                      "over": {"kind": "group", "grouping": "flights-of-storey"},
+                      "value": {"kind": "property", "propertySet": "ex:pset-stair-flight-common", "property": "ex:riser-height"}
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-aggregate-selector",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-aggregate-selector"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "aggregate",
+                      "function": "all",
+                      "over": {"kind": "selector", "selector": {"kind": "entityType", "objectType": "ex:door"}},
+                      "value": {
+                        "kind": "compare",
+                        "operator": "lessThan",
+                        "left": {"kind": "property", "propertySet": "axioval:measured", "property": "z"},
+                        "right": {"kind": "property", "propertySet": "axioval:measured", "property": "z", "of": "subject"}
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-and",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-and"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "and",
+                      "operands": [
+                        {"kind": "property", "propertySet": "ex:pset-wall-common", "property": "ex:is-external"},
+                        {"kind": "property", "propertySet": "ex:pset-wall-common", "property": "ex:load-bearing"}
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-argmax",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-argmax"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "argmax",
+                      "over": {"kind": "path", "path": ["IfcRelAggregates:forward"]},
+                      "where": {"kind": "entityType", "objectType": "ex:roof"},
+                      "by": {"kind": "property", "propertySet": "ex:pset-roof-common", "property": "ex:slope"},
+                      "value": {"kind": "property", "propertySet": "ex:pset-roof-common", "property": "ex:covering"},
+                      "label": "covering of the steepest face"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-argmin",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-argmin"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "argmin",
+                      "over": {"kind": "group", "grouping": "routes-of-storey"},
+                      "by": {"kind": "property", "propertySet": "ex:pset-route", "property": "ex:length"},
+                      "value": {"kind": "property", "propertySet": "ex:pset-route", "property": "ex:width"}
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-atan2",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-atan2"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "atan2",
+                      "y": {"kind": "literal", "value": {"type": "quantity", "value": 0.5, "unit": "m"}},
+                      "x": {"kind": "literal", "value": {"type": "quantity", "value": 6.0, "unit": "m"}}
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-between",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-between"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "between",
+                      "operand": {"kind": "property", "propertySet": "axioval:measured", "property": "extent_z"},
+                      "low": {"kind": "literal", "value": {"type": "quantity", "value": 2.4, "unit": "m"}},
+                      "high": {"kind": "literal", "value": {"type": "quantity", "value": 4.0, "unit": "m"}},
+                      "highInclusive": false
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-catalogue",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-catalogue"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "catalogue",
+                      "catalogue": "materials",
+                      "key": {"kind": "property", "propertySet": "ex:material", "property": "ex:name"},
+                      "column": "lambda",
+                      "label": "thermal conductivity"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-catalogue-at",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-catalogue-at"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "catalogue",
+                      "catalogue": "design-speeds",
+                      "key": {"kind": "literal", "value": {"type": "string", "value": "axis-1"}},
+                      "column": "speed",
+                      "at": {
+                        "kind": "property",
+                        "propertySet": "axioval:measured",
+                        "property": "station;alignment=IfcAlignment"
+                      },
+                      "label": "design speed"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-ceil",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-ceil"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {"kind": "ceil", "operand": {"kind": "literal", "value": {"type": "number", "value": 2.2}}}
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-coalesce",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-coalesce"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "coalesce",
+                      "operands": [
+                        {"kind": "property", "propertySet": "ex:pset-wall-common", "property": "ex:nominal-width"},
+                        {"kind": "property", "propertySet": "axioval:measured", "property": "extent_x"}
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-compare",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-compare"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "compare",
+                      "operator": "like",
+                      "left": {"kind": "property", "propertySet": "ex:pset-wall-common", "property": "ex:reference"},
+                      "right": {"kind": "literal", "value": {"type": "string", "value": "W-*"}},
+                      "caseSensitive": false
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-concat",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-concat"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "concat",
+                      "operands": [
+                        {"kind": "property", "propertySet": "ex:pset-wall-common", "property": "ex:reference"},
+                        {"kind": "literal", "value": {"type": "string", "value": "/"}},
+                        {"kind": "literal", "value": {"type": "enum", "value": "NOTDEFINED"}}
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-convertSlope",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-convertSlope"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "convertSlope",
+                      "operand": {"kind": "literal", "value": {"type": "number", "value": 0.06}},
+                      "from": "ratio",
+                      "to": "percent"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-cos",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-cos"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {"kind": "cos", "operand": {"kind": "parameter", "name": "slope_angle"}}
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-derived",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-derived"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {"kind": "isDefined", "operand": {"kind": "derived", "name": "clear_width"}}
+                }
+              }
+            },
+            {
+              "id": "fixture-deviation",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-deviation"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {"kind": "isDefined", "operand": {"kind": "deviation", "rule": "ramp-slope"}}
+                }
+              }
+            },
+            {
+              "id": "fixture-divide",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-divide"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "divide",
+                      "left": {"kind": "property", "propertySet": "axioval:measured", "property": "volume"},
+                      "right": {"kind": "property", "propertySet": "axioval:measured", "property": "area"}
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-findingCount",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-findingCount"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {"kind": "isDefined", "operand": {"kind": "findingCount", "rule": "escape-route"}}
+                }
+              }
+            },
+            {
+              "id": "fixture-floor",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-floor"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {"kind": "floor", "operand": {"kind": "literal", "value": {"type": "number", "value": 2.7}}}
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-floor-step",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-floor-step"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "floor",
+                      "operand": {"kind": "property", "propertySet": "axioval:measured", "property": "extent_z"},
+                      "step": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "cm"}}
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-if",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-if"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "if",
+                      "branches": [
+                        {
+                          "when": {
+                            "kind": "compare",
+                            "operator": "equals",
+                            "left": {"kind": "property", "propertySet": "ex:pset-wall-common", "property": "ex:exposure-class"},
+                            "right": {"kind": "literal", "value": {"type": "string", "value": "XC4"}}
+                          },
+                          "then": {"kind": "literal", "value": {"type": "quantity", "value": 40.0, "unit": "mm"}}
+                        },
+                        {
+                          "when": {
+                            "kind": "compare",
+                            "operator": "equals",
+                            "left": {"kind": "property", "propertySet": "ex:pset-wall-common", "property": "ex:exposure-class"},
+                            "right": {"kind": "literal", "value": {"type": "string", "value": "XC3"}}
+                          },
+                          "then": {"kind": "literal", "value": {"type": "quantity", "value": 35.0, "unit": "mm"}}
+                        }
+                      ],
+                      "else": {"kind": "literal", "value": {"type": "quantity", "value": 25.0, "unit": "mm"}},
+                      "label": "required cover"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-implies",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-implies"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "implies",
+                      "antecedent": {"kind": "property", "propertySet": "ex:pset-wall-common", "property": "ex:is-external"},
+                      "consequent": {
+                        "kind": "isDefined",
+                        "operand": {"kind": "property", "propertySet": "ex:pset-wall-common", "property": "ex:thermal-transmittance"}
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-inUnit",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-inUnit"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "inUnit",
+                      "operand": {"kind": "property", "propertySet": "axioval:measured", "property": "extent_z"},
+                      "unit": "mm",
+                      "label": "height in millimetres"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-interpolate",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-interpolate"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "interpolate",
+                      "table": "minimum_cover",
+                      "keyColumn": "span",
+                      "key": {"kind": "property", "propertySet": "ex:pset-slab-common", "property": "ex:span"},
+                      "column": "cover",
+                      "clamp": true
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-isDefined",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-isDefined"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "isDefined",
+                      "operand": {"kind": "property", "propertySet": "ex:pset-wall-common", "property": "ex:fire-rating"}
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-isUndefined",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-isUndefined"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "isUndefined",
+                      "operand": {"kind": "property", "propertySet": "ex:pset-wall-common", "property": "ex:fire-rating"}
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-length",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-length"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "length",
+                      "operand": {"kind": "property", "propertySet": "ex:pset-wall-common", "property": "ex:reference"}
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-literal-boolean",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-literal-boolean"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {"kind": "isDefined", "operand": {"kind": "literal", "value": {"type": "boolean", "value": true}}}
+                }
+              }
+            },
+            {
+              "id": "fixture-literal-date",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-literal-date"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {"kind": "literal", "value": {"type": "date", "value": "2026-10-04"}}
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-literal-dateTime",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-literal-dateTime"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {"kind": "literal", "value": {"type": "dateTime", "value": "2026-10-04T12:00:00+02:00"}}
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-literal-enum",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-literal-enum"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {"kind": "literal", "value": {"type": "enum", "value": "NOTDEFINED"}}
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-literal-integer",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-literal-integer"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {"kind": "isDefined", "operand": {"kind": "literal", "value": {"type": "integer", "value": 3}}}
+                }
+              }
+            },
+            {
+              "id": "fixture-literal-number",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-literal-number"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {"kind": "isDefined", "operand": {"kind": "literal", "value": {"type": "number", "value": 0.5}}}
+                }
+              }
+            },
+            {
+              "id": "fixture-literal-quantity",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-literal-quantity"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "literal",
+                      "value": {"type": "quantity", "value": 0.04, "unit": "m"},
+                      "label": "minimum cover"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-literal-string",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-literal-string"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {"kind": "isDefined", "operand": {"kind": "literal", "value": {"type": "string", "value": "XC4"}}}
+                }
+              }
+            },
+            {
+              "id": "fixture-lookup",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-lookup"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "lookup",
+                      "table": "limits",
+                      "keys": {
+                        "key_1": {"kind": "property", "propertySet": "ex:pset-wall-common", "property": "ex:fire-class"},
+                        "key_2": {"kind": "property", "property": "ex:occupancy-type"}
+                      },
+                      "column": "maximum"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-lookup2",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-lookup2"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "lookup2",
+                      "table": "minimum_cover",
+                      "rowKeyColumn": "class",
+                      "rowKey": {"kind": "property", "propertySet": "ex:pset-slab-common", "property": "ex:exposure-class"},
+                      "columnKeyColumn": "thickness",
+                      "columnKey": {"kind": "property", "propertySet": "axioval:measured", "property": "extent_z"},
+                      "column": "cover",
+                      "interpolateColumn": true
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-lower",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-lower"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "lower",
+                      "operand": {"kind": "property", "propertySet": "ex:pset-wall-common", "property": "ex:reference"}
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-max",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-max"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "max",
+                      "operands": [
+                        {"kind": "property", "propertySet": "axioval:measured", "property": "extent_x"},
+                        {"kind": "property", "propertySet": "axioval:measured", "property": "extent_y"}
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-min",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-min"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "min",
+                      "operands": [
+                        {"kind": "property", "propertySet": "axioval:measured", "property": "extent_x"},
+                        {"kind": "property", "propertySet": "axioval:measured", "property": "extent_y"}
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-multiply",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-multiply"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "multiply",
+                      "left": {"kind": "property", "propertySet": "axioval:measured", "property": "area"},
+                      "right": {"kind": "literal", "value": {"type": "integer", "value": 2}}
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-negate",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-negate"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "negate",
+                      "operand": {"kind": "property", "propertySet": "axioval:measured", "property": "z"}
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-noneOf",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-noneOf"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "noneOf",
+                      "operand": {"kind": "property", "propertySet": "ex:pset-wall-common", "property": "ex:status"},
+                      "values": [{"kind": "literal", "value": {"type": "string", "value": "demolish"}}],
+                      "caseSensitive": false
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-not",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-not"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "not",
+                      "operand": {"kind": "property", "propertySet": "ex:pset-wall-common", "property": "ex:is-external"}
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-null",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-null"},
+              "parameters": {"requirement": {"type": "expression", "value": {"kind": "isDefined", "operand": {"kind": "null"}}}}
+            },
+            {
+              "id": "fixture-oneOf",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-oneOf"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "oneOf",
+                      "operand": {"kind": "property", "propertySet": "ex:pset-wall-common", "property": "ex:exposure-class"},
+                      "values": [
+                        {"kind": "literal", "value": {"type": "string", "value": "XC3"}},
+                        {"kind": "literal", "value": {"type": "string", "value": "XC4"}}
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-or",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-or"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "or",
+                      "operands": [
+                        {"kind": "property", "propertySet": "ex:pset-wall-common", "property": "ex:is-external"},
+                        {"kind": "property", "propertySet": "ex:pset-wall-common", "property": "ex:load-bearing"}
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-pairs",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-pairs"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "pairs",
+                      "function": "all",
+                      "over": {"kind": "path", "path": ["IfcRelAggregates:forward"]},
+                      "where": {"kind": "entityType", "objectType": "ex:stair-flight"},
+                      "by": {"kind": "property", "propertySet": "ex:pset-stair-flight-common", "property": "ex:riser-sequence"},
+                      "value": {
+                        "kind": "compare",
+                        "operator": "lessThanOrEquals",
+                        "left": {
+                          "kind": "abs",
+                          "operand": {
+                            "kind": "subtract",
+                            "left": {"kind": "property", "propertySet": "ex:pset-stair-flight-common", "property": "ex:riser-height"},
+                            "right": {
+                              "kind": "previous",
+                              "operand": {"kind": "property", "propertySet": "ex:pset-stair-flight-common", "property": "ex:riser-height"},
+                              "label": "previous riser"
+                            }
+                          }
+                        },
+                        "right": {"kind": "literal", "value": {"type": "quantity", "value": 5.0, "unit": "mm"}}
+                      },
+                      "label": "consecutive risers"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-pairs-next",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-pairs-next"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "pairs",
+                      "function": "max",
+                      "over": {"kind": "path", "path": ["IfcRelContainedInSpatialStructure:forward"]},
+                      "where": {"kind": "entityType", "objectType": "ex:storey"},
+                      "by": {"kind": "property", "propertySet": "ex:pset-storey-common", "property": "ex:elevation"},
+                      "value": {
+                        "kind": "subtract",
+                        "left": {
+                          "kind": "next",
+                          "operand": {"kind": "property", "propertySet": "ex:pset-storey-common", "property": "ex:elevation"}
+                        },
+                        "right": {
+                          "kind": "previous",
+                          "operand": {"kind": "property", "propertySet": "ex:pset-storey-common", "property": "ex:elevation"}
+                        }
+                      },
+                      "label": "tallest storey"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-parameter",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-parameter"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {"kind": "isDefined", "operand": {"kind": "parameter", "name": "minimum_width"}}
+                }
+              }
+            },
+            {
+              "id": "fixture-property",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-property"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "property",
+                      "propertySet": "axioval:measured",
+                      "property": "bottom_above_level;path=IfcRelContainedInSpatialStructure:backward",
+                      "label": "sill height"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-round",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-round"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "round",
+                      "operand": {"kind": "property", "propertySet": "axioval:measured", "property": "extent_z"},
+                      "step": {"kind": "literal", "value": {"type": "quantity", "value": 5.0, "unit": "mm"}}
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-ruleOutcome",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-ruleOutcome"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {"kind": "ruleOutcome", "rule": "fire-resistance", "label": "fire rule passed"}
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-selected",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-selected"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {"kind": "selected", "rule": "fire-resistance", "label": "fire rule applies"}
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-sin",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-sin"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {"kind": "sin", "operand": {"kind": "parameter", "name": "slope_angle"}}
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-sqrt",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-sqrt"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "sqrt",
+                      "operand": {"kind": "property", "propertySet": "axioval:measured", "property": "area"}
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-subtract",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-subtract"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "subtract",
+                      "left": {"kind": "property", "propertySet": "axioval:measured", "property": "top"},
+                      "right": {"kind": "property", "propertySet": "axioval:measured", "property": "bottom"}
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-tan",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-tan"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {"kind": "tan", "operand": {"kind": "parameter", "name": "slope_angle"}}
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-trim",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-trim"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "trim",
+                      "operand": {"kind": "property", "propertySet": "ex:pset-wall-common", "property": "ex:reference"}
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-upper",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-upper"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "upper",
+                      "operand": {"kind": "property", "propertySet": "ex:pset-wall-common", "property": "ex:reference"}
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-xor",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-xor"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {
+                      "kind": "xor",
+                      "left": {"kind": "property", "propertySet": "ex:pset-wall-common", "property": "ex:is-external"},
+                      "right": {"kind": "property", "propertySet": "ex:pset-wall-common", "property": "ex:load-bearing"}
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "id": "fixture-zone",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fixture-zone"},
+              "parameters": {
+                "requirement": {
+                  "type": "expression",
+                  "value": {
+                    "kind": "isDefined",
+                    "operand": {"kind": "zone", "standsIn": "snow-load-zone", "value": "load_zone", "label": "snow load zone"}
+                  }
+                }
+              }
+            },
+            {
+              "id": "escape-route",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "escape-route"},
+              "parameters": {
+                "requirement": {"type": "expression", "value": {"kind": "literal", "value": {"type": "boolean", "value": true}}}
+              }
+            },
+            {
+              "id": "fire-resistance",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "fire-resistance"},
+              "parameters": {
+                "requirement": {"type": "expression", "value": {"kind": "literal", "value": {"type": "boolean", "value": true}}}
+              }
+            },
+            {
+              "id": "ramp-slope",
+              "definitionId": "axioval:conformance.expression",
+              "name": {"default": "ramp-slope"},
+              "parameters": {
+                "requirement": {"type": "expression", "value": {"kind": "literal", "value": {"type": "boolean", "value": true}}}
+              }
+            }
+          ]
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/groupings",
+          "value": {
+            "flights-of-storey": {
+              "id": "flights-of-storey",
+              "name": {"default": "Flights of a storey"},
+              "members": {"kind": "all"},
+              "by": {"kind": "classification", "system": "conformance"}
+            },
+            "routes-of-storey": {
+              "id": "routes-of-storey",
+              "name": {"default": "Routes of a storey"},
+              "members": {"kind": "all"},
+              "by": {"kind": "classification", "system": "conformance"}
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/values",
+          "value": {
+            "clear_width": {
+              "name": {"default": "Clear width"},
+              "expression": {"kind": "property", "propertySet": "axioval:measured", "property": "extent_x"}
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "Materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "kind": "string"},
+                {"id": "lambda", "header": "λ", "kind": "quantity", "unit": "W/(m·K)"}
+              ]
+            },
+            "design-speeds": {
+              "id": "design-speeds",
+              "name": {"default": "Design speeds"},
+              "key": "axis",
+              "columns": [
+                {"id": "axis", "kind": "string"},
+                {"id": "from", "kind": "quantity", "unit": "m"},
+                {"id": "to", "kind": "quantity", "unit": "m"},
+                {"id": "speed", "kind": "quantity", "unit": "km/h"}
+              ],
+              "ranges": {"from": "from", "to": "to"}
+            }
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.1.0",
+              "package": {
+                "id": "axioval:conformance.expression-definitions",
+                "name": {"default": "Expression conformance definitions"},
+                "version": "0.1.0"
+              },
+              "objectTypes": {
+                "ex:door": {
+                  "id": "ex:door",
+                  "name": {"default": "ex:door"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:door"}]
+                },
+                "ex:opening": {
+                  "id": "ex:opening",
+                  "name": {"default": "ex:opening"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:opening"}]
+                },
+                "ex:roof": {
+                  "id": "ex:roof",
+                  "name": {"default": "ex:roof"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:roof"}]
+                },
+                "ex:sanitary-terminal": {
+                  "id": "ex:sanitary-terminal",
+                  "name": {"default": "ex:sanitary-terminal"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:sanitary-terminal"}]
+                },
+                "ex:stair-flight": {
+                  "id": "ex:stair-flight",
+                  "name": {"default": "ex:stair-flight"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:stair-flight"}]
+                },
+                "ex:storey": {
+                  "id": "ex:storey",
+                  "name": {"default": "ex:storey"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:storey"}]
+                }
+              },
+              "properties": {
+                "ex:covering": {
+                  "id": "ex:covering",
+                  "name": {"default": "ex:covering"},
+                  "valueKind": "string",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:covering"}]
+                },
+                "ex:elevation": {
+                  "id": "ex:elevation",
+                  "name": {"default": "ex:elevation"},
+                  "valueKind": "number",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:elevation"}]
+                },
+                "ex:exposure-class": {
+                  "id": "ex:exposure-class",
+                  "name": {"default": "ex:exposure-class"},
+                  "valueKind": "string",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:exposure-class"}]
+                },
+                "ex:fire-class": {
+                  "id": "ex:fire-class",
+                  "name": {"default": "ex:fire-class"},
+                  "valueKind": "string",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:fire-class"}]
+                },
+                "ex:fire-rating": {
+                  "id": "ex:fire-rating",
+                  "name": {"default": "ex:fire-rating"},
+                  "valueKind": "string",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:fire-rating"}]
+                },
+                "ex:fixture-units": {
+                  "id": "ex:fixture-units",
+                  "name": {"default": "ex:fixture-units"},
+                  "valueKind": "number",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:fixture-units"}]
+                },
+                "ex:is-external": {
+                  "id": "ex:is-external",
+                  "name": {"default": "ex:is-external"},
+                  "valueKind": "boolean",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:is-external"}]
+                },
+                "ex:length": {
+                  "id": "ex:length",
+                  "name": {"default": "ex:length"},
+                  "valueKind": "number",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:length"}]
+                },
+                "ex:load-bearing": {
+                  "id": "ex:load-bearing",
+                  "name": {"default": "ex:load-bearing"},
+                  "valueKind": "boolean",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:load-bearing"}]
+                },
+                "ex:name": {
+                  "id": "ex:name",
+                  "name": {"default": "ex:name"},
+                  "valueKind": "string",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:name"}]
+                },
+                "ex:nominal-width": {
+                  "id": "ex:nominal-width",
+                  "name": {"default": "ex:nominal-width"},
+                  "valueKind": "quantity",
+                  "unitDimension": "https://qudt.org/vocab/quantitykind/Length",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:nominal-width"}]
+                },
+                "ex:occupancy-type": {
+                  "id": "ex:occupancy-type",
+                  "name": {"default": "ex:occupancy-type"},
+                  "valueKind": "string",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:occupancy-type"}]
+                },
+                "ex:reference": {
+                  "id": "ex:reference",
+                  "name": {"default": "ex:reference"},
+                  "valueKind": "string",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:reference"}]
+                },
+                "ex:riser-height": {
+                  "id": "ex:riser-height",
+                  "name": {"default": "ex:riser-height"},
+                  "valueKind": "quantity",
+                  "unitDimension": "https://qudt.org/vocab/quantitykind/Length",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:riser-height"}]
+                },
+                "ex:riser-sequence": {
+                  "id": "ex:riser-sequence",
+                  "name": {"default": "ex:riser-sequence"},
+                  "valueKind": "number",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:riser-sequence"}]
+                },
+                "ex:slope": {
+                  "id": "ex:slope",
+                  "name": {"default": "ex:slope"},
+                  "valueKind": "number",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:slope"}]
+                },
+                "ex:span": {
+                  "id": "ex:span",
+                  "name": {"default": "ex:span"},
+                  "valueKind": "number",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:span"}]
+                },
+                "ex:status": {
+                  "id": "ex:status",
+                  "name": {"default": "ex:status"},
+                  "valueKind": "string",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:status"}]
+                },
+                "ex:thermal-transmittance": {
+                  "id": "ex:thermal-transmittance",
+                  "name": {"default": "ex:thermal-transmittance"},
+                  "valueKind": "string",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:thermal-transmittance"}]
+                },
+                "ex:width": {
+                  "id": "ex:width",
+                  "name": {"default": "ex:width"},
+                  "valueKind": "string",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:width"}]
+                }
+              },
+              "propertySets": {
+                "ex:drainage": {
+                  "id": "ex:drainage",
+                  "name": {"default": "ex:drainage"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:drainage"}]
+                },
+                "ex:material": {
+                  "id": "ex:material",
+                  "name": {"default": "ex:material"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:material"}]
+                },
+                "ex:pset-roof-common": {
+                  "id": "ex:pset-roof-common",
+                  "name": {"default": "ex:pset-roof-common"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:pset-roof-common"}]
+                },
+                "ex:pset-route": {
+                  "id": "ex:pset-route",
+                  "name": {"default": "ex:pset-route"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:pset-route"}]
+                },
+                "ex:pset-slab-common": {
+                  "id": "ex:pset-slab-common",
+                  "name": {"default": "ex:pset-slab-common"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:pset-slab-common"}]
+                },
+                "ex:pset-stair-flight-common": {
+                  "id": "ex:pset-stair-flight-common",
+                  "name": {"default": "ex:pset-stair-flight-common"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:pset-stair-flight-common"}]
+                },
+                "ex:pset-storey-common": {
+                  "id": "ex:pset-storey-common",
+                  "name": {"default": "ex:pset-storey-common"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:pset-storey-common"}]
+                },
+                "ex:pset-wall-common": {
+                  "id": "ex:pset-wall-common",
+                  "name": {"default": "ex:pset-wall-common"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:pset-wall-common"}]
+                }
+              },
+              "definitions": {
+                "axioval:conformance.expression": {
+                  "id": "axioval:conformance.expression",
+                  "name": {"default": "Expression"},
+                  "capability": "axioval:capability.expression",
+                  "parameters": {
+                    "requirement": {"id": "requirement", "name": {"default": "Requirement"}, "kind": "expression"},
+                    "deviation": {"id": "deviation", "name": {"default": "Deviation"}, "kind": "expression", "required": false},
+                    "message": {"id": "message", "name": {"default": "Message"}, "kind": "string", "required": false},
+                    "slope_angle": {
+                      "id": "slope_angle",
+                      "name": {"default": "Slope angle"},
+                      "kind": "quantity",
+                      "required": false,
+                      "defaultValue": {"type": "quantity", "value": 0.1, "unit": "rad"},
+                      "unitDimension": "https://qudt.org/vocab/quantitykind/PlaneAngle"
+                    },
+                    "minimum_width": {
+                      "id": "minimum_width",
+                      "name": {"default": "Minimum width"},
+                      "kind": "quantity",
+                      "required": false,
+                      "defaultValue": {"type": "quantity", "value": 0.9, "unit": "m"},
+                      "unitDimension": "https://qudt.org/vocab/quantitykind/Length"
+                    },
+                    "limits": {
+                      "id": "limits",
+                      "name": {"default": "Limits"},
+                      "kind": "table",
+                      "required": false,
+                      "defaultValue": {
+                        "type": "table",
+                        "value": [
+                          {
+                            "key_1": {"type": "string", "value": "EI 30"},
+                            "key_2": {"type": "string", "value": "office"},
+                            "maximum": {"type": "number", "value": 35.0}
+                          }
+                        ]
+                      },
+                      "columns": [
+                        {"id": "key_1", "name": {"default": "Key 1"}, "kind": "string"},
+                        {"id": "key_2", "name": {"default": "Key 2"}, "kind": "string"},
+                        {"id": "maximum", "name": {"default": "Maximum"}, "kind": "number"}
+                      ]
+                    },
+                    "minimum_cover": {
+                      "id": "minimum_cover",
+                      "name": {"default": "Minimum cover"},
+                      "kind": "table",
+                      "required": false,
+                      "defaultValue": {
+                        "type": "table",
+                        "value": [
+                          {
+                            "class": {"type": "string", "value": "XC1"},
+                            "thickness": {"type": "quantity", "value": 0.2, "unit": "m"},
+                            "span": {"type": "number", "value": 4.0},
+                            "cover": {"type": "number", "value": 20.0}
+                          }
+                        ]
+                      },
+                      "columns": [
+                        {"id": "class", "name": {"default": "Class"}, "kind": "string", "required": false},
+                        {
+                          "id": "thickness",
+                          "name": {"default": "Thickness"},
+                          "kind": "quantity",
+                          "required": false,
+                          "unitDimension": "https://qudt.org/vocab/quantitykind/Length"
+                        },
+                        {"id": "span", "name": {"default": "Span"}, "kind": "number", "required": false},
+                        {"id": "cover", "name": {"default": "Cover"}, "kind": "number"}
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:ad1eefd146942a3d0caedfb126ad2c5e435bdba9e0409840b034a23c0765316b",
+        "sha256:88dd317a4fd30ef2b43b565d19cdc210de828c5a66b31e0510493d471b131b20"
+      ]
+    },
+    {
+      "id": "expressions-37",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.left.aggregate.over`: the ruleset declares no relation `serves`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {
+            "kind": "aggregate",
+            "function": "count",
+            "over": {"kind": "path", "path": ["axioval:derived.relation;id=serves"]}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-38",
+      "title": "rule `ramp-slope` parameter `applicability`: `selector.expression`: the rule has no parameter `maximum_slope`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability/operands/1/expression",
+          "value": {"kind": "parameter", "name": "maximum_slope"}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-39",
+      "title": "value `slope_percent`: `values.slope_percent`: the rule has no table parameter `maximum_slope`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/values/slope_percent/expression",
+          "value": {
+            "kind": "interpolate",
+            "table": "maximum_slope",
+            "keyColumn": "span",
+            "key": {"kind": "literal", "value": {"type": "number", "value": 2.4}},
+            "column": "cover"
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-40",
+      "title": "Lookup binds a table parameter and its columns",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/right",
+          "value": {
+            "kind": "lookup",
+            "table": "limits",
+            "keys": {"usage": {"kind": "literal", "value": {"type": "string", "value": "public"}}},
+            "column": "maximum"
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [{"usage": {"type": "string", "value": "public"}, "maximum": {"type": "number", "value": 6.0}}]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/limits",
+          "value": {
+            "id": "limits",
+            "name": {"default": "Limits"},
+            "kind": "table",
+            "columns": [
+              {"id": "usage", "name": {"default": "Usage"}, "kind": "textPattern"},
+              {"id": "maximum", "name": {"default": "Maximum"}, "kind": "number"}
+            ]
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:3e360cc614013e491a45cfef1b5a74b0129d1d0907159b892fbe0d15c63ceb4b",
+        "sha256:82e95a37c76abfb8a637b7aafc8e1738aba8b700b312d7798383a7af902a8df6"
+      ]
+    },
+    {
+      "id": "expressions-41",
+      "title": "root.rules[0].parameters.requirement.value.left.over.name: unknown measured name `treads`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {"kind": "aggregate", "function": "count", "over": {"kind": "measured", "name": "treads"}}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "names"
+    },
+    {
+      "id": "expressions-42",
+      "title": "Values are identifiers without cycles",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/values/slope_ratio",
+          "value": {"name": {"default": "Slope ratio"}, "expression": {"kind": "derived", "name": "slope_percent"}}
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:59a73bcff4933558d02b11532ed970cdeb83bf3f9ab7e2a456e045c9f2b58b72",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "expressions-43",
+      "title": "definition `axioval:example.expression-requirement` conflicts with capability `axioval:capability.expression`: parameter `requirement` must be declared required (used by rule `ramp-slope`)",
+      "base": "ramp",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/parameters/requirement"},
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/requirement/required",
+          "value": false
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/requirement/defaultValue",
+          "value": {
+            "type": "expression",
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "derived", "name": "slope_percent", "label": "slope"},
+              "right": {"kind": "parameter", "name": "maximum_slope", "label": "steepest slope"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-44",
+      "title": "rule `serves` parameter `from`: `selector.expression`: a truth is needed, not an integer",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/relations",
+          "value": {
+            "serves": {
+              "id": "serves",
+              "name": {"default": "Serves"},
+              "from": {
+                "kind": "expression",
+                "expression": {
+                  "kind": "aggregate",
+                  "function": "count",
+                  "over": {"kind": "path", "path": ["axioval:derived.relation;id=serves"]}
+                }
+              },
+              "to": {"kind": "all"},
+              "by": {"kind": "supplied"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-45",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.right`: table `limits` has no column `minimum`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/right",
+          "value": {
+            "kind": "lookup",
+            "table": "limits",
+            "keys": {"usage": {"kind": "literal", "value": {"type": "string", "value": "public"}}},
+            "column": "minimum"
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [{"usage": {"type": "string", "value": "public"}, "maximum": {"type": "number", "value": 6.0}}]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/limits",
+          "value": {
+            "id": "limits",
+            "name": {"default": "Limits"},
+            "kind": "table",
+            "columns": [
+              {"id": "usage", "name": {"default": "Usage"}, "kind": "textPattern"},
+              {"id": "maximum", "name": {"default": "Maximum"}, "kind": "number"}
+            ]
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-46",
+      "title": "value `slope_percent`: `values.slope_percent`: the rule has no parameter `maximum_slope`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/values/slope_percent/expression",
+          "value": {"kind": "parameter", "name": "maximum_slope"}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-47",
+      "title": "Table reads bind numeric columns",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/right",
+          "value": {
+            "kind": "interpolate",
+            "table": "cover",
+            "keyColumn": "span",
+            "key": {"kind": "literal", "value": {"type": "number", "value": 2.4}},
+            "column": "cover"
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/cover",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "class": {"type": "string", "value": "XC1"},
+                "span": {"type": "number", "value": 2.0},
+                "cover": {"type": "integer", "value": 10},
+                "note": {"type": "string", "value": "-"}
+              }
+            ]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/cover",
+          "value": {
+            "id": "cover",
+            "name": {"default": "Cover"},
+            "kind": "table",
+            "columns": [
+              {"id": "class", "name": {"default": "class"}, "kind": "string"},
+              {"id": "span", "name": {"default": "span"}, "kind": "number"},
+              {"id": "cover", "name": {"default": "cover"}, "kind": "integer"},
+              {"id": "note", "name": {"default": "note"}, "kind": "string"}
+            ]
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:cb935f63ff02d2d3a297c55c2b3ba051e067241f6522f0491d7cc5d5d2c506a6",
+        "sha256:92165774aa34cd54231fd023035186fb9b788d7eaf70f77e95418953ec72feff"
+      ]
+    },
+    {
+      "id": "expressions-48",
+      "title": "rule `ramp-slope` parameter `requirement`: a `next` expression is read only within the `value` of a `pairs` expression",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {"kind": "next", "operand": {"kind": "null"}}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-49",
+      "title": "capability `axioval:capability.expression` parameter `requirement` has invalid type",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement",
+          "value": {"type": "boolean", "value": true}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-50",
+      "title": "rule `ramp-slope` references unknown object-type concept `axioval:unknown`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {
+            "kind": "argmax",
+            "over": {"kind": "path", "path": ["IfcRelAggregates:forward"]},
+            "by": {"kind": "null"},
+            "value": {"kind": "null"},
+            "where": {"kind": "entityType", "objectType": "axioval:unknown"}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-51",
+      "title": "Argmin and argmax range over members",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {
+            "kind": "argmax",
+            "over": {"kind": "path", "path": ["IfcRelAggregates:forward"]},
+            "by": {"kind": "null"},
+            "value": {"kind": "null"},
+            "where": {"kind": "all"}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:29e26f23fd95e1133b7109fedf8e86d82f34cae85d61b32bd1484fd60f9e5a08",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "expressions-52",
+      "title": "rule `ramp-slope` parameter `requirement`: an aggregate over measured members: `offset` of `steps` is not `key=value`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {"kind": "aggregate", "function": "count", "over": {"kind": "measured", "name": "steps;offset"}}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-53",
+      "title": "Unbound optional parameter is not readable",
+      "base": "ramp",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/parameters/maximum_slope"},
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/maximum_slope/required",
+          "value": false
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/maximum_slope/defaultValue",
+          "value": {"type": "number", "value": 8.0}
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:b265f52c17855c986bdc681c8d1c4b0f3d2c24359b4d09608a11163f41632093",
+        "sha256:72216dfd9a4e6ad14332f07adbd8331dbc903f0d64d4c728634d9698d0654b2a"
+      ]
+    },
+    {
+      "id": "expressions-54",
+      "title": "Example",
+      "base": "ramp",
+      "change": [],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:b1dcff440591c0eefeb2463704bd8682cd54204bddaef16419e4441135d76fb8",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "expressions-55",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.right`: parameter `requirement` is no single value",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/right/name",
+          "value": "requirement"
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-56",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.left.aggregate.over`: direction `sideways` is unsupported",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {
+            "kind": "aggregate",
+            "function": "count",
+            "over": {"kind": "path", "path": ["IfcRelVoidsElement:sideways"]}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-57",
+      "title": "root.rules[0].parameters.requirement.value.left.property: unknown measured name `girth`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {"kind": "property", "propertySet": "axioval:measured", "property": "girth"}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "names"
+    },
+    {
+      "id": "expressions-58",
+      "title": "Pairs range over ordered members",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {
+            "kind": "pairs",
+            "function": "count",
+            "over": {"kind": "path", "path": ["IfcRelAggregates:forward"]},
+            "by": {"kind": "null"},
+            "where": {"kind": "all"}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:c68b03066584ee88b22a24dc5669c7e62f0f7d2e995767e33a3811969c5f9601",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "expressions-59",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.left`: rule `ramp-slope` references unknown axioval:classification concept `zone`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {"kind": "property", "propertySet": "axioval:classification", "property": "zone"}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-60",
+      "title": "definition `axioval:example.expression-requirement` conflicts with capability `axioval:capability.expression`: parameter `requirement` must be declared required (used by rule `ramp-slope`)",
+      "base": "ramp",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/parameters/requirement"},
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/requirement/required",
+          "value": false
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/requirement/defaultValue",
+          "value": {
+            "type": "expression",
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "property": "axioval:unknown"},
+              "right": {"kind": "parameter", "name": "maximum_slope", "label": "steepest slope"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-61",
+      "title": "rule `ramp-slope` references unknown object-type concept `axioval:unknown`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {
+            "kind": "argmin",
+            "over": {"kind": "path", "path": ["IfcRelAggregates:forward"]},
+            "by": {"kind": "null"},
+            "value": {"kind": "null"},
+            "where": {"kind": "entityType", "objectType": "axioval:unknown"}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-62",
+      "title": "root.rules[ramp-slope].parameters[requirement].value.left.propertySet: \"Pset_WallCommon\" is not valid: An identifier with a scheme, such as `axioval:example.wall` or an `https:` address.",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {
+            "kind": "property",
+            "property": "axioval:example.expressions.rise",
+            "propertySet": "Pset_WallCommon"
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "expressions-63",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.left.aggregate.over`: rule `ramp-slope` references unknown object-type concept `axioval:unknown`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/left",
+          "value": {
+            "kind": "aggregate",
+            "function": "count",
+            "over": {"kind": "selector", "selector": {"kind": "entityType", "objectType": "axioval:unknown"}}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-64",
+      "title": "Every fixture round trips through mcs byte for byte",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.1.0",
+              "package": {
+                "id": "axioval:conformance.expression-definitions",
+                "name": {"default": "Expression conformance definitions"},
+                "version": "0.1.0"
+              },
+              "objectTypes": {
+                "ex:door": {
+                  "id": "ex:door",
+                  "name": {"default": "ex:door"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:door"}]
+                },
+                "ex:opening": {
+                  "id": "ex:opening",
+                  "name": {"default": "ex:opening"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:opening"}]
+                },
+                "ex:roof": {
+                  "id": "ex:roof",
+                  "name": {"default": "ex:roof"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:roof"}]
+                },
+                "ex:sanitary-terminal": {
+                  "id": "ex:sanitary-terminal",
+                  "name": {"default": "ex:sanitary-terminal"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:sanitary-terminal"}]
+                },
+                "ex:stair-flight": {
+                  "id": "ex:stair-flight",
+                  "name": {"default": "ex:stair-flight"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:stair-flight"}]
+                },
+                "ex:storey": {
+                  "id": "ex:storey",
+                  "name": {"default": "ex:storey"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:storey"}]
+                }
+              },
+              "properties": {
+                "ex:covering": {
+                  "id": "ex:covering",
+                  "name": {"default": "ex:covering"},
+                  "valueKind": "string",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:covering"}]
+                },
+                "ex:elevation": {
+                  "id": "ex:elevation",
+                  "name": {"default": "ex:elevation"},
+                  "valueKind": "number",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:elevation"}]
+                },
+                "ex:exposure-class": {
+                  "id": "ex:exposure-class",
+                  "name": {"default": "ex:exposure-class"},
+                  "valueKind": "string",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:exposure-class"}]
+                },
+                "ex:fire-class": {
+                  "id": "ex:fire-class",
+                  "name": {"default": "ex:fire-class"},
+                  "valueKind": "string",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:fire-class"}]
+                },
+                "ex:fire-rating": {
+                  "id": "ex:fire-rating",
+                  "name": {"default": "ex:fire-rating"},
+                  "valueKind": "string",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:fire-rating"}]
+                },
+                "ex:fixture-units": {
+                  "id": "ex:fixture-units",
+                  "name": {"default": "ex:fixture-units"},
+                  "valueKind": "number",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:fixture-units"}]
+                },
+                "ex:is-external": {
+                  "id": "ex:is-external",
+                  "name": {"default": "ex:is-external"},
+                  "valueKind": "boolean",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:is-external"}]
+                },
+                "ex:length": {
+                  "id": "ex:length",
+                  "name": {"default": "ex:length"},
+                  "valueKind": "number",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:length"}]
+                },
+                "ex:load-bearing": {
+                  "id": "ex:load-bearing",
+                  "name": {"default": "ex:load-bearing"},
+                  "valueKind": "boolean",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:load-bearing"}]
+                },
+                "ex:name": {
+                  "id": "ex:name",
+                  "name": {"default": "ex:name"},
+                  "valueKind": "string",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:name"}]
+                },
+                "ex:nominal-width": {
+                  "id": "ex:nominal-width",
+                  "name": {"default": "ex:nominal-width"},
+                  "valueKind": "quantity",
+                  "unitDimension": "https://qudt.org/vocab/quantitykind/Length",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:nominal-width"}]
+                },
+                "ex:occupancy-type": {
+                  "id": "ex:occupancy-type",
+                  "name": {"default": "ex:occupancy-type"},
+                  "valueKind": "string",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:occupancy-type"}]
+                },
+                "ex:reference": {
+                  "id": "ex:reference",
+                  "name": {"default": "ex:reference"},
+                  "valueKind": "string",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:reference"}]
+                },
+                "ex:riser-height": {
+                  "id": "ex:riser-height",
+                  "name": {"default": "ex:riser-height"},
+                  "valueKind": "quantity",
+                  "unitDimension": "https://qudt.org/vocab/quantitykind/Length",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:riser-height"}]
+                },
+                "ex:riser-sequence": {
+                  "id": "ex:riser-sequence",
+                  "name": {"default": "ex:riser-sequence"},
+                  "valueKind": "number",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:riser-sequence"}]
+                },
+                "ex:slope": {
+                  "id": "ex:slope",
+                  "name": {"default": "ex:slope"},
+                  "valueKind": "number",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:slope"}]
+                },
+                "ex:span": {
+                  "id": "ex:span",
+                  "name": {"default": "ex:span"},
+                  "valueKind": "number",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:span"}]
+                },
+                "ex:status": {
+                  "id": "ex:status",
+                  "name": {"default": "ex:status"},
+                  "valueKind": "string",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:status"}]
+                },
+                "ex:thermal-transmittance": {
+                  "id": "ex:thermal-transmittance",
+                  "name": {"default": "ex:thermal-transmittance"},
+                  "valueKind": "string",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:thermal-transmittance"}]
+                },
+                "ex:width": {
+                  "id": "ex:width",
+                  "name": {"default": "ex:width"},
+                  "valueKind": "string",
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:width"}]
+                }
+              },
+              "propertySets": {
+                "ex:drainage": {
+                  "id": "ex:drainage",
+                  "name": {"default": "ex:drainage"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:drainage"}]
+                },
+                "ex:material": {
+                  "id": "ex:material",
+                  "name": {"default": "ex:material"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:material"}]
+                },
+                "ex:pset-roof-common": {
+                  "id": "ex:pset-roof-common",
+                  "name": {"default": "ex:pset-roof-common"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:pset-roof-common"}]
+                },
+                "ex:pset-route": {
+                  "id": "ex:pset-route",
+                  "name": {"default": "ex:pset-route"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:pset-route"}]
+                },
+                "ex:pset-slab-common": {
+                  "id": "ex:pset-slab-common",
+                  "name": {"default": "ex:pset-slab-common"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:pset-slab-common"}]
+                },
+                "ex:pset-stair-flight-common": {
+                  "id": "ex:pset-stair-flight-common",
+                  "name": {"default": "ex:pset-stair-flight-common"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:pset-stair-flight-common"}]
+                },
+                "ex:pset-storey-common": {
+                  "id": "ex:pset-storey-common",
+                  "name": {"default": "ex:pset-storey-common"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:pset-storey-common"}]
+                },
+                "ex:pset-wall-common": {
+                  "id": "ex:pset-wall-common",
+                  "name": {"default": "ex:pset-wall-common"},
+                  "externalNames": [{"typeSystem": "axioval:conformance.fixtures", "name": "ex:pset-wall-common"}]
+                }
+              },
+              "definitions": {
+                "axioval:conformance.expression": {
+                  "id": "axioval:conformance.expression",
+                  "name": {"default": "Expression"},
+                  "capability": "axioval:capability.expression",
+                  "parameters": {
+                    "requirement": {"id": "requirement", "name": {"default": "Requirement"}, "kind": "expression"},
+                    "deviation": {"id": "deviation", "name": {"default": "Deviation"}, "kind": "expression", "required": false},
+                    "message": {"id": "message", "name": {"default": "Message"}, "kind": "string", "required": false},
+                    "slope_angle": {
+                      "id": "slope_angle",
+                      "name": {"default": "Slope angle"},
+                      "kind": "quantity",
+                      "required": false,
+                      "defaultValue": {"type": "quantity", "value": 0.1, "unit": "rad"},
+                      "unitDimension": "https://qudt.org/vocab/quantitykind/PlaneAngle"
+                    },
+                    "minimum_width": {
+                      "id": "minimum_width",
+                      "name": {"default": "Minimum width"},
+                      "kind": "quantity",
+                      "required": false,
+                      "defaultValue": {"type": "quantity", "value": 0.9, "unit": "m"},
+                      "unitDimension": "https://qudt.org/vocab/quantitykind/Length"
+                    },
+                    "limits": {
+                      "id": "limits",
+                      "name": {"default": "Limits"},
+                      "kind": "table",
+                      "required": false,
+                      "defaultValue": {
+                        "type": "table",
+                        "value": [
+                          {
+                            "key_1": {"type": "string", "value": "EI 30"},
+                            "key_2": {"type": "string", "value": "office"},
+                            "maximum": {"type": "number", "value": 35.0}
+                          }
+                        ]
+                      },
+                      "columns": [
+                        {"id": "key_1", "name": {"default": "Key 1"}, "kind": "string"},
+                        {"id": "key_2", "name": {"default": "Key 2"}, "kind": "string"},
+                        {"id": "maximum", "name": {"default": "Maximum"}, "kind": "number"}
+                      ]
+                    },
+                    "minimum_cover": {
+                      "id": "minimum_cover",
+                      "name": {"default": "Minimum cover"},
+                      "kind": "table",
+                      "required": false,
+                      "defaultValue": {
+                        "type": "table",
+                        "value": [
+                          {
+                            "class": {"type": "string", "value": "XC1"},
+                            "thickness": {"type": "quantity", "value": 0.2, "unit": "m"},
+                            "span": {"type": "number", "value": 4.0},
+                            "cover": {"type": "number", "value": 20.0}
+                          }
+                        ]
+                      },
+                      "columns": [
+                        {"id": "class", "name": {"default": "Class"}, "kind": "string", "required": false},
+                        {
+                          "id": "thickness",
+                          "name": {"default": "Thickness"},
+                          "kind": "quantity",
+                          "required": false,
+                          "unitDimension": "https://qudt.org/vocab/quantitykind/Length"
+                        },
+                        {"id": "span", "name": {"default": "Span"}, "kind": "number", "required": false},
+                        {"id": "cover", "name": {"default": "Cover"}, "kind": "number"}
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": ["sha256:88dd317a4fd30ef2b43b565d19cdc210de828c5a66b31e0510493d471b131b20"]
+    },
+    {
+      "id": "expressions-65",
+      "title": "Aggregates of every function",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "and",
+            "operands": [
+              {
+                "kind": "aggregate",
+                "function": "any",
+                "over": {
+                  "kind": "selector",
+                  "selector": {"kind": "entityType", "objectType": "axioval:example.expressions.ramp"}
+                },
+                "value": {
+                  "kind": "compare",
+                  "operator": "greaterThan",
+                  "left": {"kind": "property", "property": "axioval:example.expressions.rise"},
+                  "right": {"kind": "literal", "value": {"type": "quantity", "value": 0, "unit": "m"}}
+                }
+              },
+              {
+                "kind": "aggregate",
+                "function": "none",
+                "over": {
+                  "kind": "selector",
+                  "selector": {"kind": "entityType", "objectType": "axioval:example.expressions.ramp"}
+                },
+                "value": {
+                  "kind": "compare",
+                  "operator": "greaterThan",
+                  "left": {"kind": "property", "property": "axioval:example.expressions.rise"},
+                  "right": {"kind": "literal", "value": {"type": "quantity", "value": 9, "unit": "m"}}
+                }
+              },
+              {
+                "kind": "aggregate",
+                "function": "all",
+                "over": {
+                  "kind": "selector",
+                  "selector": {"kind": "entityType", "objectType": "axioval:example.expressions.ramp"}
+                },
+                "value": {
+                  "kind": "compare",
+                  "operator": "notEquals",
+                  "left": {"kind": "property", "property": "axioval:example.expressions.rise"},
+                  "right": {"kind": "literal", "value": {"type": "quantity", "value": 9, "unit": "m"}}
+                }
+              },
+              {
+                "kind": "compare",
+                "operator": "lessThanOrEquals",
+                "left": {
+                  "kind": "aggregate",
+                  "function": "average",
+                  "over": {
+                    "kind": "selector",
+                    "selector": {"kind": "entityType", "objectType": "axioval:example.expressions.ramp"}
+                  },
+                  "value": {"kind": "property", "property": "axioval:example.expressions.rise"}
+                },
+                "right": {"kind": "literal", "value": {"type": "quantity", "value": 2, "unit": "m"}}
+              },
+              {
+                "kind": "compare",
+                "operator": "greaterThanOrEquals",
+                "left": {
+                  "kind": "aggregate",
+                  "function": "min",
+                  "over": {
+                    "kind": "selector",
+                    "selector": {"kind": "entityType", "objectType": "axioval:example.expressions.ramp"}
+                  },
+                  "value": {"kind": "property", "property": "axioval:example.expressions.rise"}
+                },
+                "right": {"kind": "literal", "value": {"type": "quantity", "value": 0, "unit": "mm"}}
+              },
+              {
+                "kind": "compare",
+                "operator": "lessThan",
+                "left": {
+                  "kind": "aggregate",
+                  "function": "max",
+                  "over": {
+                    "kind": "selector",
+                    "selector": {"kind": "entityType", "objectType": "axioval:example.expressions.ramp"}
+                  },
+                  "value": {"kind": "property", "property": "axioval:example.expressions.rise"}
+                },
+                "right": {"kind": "literal", "value": {"type": "quantity", "value": 9, "unit": "m"}}
+              }
+            ]
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:0aa066a1a3b89cfdbb67c01565080dd3ea2cc0210ed4c0422e750b4b513a1499",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "expressions-66",
+      "title": "Members an engine measures",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "greaterThanOrEquals",
+            "left": {"kind": "aggregate", "function": "count", "over": {"kind": "measured", "name": "steps"}},
+            "right": {"kind": "literal", "value": {"type": "integer", "value": 1}}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:4c03b95d5036e40efca544b99c31ef9ae22cdd5cbaf17630b2f0e655e0da1113",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "expressions-67",
+      "title": "A text read as a number",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.2.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "greaterThan",
+            "left": {
+              "kind": "toNumber",
+              "operand": {
+                "kind": "extract",
+                "operand": {"kind": "literal", "value": {"type": "string", "value": "R 1,25 m"}},
+                "pattern": "r ([0-9,]+) m",
+                "caseSensitive": false
+              },
+              "decimalSeparator": "comma"
+            },
+            "right": {"kind": "literal", "value": {"type": "number", "value": 1.2}}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.2.0",
+      "digests": [
+        "sha256:0ab3c4e90ca56e1cb6f859f1980571c8f07df4d44ba6d74cb11918524311e2b8",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "expressions-68",
+      "title": "Defaults of `extract` and `toNumber` stated",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.2.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "greaterThan",
+            "left": {
+              "kind": "toNumber",
+              "operand": {
+                "kind": "extract",
+                "operand": {"kind": "literal", "value": {"type": "string", "value": "R 1.25 m"}},
+                "pattern": "R ([0-9.]+) m",
+                "caseSensitive": true
+              },
+              "decimalSeparator": "point"
+            },
+            "right": {"kind": "literal", "value": {"type": "number", "value": 1.2}}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.2.0",
+      "digests": [
+        "sha256:5fbe3b0765870d5163195f54631a6971f8417ea9196738ff4658bf8f1f6fbd87",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "expressions-69",
+      "title": "Days and months between dates",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.2.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "and",
+            "operands": [
+              {
+                "kind": "compare",
+                "operator": "lessThanOrEquals",
+                "left": {
+                  "kind": "daysBetween",
+                  "from": {"kind": "literal", "value": {"type": "date", "value": "2026-01-01"}},
+                  "to": {"kind": "literal", "value": {"type": "date", "value": "2026-03-01"}}
+                },
+                "right": {"kind": "literal", "value": {"type": "number", "value": 90}}
+              },
+              {
+                "kind": "compare",
+                "operator": "greaterThan",
+                "left": {
+                  "kind": "addMonths",
+                  "operand": {"kind": "literal", "value": {"type": "date", "value": "2026-01-31"}},
+                  "months": {"kind": "literal", "value": {"type": "integer", "value": 1}}
+                },
+                "right": {"kind": "literal", "value": {"type": "date", "value": "2026-02-01"}}
+              }
+            ]
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.2.0",
+      "digests": [
+        "sha256:bea7202e0eae6c0d50995b7b23b5e6a816ceb24bbc9e27ca684ddb276db759b9",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "expressions-70",
+      "title": "Powers and logarithms",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.2.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "and",
+            "operands": [
+              {
+                "kind": "compare",
+                "operator": "lessThan",
+                "left": {
+                  "kind": "power",
+                  "base": {"kind": "property", "property": "axioval:example.expressions.rise"},
+                  "exponent": {"kind": "literal", "value": {"type": "integer", "value": 2}}
+                },
+                "right": {"kind": "literal", "value": {"type": "quantity", "value": 4, "unit": "m2"}}
+              },
+              {
+                "kind": "compare",
+                "operator": "greaterThan",
+                "left": {"kind": "exp", "operand": {"kind": "literal", "value": {"type": "number", "value": 1}}},
+                "right": {"kind": "literal", "value": {"type": "number", "value": 2.7}}
+              },
+              {
+                "kind": "compare",
+                "operator": "lessThan",
+                "left": {"kind": "ln", "operand": {"kind": "literal", "value": {"type": "number", "value": 2}}},
+                "right": {"kind": "literal", "value": {"type": "number", "value": 0.7}}
+              },
+              {
+                "kind": "compare",
+                "operator": "equals",
+                "left": {"kind": "log10", "operand": {"kind": "literal", "value": {"type": "number", "value": 100}}},
+                "right": {"kind": "literal", "value": {"type": "number", "value": 2}}
+              }
+            ]
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.2.0",
+      "digests": [
+        "sha256:f889c9222725aee593416ae9a4d76b9bd65b343579392d9fc8644efe4ab64400",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "expressions-71",
+      "title": "Steps, open bounds and folded text",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "and",
+            "operands": [
+              {
+                "kind": "compare",
+                "operator": "lessThanOrEquals",
+                "left": {
+                  "kind": "ceil",
+                  "operand": {"kind": "property", "property": "axioval:example.expressions.rise"},
+                  "step": {"kind": "literal", "value": {"type": "quantity", "value": 5, "unit": "mm"}}
+                },
+                "right": {"kind": "literal", "value": {"type": "quantity", "value": 2, "unit": "m"}}
+              },
+              {
+                "kind": "between",
+                "operand": {"kind": "property", "property": "axioval:example.expressions.rise"},
+                "low": {"kind": "literal", "value": {"type": "quantity", "value": 0, "unit": "m"}},
+                "high": {"kind": "literal", "value": {"type": "quantity", "value": 2, "unit": "m"}},
+                "lowInclusive": false,
+                "highInclusive": true
+              },
+              {
+                "kind": "oneOf",
+                "operand": {"kind": "literal", "value": {"type": "string", "value": "EI60"}},
+                "values": [
+                  {"kind": "literal", "value": {"type": "string", "value": "ei30"}},
+                  {"kind": "literal", "value": {"type": "string", "value": "ei60"}}
+                ],
+                "caseSensitive": false
+              },
+              {
+                "kind": "compare",
+                "operator": "contains",
+                "left": {"kind": "literal", "value": {"type": "string", "value": "EI 60-RS"}},
+                "right": {"kind": "literal", "value": {"type": "string", "value": "60"}}
+              },
+              {
+                "kind": "compare",
+                "operator": "matches",
+                "left": {"kind": "literal", "value": {"type": "string", "value": "EI60"}},
+                "right": {"kind": "literal", "value": {"type": "string", "value": "EI[0-9]+"}}
+              }
+            ]
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:81659ee81772cf02254b5de531c2a44d4a298725d40b6efae621ccce426cc943",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "expressions-72",
+      "title": "A slope as an angle",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "lessThanOrEquals",
+            "left": {
+              "kind": "convertSlope",
+              "operand": {
+                "kind": "divide",
+                "left": {"kind": "property", "property": "axioval:example.expressions.rise"},
+                "right": {"kind": "property", "property": "axioval:example.expressions.run"}
+              },
+              "from": "ratio",
+              "to": "angle"
+            },
+            "right": {"kind": "literal", "value": {"type": "quantity", "value": 4.8, "unit": "deg"}}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:cef1b792bbf6d329ec99c3ed00d7914c9acaf36eba1e598f6e39517ddf966453",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "expressions-73",
+      "title": "A value of a zone named by its id",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "lessThanOrEquals",
+            "left": {"kind": "property", "property": "axioval:example.expressions.rise"},
+            "right": {"kind": "zone", "zone": "SLZ2", "value": "depth"}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:1fb6dccc9dac2643b9bbe060d9f559c41ee0d6b60c8df6afcca4a5ffbcca418b",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "expressions-74",
+      "title": "A zone is named by its id or by its kind, not by both",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "lessThanOrEquals",
+            "left": {"kind": "property", "property": "axioval:example.expressions.rise"},
+            "right": {"kind": "zone", "zone": "SLZ2", "standsIn": "snow", "value": "depth"}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-75",
+      "title": "A pattern with two groups does not say which part is meant",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.2.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "equals",
+            "left": {
+              "kind": "extract",
+              "operand": {"kind": "literal", "value": {"type": "string", "value": "R 1.25"}},
+              "pattern": "(R) (.*)"
+            },
+            "right": {"kind": "literal", "value": {"type": "string", "value": "R"}}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-76",
+      "title": "A grid interpolated in both keys",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/limits",
+          "value": {
+            "id": "limits",
+            "name": {"default": "Limits"},
+            "kind": "table",
+            "columns": [
+              {"id": "x", "name": {"default": "x"}, "kind": "number"},
+              {"id": "y", "name": {"default": "y"}, "kind": "number"},
+              {
+                "id": "limit",
+                "name": {"default": "limit"},
+                "kind": "number",
+                "description": {"default": "The limit at a point of the grid."}
+              }
+            ]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "x": {"type": "number", "value": 0},
+                "y": {"type": "number", "value": 0},
+                "limit": {"type": "number", "value": 4}
+              },
+              {
+                "x": {"type": "number", "value": 0},
+                "y": {"type": "number", "value": 1},
+                "limit": {"type": "number", "value": 5}
+              },
+              {
+                "x": {"type": "number", "value": 1},
+                "y": {"type": "number", "value": 0},
+                "limit": {"type": "number", "value": 6}
+              },
+              {
+                "x": {"type": "number", "value": 1},
+                "y": {"type": "number", "value": 1},
+                "limit": {"type": "number", "value": 8}
+              }
+            ]
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "lessThanOrEquals",
+            "left": {"kind": "derived", "name": "slope_percent"},
+            "right": {
+              "kind": "lookup2",
+              "table": "limits",
+              "column": "limit",
+              "rowKeyColumn": "x",
+              "rowKey": {"kind": "literal", "value": {"type": "number", "value": 0.5}},
+              "columnKeyColumn": "y",
+              "columnKey": {"kind": "literal", "value": {"type": "number", "value": 0.25}},
+              "interpolateRow": true,
+              "interpolateColumn": true,
+              "clamp": true
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:3014879870b9d4f1b1a20f6cf69211ca2ca7b4fa3d1840453f75f1ad7f05e854",
+        "sha256:2cda03482ba7457d7b2842fe3b2ae201557368f61635a839742f9018a4c9f2d4"
+      ]
+    }
+  ]
+}

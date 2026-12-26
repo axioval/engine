@@ -24,14 +24,74 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use axioval_ir::{Evidence, ObjectId};
 
-use crate::derived_relationships::DERIVED_RELATIONSHIP_PREFIX;
+use crate::concepts::ConceptCatalog;
+use crate::derived_relationships::{DERIVED_RELATIONSHIP_PREFIX, Derivation, LevelMatch};
+use crate::groupings::GROUP_RELATIONSHIP_PREFIX;
+use crate::network::FLOW_RELATIONSHIP;
+use crate::relations::RELATION_RELATIONSHIP_PREFIX;
 use crate::relationships::{
-    AbsentEndPolicy, CandidateUniverse, RELATIONSHIP_KIND_PREFIX, RelationshipQuery,
-    RelationshipSelectionError, RelationshipSelectionRequest, RelationshipSelectionServiceHandle,
-    SemanticRelationship, TraversalDirection,
+    AbsentEndPolicy, CandidateUniverse, RELATIONSHIP_KIND_PREFIX, RelationshipKind,
+    RelationshipQuery, RelationshipSelectionError, RelationshipSelectionRequest,
+    RelationshipSelectionServiceHandle, SemanticRelationship, TraversalDirection,
 };
 
 const DIRECTIONS: [&str; 3] = ["forward", "backward", "either"];
+
+/// Refuses a path of a package with a step that can name no relationship: a
+/// malformed one, one holding whitespace, a derived relationship the engine
+/// does not know, and a grouping or relation the ruleset does not declare.
+/// Whether a model's source has a relationship it names is only known when
+/// the model is read.
+pub(crate) fn check_steps(concepts: &ConceptCatalog, steps: &[String]) -> Result<(), String> {
+    steps.iter().try_for_each(|step| {
+        if step.chars().any(char::is_whitespace) {
+            return Err(message!("the path step `{step}` holds whitespace", step));
+        }
+        let segment = PathSegment::parse(step)?;
+        segment
+            .relationships()
+            .iter()
+            .try_for_each(|relationship| known(concepts, relationship))
+    })
+}
+
+fn known(concepts: &ConceptCatalog, relationship: &SemanticRelationship) -> Result<(), String> {
+    let name = relationship.as_str();
+    if let Some(grouping) = name.strip_prefix(GROUP_RELATIONSHIP_PREFIX) {
+        return if concepts.grouping(grouping) {
+            Ok(())
+        } else {
+            Err(message!(
+                "the ruleset declares no grouping `{grouping}`",
+                grouping
+            ))
+        };
+    }
+    if let Some(relation) = name.strip_prefix(RELATION_RELATIONSHIP_PREFIX) {
+        return if concepts.relation(relation) {
+            Ok(())
+        } else {
+            Err(message!(
+                "the ruleset declares no relation `{relation}`",
+                relation
+            ))
+        };
+    }
+    let found = if name.starts_with(DERIVED_RELATIONSHIP_PREFIX) {
+        name == FLOW_RELATIONSHIP
+            || matches!(LevelMatch::parse(name), Ok(Some(_)))
+            || matches!(Derivation::parse(relationship), Ok(Some(_)))
+    } else if name.starts_with(RELATIONSHIP_KIND_PREFIX) {
+        RelationshipKind::of(name).is_some()
+    } else {
+        !name.contains(':')
+    };
+    if found {
+        Ok(())
+    } else {
+        Err(message!("`{name}` names no relationship", name))
+    }
+}
 
 /// One parsed step of a relationship path.
 #[derive(Clone, Debug, PartialEq, Eq)]

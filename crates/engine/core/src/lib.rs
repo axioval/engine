@@ -49,17 +49,74 @@ fn quoted_list(names: &[String]) -> String {
 /// Errors while compiling untrusted declarations into a trusted execution plan.
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum EngineError {
-    /// A package declares a schema version this compiler does not implement.
-    #[error("{}", message!("unsupported schema version `{version}` for {package_kind} `{package_id}`; supported: {supported}", version, package_kind, package_id, supported))]
+    /// A package states a format version this engine does not read, usually
+    /// a later one.
+    #[error("{}", message!("{package_kind} `{package_id}` needs MCS {version}; this engine reads up to {supported}", package_kind, package_id, version, supported))]
     UnsupportedSchemaVersion {
         package_kind: &'static str,
         package_id: String,
         version: String,
-        supported: &'static str,
+        supported: FormatVersion,
+    },
+    /// A package states a lower format version than it needs, so an engine
+    /// reading only that version would be given one it cannot read.
+    #[error("{}", message!("{package_kind} `{package_id}` states `schemaVersion` {version}, but `{part}` needs {needs}", package_kind, package_id, version, part, needs))]
+    UnderstatedSchemaVersion {
+        package_kind: &'static str,
+        package_id: String,
+        version: String,
+        /// The part of the package that needs it.
+        part: String,
+        needs: FormatVersion,
+    },
+    /// A package does not conform to the format, at `path`.
+    #[error("{}", message!("{package_kind} `{package_id}` at `{path}`: {detail}", package_kind, package_id, path, detail))]
+    InvalidPackage {
+        package_kind: &'static str,
+        package_id: String,
+        path: String,
+        detail: String,
+    },
+    /// A selector states something no object could ever be decided by, such
+    /// as a text pattern over a number.
+    #[error("{}", message!("a selector of `{rule}`: {detail}", rule, detail))]
+    InvalidSelector {
+        /// The rule, or the derived definition, holding the selector.
+        rule: String,
+        detail: String,
+    },
+    /// A ruleset pins a definition package, and what was supplied under its
+    /// id has another version or content.
+    #[error("{}", message!("ruleset `{ruleset}` pins the definition package `{package}` to {version} with {digest}, but was given {supplied}", ruleset, package, version, digest, supplied))]
+    OtherDefinitionPackage {
+        ruleset: String,
+        package: String,
+        version: String,
+        digest: Box<str>,
+        /// The version and digest of each package supplied under the id.
+        supplied: Box<str>,
+    },
+    /// Two rulesets of one run use different versions of a definition
+    /// package.
+    #[error("{}", message!("rulesets `{first}` and `{second}` use different definition packages `{package}` ({first_version} and {second_version}); check them in separate runs", first, second, package, first_version, second_version))]
+    DefinitionPackageVersions {
+        package: String,
+        first: String,
+        first_version: Box<str>,
+        second: String,
+        second_version: Box<str>,
     },
     /// Multiple supplied definition packages declared the same package identity.
     #[error("{}", message!("duplicate definition package `{value}`", value = _0))]
     DuplicateDefinitionPackage(String),
+    /// Several packages of one id were supplied, and the ruleset pins none of
+    /// them.
+    #[error("{}", message!("several definition packages `{package}` were given ({supplied}), and the ruleset pins none of them", package, supplied))]
+    AmbiguousDefinitionPackage {
+        package: String,
+        /// The version and digest of each.
+        supplied: String,
+    },
     /// A capability was not registered by the host.
     #[error("{}", message!("unknown capability `{value}`", value = _0))]
     UnknownCapability(String),
@@ -895,6 +952,8 @@ pub struct DeferredRule {
 /// Validated, deterministic request plan.
 #[derive(Clone, Debug)]
 pub struct ExecutionPlan {
+    /// The rulesets, with the definition packages each uses.
+    packages: Vec<axioval_ir::CheckedRuleSet>,
     rules: Vec<CompiledRule>,
     /// The rules in the plan's own order where [`Self::evaluate_in`] evaluates
     /// them in another: the order the evaluation budget's backstop refuses
@@ -957,6 +1016,13 @@ pub enum RuleOrder {
 }
 
 impl ExecutionPlan {
+    /// The rulesets the plan was compiled from, in the order given, each
+    /// with the definition packages it uses: what a result must name to say
+    /// what decided it.
+    #[must_use]
+    pub fn packages(&self) -> &[axioval_ir::CheckedRuleSet] {
+        &self.packages
+    }
     /// Rules in execution order: every rule after the rules its gates and
     /// `ruleOutcome` selectors read, and otherwise by stable rule ID.
     pub fn rules(&self) -> &[CompiledRule] {
@@ -1189,6 +1255,7 @@ mod envelope_membership;
 mod expression_binding;
 mod facade_area;
 mod federation;
+mod format;
 mod free_space;
 mod geometry_demand;
 mod groupings;
@@ -1212,6 +1279,7 @@ mod plan_span;
 mod point_cloud;
 pub mod progress;
 mod properties;
+mod provenance;
 mod proximity;
 pub mod reference_system;
 mod refinement;
@@ -1223,6 +1291,7 @@ mod resources;
 pub mod revision;
 mod rule_outcomes;
 mod section;
+mod selector_check;
 mod services;
 mod setback;
 mod side_distance;
@@ -1243,6 +1312,7 @@ pub mod vehicle_path;
 mod vertical_extent;
 mod walkability;
 mod walking_surface;
+pub mod xsd_pattern;
 mod zone_area;
 pub use alignment::{
     AlignmentError, AlignmentInterval, AlignmentParameter, AlignmentParameterRequest,
@@ -1268,7 +1338,7 @@ pub use classifications::{
     ClassificationAssignment, ClassificationError, ClassificationService,
     ClassificationServiceHandle,
 };
-pub use compiler::{QUALIFIED_RULE_SEPARATOR, SUPPORTED_SCHEMA_VERSION, compile, compile_rulesets};
+pub use compiler::{QUALIFIED_RULE_SEPARATOR, check_definitions, compile, compile_rulesets};
 pub use concepts::{
     BindingError, ConceptBindings, ConceptCatalog, ConceptKind, ObjectNature, TypeHierarchyError,
     TypeHierarchyService, TypeHierarchyServiceHandle, binding_reason, bound_property_request,
@@ -1319,6 +1389,10 @@ pub use envelope_membership::{
 pub use facade_area::{
     EnclosedVolume, FacadeArea, FacadeAreaError, FacadeAreaService, FacadeAreaServiceHandle,
     FacadeFace, FacadeFaceSide, FacadeFaces,
+};
+pub use format::{
+    FormatError, FormatVersion, NoFormatVersion, NormalForm, conforming_definitions,
+    conforming_ruleset, conforming_test, readable,
 };
 pub use free_space::{
     AreaInterval, BoxClearance, ClearanceOutcome, ClearancePlacementEvidence, ClearanceRequest,

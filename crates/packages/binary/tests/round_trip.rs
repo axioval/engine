@@ -57,6 +57,10 @@ fn nothing_is_a_file_too() {
 fn json_files(directory: &Path, found: &mut Vec<PathBuf>) {
     for entry in std::fs::read_dir(directory).unwrap() {
         let path = entry.unwrap().path();
+        // The pinned specification: the facade checks its cases.
+        if path.ends_with("fixtures/mcs") {
+            continue;
+        }
         if path.is_dir() {
             json_files(&path, found);
         } else if path

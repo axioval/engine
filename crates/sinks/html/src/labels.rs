@@ -273,6 +273,7 @@ pub fn rule_status(status: RuleStatus) -> &'static str {
 pub fn input_role(role: InputRole) -> &'static str {
     match role {
         InputRole::Ruleset => "Rulesets",
+        InputRole::Definitions => "Definition packages",
         InputRole::Requirements => "Requirements",
         InputRole::Catalogue => "Catalogue entries",
         InputRole::Relation => "Relation pairs",
@@ -427,6 +428,7 @@ const GERMAN: &[(&str, &str)] = &[
     ("nothing selected", "nichts ausgewählt"),
     ("skipped", "übersprungen"),
     ("Rulesets", "Regelwerke"),
+    ("Definition packages", "Definitionspakete"),
     ("Requirements", "Anforderungen"),
     ("Catalogue entries", "Katalogeinträge"),
     ("Relation pairs", "Beziehungspaare"),

@@ -214,6 +214,18 @@ pub trait TypeEnvironment {
     /// Why the property cannot be read here.
     fn property(&self, set: Option<&str>, name: &str) -> Result<Type, String>;
 
+    /// Whether the members of `over` can be reached here at all: its path,
+    /// its grouping, its selector or its measured list is one the ruleset
+    /// can name.
+    ///
+    /// # Errors
+    ///
+    /// Why they cannot.
+    fn members(&self, over: &AggregateSource) -> Result<(), String> {
+        let _ = over;
+        Ok(())
+    }
+
     /// A rule parameter's type.
     ///
     /// # Errors
@@ -606,6 +618,10 @@ impl<'e> Checker<'e> {
             environment: self.environment,
             member: None,
         };
+        self.environment.members(over).map_err(|detail| TypeError {
+            path: format!("{path}.{}.over", node.kind()),
+            kind: TypeErrorKind::Unknown(detail),
+        })?;
         if let Some(filter) = node.member_filter() {
             let at = format!("{path}.{}.where", node.kind());
             for nested in filter.expressions() {

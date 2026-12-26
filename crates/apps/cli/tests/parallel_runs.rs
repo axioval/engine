@@ -63,6 +63,7 @@ fn check(name: &str, model: &str, requirement: &Value) -> (Vec<String>, Vec<(Str
         "tags": [],
     });
     let mut ruleset = read("ruleset.json");
+    ruleset["schemaVersion"] = json!("0.2.0");
     let rule = &mut ruleset["root"]["rules"][0];
     rule["id"] = json!("under-test");
     rule["definitionId"] = json!("axioval:example.under-test");

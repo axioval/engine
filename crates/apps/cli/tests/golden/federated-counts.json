@@ -1128,5 +1128,22 @@
       "discipline": "structure",
       "discipline_origin": "declared"
     }
+  ],
+  "packages": [
+    {
+      "id": "axioval:example.ruleset",
+      "version": "0.1.0",
+      "schema_version": "0.1.0",
+      "digest": "sha256:890b7d33044e4f18d15dff96577e789a4349357e0641ac43b7862e574e9d589c",
+      "definitions": [
+        {
+          "id": "axioval:example.definitions",
+          "version": "0.1.0",
+          "schema_version": "0.1.0",
+          "digest": "sha256:94de827ab8914ce501e0e5e978c15530e79ee740ab2bfd79057a6d2d0d3327c4",
+          "pinned": false
+        }
+      ]
+    }
   ]
 }

@@ -16,7 +16,7 @@ use std::{
 };
 
 use axioval_ir::SourceId;
-use axioval_ir::contract::{ClassTree, ClassificationProperty, ExternalName};
+use axioval_ir::contract::{ClassTree, ClassificationProperty, ExternalName, PropertyValueKind};
 use axioval_ir::measured::ObjectKind;
 use thiserror::Error;
 
@@ -114,6 +114,10 @@ pub struct ConceptCatalog {
     groupings: std::collections::BTreeSet<String>,
     /// The values the ruleset derives, by name.
     values: std::collections::BTreeSet<String>,
+    /// The relations the ruleset declares, by id.
+    relations: std::collections::BTreeSet<String>,
+    /// The kind of value each declared property states.
+    value_kinds: BTreeMap<String, PropertyValueKind>,
 }
 
 impl ConceptCatalog {
@@ -151,6 +155,56 @@ impl ConceptCatalog {
     /// selectors naming them resolve.
     pub(crate) fn declare_groupings(&mut self, ids: impl IntoIterator<Item = String>) {
         self.groupings.extend(ids);
+    }
+
+    /// Declares the relations of the ruleset, so relationship paths walking
+    /// them resolve.
+    pub(crate) fn declare_relations(&mut self, ids: impl IntoIterator<Item = String>) {
+        self.relations.extend(ids);
+    }
+
+    /// Declares the kind of value the property `id` states.
+    pub(crate) fn declare_value_kind(&mut self, id: &str, kind: &PropertyValueKind) {
+        self.value_kinds.insert(id.to_owned(), kind.clone());
+    }
+
+    /// Whether the ruleset declares the relation `id`.
+    #[must_use]
+    pub fn relation(&self, id: &str) -> bool {
+        self.relations.contains(id)
+    }
+
+    /// The kind of value the property `property` of `set` states: a declared
+    /// property's own, or what the engine derives there. `None` when only
+    /// reading it tells.
+    #[must_use]
+    pub fn value_kind(&self, set: Option<&str>, property: &str) -> Option<PropertyValueKind> {
+        match set {
+            Some(axioval_ir::GROUP_SET) => Some(if property == axioval_ir::GROUP_MEMBERS {
+                PropertyValueKind::Integer
+            } else {
+                PropertyValueKind::String
+            }),
+            Some(axioval_ir::CLASSIFICATION_SET) => {
+                let read = ClassificationProperty::parse(property).ok()?;
+                let tree = self.classifications.get(read.classification)?;
+                Some(if tree.assigns_several() {
+                    PropertyValueKind::StringList
+                } else {
+                    PropertyValueKind::String
+                })
+            }
+            Some(axioval_ir::MEASURED_SET) => {
+                let call = axioval_ir::measured::parse(property).ok()?;
+                Some(if call.descriptor.dimension.is_some() {
+                    PropertyValueKind::Quantity
+                } else {
+                    PropertyValueKind::Number
+                })
+            }
+            Some(set) if axioval_ir::is_derived_set(set) => None,
+            _ => self.value_kinds.get(property).cloned(),
+        }
     }
 
     /// Whether the ruleset derives the grouping `id`.
@@ -255,20 +309,15 @@ impl ConceptBindings {
     /// it, for a capability that must read one attribute whatever id the
     /// definition package chose (#511).
     ///
-    /// A concept whose id is `external` wins, as before. Otherwise the one
-    /// property concept whose external name in a type system the source
-    /// declares is `external` (a package may prefix its ids). No such
-    /// concept, or several, is refused; never one picked.
+    /// It is the one property concept whose external name in a type system
+    /// the source declares is `external`. No such concept, or several, is
+    /// refused; never one picked.
     ///
     /// # Errors
     ///
     /// A source with no declared type system, no concept or several named
     /// `external`, or a concept that cannot bind.
     pub fn property_named(&self, external: &str, source: &SourceId) -> Result<&str, BindingError> {
-        let key = (ConceptKind::Property, external.to_owned());
-        if let Some(((_, id), _)) = self.catalog.entries.get_key_value(&key) {
-            return Ok(id);
-        }
         let declared = self
             .type_systems
             .get(source)

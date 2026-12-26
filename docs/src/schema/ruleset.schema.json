@@ -3052,6 +3052,28 @@
         }
       ]
     },
+    "PinnedDefinitions": {
+      "additionalProperties": false,
+      "description": "Exactly one version of a definition package, with exactly one content.",
+      "properties": {
+        "digest": {
+          "description": "`sha256:` and the SHA-256, in lowercase hexadecimal, of the package's\nnormal form as RFC 8785 JSON.",
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "version",
+        "digest"
+      ],
+      "type": "object"
+    },
     "PropertyScope": {
       "description": "Whose property a [`Expression::Property`] reads.",
       "oneOf": [
@@ -4352,6 +4374,19 @@
         }
       ]
     },
+    "UsedDefinitions": {
+      "anyOf": [
+        {
+          "description": "By its id.",
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/PinnedDefinitions",
+          "description": "By its id, version and content."
+        }
+      ],
+      "description": "A definition package a ruleset uses: an entry of its\n`definitionPackages`.\n\nA package the ruleset's own archive carries is named by its id alone. One\nit relies on without carrying is pinned, so the ruleset checks the same\nthing wherever it runs."
+    },
     "ValueDefinition": {
       "additionalProperties": false,
       "description": "A value the ruleset names once and derives for every object from an\nexpression, such as `slope_percent`.\n\nIt is read like a property of [`crate::VALUE_SET`] (`axioval:value`)\nby selectors, expressions, takeoff columns, groupings and\nclassifications, and as a `derived` node by expressions. A value may\nread other values; a cycle fails compilation. The engine evaluates it at\nmost once per object in a run and cites the evidence it was computed\nfrom.",
@@ -4400,8 +4435,9 @@
       "type": "object"
     },
     "definitionPackages": {
+      "description": "The definition packages its rules use, each once.",
       "items": {
-        "type": "string"
+        "$ref": "#/$defs/UsedDefinitions"
       },
       "type": "array"
     },

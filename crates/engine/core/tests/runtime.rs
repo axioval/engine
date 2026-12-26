@@ -128,13 +128,19 @@ fn runtime_rejects_capability_registry_drift() {
 }
 
 #[test]
-fn compiler_rejects_duplicate_definition_package_ids() {
+fn compiler_rejects_differing_definition_packages_of_one_id() {
     let (definitions, rules) = packages();
-    let duplicate = definitions.clone();
     let registry = CapabilityRegistry::new().register(Stub).unwrap();
+    // Copies that say the same are one package.
+    let mut other = definitions.clone();
+    compile(&registry, &[definitions.clone(), other.clone()], &rules).unwrap();
 
-    let error = compile(&registry, &[definitions, duplicate], &rules).unwrap_err();
-    assert!(matches!(error, EngineError::DuplicateDefinitionPackage(_)));
+    other.package.version = "0.2.0".into();
+    let error = compile(&registry, &[definitions, other], &rules).unwrap_err();
+    assert!(matches!(
+        error,
+        EngineError::AmbiguousDefinitionPackage { .. }
+    ));
 }
 
 struct Unavailable;

@@ -4,6 +4,43 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
+### The package format is the one MCS states
+
+The [Model Checking Specification](https://github.com/axioval/mcs) owns the
+format of rule packages. The engine embeds its contract, version 0.2.0, and is
+held to its 758 package and 76 archive conformance cases (`fixtures/mcs`,
+#612, #613). See [MCS package archives](docs/src/mcs-archives.md).
+
+- Packages state in `schemaVersion` the lowest format version they need, and
+  every version up to 0.2.0 is read (#615). A later one is refused by its version
+  before anything else is looked at.
+- A ruleset pins a definition package by id, version and digest and accepts no
+  other content. Several versions may be given; the pinned one is used. Rulesets
+  of one run may not use different versions of one package (#614).
+- Every result records the packages it was computed with, by version and digest:
+  `packages` in the JSON result, the cover of an HTML report, and the sheet
+  `Packages` of a workbook (#614).
+- `axioval test` runs the tests a package carries: models with the objects each
+  rule must find or leave open (#617).
+- Archives of layout 0.2.0 are read and written, and those of 0.1.0 still read
+  (#616): `axioval export --profile mcs`, and as a library `axioval_mcs::Package`.
+  A read archive converts into one, which also brings old archives up to date.
+- `axioval validate` checks definition packages without a ruleset.
+- Refused now, having been accepted and never worked: a requirement of a target
+  group the rule does not have, a citation of an undeclared source, an image
+  whose name and media type disagree, a default outside `allowedValues`, a text
+  pattern over a number, and references that name nothing (#612).
+- **Breaking.** `RuleSetPackage::definition_packages` holds `UsedDefinitions`.
+  `SUPPORTED_SCHEMA_VERSION` is `FormatVersion::SUPPORTED`.
+  `CheckedDefinitions`/`CheckedRuleSet` describe `ExecutionPlan::packages`.
+  Compiling refuses a package whose ids, versions or texts the format does not
+  allow, such as an id without a scheme. `axioval_mcs::resolve_definitions` no
+  longer fails: the compiler refuses packages that differ. `values::derived_value`
+  takes the `RuleContext`. A concept is found by its external name only, no
+  longer by an id that happens to be a source's own name, such as `Elevation`.
+- `unitDimension` may be the QUDT quantity kind of a length, area, volume or plane
+  angle, so such properties are type checked too.
+
 ### Added
 
 - The member list `drivable_targets` tells what a vehicle of stated dimensions
@@ -136,8 +173,7 @@ All notable changes are documented here. This project follows Semantic Versionin
   the wall of the storey above, or a lintel over an opening down to the floor,
   made an open edge pass. The new optional `maximum_barrier_opening_metres` of
   `horizontal-guard` and `barrier_opening` of `guard_edges` state the widest
-  opening below or within a barrier, 1.5 m unless stated. A definition bound to
-  `horizontal-guard` must declare the parameter (#606).
+  opening below or within a barrier, 1.5 m unless stated (#606).
 
 ### Changed
 

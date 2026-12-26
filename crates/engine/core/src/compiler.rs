@@ -7,23 +7,24 @@ use std::{
 };
 
 use axioval_ir::contract::{
-    CatalogueDefinition, ClassTree, ClassificationDefinition, ClassificationProperty, ColumnKind,
-    GateCondition, GroupingDefinition, GroupingKey, ParameterKind, ParameterValue,
-    RelationDefinition, RelationKey, RuleApplicability, RuleDefinition, RuleFolder, RuleGate,
-    RuleInstance, Selector, TableColumnDefinition, TableFileColumn, TableRow,
+    AggregateSource, CatalogueDefinition, ClassTree, ClassificationDefinition,
+    ClassificationProperty, ColumnKind, Expression, GateCondition, GroupingDefinition, GroupingKey,
+    ParameterKind, ParameterValue, RelationDefinition, RelationKey, RuleApplicability,
+    RuleDefinition, RuleFolder, RuleGate, RuleInstance, Selector, TableColumnDefinition,
+    TableFileColumn, TableFileReference, TableRow,
 };
-use axioval_ir::{DefinitionPackage, RuleId, RuleSetPackage};
+use axioval_ir::{CheckedDefinitions, CheckedRuleSet, DefinitionPackage, RuleId, RuleSetPackage};
 
 use crate::concepts::{ConceptCatalog, ConceptKind};
+use crate::format::{
+    NormalForm, RULESET, conforming_definitions, conforming_ruleset, stated_version,
+};
 use crate::refinement::{RuleRefinement, validate_bands};
 use crate::rule_outcomes;
 use crate::{
     CapabilityRegistry, CompiledRule, DeferredRule, EngineError, ExecutionPlan,
     ParameterDescriptor, ParameterType, TableColumn,
 };
-
-/// Normalized Axioval Schema version implemented by this compiler.
-pub const SUPPORTED_SCHEMA_VERSION: &str = "0.1.0";
 
 /// Compiles a ruleset against its definition packages and host-controlled capabilities.
 #[allow(clippy::too_many_lines)] // One pass over the ruleset, in compilation order.
@@ -32,15 +33,15 @@ pub fn compile(
     definitions: &[DefinitionPackage],
     ruleset: &RuleSetPackage,
 ) -> Result<ExecutionPlan, EngineError> {
-    validate_package_versions(definitions, ruleset)?;
-    let packages = collect_definition_packages(definitions)?;
-    for package_id in &ruleset.definition_packages {
-        if !packages.contains_key(package_id.as_str()) {
-            return Err(EngineError::MissingDefinitionPackage(package_id.clone()));
-        }
-    }
+    stated_version(RULESET, &ruleset.package.id, &ruleset.schema_version)?;
+    let used = used_definitions(definitions, ruleset)?;
+    let packages: BTreeMap<&str, &DefinitionPackage> = used
+        .iter()
+        .map(|used| (used.package.package.id.as_str(), used.package))
+        .collect();
     let catalog = definition_catalog(ruleset, &packages)?;
     let concepts = declared_concepts(ruleset, &packages)?;
+    components_once(packages.values().copied())?;
     let (classifications, groupings, relations) = derivations(registry, &concepts, ruleset)?;
     let properties = vocabulary_properties(ruleset, &packages);
     let catalogues = catalogues(ruleset)?;
@@ -118,7 +119,9 @@ pub fn compile(
     let rules = defer_dependents(rules, &mut deferred, &dependencies, &disabled);
     deferred.sort_by(|left, right| left.id.cmp(&right.id));
     let rules = ordered(registry, rules, &dependencies, &recorded)?;
+    let package = checked_ruleset(ruleset, &used)?;
     Ok(ExecutionPlan {
+        packages: vec![package],
         rules,
         planned: None,
         deferred,
@@ -470,8 +473,9 @@ fn groupings(
     Ok(checked)
 }
 
-/// Whether `selector` reads derived groups: a `derivedGroup` selector or a
-/// property of the reserved group set.
+/// Whether `selector` reads derived groups: a `derivedGroup` selector, a
+/// property of the reserved group set, a path to or from a group, or an
+/// expression reading one.
 fn reads_groups(selector: &Selector) -> bool {
     match selector {
         Selector::DerivedGroup { .. } => true,
@@ -483,9 +487,39 @@ fn reads_groups(selector: &Selector) -> bool {
             operands.iter().any(reads_groups)
         }
         Selector::Not { operand } => reads_groups(operand),
-        Selector::Related { selector, .. } => reads_groups(selector),
+        Selector::Related { path, selector, .. } => walks_groups(path) || reads_groups(selector),
+        Selector::Expression { expression } => expression_reads_groups(expression),
         _ => false,
     }
+}
+
+fn walks_groups(path: &[String]) -> bool {
+    path.iter()
+        .any(|step| step.contains(crate::GROUP_RELATIONSHIP_PREFIX))
+}
+
+fn expression_reads_groups(expression: &Expression) -> bool {
+    let here = match expression {
+        Expression::Property {
+            property_set: Some(set),
+            ..
+        } => set == axioval_ir::GROUP_SET,
+        Expression::Aggregate { over, .. }
+        | Expression::Argmin { over, .. }
+        | Expression::Argmax { over, .. }
+        | Expression::Pairs { over, .. } => match over {
+            AggregateSource::Group { .. } => true,
+            AggregateSource::Path { path } => walks_groups(path),
+            AggregateSource::Selector { selector } => reads_groups(selector),
+            AggregateSource::Measured { .. } => false,
+        },
+        _ => false,
+    };
+    here || expression
+        .children()
+        .into_iter()
+        .any(expression_reads_groups)
+        || expression.filters().into_iter().any(reads_groups)
 }
 
 /// The class tree of every classification, by id, refusing a
@@ -820,6 +854,7 @@ fn refinement(
             level.property_set.as_deref(),
             &level.property,
         )?;
+        crate::path::check_steps(concepts, &level.path).map_err(invalid)?;
     }
     let refinement = RuleRefinement {
         severity_bands: rule.severity_bands.clone(),
@@ -868,7 +903,8 @@ pub fn compile_rulesets(
         return compile(registry, definitions, first);
     }
     let mut packages_seen = BTreeSet::new();
-    let mut declared: Vec<&String> = Vec::new();
+    let mut packages: Vec<CheckedRuleSet> = Vec::new();
+    let mut used: Vec<&DefinitionPackage> = Vec::new();
     let mut by_package: BTreeMap<&str, Vec<CompiledRule>> = BTreeMap::new();
     let mut deferred = Vec::new();
     let mut refinements = BTreeMap::new();
@@ -885,12 +921,15 @@ pub fn compile_rulesets(
         if !packages_seen.insert(package.as_str()) {
             return Err(EngineError::DuplicateRuleSet(package.clone()));
         }
-        for id in &ruleset.definition_packages {
-            if !declared.contains(&id) {
-                declared.push(id);
+        let plan = compile(registry, definitions, ruleset)?;
+        one_version_each(&packages, &plan.packages)?;
+        for used_here in used_definitions(definitions, ruleset)? {
+            let id = &used_here.package.package.id;
+            if !used.iter().any(|seen| seen.package.id == *id) {
+                used.push(used_here.package);
             }
         }
-        let plan = compile(registry, definitions, ruleset)?;
+        packages.extend(plan.packages);
         let qualify = |id: &RuleId| {
             let qualified = format!("{package}{QUALIFIED_RULE_SEPARATOR}{id}");
             RuleId::new(qualified.clone()).map_err(|_| EngineError::InvalidRuleId(qualified))
@@ -949,16 +988,17 @@ pub fn compile_rulesets(
     let rules: Vec<CompiledRule> = by_package.into_values().flatten().collect();
     deferred.sort_by(|left, right| left.id.cmp(&right.id));
     let (classifications, groupings, relations) = derived;
-    let packages = collect_definition_packages(definitions)?;
-    let mut concepts = concepts_of(declared.into_iter(), &packages)?;
+    let mut concepts = concepts_of(used.into_iter())?;
     concepts.declare_classifications(class_trees(
         classifications
             .iter()
             .map(|definition| (&definition.id, definition)),
     )?);
     concepts.declare_groupings(groupings.iter().map(|definition| definition.id.clone()));
+    concepts.declare_relations(relations.iter().map(|definition| definition.id.clone()));
     concepts.declare_values(values.keys().cloned());
     Ok(ExecutionPlan {
+        packages,
         rules,
         planned: None,
         deferred,
@@ -1052,8 +1092,8 @@ fn definition_catalog<'a>(
     packages: &BTreeMap<&str, &'a DefinitionPackage>,
 ) -> Result<BTreeMap<&'a str, &'a RuleDefinition>, EngineError> {
     let mut catalog = BTreeMap::new();
-    for package_id in &ruleset.definition_packages {
-        for (id, definition) in &packages[package_id.as_str()].definitions {
+    for used in &ruleset.definition_packages {
+        for (id, definition) in &packages[used.id()].definitions {
             if catalog.insert(id.as_str(), definition).is_some() {
                 return Err(EngineError::CapabilityContract {
                     definition: id.clone(),
@@ -1176,13 +1216,7 @@ fn bind_parameters(
         .map(|item| (item.name.as_str(), item))
         .collect();
     refuse_undeclared(rule, definition, &known, &parameters)?;
-    for (name, value) in &mut parameters {
-        if let (Some(descriptor), ParameterValue::TableFile(_)) =
-            (known.get(name.as_str()), &*value)
-        {
-            *value = bind_table_file(&definition.capability, name, descriptor, value)?;
-        }
-    }
+    bind_table_files(definition, &known, &mut parameters)?;
     for (name, value) in &parameters {
         let Some(descriptor) = known.get(name.as_str()) else {
             match definition.parameters.get(name) {
@@ -1232,6 +1266,42 @@ fn bind_parameters(
         }
     }
     Ok(parameters)
+}
+
+/// Replaces every table file by its rows, held to the columns of the check's
+/// parameter or of the definition's own.
+fn bind_table_files(
+    definition: &RuleDefinition,
+    known: &BTreeMap<&str, &ParameterDescriptor>,
+    parameters: &mut BTreeMap<String, ParameterValue>,
+) -> Result<(), EngineError> {
+    for (name, value) in parameters {
+        let ParameterValue::TableFile(file) = &*value else {
+            continue;
+        };
+        if let Some(descriptor) = known.get(name.as_str()) {
+            *value = bind_table_file(&definition.capability, name, descriptor, value)?;
+        } else if let Some(declared) = definition.parameters.get(name)
+            && declared.kind == ParameterKind::Table
+        {
+            // A table of the definition's own: its columns are the ones to
+            // hold.
+            let columns: Vec<_> = declared
+                .columns
+                .iter()
+                .map(|column| (column.id.as_str(), column.kind, column.required))
+                .collect();
+            *value = table_file_rows(file, &columns).map_err(|detail| {
+                EngineError::InvalidTableFile {
+                    capability: definition.capability.clone(),
+                    parameter: name.clone(),
+                    path: file.path.clone(),
+                    detail,
+                }
+            })?;
+        }
+    }
+    Ok(())
 }
 
 /// Checks a parameter a definition declares beyond the capability's own
@@ -1298,16 +1368,10 @@ fn bind_table_file(
     let ParameterValue::TableFile(file) = value else {
         return Ok(value.clone());
     };
-    let axioval_ir::contract::TableFileReference {
-        path,
-        columns: declared,
-        rows,
-        ..
-    } = &**file;
     let refuse = |detail: String| EngineError::InvalidTableFile {
         capability: capability.into(),
         parameter: parameter.into(),
-        path: path.clone(),
+        path: file.path.clone(),
         detail,
     };
     let ParameterType::Table(columns) = descriptor.parameter_type else {
@@ -1316,38 +1380,47 @@ fn bind_table_file(
             parameter: parameter.into(),
         });
     };
-    let Some(rows) = rows else {
-        return Err(refuse(
+    table_file_rows(file, &trusted_columns(columns)).map_err(refuse)
+}
+
+/// The rows of a loaded table file as a table of `columns`, each by its id,
+/// kind and whether every row holds it.
+fn table_file_rows(
+    file: &TableFileReference,
+    columns: &[(&str, ColumnKind, bool)],
+) -> Result<ParameterValue, String> {
+    let Some(rows) = &file.rows else {
+        return Err(
             "the file was not loaded; load the package's table files before binding it".into(),
-        ));
+        );
     };
-    for column in declared {
-        let trusted = columns
+    for column in &file.columns {
+        let (_, kind, _) = columns
             .iter()
-            .find(|trusted| trusted.id == column.id)
+            .find(|(id, _, _)| *id == column.id)
             .ok_or_else(|| {
-                refuse(message!(
+                message!(
                     "`{column}` is not a column of the table",
                     column = column.id
-                ))
+                )
             })?;
-        if trusted.kind != column.kind {
-            return Err(refuse(message!(
+        if *kind != column.kind {
+            return Err(message!(
                 "column `{column}` is declared {kind} but the table's is {kind_2}",
                 column = column.id,
                 kind = column.kind.as_str(),
-                kind_2 = trusted.kind.as_str()
-            )));
+                kind_2 = kind.as_str()
+            ));
         }
     }
-    if let Some(missing) = columns
+    if let Some((missing, _, _)) = columns
         .iter()
-        .find(|trusted| trusted.required && !declared.iter().any(|column| column.id == trusted.id))
+        .find(|(id, _, required)| *required && !file.columns.iter().any(|column| column.id == *id))
     {
-        return Err(refuse(message!(
+        return Err(message!(
             "the table's required column `{missing}` is not declared",
-            missing = missing.id
-        )));
+            missing
+        ));
     }
     Ok(ParameterValue::Table {
         value: rows.clone(),
@@ -1389,17 +1462,20 @@ fn concept_catalog(
     ruleset: &RuleSetPackage,
     packages: &BTreeMap<&str, &DefinitionPackage>,
 ) -> Result<ConceptCatalog, EngineError> {
-    concepts_of(ruleset.definition_packages.iter(), packages)
+    concepts_of(
+        ruleset
+            .definition_packages
+            .iter()
+            .map(|used| packages[used.id()]),
+    )
 }
 
-/// Every concept the packages `package_ids` names declare, each once.
+/// Every concept `packages` declare, each once.
 fn concepts_of<'a>(
-    package_ids: impl Iterator<Item = &'a String>,
-    packages: &BTreeMap<&str, &DefinitionPackage>,
+    packages: impl Iterator<Item = &'a DefinitionPackage>,
 ) -> Result<ConceptCatalog, EngineError> {
     let mut catalog = ConceptCatalog::default();
-    for package_id in package_ids {
-        let package = packages[package_id.as_str()];
+    for package in packages {
         let entries = package
             .object_types
             .values()
@@ -1420,6 +1496,9 @@ fn concepts_of<'a>(
             if catalog.insert(kind, id, names).is_err() {
                 return Err(EngineError::DuplicateConcept(id.clone()));
             }
+        }
+        for (id, property) in &package.properties {
+            catalog.declare_value_kind(id, &property.value_kind);
         }
     }
     Ok(catalog)
@@ -1457,6 +1536,36 @@ fn require_set_concept(
     require_concept(concepts, rule, ConceptKind::PropertySet, set)
 }
 
+/// Checks every relationship path the measured name `name` walks
+/// ([`crate::path::check_steps`]).
+pub(crate) fn measured_paths(concepts: &ConceptCatalog, name: &str) -> Result<(), String> {
+    axioval_ir::measured::parse(name)
+        .map_err(|error| error.to_string())
+        .and_then(|call| call_paths(concepts, &call))
+}
+
+/// As [`measured_paths`], of a call already parsed.
+pub(crate) fn call_paths(
+    concepts: &ConceptCatalog,
+    call: &axioval_ir::measured::MeasuredCall,
+) -> Result<(), String> {
+    call.arguments
+        .iter()
+        .try_for_each(|(key, argument)| match argument {
+            axioval_ir::measured::MeasuredArgument::Path(steps) => {
+                crate::path::check_steps(concepts, steps).map_err(|detail| {
+                    message!(
+                        "`{call}` parameter `{key}`: {detail}",
+                        call = call.name(),
+                        key,
+                        detail
+                    )
+                })
+            }
+            _ => Ok(()),
+        })
+}
+
 /// A property reference: a declared property concept in a declared set or
 /// a reserved one, or, in a derived set, a name the engine derives there.
 pub(crate) fn require_property(
@@ -1468,6 +1577,7 @@ pub(crate) fn require_property(
     if set == Some(axioval_ir::MEASURED_SET) {
         return crate::measured::parse(property)
             .map(drop)
+            .and_then(|()| measured_paths(concepts, property))
             .map_err(|detail| EngineError::InvalidMeasured {
                 rule: rule.into(),
                 property: property.into(),
@@ -1490,7 +1600,24 @@ pub(crate) fn require_property(
     require_concept(concepts, rule, ConceptKind::Property, property)
 }
 
+/// Checks that every concept `selector` names is declared, and that each of
+/// its nodes states something that can be decided
+/// ([`crate::selector_check`]).
 pub(crate) fn validate_selector_concepts(
+    concepts: &ConceptCatalog,
+    rule: &str,
+    selector: &Selector,
+) -> Result<(), EngineError> {
+    selector_concepts(concepts, rule, selector)?;
+    crate::selector_check::check(concepts, selector).map_err(|detail| {
+        EngineError::InvalidSelector {
+            rule: rule.into(),
+            detail,
+        }
+    })
+}
+
+fn selector_concepts(
     concepts: &ConceptCatalog,
     rule: &str,
     selector: &Selector,
@@ -1570,6 +1697,7 @@ fn declared_concepts(
     concepts.declare_classifications(class_trees(ruleset.classifications.iter())?);
     concepts.declare_groupings(ruleset.groupings.keys().cloned());
     concepts.declare_values(ruleset.values.keys().cloned());
+    concepts.declare_relations(ruleset.relations.keys().cloned());
     Ok(concepts)
 }
 
@@ -1603,7 +1731,7 @@ fn vocabulary_properties<'a>(
     ruleset
         .definition_packages
         .iter()
-        .flat_map(|id| packages[id.as_str()].properties.iter())
+        .flat_map(|used| packages[used.id()].properties.iter())
         .map(|(id, property)| (id.as_str(), property))
         .collect()
 }
@@ -1621,8 +1749,9 @@ fn validate_bound(
         .get(&definition.capability)
         .map(|capability| capability.parameters())
         .unwrap_or_default();
-    for value in parameters.values() {
+    for (name, value) in parameters {
         validate_parameter_concepts(vocabulary.concepts, rule, value)?;
+        referenced_kind(vocabulary.concepts, rule, definition, (name, value))?;
     }
     crate::expression_binding::check_rule_expressions(
         vocabulary,
@@ -1631,6 +1760,41 @@ fn validate_bound(
         &definition.parameters,
         &descriptors,
     )
+}
+
+/// A property reference names a property of the value kind its definition
+/// asks for. One whose kind only a model tells is left to the check.
+fn referenced_kind(
+    concepts: &ConceptCatalog,
+    rule: &str,
+    definition: &RuleDefinition,
+    (name, value): (&str, &ParameterValue),
+) -> Result<(), EngineError> {
+    let ParameterValue::PropertyReference {
+        property,
+        property_set,
+    } = value
+    else {
+        return Ok(());
+    };
+    let asked = definition
+        .parameters
+        .get(name)
+        .and_then(|parameter| parameter.referenced_value_kind.as_ref());
+    let stated = concepts.value_kind(property_set.as_deref(), property);
+    match (asked, stated) {
+        (Some(asked), Some(stated)) if *asked != stated => Err(EngineError::InvalidRefinement {
+            rule: rule.into(),
+            detail: message!(
+                "parameter `{name}` takes a property stating {asked}, and `{property}` states {stated}",
+                name,
+                asked = crate::selector_check::kind_name(asked),
+                property,
+                stated = crate::selector_check::kind_name(&stated)
+            ),
+        }),
+        _ => Ok(()),
+    }
 }
 
 fn validate_parameter_concepts(
@@ -1655,70 +1819,219 @@ fn validate_parameter_concepts(
     }
 }
 
-fn collect_definition_packages(
-    definitions: &[DefinitionPackage],
-) -> Result<BTreeMap<&str, &DefinitionPackage>, EngineError> {
-    let mut packages = BTreeMap::new();
-    for package in definitions {
-        if packages
-            .insert(package.package.id.as_str(), package)
-            .is_some()
-        {
-            return Err(EngineError::DuplicateDefinitionPackage(
-                package.package.id.clone(),
-            ));
+/// A definition package a ruleset uses, with its normal form.
+struct UsedPackage<'a> {
+    package: &'a DefinitionPackage,
+    normal: NormalForm,
+    pinned: bool,
+}
+
+/// The definition packages `ruleset` uses, in the order it names them: of
+/// those supplied, the one with each entry's id, and for a pinned entry the
+/// one with its version and content. A package no entry names is ignored.
+fn used_definitions<'a>(
+    definitions: &'a [DefinitionPackage],
+    ruleset: &RuleSetPackage,
+) -> Result<Vec<UsedPackage<'a>>, EngineError> {
+    let mut found: Vec<UsedPackage<'a>> = Vec::new();
+    for entry in &ruleset.definition_packages {
+        let id = entry.id();
+        if found.iter().any(|used| used.package.package.id == id) {
+            return Err(EngineError::DuplicateDefinitionPackage(id.to_owned()));
         }
-        // A fixed parameter binds every instance to its default, so it
-        // must have one.
-        for (id, definition) in &package.definitions {
-            if let Some((name, _)) = definition
-                .parameters
+        let mut supplied = Vec::new();
+        for package in definitions
+            .iter()
+            .filter(|package| package.package.id == id)
+        {
+            let normal = conforming_definitions(package)?;
+            // Copies that say the same are one package.
+            if supplied
                 .iter()
-                .find(|(_, parameter)| parameter.fixed && parameter.default_value.is_none())
+                .all(|known: &UsedPackage<'_>| known.normal != normal)
             {
-                return Err(EngineError::FixedWithoutDefault {
-                    definition: id.clone(),
-                    parameter: name.clone(),
+                supplied.push(UsedPackage {
+                    package,
+                    normal,
+                    pinned: entry.pin().is_some(),
                 });
             }
         }
+        let used = match entry.pin() {
+            _ if supplied.is_empty() => {
+                return Err(EngineError::MissingDefinitionPackage(id.to_owned()));
+            }
+            None if supplied.len() > 1 => {
+                return Err(EngineError::AmbiguousDefinitionPackage {
+                    package: id.to_owned(),
+                    supplied: versions(&supplied),
+                });
+            }
+            None => supplied.remove(0),
+            Some(pin) => {
+                let exact = |used: &UsedPackage<'_>| {
+                    used.package.package.version == pin.version
+                        && used.normal.digest() == pin.digest
+                };
+                match supplied.iter().position(exact) {
+                    Some(index) => supplied.swap_remove(index),
+                    None => {
+                        return Err(EngineError::OtherDefinitionPackage {
+                            ruleset: ruleset.package.id.clone(),
+                            package: id.to_owned(),
+                            version: pin.version.clone(),
+                            digest: pin.digest.as_str().into(),
+                            supplied: versions(&supplied).into(),
+                        });
+                    }
+                }
+            }
+        };
+        fixed_parameters_have_defaults(used.package)?;
+        found.push(used);
     }
-    Ok(packages)
+    Ok(found)
 }
 
-fn validate_package_versions(
-    definitions: &[DefinitionPackage],
-    ruleset: &RuleSetPackage,
-) -> Result<(), EngineError> {
-    validate_schema_version(
-        "ruleset package",
-        &ruleset.package.id,
-        &ruleset.schema_version,
-    )?;
-    for package in definitions {
-        validate_schema_version(
-            "definition package",
-            &package.package.id,
-            &package.schema_version,
-        )?;
+/// The version and digest of each package.
+fn versions(packages: &[UsedPackage<'_>]) -> String {
+    packages
+        .iter()
+        .map(|used| {
+            message!(
+                "{version} with {digest}",
+                version = used.package.package.version,
+                digest = used.normal.digest()
+            )
+        })
+        .collect::<Vec<_>>()
+        .listed(", ")
+}
+
+/// A fixed parameter binds every instance to its default, so it must have
+/// one.
+fn fixed_parameters_have_defaults(package: &DefinitionPackage) -> Result<(), EngineError> {
+    for (id, definition) in &package.definitions {
+        if let Some((name, _)) = definition
+            .parameters
+            .iter()
+            .find(|(_, parameter)| parameter.fixed && parameter.default_value.is_none())
+        {
+            return Err(EngineError::FixedWithoutDefault {
+                definition: id.clone(),
+                parameter: name.clone(),
+            });
+        }
     }
     Ok(())
 }
 
-fn validate_schema_version(
-    package_kind: &'static str,
-    package_id: &str,
-    version: &str,
-) -> Result<(), EngineError> {
-    if version == SUPPORTED_SCHEMA_VERSION {
-        return Ok(());
+/// Checks definition packages without a ruleset, as a library of rule
+/// templates is published: each conforms to the format, they declare every
+/// component once, and every rule definition is one a rule can be bound to.
+/// Answers how many rule definitions they hold.
+///
+/// # Errors
+///
+/// Every error [`compile`] returns for a definition package, whichever rules
+/// use it.
+pub fn check_definitions(
+    registry: &CapabilityRegistry,
+    definitions: &[DefinitionPackage],
+) -> Result<usize, EngineError> {
+    let mut packages: BTreeSet<&str> = BTreeSet::new();
+    let mut count = 0;
+    for package in definitions {
+        if !packages.insert(&package.package.id) {
+            return Err(EngineError::DuplicateDefinitionPackage(
+                package.package.id.clone(),
+            ));
+        }
+        conforming_definitions(package)?;
+        fixed_parameters_have_defaults(package)?;
     }
-    Err(EngineError::UnsupportedSchemaVersion {
-        package_kind,
-        package_id: package_id.into(),
-        version: version.into(),
-        supported: SUPPORTED_SCHEMA_VERSION,
+    concepts_of(definitions.iter())?;
+    components_once(definitions.iter())?;
+    for package in definitions {
+        for (id, definition) in &package.definitions {
+            bound_capability(registry, id, definition)?;
+            count += 1;
+        }
+    }
+    Ok(count)
+}
+
+/// Refuses an id that names two components of the packages, of one kind or
+/// two: what a reference to it means would depend on where it stands.
+fn components_once<'a>(
+    packages: impl Iterator<Item = &'a DefinitionPackage>,
+) -> Result<(), EngineError> {
+    let mut seen: BTreeSet<&str> = BTreeSet::new();
+    for package in packages {
+        let ids = package
+            .definitions
+            .keys()
+            .chain(package.object_types.keys())
+            .chain(package.properties.keys())
+            .chain(package.property_sets.keys());
+        for id in ids {
+            if !seen.insert(id) {
+                return Err(EngineError::DuplicateConcept(id.clone()));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// What a run records of `ruleset` and the definition packages it uses, once
+/// the ruleset conforms to the format.
+fn checked_ruleset(
+    ruleset: &RuleSetPackage,
+    used: &[UsedPackage<'_>],
+) -> Result<CheckedRuleSet, EngineError> {
+    let normal = conforming_ruleset(ruleset)?;
+    Ok(CheckedRuleSet {
+        id: ruleset.package.id.clone(),
+        version: ruleset.package.version.clone(),
+        schema_version: ruleset.schema_version.clone(),
+        digest: normal.digest(),
+        definitions: used
+            .iter()
+            .map(|used| CheckedDefinitions {
+                id: used.package.package.id.clone(),
+                version: used.package.package.version.clone(),
+                schema_version: used.package.schema_version.clone(),
+                digest: used.normal.digest(),
+                pinned: used.pinned,
+            })
+            .collect(),
     })
+}
+
+/// Refuses rulesets of one run that use different versions of a definition
+/// package: a run has one vocabulary.
+fn one_version_each(before: &[CheckedRuleSet], more: &[CheckedRuleSet]) -> Result<(), EngineError> {
+    for ruleset in more {
+        for used in &ruleset.definitions {
+            let other = before.iter().find_map(|earlier| {
+                earlier
+                    .definitions
+                    .iter()
+                    .find(|other| other.id == used.id && other.digest != used.digest)
+                    .map(|other| (earlier, other))
+            });
+            if let Some((earlier, other)) = other {
+                return Err(EngineError::DefinitionPackageVersions {
+                    package: used.id.clone(),
+                    first: earlier.id.clone(),
+                    first_version: other.version.as_str().into(),
+                    second: ruleset.id.clone(),
+                    second_version: used.version.as_str().into(),
+                });
+            }
+        }
+    }
+    Ok(())
 }
 
 /// Every rule in `folder` and its subfolders, each with the gates of the
@@ -1960,7 +2273,10 @@ fn trusted_columns(columns: &[TableColumn]) -> Vec<(&str, ColumnKind, bool)> {
 }
 
 /// Checks one table row against columns: id, kind, whether required.
-fn validate_row(columns: &[(&str, ColumnKind, bool)], row: &TableRow) -> Result<(), String> {
+pub(crate) fn validate_row(
+    columns: &[(&str, ColumnKind, bool)],
+    row: &TableRow,
+) -> Result<(), String> {
     for (id, cell) in row {
         let (_, kind, _) = columns
             .iter()
@@ -2109,7 +2425,7 @@ fn contract_error<T>(definition: &str, capability: &str, detail: &str) -> Result
     })
 }
 
-fn from_kind(kind: &ParameterKind) -> ParameterType {
+pub(crate) fn from_kind(kind: &ParameterKind) -> ParameterType {
     match kind {
         ParameterKind::String => ParameterType::String,
         ParameterKind::Boolean => ParameterType::Boolean,

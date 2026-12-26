@@ -783,7 +783,7 @@
       "rule_id": "external-walls"
     },
     {
-      "message": "storeys cannot be ordered: storeys are ordered by their `Elevation` attribute, which needs exactly one property concept named `Elevation` (its id or its external name): no property concept has the external name `Elevation` in type systems [\"https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4\"]",
+      "message": "storeys cannot be ordered: storeys are ordered by their `Elevation` attribute, which needs exactly one property concept with that external name: no property concept has the external name `Elevation` in type systems [\"https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4\"]",
       "object_id": {
         "local_id": "#261",
         "source": {
@@ -795,7 +795,7 @@
       "rule_id": "slab-on-anything"
     },
     {
-      "message": "storeys cannot be ordered: storeys are ordered by their `Elevation` attribute, which needs exactly one property concept named `Elevation` (its id or its external name): no property concept has the external name `Elevation` in type systems [\"https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4\"]",
+      "message": "storeys cannot be ordered: storeys are ordered by their `Elevation` attribute, which needs exactly one property concept with that external name: no property concept has the external name `Elevation` in type systems [\"https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4\"]",
       "object_id": {
         "local_id": "#285",
         "source": {
@@ -807,7 +807,7 @@
       "rule_id": "slab-on-anything"
     },
     {
-      "message": "storeys cannot be ordered: storeys are ordered by their `Elevation` attribute, which needs exactly one property concept named `Elevation` (its id or its external name): no property concept has the external name `Elevation` in type systems [\"https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4\"]",
+      "message": "storeys cannot be ordered: storeys are ordered by their `Elevation` attribute, which needs exactly one property concept with that external name: no property concept has the external name `Elevation` in type systems [\"https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4\"]",
       "object_id": {
         "local_id": "#53",
         "source": {

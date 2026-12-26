@@ -685,7 +685,7 @@ fn translate_parts(
             schema_version: SCHEMA_VERSION.to_owned(),
             package: metadata(&options.package_id, title.clone()),
             sources: BTreeMap::new(),
-            definition_packages: vec![definitions_id],
+            definition_packages: vec![definitions_id.into()],
             root: RuleFolder {
                 id: "ids".to_owned(),
                 name: LocalizedText::plain(title),

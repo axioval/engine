@@ -434,8 +434,8 @@ fn foreign_content_is_listed_and_a_changed_container_is_refused() {
             content
         }
     };
-    case.write("t.icdd", &rebuilt(&changed, None));
-    for args in [&["icdd", "read", "t.icdd"][..], &["report", "t.icdd"][..]] {
+    case.write("t:icdd", &rebuilt(&changed, None));
+    for args in [&["icdd", "read", "t:icdd"][..], &["report", "t:icdd"][..]] {
         let output = case.run(1, args);
         assert!(text(&output.stderr).contains("does not match its checksum"));
     }

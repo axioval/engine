@@ -67,8 +67,8 @@ fn name_required(id: &str, applicability: Value) -> Value {
         REQUIRED,
         "error",
         applicability,
-        json!({ "property": { "type": "propertyReference", "property": "t.Name",
-                              "propertySet": "t.Attributes" } }),
+        json!({ "property": { "type": "propertyReference", "property": "t:Name",
+                              "propertySet": "t:Attributes" } }),
         json!({}),
     )
 }
@@ -151,8 +151,8 @@ fn a_rule_reading_another_rule_reaches_the_resource_objects_it_judged() {
         REQUIRED,
         "error",
         json!({ "kind": "ruleOutcome", "rule": "parent", "outcome": "failed" }),
-        json!({ "property": { "type": "propertyReference", "property": "t.Name",
-                              "propertySet": "t.Attributes" } }),
+        json!({ "property": { "type": "propertyReference", "property": "t:Name",
+                              "propertySet": "t:Attributes" } }),
         json!({}),
     );
     let report = check(vec![parent, child], |runtime| runtime);

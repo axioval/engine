@@ -62,6 +62,7 @@ fn published_schemas_are_regenerated() {
     for (file, schema) in [
         (schema::DEFINITIONS_FILE, schema::definitions()),
         (schema::RULESET_FILE, schema::ruleset()),
+        (schema::TEST_FILE, schema::test()),
     ] {
         let expected = schema::to_pretty_json(&schema);
         let path = published(file);
@@ -81,7 +82,7 @@ fn published_schemas_are_regenerated() {
 
 #[test]
 fn schemas_are_versioned_with_the_crate() {
-    for schema in [schema::definitions(), schema::ruleset()] {
+    for schema in [schema::definitions(), schema::ruleset(), schema::test()] {
         assert!(
             schema["$id"]
                 .as_str()

@@ -12,7 +12,8 @@ axioval validate --definitions definitions.json --ruleset ruleset.json [--rulese
 
 Binds a ruleset to its definition packages and the built-in capabilities
 without a model. Exits 0 when the ruleset compiles, 1 otherwise. Several
-`--ruleset`s are bound together as `check` binds them.
+`--ruleset`s are bound together as `check` binds them. Without a ruleset the
+definition packages are checked alone: that rules can be bound to them.
 
 With a draft, the rulesets are its context and the draft is checked
 within them, as an editor needs while a rule is built (see
@@ -54,20 +55,36 @@ opening as a ZIP archive, is read as one; anything else is read as JSON.
 axioval check --model building.ifc --ruleset rules.mcs --definitions library.mcs
 ```
 
-The archive's own manifest says what it is. A `ruleset` archive goes to
-`--ruleset` and carries the definition packages its rule set binds, so it
-needs no `--definitions` of its own; a `definitions` archive (a template
-library) goes to `--definitions`. The other way round is refused (status 1).
-A rule set's `definitionPackages` resolve from the packages its archive
-carries and from every `--definitions` given; a package carried and given
-is kept once when both copies are equal and refused when they differ, and
-an ID neither gives fails as it does for JSON (status 1). Table files are
-read from the archive's package root. An archive the MCS reader would
-refuse (an unsafe or duplicate member, a size over its limits, a member
-not matching the inventory, an identity the metadata and the manifest do
-not share) fails the command before any model is read. `check --ruleset
-rules.mcs --definitions library.mcs` reports exactly what the same check
-with the normalized JSON the archives carry reports.
+A `ruleset` archive goes to `--ruleset`. It carries the definition packages its
+rule set uses or pins them; a pinned one it does not carry is given with
+`--definitions`. A `definitions` archive (a template library) goes to
+`--definitions`. The other way round is refused (status 1), as is every archive
+the format does not allow, before any model is read. Several versions of a
+library may be given when the rule set pins one.
+
+Every result names the packages it was computed with: `packages` holds id,
+version, `schema_version` and digest of each ruleset, and of the definition
+packages it used, whether each was pinned.
+
+## `axioval test`
+
+```bash
+axioval test rules.mcs [--definitions library.mcs ...]
+```
+
+Runs the tests a ruleset package carries, so whoever receives it sees that this
+engine decides it as its author's did. Each test checks its models as
+`check --geometry` does, and every rule must find, and leave open, exactly the
+objects the test names; a rule the test does not name must find nothing. A JSON
+ruleset takes its tests from the folder `tests` beside it.
+
+| Status | Meaning |
+|---|---|
+| 0 | Every test passed |
+| 3 | At least one failed |
+| 4 | A package carries no tests |
+| 1 | A test could not run |
+| 2 | Invalid command-line usage |
 
 ## `axioval catalogue`
 
@@ -1110,7 +1127,9 @@ profile](./export.md), chosen by its id. The CLI registers `ids`, which is
 document, same exit status; and `icdd`, which writes the ruleset and its
 definition packages whole as an [ICDD container](./icdd.md), undated; and
 `axioval-binary`, which writes them whole as a [binary interchange
-file](./binary.md). A
+file](./binary.md); and `mcs`, which writes them as an
+[MCS package archive](./mcs-archives.md), leaving pinned packages for the
+receiver to install. A
 rule the format cannot state exactly is listed on stderr as not exported; structure or presentation a format reduces
 without changing a verdict is listed as degraded
 (`<id>: ruleset.json: <path> is degraded: <why>`). An unknown profile exits 1

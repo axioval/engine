@@ -2,28 +2,63 @@
 //! export profile, every loss listed. `ids export` is this command with the
 //! `ids` profile.
 
-use std::{error::Error, path::PathBuf};
+use std::{
+    error::Error,
+    path::{Path, PathBuf},
+};
 
 use axioval::binary::BinaryProfile;
+use axioval::engine::PackageFiles;
 use axioval::{icdd::IcddProfile, ir::RuleSetPackage};
 use axioval_export::{ExportProfile, LossKind};
 use axioval_ids::IdsProfile;
+use axioval_mcs::McsProfile;
 use clap::Args;
 
-/// The profiles this frontend offers, by id.
-fn profiles() -> Vec<Box<dyn ExportProfile>> {
-    vec![
+/// The profiles this frontend offers, by id. The packages at `paths` may name
+/// files, which lie beside each.
+fn profiles(paths: &[&Path]) -> Result<Vec<Box<dyn ExportProfile>>, Box<dyn Error>> {
+    Ok(vec![
         Box::new(IdsProfile),
         Box::new(IcddProfile::new("axioval")),
+        Box::new(McsProfile::new(PackagesFiles::of(paths)?)),
         Box::new(BinaryProfile),
-    ]
+    ])
+}
+
+/// The files of several packages, each looked for in every one of them.
+struct PackagesFiles(Vec<Box<dyn PackageFiles>>);
+
+impl PackagesFiles {
+    fn of(paths: &[&Path]) -> Result<Self, Box<dyn Error>> {
+        paths
+            .iter()
+            .map(|path| crate::package_files(path))
+            .collect::<Result<_, _>>()
+            .map(Self)
+    }
+}
+
+impl PackageFiles for PackagesFiles {
+    fn read(&self, path: &str) -> Result<Vec<u8>, String> {
+        let mut why = "no package holds it".to_owned();
+        for files in &self.0 {
+            match files.read(path) {
+                Ok(bytes) => return Ok(bytes),
+                Err(error) => why = error,
+            }
+        }
+        Err(why)
+    }
 }
 
 #[derive(Args)]
 pub(crate) struct ProfileExportArgs {
     /// The export profile, by id: `ids` (a buildingSMART IDS 1.0
-    /// document), `icdd` (an ISO 21597-1 container of the packages, whole)
-    /// or `axioval-binary` (the open binary interchange format, whole).
+    /// document), `mcs` (an MCS archive, with the definition packages the
+    /// ruleset does not pin), `icdd` (an ISO 21597-1 container of the
+    /// packages, whole) or `axioval-binary` (the open binary interchange
+    /// format, whole).
     #[arg(long, value_name = "ID")]
     profile: String,
     #[command(flatten)]
@@ -55,7 +90,11 @@ pub(crate) struct ExportArgs {
 /// stderr. `Ok(false)` when anything was lost; nothing is written when no
 /// rule is exported.
 pub(crate) fn export_command(id: &str, args: &ExportArgs) -> Result<bool, Box<dyn Error>> {
-    let profiles = profiles();
+    let paths: Vec<&Path> = std::iter::once(&args.ruleset)
+        .chain(&args.definitions)
+        .map(PathBuf::as_path)
+        .collect();
+    let profiles = profiles(&paths)?;
     let Some(profile) = profiles.iter().find(|profile| profile.id() == id) else {
         let known: Vec<&str> = profiles.iter().map(|profile| profile.id()).collect();
         return Err(format!(

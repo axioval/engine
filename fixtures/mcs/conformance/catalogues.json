@@ -1,0 +1,2456 @@
+{
+  "about": "Catalogues a host supplies.",
+  "cases": [
+    {
+      "id": "catalogues-01",
+      "title": "catalogue `design-speeds`: its ranges' columns `from` and `end` state positions of different kinds or units",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "design-speeds": {
+              "id": "design-speeds",
+              "name": {"default": "design-speeds"},
+              "key": "axis",
+              "columns": [
+                {"id": "axis", "kind": "string"},
+                {"id": "from", "kind": "quantity", "unit": "m"},
+                {"id": "to", "kind": "quantity", "unit": "m"},
+                {"id": "speed", "kind": "quantity", "unit": "km/h"},
+                {"id": "start", "kind": "number"},
+                {"id": "end", "kind": "number"},
+                {"id": "start_km", "kind": "quantity", "unit": "km"},
+                {"id": "lane", "kind": "integer"}
+              ],
+              "ranges": {"from": "from", "to": "end"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-02",
+      "title": "catalogues[materials]: lacks `id`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "catalogues-03",
+      "title": "rule `wall-reference-required` parameter `applicability`: `selector.expression.isDefined.operand`: catalogue `materials` has no value column `density`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "expression",
+            "expression": {
+              "kind": "isDefined",
+              "operand": {
+                "kind": "catalogue",
+                "catalogue": "materials",
+                "key": {"kind": "property", "property": "axioval:example.ifc.reference"},
+                "column": "density"
+              }
+            }
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-04",
+      "title": "Results and ranges",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "sound-insulation": {
+              "id": "sound-insulation",
+              "name": {"default": "sound-insulation"},
+              "key": "global_id",
+              "columns": [
+                {"id": "global_id", "kind": "string"},
+                {"id": "rw", "kind": "number"},
+                {"id": "method", "kind": "string"},
+                {"id": "report", "kind": "string"},
+                {"id": "computed", "kind": "dateTime"},
+                {"id": "day", "kind": "date"},
+                {"id": "revision", "kind": "string"},
+                {"id": "count", "kind": "integer"}
+              ],
+              "results": {"method": "method", "report": "report", "date": "computed", "revision": "revision"}
+            },
+            "dated": {
+              "id": "dated",
+              "name": {"default": "sound-insulation"},
+              "key": "global_id",
+              "columns": [
+                {"id": "global_id", "kind": "string"},
+                {"id": "rw", "kind": "number"},
+                {"id": "method", "kind": "string"},
+                {"id": "report", "kind": "string"},
+                {"id": "computed", "kind": "dateTime"},
+                {"id": "day", "kind": "date"},
+                {"id": "revision", "kind": "string"},
+                {"id": "count", "kind": "integer"}
+              ],
+              "results": {"method": "method", "report": "report", "date": "day", "revision": "revision"}
+            },
+            "design-speeds": {
+              "id": "design-speeds",
+              "name": {"default": "design-speeds"},
+              "key": "axis",
+              "columns": [
+                {"id": "axis", "kind": "string"},
+                {"id": "from", "kind": "quantity", "unit": "m"},
+                {"id": "to", "kind": "quantity", "unit": "m"},
+                {"id": "speed", "kind": "quantity", "unit": "km/h"},
+                {"id": "start", "kind": "number"},
+                {"id": "end", "kind": "number"},
+                {"id": "start_km", "kind": "quantity", "unit": "km"},
+                {"id": "lane", "kind": "integer"}
+              ],
+              "ranges": {"from": "from", "to": "to"}
+            },
+            "plain": {
+              "id": "plain",
+              "name": {"default": "design-speeds"},
+              "key": "axis",
+              "columns": [
+                {"id": "axis", "kind": "string"},
+                {"id": "from", "kind": "quantity", "unit": "m"},
+                {"id": "to", "kind": "quantity", "unit": "m"},
+                {"id": "speed", "kind": "quantity", "unit": "km/h"},
+                {"id": "start", "kind": "number"},
+                {"id": "end", "kind": "number"},
+                {"id": "start_km", "kind": "quantity", "unit": "km"},
+                {"id": "lane", "kind": "integer"}
+              ],
+              "ranges": {"from": "start", "to": "end"}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:922a87e94672f24dbe69b2c4f6560821f97cd4796e793233671a91e649f0d37e",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "catalogues-05",
+      "title": "rule `wall-reference-required` parameter `applicability`: `selector.expression.isDefined.operand`: catalogue `design-speeds` states its entries per range, so it is read `at` a position",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "expression",
+            "expression": {
+              "kind": "isDefined",
+              "operand": {
+                "kind": "catalogue",
+                "catalogue": "design-speeds",
+                "key": {"kind": "property", "property": "axioval:example.ifc.reference"},
+                "column": "speed"
+              }
+            }
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ]
+            },
+            "design-speeds": {
+              "id": "design-speeds",
+              "name": {"default": "design-speeds"},
+              "key": "axis",
+              "columns": [
+                {"id": "axis", "kind": "string"},
+                {"id": "from", "kind": "quantity", "unit": "m"},
+                {"id": "to", "kind": "quantity", "unit": "m"},
+                {"id": "speed", "kind": "quantity", "unit": "km/h"},
+                {"id": "start", "kind": "number"},
+                {"id": "end", "kind": "number"},
+                {"id": "start_km", "kind": "quantity", "unit": "km"},
+                {"id": "lane", "kind": "integer"}
+              ],
+              "ranges": {"from": "from", "to": "to"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-06",
+      "title": "Rejects malformed results and ranges",
+      "base": "walls",
+      "change": [
+        {"op": "add", "path": "/ruleset/package/authors", "value": []},
+        {"op": "add", "path": "/ruleset/root/name/translations", "value": {}},
+        {"op": "add", "path": "/ruleset/root/rules/0/name/translations", "value": {}},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/groups/walls/selector/includeSubtypes",
+          "value": true
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {"op": "add", "path": "/ruleset/root/rules/0/enabled", "value": true},
+        {"op": "add", "path": "/ruleset/root/rules/0/severity", "value": "error"},
+        {"op": "add", "path": "/ruleset/root/rules/0/citations", "value": []},
+        {"op": "add", "path": "/ruleset/root/rules/0/parameterCitations", "value": []},
+        {"op": "add", "path": "/ruleset/root/folders", "value": []},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "design-speeds": {
+              "id": "design-speeds",
+              "name": {"default": "design-speeds", "translations": {}},
+              "key": "axis",
+              "columns": [
+                {"id": "axis", "kind": "string"},
+                {"id": "from", "kind": "quantity", "unit": "m"},
+                {"id": "to", "kind": "quantity", "unit": "m"},
+                {"id": "speed", "kind": "quantity", "unit": "km/h"},
+                {"id": "start", "kind": "number"},
+                {"id": "end", "kind": "number"},
+                {"id": "start_km", "kind": "quantity", "unit": "km"},
+                {"id": "lane", "kind": "integer"}
+              ],
+              "ranges": {"from": "from", "to": "start_km"}
+            }
+          }
+        },
+        {"op": "add", "path": "/definitions/0/package/authors", "value": []},
+        {
+          "op": "add",
+          "path": "/definitions/0/objectTypes/axioval:example.ifc.wall/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/properties/axioval:example.ifc.reference/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/propertySets/axioval:example.ifc.pset-wall-common/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/description/translations",
+          "value": {}
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/property",
+          "value": {
+            "id": "property",
+            "name": {"default": "Property reference", "translations": {}},
+            "kind": "propertyReference",
+            "required": true,
+            "allowedValues": [],
+            "citations": []
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/citations",
+          "value": []
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:00c1b9c0e5b9d8b7f310c063496eaf7b0b6dca27eff598542d06584077ce4900",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "catalogues-07",
+      "title": "catalogues[sound-insulation].results: must be an object, not \"method\"",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "sound-insulation": {
+              "id": "sound-insulation",
+              "name": {"default": "sound-insulation"},
+              "key": "global_id",
+              "columns": [
+                {"id": "global_id", "kind": "string"},
+                {"id": "rw", "kind": "number"},
+                {"id": "method", "kind": "string"},
+                {"id": "report", "kind": "string"},
+                {"id": "computed", "kind": "dateTime"},
+                {"id": "day", "kind": "date"},
+                {"id": "revision", "kind": "string"},
+                {"id": "count", "kind": "integer"}
+              ],
+              "results": "method"
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "catalogues-08",
+      "title": "Catalogues and reads of their value columns",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ],
+              "description": {"default": "Materials"}
+            },
+            "epd.2024-v1": {
+              "id": "epd.2024-v1",
+              "name": {"default": "epd.2024-v1"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:23e509e3cd30885e8cb3be91f3fbb9f326c157195509cba14907bb4ff3e68695",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "catalogues-09",
+      "title": "catalogues[sound-insulation].results: unknown member `tool`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "sound-insulation": {
+              "id": "sound-insulation",
+              "name": {"default": "sound-insulation"},
+              "key": "global_id",
+              "columns": [
+                {"id": "global_id", "kind": "string"},
+                {"id": "rw", "kind": "number"},
+                {"id": "method", "kind": "string"},
+                {"id": "report", "kind": "string"},
+                {"id": "computed", "kind": "dateTime"},
+                {"id": "day", "kind": "date"},
+                {"id": "revision", "kind": "string"},
+                {"id": "count", "kind": "integer"}
+              ],
+              "results": {
+                "method": "method",
+                "report": "report",
+                "date": "computed",
+                "revision": "revision",
+                "tool": "method"
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "catalogues-10",
+      "title": "Catalogues and reads of their value columns",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "expression",
+            "expression": {
+              "kind": "isDefined",
+              "operand": {
+                "kind": "catalogue",
+                "catalogue": "materials",
+                "key": {"kind": "property", "property": "axioval:example.ifc.reference"},
+                "column": "lambda"
+              }
+            }
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ],
+              "description": {"default": "Materials"}
+            },
+            "epd.2024-v1": {
+              "id": "epd.2024-v1",
+              "name": {"default": "epd.2024-v1"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:fb397c381e45758c628d2239cf9c5ffa71ea6117fa48a8d219eced653573d200",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "catalogues-11",
+      "title": "Catalogues and reads of their value columns",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "expression",
+            "expression": {
+              "kind": "isDefined",
+              "operand": {
+                "kind": "catalogue",
+                "catalogue": "materials",
+                "key": {"kind": "property", "property": "axioval:example.ifc.reference"},
+                "column": "combustible"
+              }
+            }
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ],
+              "description": {"default": "Materials"}
+            },
+            "epd.2024-v1": {
+              "id": "epd.2024-v1",
+              "name": {"default": "epd.2024-v1"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:9ce02a393ab44f1bd2773a603091b17af94e63cafe4d2d1c5ca0b0807aa943df",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "catalogues-12",
+      "title": "catalogue `design-speeds`: its ranges' to column `lane` is declared integer, not number or quantity",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "design-speeds": {
+              "id": "design-speeds",
+              "name": {"default": "design-speeds"},
+              "key": "axis",
+              "columns": [
+                {"id": "axis", "kind": "string"},
+                {"id": "from", "kind": "quantity", "unit": "m"},
+                {"id": "to", "kind": "quantity", "unit": "m"},
+                {"id": "speed", "kind": "quantity", "unit": "km/h"},
+                {"id": "start", "kind": "number"},
+                {"id": "end", "kind": "number"},
+                {"id": "start_km", "kind": "quantity", "unit": "km"},
+                {"id": "lane", "kind": "integer"}
+              ],
+              "ranges": {"from": "from", "to": "lane"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-13",
+      "title": "Results and ranges",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "expression",
+            "expression": {
+              "kind": "isDefined",
+              "operand": {
+                "kind": "catalogue",
+                "catalogue": "sound-insulation",
+                "key": {"kind": "property", "property": "axioval:example.ifc.reference"},
+                "column": "rw"
+              }
+            }
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "sound-insulation": {
+              "id": "sound-insulation",
+              "name": {"default": "sound-insulation"},
+              "key": "global_id",
+              "columns": [
+                {"id": "global_id", "kind": "string"},
+                {"id": "rw", "kind": "number"},
+                {"id": "method", "kind": "string"},
+                {"id": "report", "kind": "string"},
+                {"id": "computed", "kind": "dateTime"},
+                {"id": "day", "kind": "date"},
+                {"id": "revision", "kind": "string"},
+                {"id": "count", "kind": "integer"}
+              ],
+              "results": {"method": "method", "report": "report", "date": "computed", "revision": "revision"}
+            },
+            "dated": {
+              "id": "dated",
+              "name": {"default": "sound-insulation"},
+              "key": "global_id",
+              "columns": [
+                {"id": "global_id", "kind": "string"},
+                {"id": "rw", "kind": "number"},
+                {"id": "method", "kind": "string"},
+                {"id": "report", "kind": "string"},
+                {"id": "computed", "kind": "dateTime"},
+                {"id": "day", "kind": "date"},
+                {"id": "revision", "kind": "string"},
+                {"id": "count", "kind": "integer"}
+              ],
+              "results": {"method": "method", "report": "report", "date": "day", "revision": "revision"}
+            },
+            "design-speeds": {
+              "id": "design-speeds",
+              "name": {"default": "design-speeds"},
+              "key": "axis",
+              "columns": [
+                {"id": "axis", "kind": "string"},
+                {"id": "from", "kind": "quantity", "unit": "m"},
+                {"id": "to", "kind": "quantity", "unit": "m"},
+                {"id": "speed", "kind": "quantity", "unit": "km/h"},
+                {"id": "start", "kind": "number"},
+                {"id": "end", "kind": "number"},
+                {"id": "start_km", "kind": "quantity", "unit": "km"},
+                {"id": "lane", "kind": "integer"}
+              ],
+              "ranges": {"from": "from", "to": "to"}
+            },
+            "plain": {
+              "id": "plain",
+              "name": {"default": "design-speeds"},
+              "key": "axis",
+              "columns": [
+                {"id": "axis", "kind": "string"},
+                {"id": "from", "kind": "quantity", "unit": "m"},
+                {"id": "to", "kind": "quantity", "unit": "m"},
+                {"id": "speed", "kind": "quantity", "unit": "km/h"},
+                {"id": "start", "kind": "number"},
+                {"id": "end", "kind": "number"},
+                {"id": "start_km", "kind": "quantity", "unit": "km"},
+                {"id": "lane", "kind": "integer"}
+              ],
+              "ranges": {"from": "start", "to": "end"}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:d2727eeaeee96caf5e11698f36516135d2a482f2a6890d7ab5faf52b8c7a9e65",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "catalogues-14",
+      "title": "catalogues[a|b]: \"a|b\" is not valid: The id of a catalogue: not blank and without `:`, `;`, `|`, `/`, `#`, `=` or whitespace, since every value read from it cites it.",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "a|b": {
+              "id": "a|b",
+              "name": {"default": "a|b"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "catalogues-15",
+      "title": "catalogues[materials].columns[density]: unknown member `required`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"},
+                {"id": "density", "kind": "number", "required": true}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "catalogues-16",
+      "title": "catalogues[sound-insulation].results: lacks `report`, `date`, `revision`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "sound-insulation": {
+              "id": "sound-insulation",
+              "name": {"default": "sound-insulation"},
+              "key": "global_id",
+              "columns": [
+                {"id": "global_id", "kind": "string"},
+                {"id": "rw", "kind": "number"},
+                {"id": "method", "kind": "string"},
+                {"id": "report", "kind": "string"},
+                {"id": "computed", "kind": "dateTime"},
+                {"id": "day", "kind": "date"},
+                {"id": "revision", "kind": "string"},
+                {"id": "count", "kind": "integer"}
+              ],
+              "results": {"method": "method"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "catalogues-17",
+      "title": "catalogue `design-speeds`: its ranges' from column `missing` is not declared",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "design-speeds": {
+              "id": "design-speeds",
+              "name": {"default": "design-speeds"},
+              "key": "axis",
+              "columns": [
+                {"id": "axis", "kind": "string"},
+                {"id": "from", "kind": "quantity", "unit": "m"},
+                {"id": "to", "kind": "quantity", "unit": "m"},
+                {"id": "speed", "kind": "quantity", "unit": "km/h"},
+                {"id": "start", "kind": "number"},
+                {"id": "end", "kind": "number"},
+                {"id": "start_km", "kind": "quantity", "unit": "km"},
+                {"id": "lane", "kind": "integer"}
+              ],
+              "ranges": {"from": "missing", "to": "to"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-18",
+      "title": "rule `wall-reference-required` parameter `applicability`: `selector.expression.isDefined.operand`: the ruleset declares no catalogue `a#b`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "expression",
+            "expression": {
+              "kind": "isDefined",
+              "operand": {
+                "kind": "catalogue",
+                "catalogue": "a#b",
+                "key": {"kind": "property", "property": "axioval:example.ifc.reference"},
+                "column": "lambda"
+              }
+            }
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-19",
+      "title": "catalogues[a=b]: \"a=b\" is not valid: The id of a catalogue: not blank and without `:`, `;`, `|`, `/`, `#`, `=` or whitespace, since every value read from it cites it.",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "a=b": {
+              "id": "a=b",
+              "name": {"default": "a=b"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "catalogues-20",
+      "title": "rule `wall-reference-required` parameter `applicability`: `selector.expression.isDefined.operand.catalogue.at`: it compares 1 and m, which differ",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/applicability/groups"},
+        {"op": "add", "path": "/ruleset/root/rules/0/applicability/kind", "value": "expression"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/expression",
+          "value": {
+            "kind": "isDefined",
+            "operand": {
+              "kind": "catalogue",
+              "catalogue": "plain",
+              "key": {"kind": "property", "property": "axioval:example.ifc.reference"},
+              "column": "speed",
+              "at": {
+                "kind": "property",
+                "propertySet": "axioval:measured",
+                "property": "station;alignment=IfcAlignment"
+              }
+            }
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "sound-insulation": {
+              "id": "sound-insulation",
+              "name": {"default": "sound-insulation"},
+              "key": "global_id",
+              "columns": [
+                {"id": "global_id", "kind": "string"},
+                {"id": "rw", "kind": "number"},
+                {"id": "method", "kind": "string"},
+                {"id": "report", "kind": "string"},
+                {"id": "computed", "kind": "dateTime"},
+                {"id": "day", "kind": "date"},
+                {"id": "revision", "kind": "string"},
+                {"id": "count", "kind": "integer"}
+              ],
+              "results": {"method": "method", "report": "report", "date": "computed", "revision": "revision"}
+            },
+            "dated": {
+              "id": "dated",
+              "name": {"default": "sound-insulation"},
+              "key": "global_id",
+              "columns": [
+                {"id": "global_id", "kind": "string"},
+                {"id": "rw", "kind": "number"},
+                {"id": "method", "kind": "string"},
+                {"id": "report", "kind": "string"},
+                {"id": "computed", "kind": "dateTime"},
+                {"id": "day", "kind": "date"},
+                {"id": "revision", "kind": "string"},
+                {"id": "count", "kind": "integer"}
+              ],
+              "results": {"method": "method", "report": "report", "date": "day", "revision": "revision"}
+            },
+            "design-speeds": {
+              "id": "design-speeds",
+              "name": {"default": "design-speeds"},
+              "key": "axis",
+              "columns": [
+                {"id": "axis", "kind": "string"},
+                {"id": "from", "kind": "quantity", "unit": "m"},
+                {"id": "to", "kind": "quantity", "unit": "m"},
+                {"id": "speed", "kind": "quantity", "unit": "km/h"},
+                {"id": "start", "kind": "number"},
+                {"id": "end", "kind": "number"},
+                {"id": "start_km", "kind": "quantity", "unit": "km"},
+                {"id": "lane", "kind": "integer"}
+              ],
+              "ranges": {"from": "from", "to": "to"}
+            },
+            "plain": {
+              "id": "plain",
+              "name": {"default": "design-speeds"},
+              "key": "axis",
+              "columns": [
+                {"id": "axis", "kind": "string"},
+                {"id": "from", "kind": "quantity", "unit": "m"},
+                {"id": "to", "kind": "quantity", "unit": "m"},
+                {"id": "speed", "kind": "quantity", "unit": "km/h"},
+                {"id": "start", "kind": "number"},
+                {"id": "end", "kind": "number"},
+                {"id": "start_km", "kind": "quantity", "unit": "km"},
+                {"id": "lane", "kind": "integer"}
+              ],
+              "ranges": {"from": "start", "to": "end"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-21",
+      "title": "catalogues[materials].columns: must not be empty",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {"materials": {"id": "materials", "name": {"default": "materials"}, "key": "name", "columns": []}}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "catalogues-22",
+      "title": "rule `wall-reference-required` parameter `applicability`: `selector.expression.isDefined.operand`: the ruleset declares no catalogue `woods`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "expression",
+            "expression": {
+              "kind": "isDefined",
+              "operand": {
+                "kind": "catalogue",
+                "catalogue": "woods",
+                "key": {"kind": "property", "property": "axioval:example.ifc.reference"},
+                "column": "lambda"
+              }
+            }
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-23",
+      "title": "catalogues: must be an object, not [{\"id\": \"materials\", \"name\": {\"default\": \"materials\", \"translations\": {}}, \"k...",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": [
+            {
+              "id": "materials",
+              "name": {"default": "materials", "translations": {}},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ]
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "catalogues-24",
+      "title": "catalogues[materials]: unknown member `entries`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ],
+              "entries": []
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "catalogues-25",
+      "title": "catalogue `materials`: its key column `density` is not declared",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "density",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-26",
+      "title": "catalogue `sound-insulation`: its results' date column `report` is declared string, not date or dateTime",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "sound-insulation": {
+              "id": "sound-insulation",
+              "name": {"default": "sound-insulation"},
+              "key": "global_id",
+              "columns": [
+                {"id": "global_id", "kind": "string"},
+                {"id": "rw", "kind": "number"},
+                {"id": "method", "kind": "string"},
+                {"id": "report", "kind": "string"},
+                {"id": "computed", "kind": "dateTime"},
+                {"id": "day", "kind": "date"},
+                {"id": "revision", "kind": "string"},
+                {"id": "count", "kind": "integer"}
+              ],
+              "results": {"method": "method", "report": "report", "date": "report", "revision": "revision"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-27",
+      "title": "catalogue `materials`: its columns: column `rule` is a selector column, which a file cannot hold",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"},
+                {"id": "rule", "kind": "selector"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-28",
+      "title": "catalogue `sound-insulation`: its results name the column `method` as both method and revision",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "sound-insulation": {
+              "id": "sound-insulation",
+              "name": {"default": "sound-insulation"},
+              "key": "global_id",
+              "columns": [
+                {"id": "global_id", "kind": "string"},
+                {"id": "rw", "kind": "number"},
+                {"id": "method", "kind": "string"},
+                {"id": "report", "kind": "string"},
+                {"id": "computed", "kind": "dateTime"},
+                {"id": "day", "kind": "date"},
+                {"id": "revision", "kind": "string"},
+                {"id": "count", "kind": "integer"}
+              ],
+              "results": {"method": "method", "report": "report", "date": "computed", "revision": "method"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-29",
+      "title": "catalogue `sound-insulation`: its results' revision column `computed` is declared dateTime, not string",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "sound-insulation": {
+              "id": "sound-insulation",
+              "name": {"default": "sound-insulation"},
+              "key": "global_id",
+              "columns": [
+                {"id": "global_id", "kind": "string"},
+                {"id": "rw", "kind": "number"},
+                {"id": "method", "kind": "string"},
+                {"id": "report", "kind": "string"},
+                {"id": "computed", "kind": "dateTime"},
+                {"id": "day", "kind": "date"},
+                {"id": "revision", "kind": "string"},
+                {"id": "count", "kind": "integer"}
+              ],
+              "results": {"method": "method", "report": "report", "date": "computed", "revision": "computed"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-30",
+      "title": "rule `wall-reference-required` parameter `applicability`: `selector.expression.isDefined.operand`: catalogue `materials` has no value column `Lambda`",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "expression",
+            "expression": {
+              "kind": "isDefined",
+              "operand": {
+                "kind": "catalogue",
+                "catalogue": "materials",
+                "key": {"kind": "property", "property": "axioval:example.ifc.reference"},
+                "column": "Lambda"
+              }
+            }
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-31",
+      "title": "catalogues[materials]: its `id` is \"woods\"",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "woods",
+              "name": {"default": "woods"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "catalogues-32",
+      "title": "rule `wall-reference-required` parameter `applicability`: `selector.expression`: a truth is needed, not an integer",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/applicability/groups"},
+        {"op": "add", "path": "/ruleset/root/rules/0/applicability/kind", "value": "expression"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/expression",
+          "value": {
+            "kind": "aggregate",
+            "function": "count",
+            "over": {"kind": "path", "path": ["IfcRelAggregates"]},
+            "where": {
+              "kind": "expression",
+              "expression": {
+                "kind": "isDefined",
+                "operand": {
+                  "kind": "catalogue",
+                  "catalogue": "materials",
+                  "key": {"kind": "property", "property": "axioval:example.ifc.reference"},
+                  "column": "lambda"
+                }
+              }
+            }
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ],
+              "description": {"default": "Materials"}
+            },
+            "epd.2024-v1": {
+              "id": "epd.2024-v1",
+              "name": {"default": "epd.2024-v1"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-33",
+      "title": "value `conductivity`: `values.conductivity`: catalogue `design-speeds` states its entries per range, so it is read `at` a position",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ]
+            },
+            "design-speeds": {
+              "id": "design-speeds",
+              "name": {"default": "design-speeds"},
+              "key": "axis",
+              "columns": [
+                {"id": "axis", "kind": "string"},
+                {"id": "from", "kind": "quantity", "unit": "m"},
+                {"id": "to", "kind": "quantity", "unit": "m"},
+                {"id": "speed", "kind": "quantity", "unit": "km/h"},
+                {"id": "start", "kind": "number"},
+                {"id": "end", "kind": "number"},
+                {"id": "start_km", "kind": "quantity", "unit": "km"},
+                {"id": "lane", "kind": "integer"}
+              ],
+              "ranges": {"from": "from", "to": "to"}
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/values",
+          "value": {
+            "conductivity": {
+              "name": {"default": "Conductivity"},
+              "expression": {
+                "kind": "catalogue",
+                "catalogue": "design-speeds",
+                "key": {"kind": "property", "property": "axioval:example.ifc.reference"},
+                "column": "speed"
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-34",
+      "title": "catalogues[materials].columns[name]: is used twice in one list",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"},
+                {"id": "name", "kind": "string"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "catalogues-35",
+      "title": "root.rules[wall-reference-required].applicability.expression.operand.at: unknown kind `station`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/applicability/groups"},
+        {"op": "add", "path": "/ruleset/root/rules/0/applicability/kind", "value": "expression"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/expression",
+          "value": {
+            "kind": "isDefined",
+            "operand": {
+              "kind": "catalogue",
+              "catalogue": "design-speeds",
+              "key": {"kind": "property", "property": "axioval:example.ifc.reference"},
+              "column": "speed",
+              "at": {"kind": "station"}
+            }
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ]
+            },
+            "design-speeds": {
+              "id": "design-speeds",
+              "name": {"default": "design-speeds"},
+              "key": "axis",
+              "columns": [
+                {"id": "axis", "kind": "string"},
+                {"id": "from", "kind": "quantity", "unit": "m"},
+                {"id": "to", "kind": "quantity", "unit": "m"},
+                {"id": "speed", "kind": "quantity", "unit": "km/h"},
+                {"id": "start", "kind": "number"},
+                {"id": "end", "kind": "number"},
+                {"id": "start_km", "kind": "quantity", "unit": "km"},
+                {"id": "lane", "kind": "integer"}
+              ],
+              "ranges": {"from": "from", "to": "to"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "catalogues-36",
+      "title": "Catalogues and reads of their value columns",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ],
+              "description": {"default": "Materials"}
+            },
+            "epd.2024-v1": {
+              "id": "epd.2024-v1",
+              "name": {"default": "epd.2024-v1"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ]
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/values",
+          "value": {
+            "conductivity": {
+              "name": {"default": "Conductivity"},
+              "expression": {
+                "kind": "catalogue",
+                "catalogue": "materials",
+                "key": {"kind": "property", "property": "axioval:example.ifc.reference"},
+                "column": "lambda"
+              }
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:ac115ccd266ae6ac3205e0370c5598abe27ee1396ffb14719a1eaa0ec1825171",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "catalogues-37",
+      "title": "catalogue `design-speeds`: its ranges' to column `axis` is its key, which names the entries",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "design-speeds": {
+              "id": "design-speeds",
+              "name": {"default": "design-speeds"},
+              "key": "axis",
+              "columns": [
+                {"id": "axis", "kind": "string"},
+                {"id": "from", "kind": "quantity", "unit": "m"},
+                {"id": "to", "kind": "quantity", "unit": "m"},
+                {"id": "speed", "kind": "quantity", "unit": "km/h"},
+                {"id": "start", "kind": "number"},
+                {"id": "end", "kind": "number"},
+                {"id": "start_km", "kind": "quantity", "unit": "km"},
+                {"id": "lane", "kind": "integer"}
+              ],
+              "ranges": {"from": "from", "to": "axis"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-38",
+      "title": "catalogue `sound-insulation`: its results' report column `rw` is declared number, not string",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "sound-insulation": {
+              "id": "sound-insulation",
+              "name": {"default": "sound-insulation"},
+              "key": "global_id",
+              "columns": [
+                {"id": "global_id", "kind": "string"},
+                {"id": "rw", "kind": "number"},
+                {"id": "method", "kind": "string"},
+                {"id": "report", "kind": "string"},
+                {"id": "computed", "kind": "dateTime"},
+                {"id": "day", "kind": "date"},
+                {"id": "revision", "kind": "string"},
+                {"id": "count", "kind": "integer"}
+              ],
+              "results": {"method": "method", "report": "rw", "date": "computed", "revision": "revision"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-39",
+      "title": "catalogues[design-speeds].ranges: unknown member `step`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "design-speeds": {
+              "id": "design-speeds",
+              "name": {"default": "design-speeds"},
+              "key": "axis",
+              "columns": [
+                {"id": "axis", "kind": "string"},
+                {"id": "from", "kind": "quantity", "unit": "m"},
+                {"id": "to", "kind": "quantity", "unit": "m"},
+                {"id": "speed", "kind": "quantity", "unit": "km/h"},
+                {"id": "start", "kind": "number"},
+                {"id": "end", "kind": "number"},
+                {"id": "start_km", "kind": "quantity", "unit": "km"},
+                {"id": "lane", "kind": "integer"}
+              ],
+              "ranges": {"from": "from", "to": "to", "step": "to"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "catalogues-40",
+      "title": "catalogues[materials]: lacks `columns`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {"materials": {"id": "materials", "name": {"default": "materials"}, "key": "name"}}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "catalogues-41",
+      "title": "catalogue `sound-insulation`: its results' method column `missing` is not declared",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "sound-insulation": {
+              "id": "sound-insulation",
+              "name": {"default": "sound-insulation"},
+              "key": "global_id",
+              "columns": [
+                {"id": "global_id", "kind": "string"},
+                {"id": "rw", "kind": "number"},
+                {"id": "method", "kind": "string"},
+                {"id": "report", "kind": "string"},
+                {"id": "computed", "kind": "dateTime"},
+                {"id": "day", "kind": "date"},
+                {"id": "revision", "kind": "string"},
+                {"id": "count", "kind": "integer"}
+              ],
+              "results": {"method": "missing", "report": "report", "date": "computed", "revision": "revision"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-42",
+      "title": "catalogues[materials].columns[Density].id: \"Density\" is not valid: A name within its package: a lowercase letter, then letters and digits, in parts joined by single `.`, `_` or `-`.",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"},
+                {"id": "Density", "kind": "number"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "catalogues-43",
+      "title": "catalogue `sound-insulation`: its results name the column `method` as both method and report",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "sound-insulation": {
+              "id": "sound-insulation",
+              "name": {"default": "sound-insulation"},
+              "key": "global_id",
+              "columns": [
+                {"id": "global_id", "kind": "string"},
+                {"id": "rw", "kind": "number"},
+                {"id": "method", "kind": "string"},
+                {"id": "report", "kind": "string"},
+                {"id": "computed", "kind": "dateTime"},
+                {"id": "day", "kind": "date"},
+                {"id": "revision", "kind": "string"},
+                {"id": "count", "kind": "integer"}
+              ],
+              "results": {"method": "method", "report": "method", "date": "computed", "revision": "revision"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-44",
+      "title": "catalogue `design-speeds`: its ranges name the column `from` as both from and to",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "design-speeds": {
+              "id": "design-speeds",
+              "name": {"default": "design-speeds"},
+              "key": "axis",
+              "columns": [
+                {"id": "axis", "kind": "string"},
+                {"id": "from", "kind": "quantity", "unit": "m"},
+                {"id": "to", "kind": "quantity", "unit": "m"},
+                {"id": "speed", "kind": "quantity", "unit": "km/h"},
+                {"id": "start", "kind": "number"},
+                {"id": "end", "kind": "number"},
+                {"id": "start_km", "kind": "quantity", "unit": "km"},
+                {"id": "lane", "kind": "integer"}
+              ],
+              "ranges": {"from": "from", "to": "from"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-45",
+      "title": "catalogue `materials`: its column `pattern` is declared textPattern, which states no value",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"},
+                {"id": "pattern", "kind": "textPattern"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-46",
+      "title": "catalogue `materials`: its key column `combustible` is declared boolean, not string",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "combustible",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-47",
+      "title": "Pkl renders results and ranges",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/package",
+          "value": {"id": "axioval:example.catalogues", "name": {"default": "Catalogues"}, "version": "0.1.0"}
+        },
+        {"op": "remove", "path": "/ruleset/sources"},
+        {"op": "replace", "path": "/ruleset/root/name/default", "value": "Root"},
+        {"op": "remove", "path": "/ruleset/root/rules"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "sound-insulation": {
+              "id": "sound-insulation",
+              "name": {"default": "sound-insulation"},
+              "key": "global_id",
+              "columns": [
+                {"id": "global_id", "kind": "string"},
+                {"id": "rw", "kind": "number"},
+                {"id": "method", "kind": "string"},
+                {"id": "report", "kind": "string"},
+                {"id": "computed", "kind": "dateTime"},
+                {"id": "revision", "kind": "string"}
+              ],
+              "results": {"method": "method", "report": "report", "date": "computed", "revision": "revision"}
+            },
+            "design-speeds": {
+              "id": "design-speeds",
+              "name": {"default": "design-speeds"},
+              "key": "axis",
+              "columns": [
+                {"id": "axis", "kind": "string"},
+                {"id": "from", "kind": "quantity", "unit": "m"},
+                {"id": "to", "kind": "quantity", "unit": "m"},
+                {"id": "start", "kind": "number"},
+                {"id": "speed", "kind": "quantity", "unit": "km/h"}
+              ],
+              "ranges": {"from": "from", "to": "to"}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:1e6d0cc14475f997d102c0cbf36f828f5a5c0a62eb6896c51f2bb242e265ee48",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "catalogues-48",
+      "title": "rule `wall-reference-required` parameter `applicability`: `selector.expression.isDefined.operand`: catalogue `materials` states one entry per key, not ranges, so it is read without `at`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/applicability/groups"},
+        {"op": "add", "path": "/ruleset/root/rules/0/applicability/kind", "value": "expression"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/expression",
+          "value": {
+            "kind": "isDefined",
+            "operand": {
+              "kind": "catalogue",
+              "catalogue": "materials",
+              "key": {"kind": "property", "property": "axioval:example.ifc.reference"},
+              "column": "lambda",
+              "at": {
+                "kind": "property",
+                "propertySet": "axioval:measured",
+                "property": "station;alignment=IfcAlignment"
+              }
+            }
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ]
+            },
+            "design-speeds": {
+              "id": "design-speeds",
+              "name": {"default": "design-speeds"},
+              "key": "axis",
+              "columns": [
+                {"id": "axis", "kind": "string"},
+                {"id": "from", "kind": "quantity", "unit": "m"},
+                {"id": "to", "kind": "quantity", "unit": "m"},
+                {"id": "speed", "kind": "quantity", "unit": "km/h"},
+                {"id": "start", "kind": "number"},
+                {"id": "end", "kind": "number"},
+                {"id": "start_km", "kind": "quantity", "unit": "km"},
+                {"id": "lane", "kind": "integer"}
+              ],
+              "ranges": {"from": "from", "to": "to"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-49",
+      "title": "catalogue `materials`: its column `source` is declared reference, which states no value",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"},
+                {"id": "source", "kind": "reference"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-50",
+      "title": "Catalogues and reads of their value columns",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "expression",
+            "expression": {
+              "kind": "isDefined",
+              "operand": {
+                "kind": "catalogue",
+                "catalogue": "epd.2024-v1",
+                "key": {"kind": "property", "property": "axioval:example.ifc.reference"},
+                "column": "lambda"
+              }
+            }
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ],
+              "description": {"default": "Materials"}
+            },
+            "epd.2024-v1": {
+              "id": "epd.2024-v1",
+              "name": {"default": "epd.2024-v1"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:2f818b53eb57d8c8e0469af5841f2110e211103b46737e8bbd9185247ca10760",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "catalogues-51",
+      "title": "catalogues[design-speeds].ranges: lacks `to`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "design-speeds": {
+              "id": "design-speeds",
+              "name": {"default": "design-speeds"},
+              "key": "axis",
+              "columns": [
+                {"id": "axis", "kind": "string"},
+                {"id": "from", "kind": "quantity", "unit": "m"},
+                {"id": "to", "kind": "quantity", "unit": "m"},
+                {"id": "speed", "kind": "quantity", "unit": "km/h"},
+                {"id": "start", "kind": "number"},
+                {"id": "end", "kind": "number"},
+                {"id": "start_km", "kind": "quantity", "unit": "km"},
+                {"id": "lane", "kind": "integer"}
+              ],
+              "ranges": {"from": "from"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "catalogues-52",
+      "title": "catalogue `materials`: its columns: two columns are headed `Material`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"},
+                {"id": "other", "header": "Material", "kind": "string"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-53",
+      "title": "catalogue `materials`: its key column `lambda` is declared quantity, not string",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "lambda",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-54",
+      "title": "Pkl renders catalogues and omits them when empty",
+      "base": "walls",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/package",
+          "value": {"id": "axioval:example.catalogues", "name": {"default": "Catalogues"}, "version": "0.1.0"}
+        },
+        {"op": "remove", "path": "/ruleset/sources"},
+        {"op": "replace", "path": "/ruleset/root/name/default", "value": "Root"},
+        {"op": "remove", "path": "/ruleset/root/rules"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ]
+            },
+            "epd.2024-v1": {
+              "id": "epd.2024-v1",
+              "name": {"default": "epd.2024-v1"},
+              "description": {"default": "EPD"},
+              "key": "name",
+              "columns": [{"id": "name", "kind": "string"}]
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:141da64c3782b0f7773bd98df826ee15f98b03adac983fba4c365a70fcea17df",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "catalogues-55",
+      "title": "catalogue `materials`: its columns: quantity column `density` declares no unit",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"},
+                {"id": "density", "kind": "quantity"}
+              ]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-56",
+      "title": "catalogue `sound-insulation`: its results' method column `global_id` is its key, which names the entries",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "sound-insulation": {
+              "id": "sound-insulation",
+              "name": {"default": "sound-insulation"},
+              "key": "global_id",
+              "columns": [
+                {"id": "global_id", "kind": "string"},
+                {"id": "rw", "kind": "number"},
+                {"id": "method", "kind": "string"},
+                {"id": "report", "kind": "string"},
+                {"id": "computed", "kind": "dateTime"},
+                {"id": "day", "kind": "date"},
+                {"id": "revision", "kind": "string"},
+                {"id": "count", "kind": "integer"}
+              ],
+              "results": {"method": "global_id", "report": "report", "date": "computed", "revision": "revision"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "catalogues-57",
+      "title": "Rejects malformed catalogues",
+      "base": "walls",
+      "change": [
+        {"op": "add", "path": "/ruleset/package/authors", "value": []},
+        {"op": "add", "path": "/ruleset/root/name/translations", "value": {}},
+        {"op": "add", "path": "/ruleset/root/rules/0/name/translations", "value": {}},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/groups/walls/selector/includeSubtypes",
+          "value": true
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {"op": "add", "path": "/ruleset/root/rules/0/enabled", "value": true},
+        {"op": "add", "path": "/ruleset/root/rules/0/severity", "value": "error"},
+        {"op": "add", "path": "/ruleset/root/rules/0/citations", "value": []},
+        {"op": "add", "path": "/ruleset/root/rules/0/parameterCitations", "value": []},
+        {"op": "add", "path": "/ruleset/root/folders", "value": []},
+        {"op": "add", "path": "/ruleset/catalogues", "value": {}},
+        {"op": "add", "path": "/definitions/0/package/authors", "value": []},
+        {
+          "op": "add",
+          "path": "/definitions/0/objectTypes/axioval:example.ifc.wall/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/properties/axioval:example.ifc.reference/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/propertySets/axioval:example.ifc.pset-wall-common/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/name/translations",
+          "value": {}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/description/translations",
+          "value": {}
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/property",
+          "value": {
+            "id": "property",
+            "name": {"default": "Property reference", "translations": {}},
+            "kind": "propertyReference",
+            "required": true,
+            "allowedValues": [],
+            "citations": []
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/citations",
+          "value": []
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:5a2032ffcbb296d5bbb74d7e168a0daba073455e533e7ab2844a3da5c22a0e85",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "catalogues-58",
+      "title": "Results and ranges",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/applicability/groups"},
+        {"op": "add", "path": "/ruleset/root/rules/0/applicability/kind", "value": "expression"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/applicability/expression",
+          "value": {
+            "kind": "isDefined",
+            "operand": {
+              "kind": "catalogue",
+              "catalogue": "design-speeds",
+              "key": {"kind": "property", "property": "axioval:example.ifc.reference"},
+              "column": "speed",
+              "at": {
+                "kind": "property",
+                "propertySet": "axioval:measured",
+                "property": "station;alignment=IfcAlignment"
+              }
+            }
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "sound-insulation": {
+              "id": "sound-insulation",
+              "name": {"default": "sound-insulation"},
+              "key": "global_id",
+              "columns": [
+                {"id": "global_id", "kind": "string"},
+                {"id": "rw", "kind": "number"},
+                {"id": "method", "kind": "string"},
+                {"id": "report", "kind": "string"},
+                {"id": "computed", "kind": "dateTime"},
+                {"id": "day", "kind": "date"},
+                {"id": "revision", "kind": "string"},
+                {"id": "count", "kind": "integer"}
+              ],
+              "results": {"method": "method", "report": "report", "date": "computed", "revision": "revision"}
+            },
+            "dated": {
+              "id": "dated",
+              "name": {"default": "sound-insulation"},
+              "key": "global_id",
+              "columns": [
+                {"id": "global_id", "kind": "string"},
+                {"id": "rw", "kind": "number"},
+                {"id": "method", "kind": "string"},
+                {"id": "report", "kind": "string"},
+                {"id": "computed", "kind": "dateTime"},
+                {"id": "day", "kind": "date"},
+                {"id": "revision", "kind": "string"},
+                {"id": "count", "kind": "integer"}
+              ],
+              "results": {"method": "method", "report": "report", "date": "day", "revision": "revision"}
+            },
+            "design-speeds": {
+              "id": "design-speeds",
+              "name": {"default": "design-speeds"},
+              "key": "axis",
+              "columns": [
+                {"id": "axis", "kind": "string"},
+                {"id": "from", "kind": "quantity", "unit": "m"},
+                {"id": "to", "kind": "quantity", "unit": "m"},
+                {"id": "speed", "kind": "quantity", "unit": "km/h"},
+                {"id": "start", "kind": "number"},
+                {"id": "end", "kind": "number"},
+                {"id": "start_km", "kind": "quantity", "unit": "km"},
+                {"id": "lane", "kind": "integer"}
+              ],
+              "ranges": {"from": "from", "to": "to"}
+            },
+            "plain": {
+              "id": "plain",
+              "name": {"default": "design-speeds"},
+              "key": "axis",
+              "columns": [
+                {"id": "axis", "kind": "string"},
+                {"id": "from", "kind": "quantity", "unit": "m"},
+                {"id": "to", "kind": "quantity", "unit": "m"},
+                {"id": "speed", "kind": "quantity", "unit": "km/h"},
+                {"id": "start", "kind": "number"},
+                {"id": "end", "kind": "number"},
+                {"id": "start_km", "kind": "quantity", "unit": "km"},
+                {"id": "lane", "kind": "integer"}
+              ],
+              "ranges": {"from": "start", "to": "end"}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:83357acd2667d06697093a25d161fb2c7c4337e0019d9444929d0fa3502433cb",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "catalogues-59",
+      "title": "value `conductivity`: `values.conductivity`: the ruleset declares no catalogue `woods`",
+      "base": "walls",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/ruleset/catalogues",
+          "value": {
+            "materials": {
+              "id": "materials",
+              "name": {"default": "materials"},
+              "key": "name",
+              "columns": [
+                {"id": "name", "header": "Material", "kind": "string"},
+                {"id": "lambda", "kind": "quantity", "unit": "W/(m*K)"},
+                {"id": "combustible", "kind": "boolean"}
+              ]
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/values",
+          "value": {
+            "conductivity": {
+              "name": {"default": "Conductivity"},
+              "expression": {
+                "kind": "catalogue",
+                "catalogue": "woods",
+                "key": {"kind": "property", "property": "axioval:example.ifc.reference"},
+                "column": "lambda"
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    }
+  ]
+}

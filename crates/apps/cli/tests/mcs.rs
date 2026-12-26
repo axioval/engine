@@ -209,7 +209,7 @@ fn a_definition_package_given_by_nothing_is_refused() {
     let output = case.check(&[&fixture("library-rules.mcs")], &[&changed]);
     assert_eq!(output.status.code(), Some(1));
     assert!(
-        stderr(&output).contains("two different definition packages are named"),
+        stderr(&output).contains("several definition packages `axioval:example.template-library`"),
         "{}",
         stderr(&output)
     );

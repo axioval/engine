@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 const EXPRESSION: &str = "axioval:capability.expression";
 
 fn property(name: &str) -> Value {
-    json!({"kind": "property", "propertySet": "t.Pset", "property": format!("t.{name}")})
+    json!({"kind": "property", "propertySet": "t:Pset", "property": format!("t:{name}")})
 }
 
 fn integer(value: i64) -> Value {
@@ -30,7 +30,7 @@ fn check(requirement: &Value, names: &[&str], model: Model) -> Result<Report, St
     let registry = register_builtins(CapabilityRegistry::new()).unwrap();
     let mut package = definitions(&registry, &[EXPRESSION], &["subject"], names, &["Pset"]);
     for name in names {
-        let property = package.properties.get_mut(&format!("t.{name}")).unwrap();
+        let property = package.properties.get_mut(&format!("t:{name}")).unwrap();
         property.value_kind = PropertyValueKind::Date;
     }
     let rule = rule(

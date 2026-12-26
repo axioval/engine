@@ -973,7 +973,7 @@ fn a_hierarchical_classification_round_trips_its_classes() {
 fn groupings_round_trip_by_property_and_by_classification() {
     use axioval_ir::contract::{GroupingDefinition, GroupingKey, Selector};
 
-    let by_property = r#"{"id":"flats","name":{"default":"Flats","translations":{}},"members":{"kind":"entityType","objectType":"t.space","includeSubtypes":true},"by":{"kind":"property","propertySet":"t.Pset","property":"t.FlatNumber"}}"#;
+    let by_property = r#"{"id":"flats","name":{"default":"Flats","translations":{}},"members":{"kind":"entityType","objectType":"t:space","includeSubtypes":true},"by":{"kind":"property","propertySet":"t:Pset","property":"t:FlatNumber"}}"#;
     let flats: GroupingDefinition = serde_json::from_str(by_property).unwrap();
     assert!(matches!(flats.by, GroupingKey::Property { .. }));
     assert_eq!(serde_json::to_string(&flats).unwrap(), by_property);

@@ -29,7 +29,7 @@ fn vocabulary(registry: &CapabilityRegistry, extra: &[Value]) -> DefinitionPacka
         &["Cover", "Span", "Class"],
         &["Pset"],
     );
-    for name in ["t.Cover", "t.Span"] {
+    for name in ["t:Cover", "t:Span"] {
         let property = package.properties.get_mut(name).unwrap();
         property.value_kind = PropertyValueKind::Quantity;
         property.unit_dimension = Some("length".into());
@@ -48,7 +48,7 @@ fn vocabulary(registry: &CapabilityRegistry, extra: &[Value]) -> DefinitionPacka
 }
 
 fn property(name: &str) -> Value {
-    json!({"kind": "property", "propertySet": "t.Pset", "property": format!("t.{name}")})
+    json!({"kind": "property", "propertySet": "t:Pset", "property": format!("t:{name}")})
 }
 
 fn quantity(value: f64, unit: &str) -> Value {

@@ -60,8 +60,8 @@ fn listed(pairs: &[(&str, &str)]) -> Value {
 fn by_zone() -> Value {
     serves(json!({
         "kind": "property",
-        "from": { "propertySet": "t.Pset", "property": "t.Zone" },
-        "to": { "propertySet": "t.Pset", "property": "t.Zone" },
+        "from": { "propertySet": "t:Pset", "property": "t:Zone" },
+        "to": { "propertySet": "t:Pset", "property": "t:Zone" },
     }))
 }
 
@@ -84,10 +84,10 @@ fn capacity() -> Value {
         entity("pump"),
         json!({
             "compared_selector": { "type": "selector", "value": entity("room") },
-            "compared_property": { "type": "propertyReference", "propertySet": "t.Pset",
-                                   "property": "t.Requirement" },
-            "target_property": { "type": "propertyReference", "propertySet": "t.Pset",
-                                 "property": "t.Capacity" },
+            "compared_property": { "type": "propertyReference", "propertySet": "t:Pset",
+                                   "property": "t:Requirement" },
+            "target_property": { "type": "propertyReference", "propertySet": "t:Pset",
+                                 "property": "t:Capacity" },
             "operator": { "type": "string", "value": "less_or_equal" },
             "factor": { "type": "number", "value": 1.0 },
             "component_mode": { "type": "string", "value": "related" },

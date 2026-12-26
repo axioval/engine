@@ -33,7 +33,7 @@ fn vocabulary(registry: &CapabilityRegistry) -> DefinitionPackage {
         &["Material", "Thickness", "Layers"],
         &["Pset"],
     );
-    let thickness = package.properties.get_mut("t.Thickness").unwrap();
+    let thickness = package.properties.get_mut("t:Thickness").unwrap();
     thickness.value_kind = PropertyValueKind::Quantity;
     thickness.unit_dimension = Some("length".into());
     package
@@ -58,7 +58,7 @@ fn materials() -> Value {
 }
 
 fn property(name: &str) -> Value {
-    json!({"kind": "property", "propertySet": "t.Pset", "property": format!("t.{name}")})
+    json!({"kind": "property", "propertySet": "t:Pset", "property": format!("t:{name}")})
 }
 
 /// The `column` value of the wall's material.

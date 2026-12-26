@@ -1,0 +1,1114 @@
+{
+  "about": "Rule definitions and their parameters.",
+  "cases": [
+    {
+      "id": "definitions-01",
+      "title": "definitions[axioval:example.minimum-width].parameters[requirement].fixed: must be a boolean, not \"true\"",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.1.0",
+              "package": {
+                "id": "axioval:example.fixed-parameter",
+                "name": {"default": "Fixed parameter"},
+                "version": "0.1.0",
+                "description": {"default": "A template that fixes its logic and leaves a value to instances."}
+              },
+              "properties": {
+                "axioval:example.width": {
+                  "id": "axioval:example.width",
+                  "name": {"default": "Width"},
+                  "valueKind": "number",
+                  "externalNames": [{"typeSystem": "ifc:4x3", "name": "Width"}]
+                }
+              },
+              "definitions": {
+                "axioval:example.minimum-width": {
+                  "id": "axioval:example.minimum-width",
+                  "name": {"default": "Minimum width"},
+                  "capability": "axioval:capability.expression",
+                  "parameters": {
+                    "requirement": {
+                      "id": "requirement",
+                      "name": {"default": "Requirement"},
+                      "kind": "expression",
+                      "defaultValue": {
+                        "type": "expression",
+                        "value": {
+                          "kind": "compare",
+                          "operator": "greaterThanOrEquals",
+                          "left": {"kind": "property", "property": "axioval:example.width"},
+                          "right": {"kind": "parameter", "name": "minimum"}
+                        }
+                      },
+                      "fixed": "true"
+                    },
+                    "minimum": {"id": "minimum", "name": {"default": "Minimum"}, "kind": "number"},
+                    "deviation": {"id": "deviation", "name": {"default": "Deviation"}, "kind": "expression", "required": false},
+                    "message": {"id": "message", "name": {"default": "Message"}, "kind": "string", "required": false}
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "definitions-02",
+      "title": "definition `axioval:example.minimum-width` parameter `requirement`: a fixed parameter requires a defaultValue",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.1.0",
+              "package": {
+                "id": "axioval:example.fixed-parameter",
+                "name": {"default": "Fixed parameter"},
+                "version": "0.1.0",
+                "description": {"default": "A template that fixes its logic and leaves a value to instances."}
+              },
+              "properties": {
+                "axioval:example.width": {
+                  "id": "axioval:example.width",
+                  "name": {"default": "Width"},
+                  "valueKind": "number",
+                  "externalNames": [{"typeSystem": "ifc:4x3", "name": "Width"}]
+                }
+              },
+              "definitions": {
+                "axioval:example.minimum-width": {
+                  "id": "axioval:example.minimum-width",
+                  "name": {"default": "Minimum width"},
+                  "capability": "axioval:capability.expression",
+                  "parameters": {
+                    "requirement": {"id": "requirement", "name": {"default": "Requirement"}, "kind": "expression", "fixed": true},
+                    "minimum": {"id": "minimum", "name": {"default": "Minimum"}, "kind": "number"},
+                    "deviation": {"id": "deviation", "name": {"default": "Deviation"}, "kind": "expression", "required": false},
+                    "message": {"id": "message", "name": {"default": "Message"}, "kind": "string", "required": false}
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "definitions-03",
+      "title": "Rejects a fixed parameter without default",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.1.0",
+              "package": {
+                "id": "axioval:example.fixed-parameter",
+                "name": {"default": "Fixed parameter", "translations": {}},
+                "version": "0.1.0",
+                "description": {"default": "A template that fixes its logic and leaves a value to instances.", "translations": {}},
+                "authors": []
+              },
+              "sources": {},
+              "objectTypes": {},
+              "properties": {
+                "axioval:example.width": {
+                  "id": "axioval:example.width",
+                  "name": {"default": "Width", "translations": {}},
+                  "valueKind": "number",
+                  "externalNames": [{"typeSystem": "ifc:4x3", "name": "Width"}],
+                  "citations": []
+                }
+              },
+              "propertySets": {},
+              "definitions": {
+                "axioval:example.minimum-width": {
+                  "id": "axioval:example.minimum-width",
+                  "name": {"default": "Minimum width", "translations": {}},
+                  "capability": "axioval:capability.expression",
+                  "parameters": {
+                    "requirement": {
+                      "id": "requirement",
+                      "name": {"default": "Requirement", "translations": {}},
+                      "kind": "expression",
+                      "required": true,
+                      "defaultValue": {
+                        "type": "expression",
+                        "value": {
+                          "kind": "compare",
+                          "operator": "greaterThanOrEquals",
+                          "left": {"kind": "property", "property": "axioval:example.width"},
+                          "right": {"kind": "parameter", "name": "minimum"}
+                        }
+                      },
+                      "fixed": false,
+                      "allowedValues": [],
+                      "citations": []
+                    },
+                    "minimum": {
+                      "id": "minimum",
+                      "name": {"default": "Minimum", "translations": {}},
+                      "kind": "number",
+                      "required": true,
+                      "allowedValues": [],
+                      "citations": []
+                    },
+                    "deviation": {
+                      "id": "deviation",
+                      "name": {"default": "Deviation", "translations": {}},
+                      "kind": "expression",
+                      "required": false,
+                      "allowedValues": [],
+                      "citations": []
+                    },
+                    "message": {
+                      "id": "message",
+                      "name": {"default": "Message", "translations": {}},
+                      "kind": "string",
+                      "required": false,
+                      "allowedValues": [],
+                      "citations": []
+                    }
+                  },
+                  "citations": [],
+                  "tags": []
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": ["sha256:b9b3b330ce2eebb7af1821ef3a25ff847a7d3b8f53934481635bbd66cdb498d0"]
+    },
+    {
+      "id": "definitions-04",
+      "title": "duplicate concept `axioval:example.template.boolean-property-equals` across definition packages",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {"op": "replace", "path": "/definitions/0/package/id", "value": "axioval:example.template-library"},
+        {
+          "op": "replace",
+          "path": "/definitions/0/package/name/default",
+          "value": "Example template library"
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/package/name/translations/de",
+          "value": "Beispiel-Vorlagenbibliothek"
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/package/description/default",
+          "value": "Non-production rule templates published without a rule set."
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/package/description/translations/de",
+          "value": "Nicht produktive Regelvorlagen, veröffentlicht ohne Regelsatz."
+        },
+        {"op": "remove", "path": "/definitions/0/objectTypes"},
+        {"op": "remove", "path": "/definitions/0/properties"},
+        {"op": "remove", "path": "/definitions/0/propertySets"},
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions",
+          "value": {
+            "axioval:example.template.property-exists": {
+              "id": "axioval:example.template.property-exists",
+              "name": {"default": "Required property", "translations": {"de": "Pflichtmerkmal"}},
+              "description": {
+                "default": "Checks that a property exists on the selected objects.",
+                "translations": {"de": "Prüft, ob ein Merkmal an den ausgewählten Objekten vorhanden ist."}
+              },
+              "capability": "axioval:capability.property-exists",
+              "parameters": {
+                "property": {
+                  "id": "property",
+                  "name": {"default": "Property", "translations": {"de": "Merkmal"}},
+                  "kind": "propertyReference"
+                }
+              },
+              "tags": ["property"]
+            },
+            "axioval:example.template.boolean-property-equals": {
+              "id": "axioval:example.template.boolean-property-equals",
+              "name": {"default": "Boolean property equals", "translations": {"de": "Boolesches Merkmal hat Wert"}},
+              "description": {
+                "default": "Checks that a boolean property has the expected value.",
+                "translations": {"de": "Prüft, ob ein boolesches Merkmal den erwarteten Wert hat."}
+              },
+              "capability": "axioval:capability.property-value-equals",
+              "parameters": {
+                "property": {
+                  "id": "property",
+                  "name": {"default": "Property", "translations": {"de": "Merkmal"}},
+                  "kind": "propertyReference",
+                  "referencedValueKind": "boolean"
+                },
+                "expected": {
+                  "id": "expected",
+                  "name": {"default": "Expected value", "translations": {"de": "Erwarteter Wert"}},
+                  "kind": "boolean"
+                }
+              },
+              "tags": ["property", "boolean"]
+            }
+          }
+        },
+        {"op": "replace", "path": "/definitions/1/package/id", "value": "axioval:example.second-library"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "definitions-05",
+      "title": "definition `axioval:example.minimum-width` parameter `requirement`: a fixed parameter requires a defaultValue",
+      "base": "walls",
+      "change": [
+        {"op": "add", "path": "/ruleset/definitionPackages/1", "value": "axioval:example.fixed-parameter"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/definitionId",
+          "value": "axioval:example.minimum-width"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters",
+          "value": {"minimum": {"type": "number", "value": 0.9}}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/1",
+          "value": {
+            "schemaVersion": "0.1.0",
+            "package": {
+              "id": "axioval:example.fixed-parameter",
+              "name": {"default": "Fixed parameter"},
+              "version": "0.1.0",
+              "description": {"default": "A template that fixes its logic and leaves a value to instances."}
+            },
+            "properties": {
+              "axioval:example.width": {
+                "id": "axioval:example.width",
+                "name": {"default": "Width"},
+                "valueKind": "number",
+                "externalNames": [{"typeSystem": "ifc:4x3", "name": "Width"}]
+              }
+            },
+            "definitions": {
+              "axioval:example.minimum-width": {
+                "id": "axioval:example.minimum-width",
+                "name": {"default": "Minimum width"},
+                "capability": "axioval:capability.expression",
+                "parameters": {
+                  "requirement": {"id": "requirement", "name": {"default": "Requirement"}, "kind": "expression", "fixed": true},
+                  "minimum": {"id": "minimum", "name": {"default": "Minimum"}, "kind": "number"},
+                  "deviation": {"id": "deviation", "name": {"default": "Deviation"}, "kind": "expression", "required": false},
+                  "message": {"id": "message", "name": {"default": "Message"}, "kind": "string", "required": false}
+                }
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "definitions-06",
+      "title": "Instances inherit a fixed default",
+      "base": "walls",
+      "change": [
+        {"op": "add", "path": "/ruleset/definitionPackages/1", "value": "axioval:example.fixed-parameter"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/definitionId",
+          "value": "axioval:example.minimum-width"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters",
+          "value": {"minimum": {"type": "number", "value": 0.9}}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/1",
+          "value": {
+            "schemaVersion": "0.1.0",
+            "package": {
+              "id": "axioval:example.fixed-parameter",
+              "name": {"default": "Fixed parameter"},
+              "version": "0.1.0",
+              "description": {"default": "A template that fixes its logic and leaves a value to instances."}
+            },
+            "properties": {
+              "axioval:example.width": {
+                "id": "axioval:example.width",
+                "name": {"default": "Width"},
+                "valueKind": "number",
+                "externalNames": [{"typeSystem": "ifc:4x3", "name": "Width"}]
+              }
+            },
+            "definitions": {
+              "axioval:example.minimum-width": {
+                "id": "axioval:example.minimum-width",
+                "name": {"default": "Minimum width"},
+                "capability": "axioval:capability.expression",
+                "parameters": {
+                  "requirement": {
+                    "id": "requirement",
+                    "name": {"default": "Requirement"},
+                    "kind": "expression",
+                    "defaultValue": {
+                      "type": "expression",
+                      "value": {
+                        "kind": "compare",
+                        "operator": "greaterThanOrEquals",
+                        "left": {"kind": "property", "property": "axioval:example.width"},
+                        "right": {"kind": "parameter", "name": "minimum"}
+                      }
+                    },
+                    "fixed": true
+                  },
+                  "minimum": {"id": "minimum", "name": {"default": "Minimum"}, "kind": "number"},
+                  "deviation": {"id": "deviation", "name": {"default": "Deviation"}, "kind": "expression", "required": false},
+                  "message": {"id": "message", "name": {"default": "Message"}, "kind": "string", "required": false}
+                }
+              }
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:7b55d939a4c6eb4c458e2ed3f481958be4d114c62ea114198082f503afb2e33d",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5",
+        "sha256:d7c4d45536293ab5a196675a11acbc06f58cfc1cca2438a6b5eafa781d7edbd0"
+      ]
+    },
+    {
+      "id": "definitions-07",
+      "title": "rule `wall-reference-required`: parameters ['requirement'] are fixed by definition 'axioval:example.minimum-width'; instances may not state them, and changing them means forking the definition",
+      "base": "walls",
+      "change": [
+        {"op": "add", "path": "/ruleset/definitionPackages/1", "value": "axioval:example.fixed-parameter"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/definitionId",
+          "value": "axioval:example.minimum-width"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/parameters/property"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/minimum",
+          "value": {"type": "number", "value": 0.9}
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/requirement",
+          "value": {
+            "type": "expression",
+            "value": {
+              "kind": "compare",
+              "operator": "greaterThanOrEquals",
+              "left": {"kind": "property", "property": "axioval:example.width"},
+              "right": {"kind": "parameter", "name": "minimum"}
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/1",
+          "value": {
+            "schemaVersion": "0.1.0",
+            "package": {
+              "id": "axioval:example.fixed-parameter",
+              "name": {"default": "Fixed parameter"},
+              "version": "0.1.0",
+              "description": {"default": "A template that fixes its logic and leaves a value to instances."}
+            },
+            "properties": {
+              "axioval:example.width": {
+                "id": "axioval:example.width",
+                "name": {"default": "Width"},
+                "valueKind": "number",
+                "externalNames": [{"typeSystem": "ifc:4x3", "name": "Width"}]
+              }
+            },
+            "definitions": {
+              "axioval:example.minimum-width": {
+                "id": "axioval:example.minimum-width",
+                "name": {"default": "Minimum width"},
+                "capability": "axioval:capability.expression",
+                "parameters": {
+                  "requirement": {
+                    "id": "requirement",
+                    "name": {"default": "Requirement"},
+                    "kind": "expression",
+                    "defaultValue": {
+                      "type": "expression",
+                      "value": {
+                        "kind": "compare",
+                        "operator": "greaterThanOrEquals",
+                        "left": {"kind": "property", "property": "axioval:example.width"},
+                        "right": {"kind": "parameter", "name": "minimum"}
+                      }
+                    },
+                    "fixed": true
+                  },
+                  "minimum": {"id": "minimum", "name": {"default": "Minimum"}, "kind": "number"},
+                  "deviation": {"id": "deviation", "name": {"default": "Deviation"}, "kind": "expression", "required": false},
+                  "message": {"id": "message", "name": {"default": "Message"}, "kind": "string", "required": false}
+                }
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "definitions-08",
+      "title": "definitions[axioval:example.minimum-width].parameters[requirement].fixed: must not be null",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.1.0",
+              "package": {
+                "id": "axioval:example.fixed-parameter",
+                "name": {"default": "Fixed parameter"},
+                "version": "0.1.0",
+                "description": {"default": "A template that fixes its logic and leaves a value to instances."}
+              },
+              "properties": {
+                "axioval:example.width": {
+                  "id": "axioval:example.width",
+                  "name": {"default": "Width"},
+                  "valueKind": "number",
+                  "externalNames": [{"typeSystem": "ifc:4x3", "name": "Width"}]
+                }
+              },
+              "definitions": {
+                "axioval:example.minimum-width": {
+                  "id": "axioval:example.minimum-width",
+                  "name": {"default": "Minimum width"},
+                  "capability": "axioval:capability.expression",
+                  "parameters": {
+                    "requirement": {
+                      "id": "requirement",
+                      "name": {"default": "Requirement"},
+                      "kind": "expression",
+                      "defaultValue": {
+                        "type": "expression",
+                        "value": {
+                          "kind": "compare",
+                          "operator": "greaterThanOrEquals",
+                          "left": {"kind": "property", "property": "axioval:example.width"},
+                          "right": {"kind": "parameter", "name": "minimum"}
+                        }
+                      },
+                      "fixed": null
+                    },
+                    "minimum": {"id": "minimum", "name": {"default": "Minimum"}, "kind": "number"},
+                    "deviation": {"id": "deviation", "name": {"default": "Deviation"}, "kind": "expression", "required": false},
+                    "message": {"id": "message", "name": {"default": "Message"}, "kind": "string", "required": false}
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "definitions-09",
+      "title": "A default satisfies a required parameter",
+      "base": "walls",
+      "change": [
+        {"op": "add", "path": "/ruleset/definitionPackages/1", "value": "axioval:example.fixed-parameter"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/definitionId",
+          "value": "axioval:example.minimum-width"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/parameters"},
+        {
+          "op": "add",
+          "path": "/definitions/1",
+          "value": {
+            "schemaVersion": "0.1.0",
+            "package": {
+              "id": "axioval:example.fixed-parameter",
+              "name": {"default": "Fixed parameter"},
+              "version": "0.1.0",
+              "description": {"default": "A template that fixes its logic and leaves a value to instances."}
+            },
+            "properties": {
+              "axioval:example.width": {
+                "id": "axioval:example.width",
+                "name": {"default": "Width"},
+                "valueKind": "number",
+                "externalNames": [{"typeSystem": "ifc:4x3", "name": "Width"}]
+              }
+            },
+            "definitions": {
+              "axioval:example.minimum-width": {
+                "id": "axioval:example.minimum-width",
+                "name": {"default": "Minimum width"},
+                "capability": "axioval:capability.expression",
+                "parameters": {
+                  "requirement": {
+                    "id": "requirement",
+                    "name": {"default": "Requirement"},
+                    "kind": "expression",
+                    "defaultValue": {
+                      "type": "expression",
+                      "value": {
+                        "kind": "compare",
+                        "operator": "greaterThanOrEquals",
+                        "left": {"kind": "property", "property": "axioval:example.width"},
+                        "right": {"kind": "parameter", "name": "minimum"}
+                      }
+                    },
+                    "fixed": true
+                  },
+                  "minimum": {
+                    "id": "minimum",
+                    "name": {"default": "Minimum"},
+                    "kind": "number",
+                    "defaultValue": {"type": "number", "value": 0.9}
+                  },
+                  "deviation": {"id": "deviation", "name": {"default": "Deviation"}, "kind": "expression", "required": false},
+                  "message": {"id": "message", "name": {"default": "Message"}, "kind": "string", "required": false}
+                }
+              }
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:195013fad91d39a3804bf4ec619125cf12264e48b0aebb008629ce0646c77997",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5",
+        "sha256:2e329e721b01baf16ea355e363322837fe37e8ab0a8f600ceab4cc38959afb6c"
+      ]
+    },
+    {
+      "id": "definitions-10",
+      "title": "duplicate definition package `axioval:example.template-library`",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {"op": "replace", "path": "/definitions/0/package/id", "value": "axioval:example.template-library"},
+        {
+          "op": "replace",
+          "path": "/definitions/0/package/name/default",
+          "value": "Example template library"
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/package/name/translations/de",
+          "value": "Beispiel-Vorlagenbibliothek"
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/package/description/default",
+          "value": "Non-production rule templates published without a rule set."
+        },
+        {
+          "op": "replace",
+          "path": "/definitions/0/package/description/translations/de",
+          "value": "Nicht produktive Regelvorlagen, veröffentlicht ohne Regelsatz."
+        },
+        {"op": "remove", "path": "/definitions/0/objectTypes"},
+        {"op": "remove", "path": "/definitions/0/properties"},
+        {"op": "remove", "path": "/definitions/0/propertySets"},
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions",
+          "value": {
+            "axioval:example.template.property-exists": {
+              "id": "axioval:example.template.property-exists",
+              "name": {"default": "Required property", "translations": {"de": "Pflichtmerkmal"}},
+              "description": {
+                "default": "Checks that a property exists on the selected objects.",
+                "translations": {"de": "Prüft, ob ein Merkmal an den ausgewählten Objekten vorhanden ist."}
+              },
+              "capability": "axioval:capability.property-exists",
+              "parameters": {
+                "property": {
+                  "id": "property",
+                  "name": {"default": "Property", "translations": {"de": "Merkmal"}},
+                  "kind": "propertyReference"
+                }
+              },
+              "tags": ["property"]
+            },
+            "axioval:example.template.boolean-property-equals": {
+              "id": "axioval:example.template.boolean-property-equals",
+              "name": {"default": "Boolean property equals", "translations": {"de": "Boolesches Merkmal hat Wert"}},
+              "description": {
+                "default": "Checks that a boolean property has the expected value.",
+                "translations": {"de": "Prüft, ob ein boolesches Merkmal den erwarteten Wert hat."}
+              },
+              "capability": "axioval:capability.property-value-equals",
+              "parameters": {
+                "property": {
+                  "id": "property",
+                  "name": {"default": "Property", "translations": {"de": "Merkmal"}},
+                  "kind": "propertyReference",
+                  "referencedValueKind": "boolean"
+                },
+                "expected": {
+                  "id": "expected",
+                  "name": {"default": "Expected value", "translations": {"de": "Erwarteter Wert"}},
+                  "kind": "boolean"
+                }
+              },
+              "tags": ["property", "boolean"]
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "definitions-11",
+      "title": "capability `axioval:capability.expression` requires parameter `minimum`",
+      "base": "walls",
+      "change": [
+        {"op": "add", "path": "/ruleset/definitionPackages/1", "value": "axioval:example.fixed-parameter"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/definitionId",
+          "value": "axioval:example.minimum-width"
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/parameters"},
+        {
+          "op": "add",
+          "path": "/definitions/1",
+          "value": {
+            "schemaVersion": "0.1.0",
+            "package": {
+              "id": "axioval:example.fixed-parameter",
+              "name": {"default": "Fixed parameter"},
+              "version": "0.1.0",
+              "description": {"default": "A template that fixes its logic and leaves a value to instances."}
+            },
+            "properties": {
+              "axioval:example.width": {
+                "id": "axioval:example.width",
+                "name": {"default": "Width"},
+                "valueKind": "number",
+                "externalNames": [{"typeSystem": "ifc:4x3", "name": "Width"}]
+              }
+            },
+            "definitions": {
+              "axioval:example.minimum-width": {
+                "id": "axioval:example.minimum-width",
+                "name": {"default": "Minimum width"},
+                "capability": "axioval:capability.expression",
+                "parameters": {
+                  "requirement": {
+                    "id": "requirement",
+                    "name": {"default": "Requirement"},
+                    "kind": "expression",
+                    "defaultValue": {
+                      "type": "expression",
+                      "value": {
+                        "kind": "compare",
+                        "operator": "greaterThanOrEquals",
+                        "left": {"kind": "property", "property": "axioval:example.width"},
+                        "right": {"kind": "parameter", "name": "minimum"}
+                      }
+                    },
+                    "fixed": true
+                  },
+                  "minimum": {"id": "minimum", "name": {"default": "Minimum"}, "kind": "number"},
+                  "deviation": {"id": "deviation", "name": {"default": "Deviation"}, "kind": "expression", "required": false},
+                  "message": {"id": "message", "name": {"default": "Message"}, "kind": "string", "required": false}
+                }
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "definitions-12",
+      "title": "Pkl omits an unfixed parameter flag",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.1.0",
+              "package": {
+                "id": "axioval:example.fixed-parameter",
+                "name": {"default": "Fixed parameter"},
+                "version": "0.1.0",
+                "description": {"default": "A template that fixes its logic and leaves a value to instances."}
+              },
+              "properties": {
+                "axioval:example.width": {
+                  "id": "axioval:example.width",
+                  "name": {"default": "Width"},
+                  "valueKind": "number",
+                  "externalNames": [{"typeSystem": "ifc:4x3", "name": "Width"}]
+                }
+              },
+              "definitions": {
+                "axioval:example.minimum-width": {
+                  "id": "axioval:example.minimum-width",
+                  "name": {"default": "Minimum width"},
+                  "capability": "axioval:capability.expression",
+                  "parameters": {
+                    "requirement": {
+                      "id": "requirement",
+                      "name": {"default": "Requirement"},
+                      "kind": "expression",
+                      "defaultValue": {
+                        "type": "expression",
+                        "value": {
+                          "kind": "compare",
+                          "operator": "greaterThanOrEquals",
+                          "left": {"kind": "property", "property": "axioval:example.width"},
+                          "right": {"kind": "parameter", "name": "minimum"}
+                        }
+                      },
+                      "fixed": true
+                    },
+                    "minimum": {"id": "minimum", "name": {"default": "Minimum"}, "kind": "number"},
+                    "deviation": {"id": "deviation", "name": {"default": "Deviation"}, "kind": "expression", "required": false},
+                    "message": {"id": "message", "name": {"default": "Message"}, "kind": "string", "required": false}
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": ["sha256:d7c4d45536293ab5a196675a11acbc06f58cfc1cca2438a6b5eafa781d7edbd0"]
+    },
+    {
+      "id": "definitions-13",
+      "title": "A library of every kind of property, parameter and source",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {"op": "add", "path": "/definitions/0/package/license", "value": "Apache-2.0"},
+        {"op": "add", "path": "/definitions/0/package/authors", "value": ["Example author"]},
+        {
+          "op": "add",
+          "path": "/definitions/0/sources",
+          "value": {
+            "axioval:source.standard": {
+              "id": "axioval:source.standard",
+              "kind": "standard",
+              "designation": "standard",
+              "title": {"default": "standard"},
+              "publisher": "Example publisher",
+              "edition": "1",
+              "publicationDate": "2026-12",
+              "url": "https://example.org/source"
+            },
+            "axioval:source.regulation": {
+              "id": "axioval:source.regulation",
+              "kind": "regulation",
+              "designation": "regulation",
+              "title": {"default": "regulation"},
+              "publisher": "Example publisher",
+              "edition": "1",
+              "publicationDate": "2026-12",
+              "url": "https://example.org/source"
+            },
+            "axioval:source.technicalSpecification": {
+              "id": "axioval:source.technicalSpecification",
+              "kind": "technicalSpecification",
+              "designation": "technicalSpecification",
+              "title": {"default": "technicalSpecification"},
+              "publisher": "Example publisher",
+              "edition": "1",
+              "publicationDate": "2026-12",
+              "url": "https://example.org/source"
+            },
+            "axioval:source.contract": {
+              "id": "axioval:source.contract",
+              "kind": "contract",
+              "designation": "contract",
+              "title": {"default": "contract"},
+              "publisher": "Example publisher",
+              "edition": "1",
+              "publicationDate": "2026-12",
+              "url": "https://example.org/source"
+            },
+            "axioval:source.projectPolicy": {
+              "id": "axioval:source.projectPolicy",
+              "kind": "projectPolicy",
+              "designation": "projectPolicy",
+              "title": {"default": "projectPolicy"},
+              "publisher": "Example publisher",
+              "edition": "1",
+              "publicationDate": "2026-12",
+              "url": "https://example.org/source"
+            },
+            "axioval:source.guidance": {
+              "id": "axioval:source.guidance",
+              "kind": "guidance",
+              "designation": "guidance",
+              "title": {"default": "guidance"},
+              "publisher": "Example publisher",
+              "edition": "1",
+              "publicationDate": "2026-12",
+              "url": "https://example.org/source"
+            },
+            "axioval:source.other": {
+              "id": "axioval:source.other",
+              "kind": "other",
+              "designation": "other",
+              "title": {"default": "other"},
+              "publisher": "Example publisher",
+              "edition": "1",
+              "publicationDate": "2026-12",
+              "url": "https://example.org/source"
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/objectTypes/axioval:example.ifc.wall/description",
+          "value": {"default": "A wall."}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/objectTypes/axioval:example.ifc.wall/citations",
+          "value": [
+            {
+              "id": "every-place",
+              "sourceId": "axioval:source.standard",
+              "locators": [
+                {"kind": "part", "value": "1"},
+                {"kind": "chapter", "value": "1"},
+                {"kind": "section", "value": "1"},
+                {"kind": "clause", "value": "1"},
+                {"kind": "paragraph", "value": "1"},
+                {"kind": "annex", "value": "1"},
+                {"kind": "table", "value": "1"},
+                {"kind": "figure", "value": "1"},
+                {"kind": "page", "value": "1"},
+                {"kind": "item", "value": "1"},
+                {"kind": "other", "value": "1"}
+              ],
+              "note": {"default": "Every kind of place."}
+            }
+          ]
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/properties",
+          "value": {
+            "axioval:example.string": {
+              "id": "axioval:example.string",
+              "name": {"default": "string"},
+              "description": {"default": "A property of the kind string."},
+              "valueKind": "string",
+              "externalNames": [{"typeSystem": "https://github.com/axioval/mcs/tree/main/examples", "name": "string"}]
+            },
+            "axioval:example.boolean": {
+              "id": "axioval:example.boolean",
+              "name": {"default": "boolean"},
+              "description": {"default": "A property of the kind boolean."},
+              "valueKind": "boolean",
+              "externalNames": [{"typeSystem": "https://github.com/axioval/mcs/tree/main/examples", "name": "boolean"}]
+            },
+            "axioval:example.integer": {
+              "id": "axioval:example.integer",
+              "name": {"default": "integer"},
+              "description": {"default": "A property of the kind integer."},
+              "valueKind": "integer",
+              "externalNames": [{"typeSystem": "https://github.com/axioval/mcs/tree/main/examples", "name": "integer"}]
+            },
+            "axioval:example.number": {
+              "id": "axioval:example.number",
+              "name": {"default": "number"},
+              "description": {"default": "A property of the kind number."},
+              "valueKind": "number",
+              "externalNames": [{"typeSystem": "https://github.com/axioval/mcs/tree/main/examples", "name": "number"}]
+            },
+            "axioval:example.quantity": {
+              "id": "axioval:example.quantity",
+              "name": {"default": "quantity"},
+              "description": {"default": "A property of the kind quantity."},
+              "valueKind": "quantity",
+              "externalNames": [{"typeSystem": "https://github.com/axioval/mcs/tree/main/examples", "name": "quantity"}]
+            },
+            "axioval:example.enum": {
+              "id": "axioval:example.enum",
+              "name": {"default": "enum"},
+              "description": {"default": "A property of the kind enum."},
+              "valueKind": "enum",
+              "externalNames": [{"typeSystem": "https://github.com/axioval/mcs/tree/main/examples", "name": "enum"}]
+            },
+            "axioval:example.reference": {
+              "id": "axioval:example.reference",
+              "name": {"default": "reference"},
+              "description": {"default": "A property of the kind reference."},
+              "valueKind": "reference",
+              "externalNames": [{"typeSystem": "https://github.com/axioval/mcs/tree/main/examples", "name": "reference"}]
+            },
+            "axioval:example.stringList": {
+              "id": "axioval:example.stringList",
+              "name": {"default": "stringList"},
+              "description": {"default": "A property of the kind stringList."},
+              "valueKind": "stringList",
+              "externalNames": [{"typeSystem": "https://github.com/axioval/mcs/tree/main/examples", "name": "stringList"}]
+            },
+            "axioval:example.referenceList": {
+              "id": "axioval:example.referenceList",
+              "name": {"default": "referenceList"},
+              "description": {"default": "A property of the kind referenceList."},
+              "valueKind": "referenceList",
+              "externalNames": [{"typeSystem": "https://github.com/axioval/mcs/tree/main/examples", "name": "referenceList"}]
+            },
+            "axioval:example.date": {
+              "id": "axioval:example.date",
+              "name": {"default": "date"},
+              "description": {"default": "A property of the kind date."},
+              "valueKind": "date",
+              "externalNames": [{"typeSystem": "https://github.com/axioval/mcs/tree/main/examples", "name": "date"}]
+            },
+            "axioval:example.dateTime": {
+              "id": "axioval:example.dateTime",
+              "name": {"default": "dateTime"},
+              "description": {"default": "A property of the kind dateTime."},
+              "valueKind": "dateTime",
+              "externalNames": [{"typeSystem": "https://github.com/axioval/mcs/tree/main/examples", "name": "dateTime"}]
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/propertySets/axioval:example.ifc.pset-wall-common/description",
+          "value": {"default": "What walls have in common."}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/propertySets/axioval:example.ifc.pset-wall-common/citations",
+          "value": []
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.many",
+          "value": {
+            "id": "axioval:example.many",
+            "name": {"default": "Many parameters"},
+            "capability": "axioval:capability.expression",
+            "parameters": {
+              "requirement": {"id": "requirement", "name": {"default": "Requirement"}, "kind": "expression"},
+              "deviation": {"id": "deviation", "name": {"default": "Deviation"}, "kind": "expression", "required": false},
+              "message": {"id": "message", "name": {"default": "Message"}, "kind": "string", "required": false},
+              "text": {
+                "id": "text",
+                "name": {"default": "text"},
+                "kind": "string",
+                "required": false,
+                "defaultValue": {"type": "string", "value": "a"}
+              },
+              "flag": {
+                "id": "flag",
+                "name": {"default": "flag"},
+                "kind": "boolean",
+                "required": false,
+                "defaultValue": {"type": "boolean", "value": true}
+              },
+              "count": {
+                "id": "count",
+                "name": {"default": "count"},
+                "kind": "integer",
+                "required": false,
+                "defaultValue": {"type": "integer", "value": 2}
+              },
+              "size": {
+                "id": "size",
+                "name": {"default": "size"},
+                "kind": "quantity",
+                "required": false,
+                "defaultValue": {"type": "quantity", "value": 0.5, "unit": "m"}
+              },
+              "grade": {
+                "id": "grade",
+                "name": {"default": "grade"},
+                "kind": "enum",
+                "required": false,
+                "defaultValue": {"type": "enum", "value": "b"},
+                "allowedValues": [{"type": "enum", "value": "a"}, {"type": "enum", "value": "b"}]
+              },
+              "day": {
+                "id": "day",
+                "name": {"default": "day"},
+                "kind": "date",
+                "required": false,
+                "defaultValue": {"type": "date", "value": "2026-12-31"}
+              },
+              "instant": {
+                "id": "instant",
+                "name": {"default": "instant"},
+                "kind": "dateTime",
+                "required": false,
+                "defaultValue": {"type": "dateTime", "value": "2026-12-31T12:00:00Z"}
+              },
+              "names": {
+                "id": "names",
+                "name": {"default": "names"},
+                "kind": "stringList",
+                "required": false,
+                "defaultValue": {"type": "stringList", "value": ["a", "b"]}
+              }
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": ["sha256:ab2cfee9af867a5f847fe2e4e0a7009a3cdd19fdc12e1e12453d8f06bebee262"]
+    }
+  ]
+}

@@ -50,7 +50,7 @@ fn rule_ids_are_qualified_by_package_and_ordered_by_it() {
     let plan = compile_rulesets(
         &registry(),
         &[definitions()],
-        &[ruleset("org.example.b"), ruleset("org.example.a")],
+        &[ruleset("org.example:b"), ruleset("org.example:a")],
     )
     .unwrap();
     let ids: Vec<String> = plan
@@ -58,7 +58,7 @@ fn rule_ids_are_qualified_by_package_and_ordered_by_it() {
         .iter()
         .map(|rule| rule.id.to_string())
         .collect();
-    assert_eq!(ids, ["org.example.a/r1", "org.example.b/r1"]);
+    assert_eq!(ids, ["org.example:a/r1", "org.example:b/r1"]);
     assert!(
         plan.concepts()
             .contains(ConceptKind::Property, "axioval:example.ifc.reference")
@@ -67,7 +67,7 @@ fn rule_ids_are_qualified_by_package_and_ordered_by_it() {
 
 #[test]
 fn one_ruleset_keeps_its_ids() {
-    let plan = compile_rulesets(&registry(), &[definitions()], &[ruleset("a")]).unwrap();
+    let plan = compile_rulesets(&registry(), &[definitions()], &[ruleset("t:a")]).unwrap();
     assert_eq!(plan.rules()[0].id.to_string(), "r1");
 }
 
@@ -78,17 +78,22 @@ fn rulesets_must_be_given_and_distinct() {
         Some(EngineError::NoRuleSet)
     );
     assert_eq!(
-        compile_rulesets(&registry(), &[definitions()], &[ruleset("a"), ruleset("a")]).err(),
-        Some(EngineError::DuplicateRuleSet("a".into()))
+        compile_rulesets(
+            &registry(),
+            &[definitions()],
+            &[ruleset("t:a"), ruleset("t:a")]
+        )
+        .err(),
+        Some(EngineError::DuplicateRuleSet("t:a".into()))
     );
 }
 
 #[test]
 fn each_ruleset_is_compiled_on_its_own_terms() {
-    let mut broken = ruleset("b");
+    let mut broken = ruleset("t:b");
     broken.root.rules[0].parameters.clear();
     assert!(matches!(
-        compile_rulesets(&registry(), &[definitions()], &[ruleset("a"), broken]),
+        compile_rulesets(&registry(), &[definitions()], &[ruleset("t:a"), broken]),
         Err(EngineError::MissingParameter { .. })
     ));
 }

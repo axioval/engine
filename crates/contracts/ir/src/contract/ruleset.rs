@@ -3,8 +3,10 @@ use super::{
     Citation, Expression, LocalizedText, PackageMetadata, ParameterValue, Selector, Source,
     TableFileColumn,
 };
-use serde::{Deserialize, Serialize};
+use serde::de::value::MapAccessDeserializer;
+use serde::{Deserialize, Deserializer, Serialize, de};
 use std::collections::BTreeMap;
+use std::fmt;
 
 /// One named population participating in a rule.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -247,6 +249,91 @@ pub struct RuleFolder {
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub annotations: BTreeMap<String, String>,
 }
+/// A definition package a ruleset uses: an entry of its
+/// `definitionPackages`.
+///
+/// A package the ruleset's own archive carries is named by its id alone. One
+/// it relies on without carrying is pinned, so the ruleset checks the same
+/// thing wherever it runs.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(untagged)]
+pub enum UsedDefinitions {
+    /// By its id.
+    Carried(String),
+    /// By its id, version and content.
+    Pinned(PinnedDefinitions),
+}
+
+/// Exactly one version of a definition package, with exactly one content.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(deny_unknown_fields)]
+pub struct PinnedDefinitions {
+    pub id: String,
+    pub version: String,
+    /// `sha256:` and the SHA-256, in lowercase hexadecimal, of the package's
+    /// normal form as RFC 8785 JSON.
+    pub digest: String,
+}
+
+impl UsedDefinitions {
+    /// The id of the package.
+    #[must_use]
+    pub fn id(&self) -> &str {
+        match self {
+            Self::Carried(id) => id,
+            Self::Pinned(pin) => &pin.id,
+        }
+    }
+
+    /// The version and content it is pinned to, if it is.
+    #[must_use]
+    pub const fn pin(&self) -> Option<&PinnedDefinitions> {
+        match self {
+            Self::Carried(_) => None,
+            Self::Pinned(pin) => Some(pin),
+        }
+    }
+}
+
+impl From<String> for UsedDefinitions {
+    fn from(id: String) -> Self {
+        Self::Carried(id)
+    }
+}
+
+impl From<&str> for UsedDefinitions {
+    fn from(id: &str) -> Self {
+        Self::Carried(id.to_owned())
+    }
+}
+
+// Not derived: an untagged enum would answer any mistake in a pin with
+// "matches no variant" instead of naming it.
+impl<'de> Deserialize<'de> for UsedDefinitions {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Entry;
+        impl<'de> de::Visitor<'de> for Entry {
+            type Value = UsedDefinitions;
+
+            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+                f.write_str("the id of a definition package, or its `id`, `version` and `digest`")
+            }
+
+            fn visit_str<E: de::Error>(self, id: &str) -> Result<Self::Value, E> {
+                Ok(id.into())
+            }
+
+            fn visit_map<A: de::MapAccess<'de>>(self, map: A) -> Result<Self::Value, A::Error> {
+                PinnedDefinitions::deserialize(MapAccessDeserializer::new(map))
+                    .map(UsedDefinitions::Pinned)
+            }
+        }
+        deserializer.deserialize_any(Entry)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -255,7 +342,8 @@ pub struct RuleSetPackage {
     pub package: PackageMetadata,
     #[serde(default)]
     pub sources: BTreeMap<String, Source>,
-    pub definition_packages: Vec<String>,
+    /// The definition packages its rules use, each once.
+    pub definition_packages: Vec<UsedDefinitions>,
     pub root: RuleFolder,
     /// Classifications the ruleset derives, by id; see
     /// [`ClassificationDefinition`]. Omitted when empty.

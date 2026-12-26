@@ -358,30 +358,60 @@ fn property_applicability_without_service_is_explicitly_not_evaluated() {
 }
 
 #[test]
-fn malformed_property_selector_is_rejected_before_resolution() {
+fn a_comparison_that_can_never_be_decided_is_refused_with_its_package() {
     let (definitions, mut rules) = packages();
-    rules.root.rules[0].applicability = RuleApplicability::Selector(Selector::Property {
+    let definitions = with_examples_names(definitions);
+    let selector = |operator, value, case_sensitive| Selector::Property {
         property_set: Some(TRIGGER_SET.into()),
         property: TRIGGER.into(),
-        operator: ComparisonOperator::Exists,
-        value: Some(ParameterValue::Boolean { value: true }),
-        case_sensitive: true,
+        operator,
+        value,
+        case_sensitive,
         trim: false,
         quantifier: None,
         precision: None,
-    });
-    let report = run(
-        &Project::new(vec![object()]).unwrap(),
-        definitions,
-        &rules,
-        None,
-    );
-    assert!(report.findings().is_empty());
-    assert_eq!(report.not_evaluated().len(), 1);
-    assert_eq!(
-        report.not_evaluated()[0].reason,
-        axioval_ir::NotEvaluatedReason::InvalidDeclaration
-    );
+    };
+    let text = |value: &str| ParameterValue::String {
+        value: value.into(),
+    };
+    for (selector, reason) in [
+        (
+            selector(
+                ComparisonOperator::Exists,
+                Some(ParameterValue::Boolean { value: true }),
+                true,
+            ),
+            "the exists operator must not have a value",
+        ),
+        (
+            selector(ComparisonOperator::Equals, None, true),
+            "comparison has no expected value",
+        ),
+        (
+            selector(ComparisonOperator::Like, Some(text("a*")), true),
+            "`like` compares texts, and the property states none",
+        ),
+        (
+            selector(ComparisonOperator::Equals, Some(text("yes")), true),
+            "the property states a truth, not a text",
+        ),
+        (
+            selector(
+                ComparisonOperator::Equals,
+                Some(ParameterValue::Boolean { value: true }),
+                false,
+            ),
+            "`caseSensitive` and `trim` apply to text comparisons only",
+        ),
+    ] {
+        rules.root.rules[0].applicability = RuleApplicability::Selector(selector);
+        let registry = register_builtins(CapabilityRegistry::new()).unwrap();
+        let refused = compile(&registry, std::slice::from_ref(&definitions), &rules)
+            .err()
+            .map(|error| error.to_string())
+            .unwrap_or_default();
+        assert!(refused.contains(reason), "{refused:?} lacks {reason:?}");
+    }
 }
 
 #[test]

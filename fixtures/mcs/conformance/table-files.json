@@ -1,0 +1,1309 @@
+{
+  "about": "Tables kept in a file of the package.",
+  "cases": [
+    {
+      "id": "table-files-01",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `bad.csv`: row 2: text after a closing quote",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "bad.csv"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "51917a5ae36286bd5efd509aca7da47488330b7d70c7668cc524da7b2ea38fa5"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "header": "type", "kind": "textPattern"},
+            {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"},
+            {"id": "count", "kind": "integer"},
+            {"id": "strict", "kind": "boolean"},
+            {"id": "inspected", "kind": "date"}
+          ]
+        }
+      ],
+      "files": {"bad.csv": "dHlwZSxtaW5fYXJlYSxjb3VudCxzdHJpY3QsaW5zcGVjdGVkCiosNiwxLHRydWUsIjIwMjYtMDEtMzEieAo="},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-02",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `bad.csv`: the file has no header row",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "bad.csv"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "75a11da44c802486bc6f65640aa48a730f0f684c5c07a42ba3cd1735eb3fb070"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "header": "type", "kind": "textPattern"},
+            {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"},
+            {"id": "count", "kind": "integer"},
+            {"id": "strict", "kind": "boolean"},
+            {"id": "inspected", "kind": "date"}
+          ]
+        }
+      ],
+      "files": {"bad.csv": "Cgo="},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-03",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `bad.csv`: row 2 column `count`: `1.0` is not a whole number",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "bad.csv"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "5f8f0c6177ffd5fb5e71d92ccb59a18c2f5d087374cb6ecbcb2a8a24b1866cbc"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "header": "type", "kind": "textPattern"},
+            {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"},
+            {"id": "count", "kind": "integer"},
+            {"id": "strict", "kind": "boolean"},
+            {"id": "inspected", "kind": "date"}
+          ]
+        }
+      ],
+      "files": {"bad.csv": "dHlwZSxtaW5fYXJlYSxjb3VudCxzdHJpY3QsaW5zcGVjdGVkCiosNiwxLjAsdHJ1ZSwyMDI2LTAxLTMxCg=="},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-04",
+      "title": "root.rules[wall-reference-required].parameters[limits].columns: must not be empty",
+      "base": "programme",
+      "change": [{"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/columns", "value": []}],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "table-files-05",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `bad.csv`: the file has no header row",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "bad.csv"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "header": "type", "kind": "textPattern"},
+            {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"},
+            {"id": "count", "kind": "integer"},
+            {"id": "strict", "kind": "boolean"},
+            {"id": "inspected", "kind": "date"}
+          ]
+        }
+      ],
+      "files": {"bad.csv": ""},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-06",
+      "title": "root.rules[wall-reference-required].parameters[limits].path: \"a\\\\rooms.csv\" is not valid: The path of a file in the package: relative, with `/`, and without empty, `.` or `..` parts.",
+      "base": "programme",
+      "change": [{"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "a\\rooms.csv"}],
+      "files": {},
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "table-files-07",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `bad.csv`: row 2: a quoted field is not closed",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "bad.csv"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "384aa11cf1445d3f3c94d9517297e5501eb391199f381dbeb9d4cd3101dd69a4"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "header": "type", "kind": "textPattern"},
+            {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"},
+            {"id": "count", "kind": "integer"},
+            {"id": "strict", "kind": "boolean"},
+            {"id": "inspected", "kind": "date"}
+          ]
+        }
+      ],
+      "files": {"bad.csv": "dHlwZSxtaW5fYXJlYSxjb3VudCxzdHJpY3QsaW5zcGVjdGVkCiosNiwxLHRydWUsIjIwMjYtMDEtMzEK"},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-08",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `pi.xlsx`: workbook XML declares a document type or processing instruction",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "pi.xlsx"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "eda0a023557856406d83be7903426d9307bad603fe693e0dfb4545f6cd680285"
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns/2",
+          "value": {"id": "strict", "kind": "boolean"}
+        },
+        {"op": "add", "path": "/ruleset/root/rules/0/parameters/limits/sheet", "value": "Rooms"}
+      ],
+      "files": {
+        "pi.xlsx": "UEsDBBQAAAAAAMtrml3mLWtTkAAAAJAAAAAPAAAAeGwvd29ya2Jvb2sueG1sPHdvcmtib29rIHhtbG5zOnI9InVybjpyIj48c2hlZXRzPjxzaGVldCBuYW1lPSJPdGhlciIgc2hlZXRJZD0iMSIgcjppZD0icklkMSIvPjxzaGVldCBuYW1lPSJSb29tcyIgc2hlZXRJZD0iMiIgcjppZD0icklkMiIvPjwvc2hlZXRzPjwvd29ya2Jvb2s+UEsDBBQAAAAAAMtrml0LwvwfkwAAAJMAAAAaAAAAeGwvX3JlbHMvd29ya2Jvb2sueG1sLnJlbHM8UmVsYXRpb25zaGlwcz48UmVsYXRpb25zaGlwIElkPSJySWQxIiBUYXJnZXQ9IndvcmtzaGVldHMvc2hlZXQxLnhtbCIvPjxSZWxhdGlvbnNoaXAgSWQ9InJJZDIiIFRhcmdldD0iL3hsL3dvcmtzaGVldHMvc2hlZXQyLnhtbCIvPjwvUmVsYXRpb25zaGlwcz5QSwMEFAAAAAAAy2uaXfjvx9gLAAAACwAAABQAAAB4bC9zaGFyZWRTdHJpbmdzLnhtbDxzc3Q+PC9zc3Q+UEsDBBQAAAAAAMtrml3LmGokIwAAACMAAAAYAAAAeGwvd29ya3NoZWV0cy9zaGVldDEueG1sPHdvcmtzaGVldD48c2hlZXREYXRhLz48L3dvcmtzaGVldD5QSwMEFAAAAAAAy2uaXS0gE+BdAAAAXQAAABgAAAB4bC93b3Jrc2hlZXRzL3NoZWV0Mi54bWw8d29ya3NoZWV0PjxzaGVldERhdGE+PD9waSB4Pz48cm93IHI9IjEiPjxjIHI9IkExIj48dj4xPC92PjwvYz48L3Jvdz48L3NoZWV0RGF0YT48L3dvcmtzaGVldD5QSwECFAMUAAAAAADLa5pd5i1rU5AAAACQAAAADwAAAAAAAAAAAAAAgAEAAAAAeGwvd29ya2Jvb2sueG1sUEsBAhQDFAAAAAAAy2uaXQvC/B+TAAAAkwAAABoAAAAAAAAAAAAAAIABvQAAAHhsL19yZWxzL3dvcmtib29rLnhtbC5yZWxzUEsBAhQDFAAAAAAAy2uaXfjvx9gLAAAACwAAABQAAAAAAAAAAAAAAIABiAEAAHhsL3NoYXJlZFN0cmluZ3MueG1sUEsBAhQDFAAAAAAAy2uaXcuYaiQjAAAAIwAAABgAAAAAAAAAAAAAAIABxQEAAHhsL3dvcmtzaGVldHMvc2hlZXQxLnhtbFBLAQIUAxQAAAAAAMtrml0tIBPgXQAAAF0AAAAYAAAAAAAAAAAAAACAAR4CAAB4bC93b3Jrc2hlZXRzL3NoZWV0Mi54bWxQSwUGAAAAAAUABQBTAQAAsQIAAAAA"
+      },
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-09",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `rooms.csv`: the file cannot be read: No such file or directory (os error 2)",
+      "base": "programme",
+      "change": [],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-10",
+      "title": "Csv rows of every column kind",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "kitchen.csv"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "b19873e4f10344147b3188fc7811639a86685818e74483d93df45a5b22b31244"
+        }
+      ],
+      "files": {"kitchen.csv": "bWluX2FyZWEsdHlwZQo3LEtpdGNoZW4K"},
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:9490dc73457a7a2a0b48d3223b57242aba6394448942fd729955e17601887cfd",
+        "sha256:3cf1b16c82e3b98b398f0e8af8202c20790015a39b2c79e6e4861397cc1c7f84"
+      ]
+    },
+    {
+      "id": "table-files-11",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `broken.xlsx`: row 1 column 1: an error value `#DIV/0!`",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "broken.xlsx"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "c87a1f1b042a5c8485dc64720152cab2d946a13bdf79bf1fe6867b0d4d4a7428"
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns/2",
+          "value": {"id": "strict", "kind": "boolean"}
+        },
+        {"op": "add", "path": "/ruleset/root/rules/0/parameters/limits/sheet", "value": "Rooms"}
+      ],
+      "files": {
+        "broken.xlsx": "UEsDBBQAAAAAAMtrml3mLWtTkAAAAJAAAAAPAAAAeGwvd29ya2Jvb2sueG1sPHdvcmtib29rIHhtbG5zOnI9InVybjpyIj48c2hlZXRzPjxzaGVldCBuYW1lPSJPdGhlciIgc2hlZXRJZD0iMSIgcjppZD0icklkMSIvPjxzaGVldCBuYW1lPSJSb29tcyIgc2hlZXRJZD0iMiIgcjppZD0icklkMiIvPjwvc2hlZXRzPjwvd29ya2Jvb2s+UEsDBBQAAAAAAMtrml0LwvwfkwAAAJMAAAAaAAAAeGwvX3JlbHMvd29ya2Jvb2sueG1sLnJlbHM8UmVsYXRpb25zaGlwcz48UmVsYXRpb25zaGlwIElkPSJySWQxIiBUYXJnZXQ9IndvcmtzaGVldHMvc2hlZXQxLnhtbCIvPjxSZWxhdGlvbnNoaXAgSWQ9InJJZDIiIFRhcmdldD0iL3hsL3dvcmtzaGVldHMvc2hlZXQyLnhtbCIvPjwvUmVsYXRpb25zaGlwcz5QSwMEFAAAAAAAy2uaXfjvx9gLAAAACwAAABQAAAB4bC9zaGFyZWRTdHJpbmdzLnhtbDxzc3Q+PC9zc3Q+UEsDBBQAAAAAAMtrml3LmGokIwAAACMAAAAYAAAAeGwvd29ya3NoZWV0cy9zaGVldDEueG1sPHdvcmtzaGVldD48c2hlZXREYXRhLz48L3dvcmtzaGVldD5QSwMEFAAAAAAAy2uaXZuCmx5hAAAAYQAAABgAAAB4bC93b3Jrc2hlZXRzL3NoZWV0Mi54bWw8d29ya3NoZWV0PjxzaGVldERhdGE+PHJvdyByPSIxIj48YyByPSJBMSIgdD0iZSI+PHY+I0RJVi8wITwvdj48L2M+PC9yb3c+PC9zaGVldERhdGE+PC93b3Jrc2hlZXQ+UEsBAhQDFAAAAAAAy2uaXeYta1OQAAAAkAAAAA8AAAAAAAAAAAAAAIABAAAAAHhsL3dvcmtib29rLnhtbFBLAQIUAxQAAAAAAMtrml0LwvwfkwAAAJMAAAAaAAAAAAAAAAAAAACAAb0AAAB4bC9fcmVscy93b3JrYm9vay54bWwucmVsc1BLAQIUAxQAAAAAAMtrml3478fYCwAAAAsAAAAUAAAAAAAAAAAAAACAAYgBAAB4bC9zaGFyZWRTdHJpbmdzLnhtbFBLAQIUAxQAAAAAAMtrml3LmGokIwAAACMAAAAYAAAAAAAAAAAAAACAAcUBAAB4bC93b3Jrc2hlZXRzL3NoZWV0MS54bWxQSwECFAMUAAAAAADLa5pdm4KbHmEAAABhAAAAGAAAAAAAAAAAAAAAgAEeAgAAeGwvd29ya3NoZWV0cy9zaGVldDIueG1sUEsFBgAAAAAFAAUAUwEAALUCAAAAAA=="
+      },
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-12",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `broken.xlsx`: row number `x` is not a row",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "broken.xlsx"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "03488fefbda64548faac31144c31b948e847bb2ca6b599ae6cf8cfa7d9969474"
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns/2",
+          "value": {"id": "strict", "kind": "boolean"}
+        },
+        {"op": "add", "path": "/ruleset/root/rules/0/parameters/limits/sheet", "value": "Rooms"}
+      ],
+      "files": {
+        "broken.xlsx": "UEsDBBQAAAAAAMtrml3mLWtTkAAAAJAAAAAPAAAAeGwvd29ya2Jvb2sueG1sPHdvcmtib29rIHhtbG5zOnI9InVybjpyIj48c2hlZXRzPjxzaGVldCBuYW1lPSJPdGhlciIgc2hlZXRJZD0iMSIgcjppZD0icklkMSIvPjxzaGVldCBuYW1lPSJSb29tcyIgc2hlZXRJZD0iMiIgcjppZD0icklkMiIvPjwvc2hlZXRzPjwvd29ya2Jvb2s+UEsDBBQAAAAAAMtrml0LwvwfkwAAAJMAAAAaAAAAeGwvX3JlbHMvd29ya2Jvb2sueG1sLnJlbHM8UmVsYXRpb25zaGlwcz48UmVsYXRpb25zaGlwIElkPSJySWQxIiBUYXJnZXQ9IndvcmtzaGVldHMvc2hlZXQxLnhtbCIvPjxSZWxhdGlvbnNoaXAgSWQ9InJJZDIiIFRhcmdldD0iL3hsL3dvcmtzaGVldHMvc2hlZXQyLnhtbCIvPjwvUmVsYXRpb25zaGlwcz5QSwMEFAAAAAAAy2uaXfjvx9gLAAAACwAAABQAAAB4bC9zaGFyZWRTdHJpbmdzLnhtbDxzc3Q+PC9zc3Q+UEsDBBQAAAAAAMtrml3LmGokIwAAACMAAAAYAAAAeGwvd29ya3NoZWV0cy9zaGVldDEueG1sPHdvcmtzaGVldD48c2hlZXREYXRhLz48L3dvcmtzaGVldD5QSwMEFAAAAAAAy2uaXUArxRxVAAAAVQAAABgAAAB4bC93b3Jrc2hlZXRzL3NoZWV0Mi54bWw8d29ya3NoZWV0PjxzaGVldERhdGE+PHJvdyByPSJ4Ij48YyByPSJBMSI+PHY+MTwvdj48L2M+PC9yb3c+PC9zaGVldERhdGE+PC93b3Jrc2hlZXQ+UEsBAhQDFAAAAAAAy2uaXeYta1OQAAAAkAAAAA8AAAAAAAAAAAAAAIABAAAAAHhsL3dvcmtib29rLnhtbFBLAQIUAxQAAAAAAMtrml0LwvwfkwAAAJMAAAAaAAAAAAAAAAAAAACAAb0AAAB4bC9fcmVscy93b3JrYm9vay54bWwucmVsc1BLAQIUAxQAAAAAAMtrml3478fYCwAAAAsAAAAUAAAAAAAAAAAAAACAAYgBAAB4bC9zaGFyZWRTdHJpbmdzLnhtbFBLAQIUAxQAAAAAAMtrml3LmGokIwAAACMAAAAYAAAAAAAAAAAAAACAAcUBAAB4bC93b3Jrc2hlZXRzL3NoZWV0MS54bWxQSwECFAMUAAAAAADLa5pdQCvFHFUAAABVAAAAGAAAAAAAAAAAAAAAgAEeAgAAeGwvd29ya3NoZWV0cy9zaGVldDIueG1sUEsFBgAAAAAFAAUAUwEAAKkCAAAAAA=="
+      },
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-13",
+      "title": "root.rules[wall-reference-required].parameters[limits].columns[label].header: \"\" is not valid: Text that is not blank.",
+      "base": "programme",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns/2",
+          "value": {"id": "label", "kind": "string", "header": ""}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "table-files-14",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `bad.csv`: row 2 column `min_area`: `inf` is not a number",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "bad.csv"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "0aa46944eccef3f384a6faedcb058d943d0d8960d430181d18d2d7e4e72d350b"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "header": "type", "kind": "textPattern"},
+            {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"},
+            {"id": "count", "kind": "integer"},
+            {"id": "strict", "kind": "boolean"},
+            {"id": "inspected", "kind": "date"}
+          ]
+        }
+      ],
+      "files": {"bad.csv": "dHlwZSxtaW5fYXJlYSxjb3VudCxzdHJpY3QsaW5zcGVjdGVkCiosaW5mLDEsdHJ1ZSwyMDI2LTAxLTMxCg=="},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-15",
+      "title": "root.rules[wall-reference-required].parameters[limits].path: \"/rooms.csv\" is not valid: The path of a file in the package: relative, with `/`, and without empty, `.` or `..` parts.",
+      "base": "programme",
+      "change": [{"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "/rooms.csv"}],
+      "files": {},
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "table-files-16",
+      "title": "root.rules[wall-reference-required].parameters[limits].path: must be a string, not 1",
+      "base": "programme",
+      "change": [{"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": 1}],
+      "files": {},
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "table-files-17",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `rooms.csv`: the header names column `min_area`, which is not declared",
+      "base": "programme",
+      "change": [{"op": "remove", "path": "/ruleset/root/rules/0/parameters/limits/columns/1"}],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-18",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `rooms.csv`: column `label` declares a unit but is not a quantity column",
+      "base": "programme",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns/2",
+          "value": {"id": "label", "kind": "string", "unit": "m"}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-19",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `rooms.csv`: a CSV file has no sheets; omit `sheet`",
+      "base": "programme",
+      "change": [{"op": "add", "path": "/ruleset/root/rules/0/parameters/limits/sheet", "value": "Rooms"}],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-20",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `rooms.xlsx`: name the workbook's `sheet` to read",
+      "base": "programme",
+      "change": [{"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "rooms.xlsx"}],
+      "files": {"rooms.xlsx": "dHlwZSxtaW5fYXJlYQoqLDYK"},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-21",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `broken.xlsx`: row 1 column 1: shared string `9` does not exist",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "broken.xlsx"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "67fa1c22b7885f260631917dc8fb6e8cb869b549f9ba1e93084d87b45524f1ab"
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns/2",
+          "value": {"id": "strict", "kind": "boolean"}
+        },
+        {"op": "add", "path": "/ruleset/root/rules/0/parameters/limits/sheet", "value": "Rooms"}
+      ],
+      "files": {
+        "broken.xlsx": "UEsDBBQAAAAAAMtrml3mLWtTkAAAAJAAAAAPAAAAeGwvd29ya2Jvb2sueG1sPHdvcmtib29rIHhtbG5zOnI9InVybjpyIj48c2hlZXRzPjxzaGVldCBuYW1lPSJPdGhlciIgc2hlZXRJZD0iMSIgcjppZD0icklkMSIvPjxzaGVldCBuYW1lPSJSb29tcyIgc2hlZXRJZD0iMiIgcjppZD0icklkMiIvPjwvc2hlZXRzPjwvd29ya2Jvb2s+UEsDBBQAAAAAAMtrml0LwvwfkwAAAJMAAAAaAAAAeGwvX3JlbHMvd29ya2Jvb2sueG1sLnJlbHM8UmVsYXRpb25zaGlwcz48UmVsYXRpb25zaGlwIElkPSJySWQxIiBUYXJnZXQ9IndvcmtzaGVldHMvc2hlZXQxLnhtbCIvPjxSZWxhdGlvbnNoaXAgSWQ9InJJZDIiIFRhcmdldD0iL3hsL3dvcmtzaGVldHMvc2hlZXQyLnhtbCIvPjwvUmVsYXRpb25zaGlwcz5QSwMEFAAAAAAAy2uaXfjvx9gLAAAACwAAABQAAAB4bC9zaGFyZWRTdHJpbmdzLnhtbDxzc3Q+PC9zc3Q+UEsDBBQAAAAAAMtrml3LmGokIwAAACMAAAAYAAAAeGwvd29ya3NoZWV0cy9zaGVldDEueG1sPHdvcmtzaGVldD48c2hlZXREYXRhLz48L3dvcmtzaGVldD5QSwMEFAAAAAAAy2uaXS8wqIVbAAAAWwAAABgAAAB4bC93b3Jrc2hlZXRzL3NoZWV0Mi54bWw8d29ya3NoZWV0PjxzaGVldERhdGE+PHJvdyByPSIxIj48YyByPSJBMSIgdD0icyI+PHY+OTwvdj48L2M+PC9yb3c+PC9zaGVldERhdGE+PC93b3Jrc2hlZXQ+UEsBAhQDFAAAAAAAy2uaXeYta1OQAAAAkAAAAA8AAAAAAAAAAAAAAIABAAAAAHhsL3dvcmtib29rLnhtbFBLAQIUAxQAAAAAAMtrml0LwvwfkwAAAJMAAAAaAAAAAAAAAAAAAACAAb0AAAB4bC9fcmVscy93b3JrYm9vay54bWwucmVsc1BLAQIUAxQAAAAAAMtrml3478fYCwAAAAsAAAAUAAAAAAAAAAAAAACAAYgBAAB4bC9zaGFyZWRTdHJpbmdzLnhtbFBLAQIUAxQAAAAAAMtrml3LmGokIwAAACMAAAAYAAAAAAAAAAAAAACAAcUBAAB4bC93b3Jrc2hlZXRzL3NoZWV0MS54bWxQSwECFAMUAAAAAADLa5pdLzCohVsAAABbAAAAGAAAAAAAAAAAAAAAgAEeAgAAeGwvd29ya3NoZWV0cy9zaGVldDIueG1sUEsFBgAAAAAFAAUAUwEAAK8CAAAAAA=="
+      },
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-22",
+      "title": "root.rules[wall-reference-required].parameters[limits].columns[label]: unknown member `width`",
+      "base": "programme",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns/2",
+          "value": {"id": "label", "kind": "string", "width": 1}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "table-files-23",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `bad.csv`: row 2 has 6 fields; the header has 5",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "bad.csv"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "843c453b87fb8c1180f7bfc200363467caacdcd5bbc107610405b60548cfd266"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "header": "type", "kind": "textPattern"},
+            {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"},
+            {"id": "count", "kind": "integer"},
+            {"id": "strict", "kind": "boolean"},
+            {"id": "inspected", "kind": "date"}
+          ]
+        }
+      ],
+      "files": {"bad.csv": "dHlwZSxtaW5fYXJlYSxjb3VudCxzdHJpY3QsaW5zcGVjdGVkCiosNiwxLHRydWUsMjAyNi0wMS0zMSx4Cg=="},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-24",
+      "title": "root.rules[wall-reference-required].parameters[limits]: lacks `sha256`",
+      "base": "programme",
+      "change": [{"op": "remove", "path": "/ruleset/root/rules/0/parameters/limits/sha256"}],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "table-files-25",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `c:rooms.csv`: the path must be relative to the package root, `/`-separated, without empty, `.` or `..` segments",
+      "base": "programme",
+      "change": [{"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "c:rooms.csv"}],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-26",
+      "title": "Rejects malformed references",
+      "base": "programme",
+      "change": [],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:e3a11657bd626e1f9c1587c75cc817c9c31537e99ff5933d478bb2faeb5b3ca2",
+        "sha256:3cf1b16c82e3b98b398f0e8af8202c20790015a39b2c79e6e4861397cc1c7f84"
+      ]
+    },
+    {
+      "id": "table-files-27",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `bad.csv`: row 2 column `strict`: `yes` is neither `true` nor `false`",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "bad.csv"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "78594e4e4415f6df2e83d10a0da04b80b92bd2992733db2e4aa421d8f7fb4ed8"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "header": "type", "kind": "textPattern"},
+            {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"},
+            {"id": "count", "kind": "integer"},
+            {"id": "strict", "kind": "boolean"},
+            {"id": "inspected", "kind": "date"}
+          ]
+        }
+      ],
+      "files": {"bad.csv": "dHlwZSxtaW5fYXJlYSxjb3VudCxzdHJpY3QsaW5zcGVjdGVkCiosNiwxLHllcywyMDI2LTAxLTMxCg=="},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-28",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `broken.xlsx`: row 1 column 1: an unknown cell type `z`",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "broken.xlsx"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "71f8708d613ac15511e9cee1df5449debe32012a87e034f215a8639a4eadb64b"
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns/2",
+          "value": {"id": "strict", "kind": "boolean"}
+        },
+        {"op": "add", "path": "/ruleset/root/rules/0/parameters/limits/sheet", "value": "Rooms"}
+      ],
+      "files": {
+        "broken.xlsx": "UEsDBBQAAAAAAMtrml3mLWtTkAAAAJAAAAAPAAAAeGwvd29ya2Jvb2sueG1sPHdvcmtib29rIHhtbG5zOnI9InVybjpyIj48c2hlZXRzPjxzaGVldCBuYW1lPSJPdGhlciIgc2hlZXRJZD0iMSIgcjppZD0icklkMSIvPjxzaGVldCBuYW1lPSJSb29tcyIgc2hlZXRJZD0iMiIgcjppZD0icklkMiIvPjwvc2hlZXRzPjwvd29ya2Jvb2s+UEsDBBQAAAAAAMtrml0LwvwfkwAAAJMAAAAaAAAAeGwvX3JlbHMvd29ya2Jvb2sueG1sLnJlbHM8UmVsYXRpb25zaGlwcz48UmVsYXRpb25zaGlwIElkPSJySWQxIiBUYXJnZXQ9IndvcmtzaGVldHMvc2hlZXQxLnhtbCIvPjxSZWxhdGlvbnNoaXAgSWQ9InJJZDIiIFRhcmdldD0iL3hsL3dvcmtzaGVldHMvc2hlZXQyLnhtbCIvPjwvUmVsYXRpb25zaGlwcz5QSwMEFAAAAAAAy2uaXfjvx9gLAAAACwAAABQAAAB4bC9zaGFyZWRTdHJpbmdzLnhtbDxzc3Q+PC9zc3Q+UEsDBBQAAAAAAMtrml3LmGokIwAAACMAAAAYAAAAeGwvd29ya3NoZWV0cy9zaGVldDEueG1sPHdvcmtzaGVldD48c2hlZXREYXRhLz48L3dvcmtzaGVldD5QSwMEFAAAAAAAy2uaXU8eAyNbAAAAWwAAABgAAAB4bC93b3Jrc2hlZXRzL3NoZWV0Mi54bWw8d29ya3NoZWV0PjxzaGVldERhdGE+PHJvdyByPSIxIj48YyByPSJBMSIgdD0ieiI+PHY+MTwvdj48L2M+PC9yb3c+PC9zaGVldERhdGE+PC93b3Jrc2hlZXQ+UEsBAhQDFAAAAAAAy2uaXeYta1OQAAAAkAAAAA8AAAAAAAAAAAAAAIABAAAAAHhsL3dvcmtib29rLnhtbFBLAQIUAxQAAAAAAMtrml0LwvwfkwAAAJMAAAAaAAAAAAAAAAAAAACAAb0AAAB4bC9fcmVscy93b3JrYm9vay54bWwucmVsc1BLAQIUAxQAAAAAAMtrml3478fYCwAAAAsAAAAUAAAAAAAAAAAAAACAAYgBAAB4bC9zaGFyZWRTdHJpbmdzLnhtbFBLAQIUAxQAAAAAAMtrml3LmGokIwAAACMAAAAYAAAAAAAAAAAAAACAAcUBAAB4bC93b3Jrc2hlZXRzL3NoZWV0MS54bWxQSwECFAMUAAAAAADLa5pdTx4DI1sAAABbAAAAGAAAAAAAAAAAAAAAgAEeAgAAeGwvd29ya3NoZWV0cy9zaGVldDIueG1sUEsFBgAAAAAFAAUAUwEAAK8CAAAAAA=="
+      },
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-29",
+      "title": "definition `axioval:example.property-exists` parameter `limits`: table file `defaults.csv`: the file cannot be read: No such file or directory (os error 2)",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/required",
+          "value": false
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/defaultValue",
+          "value": {
+            "type": "tableFile",
+            "path": "defaults.csv",
+            "sha256": "735ba12174cee546eee76993e4d3542aadb440626b12a908077e712eba0af6f2",
+            "columns": [
+              {"id": "space_type", "header": "type", "kind": "textPattern"},
+              {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"}
+            ]
+          }
+        }
+      ],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-30",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `bad.csv`: row 2 column `min_area`: `six` is not a number",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "bad.csv"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "667679d466d973941836ea574880e788609cfe55eabf4a95de17e33ca46f2eb2"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "header": "type", "kind": "textPattern"},
+            {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"},
+            {"id": "count", "kind": "integer"},
+            {"id": "strict", "kind": "boolean"},
+            {"id": "inspected", "kind": "date"}
+          ]
+        }
+      ],
+      "files": {"bad.csv": "dHlwZSxtaW5fYXJlYSxjb3VudCxzdHJpY3QsaW5zcGVjdGVkCiosc2l4LDEsdHJ1ZSwyMDI2LTAxLTMxCg=="},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-31",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `rooms.csv`: quantity column `minimum_area` declares no unit",
+      "base": "programme",
+      "change": [{"op": "remove", "path": "/ruleset/root/rules/0/parameters/limits/columns/1/unit"}],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-32",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `bad.csv`: row 2 column `count`: `9223372036854775808` is not a whole number",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "bad.csv"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "496c4d6c2d36ff88108ceb40aeaeea10d0d3a86d047f0f4fb87200ef87458189"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "header": "type", "kind": "textPattern"},
+            {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"},
+            {"id": "count", "kind": "integer"},
+            {"id": "strict", "kind": "boolean"},
+            {"id": "inspected", "kind": "date"}
+          ]
+        }
+      ],
+      "files": {
+        "bad.csv": "dHlwZSxtaW5fYXJlYSxjb3VudCxzdHJpY3QsaW5zcGVjdGVkCiosNiw5MjIzMzcyMDM2ODU0Nzc1ODA4LHRydWUsMjAyNi0wMS0zMQo="
+      },
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-33",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `rooms.txt`: the file cannot be read: No such file or directory (os error 2)",
+      "base": "programme",
+      "change": [{"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "rooms.txt"}],
+      "files": {},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-34",
+      "title": "capability `axioval:capability.expression` parameter `limits` row 0: column `space_type` takes a textPattern cell",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "bad.csv"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "282433db6dbdd1b385ea940e406d132cc477901467ccc0bf53fb9abe2476ad24"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "header": "type", "kind": "textPattern"},
+            {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"},
+            {"id": "count", "kind": "integer"},
+            {"id": "strict", "kind": "boolean"},
+            {"id": "inspected", "kind": "date"}
+          ]
+        }
+      ],
+      "files": {
+        "bad.csv": "dHlwZSxtaW5fYXJlYSxjb3VudCxzdHJpY3QsaW5zcGVjdGVkCk9mZmljZVwsNiwxLHRydWUsMjAyNi0wMS0zMQo="
+      },
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-35",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `broken.xlsx`: cell reference `11` names no column",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "broken.xlsx"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "6917c0343d2f9904674d22afd77071c81fbaf3dc2928c5aadc769cc6bb521250"
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns/2",
+          "value": {"id": "strict", "kind": "boolean"}
+        },
+        {"op": "add", "path": "/ruleset/root/rules/0/parameters/limits/sheet", "value": "Rooms"}
+      ],
+      "files": {
+        "broken.xlsx": "UEsDBBQAAAAAAMtrml3mLWtTkAAAAJAAAAAPAAAAeGwvd29ya2Jvb2sueG1sPHdvcmtib29rIHhtbG5zOnI9InVybjpyIj48c2hlZXRzPjxzaGVldCBuYW1lPSJPdGhlciIgc2hlZXRJZD0iMSIgcjppZD0icklkMSIvPjxzaGVldCBuYW1lPSJSb29tcyIgc2hlZXRJZD0iMiIgcjppZD0icklkMiIvPjwvc2hlZXRzPjwvd29ya2Jvb2s+UEsDBBQAAAAAAMtrml0LwvwfkwAAAJMAAAAaAAAAeGwvX3JlbHMvd29ya2Jvb2sueG1sLnJlbHM8UmVsYXRpb25zaGlwcz48UmVsYXRpb25zaGlwIElkPSJySWQxIiBUYXJnZXQ9IndvcmtzaGVldHMvc2hlZXQxLnhtbCIvPjxSZWxhdGlvbnNoaXAgSWQ9InJJZDIiIFRhcmdldD0iL3hsL3dvcmtzaGVldHMvc2hlZXQyLnhtbCIvPjwvUmVsYXRpb25zaGlwcz5QSwMEFAAAAAAAy2uaXfjvx9gLAAAACwAAABQAAAB4bC9zaGFyZWRTdHJpbmdzLnhtbDxzc3Q+PC9zc3Q+UEsDBBQAAAAAAMtrml3LmGokIwAAACMAAAAYAAAAeGwvd29ya3NoZWV0cy9zaGVldDEueG1sPHdvcmtzaGVldD48c2hlZXREYXRhLz48L3dvcmtzaGVldD5QSwMEFAAAAAAAy2uaXdKDCVhVAAAAVQAAABgAAAB4bC93b3Jrc2hlZXRzL3NoZWV0Mi54bWw8d29ya3NoZWV0PjxzaGVldERhdGE+PHJvdyByPSIxIj48YyByPSIxMSI+PHY+MTwvdj48L2M+PC9yb3c+PC9zaGVldERhdGE+PC93b3Jrc2hlZXQ+UEsBAhQDFAAAAAAAy2uaXeYta1OQAAAAkAAAAA8AAAAAAAAAAAAAAIABAAAAAHhsL3dvcmtib29rLnhtbFBLAQIUAxQAAAAAAMtrml0LwvwfkwAAAJMAAAAaAAAAAAAAAAAAAACAAb0AAAB4bC9fcmVscy93b3JrYm9vay54bWwucmVsc1BLAQIUAxQAAAAAAMtrml3478fYCwAAAAsAAAAUAAAAAAAAAAAAAACAAYgBAAB4bC9zaGFyZWRTdHJpbmdzLnhtbFBLAQIUAxQAAAAAAMtrml3LmGokIwAAACMAAAAYAAAAAAAAAAAAAACAAcUBAAB4bC93b3Jrc2hlZXRzL3NoZWV0MS54bWxQSwECFAMUAAAAAADLa5pd0oMJWFUAAABVAAAAGAAAAAAAAAAAAAAAgAEeAgAAeGwvd29ya3NoZWV0cy9zaGVldDIueG1sUEsFBgAAAAAFAAUAUwEAAKkCAAAAAA=="
+      },
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-36",
+      "title": "root.rules[wall-reference-required].parameters[limits].sheet: \"\" is not valid: Text that is not blank.",
+      "base": "programme",
+      "change": [{"op": "add", "path": "/ruleset/root/rules/0/parameters/limits/sheet", "value": ""}],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "table-files-37",
+      "title": "Csv rows of every column kind",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/path",
+          "value": "tables/rooms.csv"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "1f3a85d2f1d55dbb228e200d574438143a2d29c974987e15e66285a69d09d88f"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "header": "type", "kind": "textPattern"},
+            {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"},
+            {"id": "label", "kind": "string"},
+            {"id": "count", "kind": "integer"},
+            {"id": "ratio", "kind": "number"},
+            {"id": "strict", "kind": "boolean"},
+            {"id": "reference", "kind": "reference"},
+            {"id": "inspected", "kind": "date"},
+            {"id": "stamped", "kind": "dateTime"}
+          ]
+        }
+      ],
+      "files": {
+        "tables/rooms.csv": "77u/dHlwZSxtaW5fYXJlYSxsYWJlbCxjb3VudCxyYXRpbyxzdHJpY3QscmVmZXJlbmNlLGluc3BlY3RlZCxzdGFtcGVkDQpPZmZpY2UqLDEwLCJzaW5nbGUsIG9mZmljZSIsMiwwLjUsdHJ1ZSxheGlvdmFsOmV4YW1wbGUub2ZmaWNlLDIwMjYtMDEtMzEsMjAyNi0wMS0zMVQwODowMDowMFoNCg0KLCwsLCwsLCwNCiJMYWIgIiJBIiIiLDEyLjVlMCwsLCxmYWxzZSwsLAoqLDYsLCwsLCws"
+      },
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:2243f5d65b9da27e28c9765bb317968fbded37e957219cfc1a58e6579977b550",
+        "sha256:3cf1b16c82e3b98b398f0e8af8202c20790015a39b2c79e6e4861397cc1c7f84"
+      ]
+    },
+    {
+      "id": "table-files-38",
+      "title": "root.rules[wall-reference-required].parameters[limits].sha256: \"735BA12174CEE546EEE76993E4D3542AADB440626B12A908077E712EBA0AF6F2\" is not valid: A SHA-256 in lowercase hexadecimal.",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "735BA12174CEE546EEE76993E4D3542AADB440626B12A908077E712EBA0AF6F2"
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "table-files-39",
+      "title": "root.rules[wall-reference-required].parameters[limits].columns[minimum_area].unit: \" \" is not valid: Text that is not blank.",
+      "base": "programme",
+      "change": [{"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/columns/1/unit", "value": " "}],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "table-files-40",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `bad.csv`: the header names column `type` twice",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "bad.csv"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "a33afadafafb68271b4b10763f03385dfde46e76f588ad838edb6b5d5084d0a8"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "header": "type", "kind": "textPattern"},
+            {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"},
+            {"id": "count", "kind": "integer"},
+            {"id": "strict", "kind": "boolean"},
+            {"id": "inspected", "kind": "date"}
+          ]
+        }
+      ],
+      "files": {"bad.csv": "dHlwZSx0eXBlLGNvdW50LHN0cmljdCxpbnNwZWN0ZWQKKiw2LDEsdHJ1ZSwyMDI2LTAxLTMxCg=="},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-41",
+      "title": "A workbook sheet by value",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "rooms.xlsx"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "550a97fc1892bf4cffb4a3bec62b02c9c92b1dfb90d848726c14aaee61c52789"
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns/2",
+          "value": {"id": "strict", "kind": "boolean"}
+        },
+        {"op": "add", "path": "/ruleset/root/rules/0/parameters/limits/sheet", "value": "Rooms"}
+      ],
+      "files": {
+        "rooms.xlsx": "UEsDBBQAAAAAAMtrml3mLWtTkAAAAJAAAAAPAAAAeGwvd29ya2Jvb2sueG1sPHdvcmtib29rIHhtbG5zOnI9InVybjpyIj48c2hlZXRzPjxzaGVldCBuYW1lPSJPdGhlciIgc2hlZXRJZD0iMSIgcjppZD0icklkMSIvPjxzaGVldCBuYW1lPSJSb29tcyIgc2hlZXRJZD0iMiIgcjppZD0icklkMiIvPjwvc2hlZXRzPjwvd29ya2Jvb2s+UEsDBBQAAAAAAMtrml0LwvwfkwAAAJMAAAAaAAAAeGwvX3JlbHMvd29ya2Jvb2sueG1sLnJlbHM8UmVsYXRpb25zaGlwcz48UmVsYXRpb25zaGlwIElkPSJySWQxIiBUYXJnZXQ9IndvcmtzaGVldHMvc2hlZXQxLnhtbCIvPjxSZWxhdGlvbnNoaXAgSWQ9InJJZDIiIFRhcmdldD0iL3hsL3dvcmtzaGVldHMvc2hlZXQyLnhtbCIvPjwvUmVsYXRpb25zaGlwcz5QSwMEFAAAAAAAy2uaXeDI4AY1AAAANQAAABQAAAB4bC9zaGFyZWRTdHJpbmdzLnhtbDxzc3Q+PHNpPjx0PnR5cGU8L3Q+PC9zaT48c2k+PHQ+c3RyaWN0PC90Pjwvc2k+PC9zc3Q+UEsDBBQAAAAAAMtrml3LmGokIwAAACMAAAAYAAAAeGwvd29ya3NoZWV0cy9zaGVldDEueG1sPHdvcmtzaGVldD48c2hlZXREYXRhLz48L3dvcmtzaGVldD5QSwMEFAAAAAAAy2uaXUwAXd8VAQAAFQEAABgAAAB4bC93b3Jrc2hlZXRzL3NoZWV0Mi54bWw8d29ya3NoZWV0PjxzaGVldERhdGE+PHJvdyByPSIxIj48YyByPSJBMSIgdD0icyI+PHY+MDwvdj48L2M+PGMgcj0iQjEiIHQ9ImlubGluZVN0ciI+PGlzPjx0Pm1pbl9hcmVhPC90PjwvaXM+PC9jPjxjIHI9IkMxIiB0PSJzIj48dj4xPC92PjwvYz48L3Jvdz48cm93IHI9IjMiPjxjIHI9IkEzIiB0PSJzdHIiPjx2Pk9mZmljZSo8L3Y+PC9jPjxjIHI9IkIzIj48dj4xMC41PC92PjwvYz48YyByPSJDMyIgdD0iYiI+PHY+MTwvdj48L2M+PC9yb3c+PC9zaGVldERhdGE+PC93b3Jrc2hlZXQ+UEsBAhQDFAAAAAAAy2uaXeYta1OQAAAAkAAAAA8AAAAAAAAAAAAAAIABAAAAAHhsL3dvcmtib29rLnhtbFBLAQIUAxQAAAAAAMtrml0LwvwfkwAAAJMAAAAaAAAAAAAAAAAAAACAAb0AAAB4bC9fcmVscy93b3JrYm9vay54bWwucmVsc1BLAQIUAxQAAAAAAMtrml3gyOAGNQAAADUAAAAUAAAAAAAAAAAAAACAAYgBAAB4bC9zaGFyZWRTdHJpbmdzLnhtbFBLAQIUAxQAAAAAAMtrml3LmGokIwAAACMAAAAYAAAAAAAAAAAAAACAAe8BAAB4bC93b3Jrc2hlZXRzL3NoZWV0MS54bWxQSwECFAMUAAAAAADLa5pdTABd3xUBAAAVAQAAGAAAAAAAAAAAAAAAgAFIAgAAeGwvd29ya3NoZWV0cy9zaGVldDIueG1sUEsFBgAAAAAFAAUAUwEAAJMDAAAAAA=="
+      },
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:7009584b9cbcc544e35b68b6d87e60ee5a92589123303b3286b3cebd482aada9",
+        "sha256:3cf1b16c82e3b98b398f0e8af8202c20790015a39b2c79e6e4861397cc1c7f84"
+      ]
+    },
+    {
+      "id": "table-files-42",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `zip.xlsx`: the workbook cannot be read: invalid Zip archive: Could not find EOCD",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "zip.xlsx"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "2f66dc481a54c04e20e01bf7a084eb9f2b95f856219a0f1607b9df45294cc47c"
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns/2",
+          "value": {"id": "strict", "kind": "boolean"}
+        },
+        {"op": "add", "path": "/ruleset/root/rules/0/parameters/limits/sheet", "value": "Rooms"}
+      ],
+      "files": {"zip.xlsx": "bm90IGEgd29ya2Jvb2s="},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-43",
+      "title": "A default table from a file",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/required",
+          "value": false
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/defaultValue",
+          "value": {
+            "type": "tableFile",
+            "path": "defaults.csv",
+            "sha256": "735ba12174cee546eee76993e4d3542aadb440626b12a908077e712eba0af6f2",
+            "columns": [
+              {"id": "space_type", "header": "type", "kind": "textPattern"},
+              {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"}
+            ]
+          }
+        }
+      ],
+      "files": {"defaults.csv": "dHlwZSxtaW5fYXJlYQoqLDYK"},
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": ["sha256:34c3a34ca263d3fc670d48fdecb57a6bdef3f4514d8e746cad06113f9ea637c2"]
+    },
+    {
+      "id": "table-files-44",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `bad.csv`: row 2 has 4 fields; the header has 5",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "bad.csv"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "f3108f889bf1d481b879f49415d7a56c13ff45d041d45a141ace4d3d1defea49"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "header": "type", "kind": "textPattern"},
+            {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"},
+            {"id": "count", "kind": "integer"},
+            {"id": "strict", "kind": "boolean"},
+            {"id": "inspected", "kind": "date"}
+          ]
+        }
+      ],
+      "files": {"bad.csv": "dHlwZSxtaW5fYXJlYSxjb3VudCxzdHJpY3QsaW5zcGVjdGVkCiosNiwxLHRydWUK"},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-45",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `rooms.csv`: the declared column `colour` is missing from the header",
+      "base": "programme",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns/2",
+          "value": {"id": "colour", "kind": "string"}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-46",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `broken.xlsx`: row 1 column 1: a formula; store its value instead",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "broken.xlsx"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "fa9b51d47528addb7ecad7024371620b96b17a808647781399247b921a33856a"
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns/2",
+          "value": {"id": "strict", "kind": "boolean"}
+        },
+        {"op": "add", "path": "/ruleset/root/rules/0/parameters/limits/sheet", "value": "Rooms"}
+      ],
+      "files": {
+        "broken.xlsx": "UEsDBBQAAAAAAMtrml3mLWtTkAAAAJAAAAAPAAAAeGwvd29ya2Jvb2sueG1sPHdvcmtib29rIHhtbG5zOnI9InVybjpyIj48c2hlZXRzPjxzaGVldCBuYW1lPSJPdGhlciIgc2hlZXRJZD0iMSIgcjppZD0icklkMSIvPjxzaGVldCBuYW1lPSJSb29tcyIgc2hlZXRJZD0iMiIgcjppZD0icklkMiIvPjwvc2hlZXRzPjwvd29ya2Jvb2s+UEsDBBQAAAAAAMtrml0LwvwfkwAAAJMAAAAaAAAAeGwvX3JlbHMvd29ya2Jvb2sueG1sLnJlbHM8UmVsYXRpb25zaGlwcz48UmVsYXRpb25zaGlwIElkPSJySWQxIiBUYXJnZXQ9IndvcmtzaGVldHMvc2hlZXQxLnhtbCIvPjxSZWxhdGlvbnNoaXAgSWQ9InJJZDIiIFRhcmdldD0iL3hsL3dvcmtzaGVldHMvc2hlZXQyLnhtbCIvPjwvUmVsYXRpb25zaGlwcz5QSwMEFAAAAAAAy2uaXfjvx9gLAAAACwAAABQAAAB4bC9zaGFyZWRTdHJpbmdzLnhtbDxzc3Q+PC9zc3Q+UEsDBBQAAAAAAMtrml3LmGokIwAAACMAAAAYAAAAeGwvd29ya3NoZWV0cy9zaGVldDEueG1sPHdvcmtzaGVldD48c2hlZXREYXRhLz48L3dvcmtzaGVldD5QSwMEFAAAAAAAy2uaXcKwW4VfAAAAXwAAABgAAAB4bC93b3Jrc2hlZXRzL3NoZWV0Mi54bWw8d29ya3NoZWV0PjxzaGVldERhdGE+PHJvdyByPSIxIj48YyByPSJBMSI+PGY+MSsxPC9mPjx2PjI8L3Y+PC9jPjwvcm93Pjwvc2hlZXREYXRhPjwvd29ya3NoZWV0PlBLAQIUAxQAAAAAAMtrml3mLWtTkAAAAJAAAAAPAAAAAAAAAAAAAACAAQAAAAB4bC93b3JrYm9vay54bWxQSwECFAMUAAAAAADLa5pdC8L8H5MAAACTAAAAGgAAAAAAAAAAAAAAgAG9AAAAeGwvX3JlbHMvd29ya2Jvb2sueG1sLnJlbHNQSwECFAMUAAAAAADLa5pd+O/H2AsAAAALAAAAFAAAAAAAAAAAAAAAgAGIAQAAeGwvc2hhcmVkU3RyaW5ncy54bWxQSwECFAMUAAAAAADLa5pdy5hqJCMAAAAjAAAAGAAAAAAAAAAAAAAAgAHFAQAAeGwvd29ya3NoZWV0cy9zaGVldDEueG1sUEsBAhQDFAAAAAAAy2uaXcKwW4VfAAAAXwAAABgAAAAAAAAAAAAAAIABHgIAAHhsL3dvcmtzaGVldHMvc2hlZXQyLnhtbFBLBQYAAAAABQAFAFMBAACzAgAAAAA="
+      },
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-47",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `bad.csv`: the declared column `inspected` is missing from the header",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "bad.csv"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "5e829cd7bfa11c28c0a0f92bd1bf499c50a0d2474eb529beb1998ad73f8cccc0"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "header": "type", "kind": "textPattern"},
+            {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"},
+            {"id": "count", "kind": "integer"},
+            {"id": "strict", "kind": "boolean"},
+            {"id": "inspected", "kind": "date"}
+          ]
+        }
+      ],
+      "files": {"bad.csv": "dHlwZSxtaW5fYXJlYSxjb3VudCxzdHJpY3QKKiw2LDEsdHJ1ZQo="},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-48",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `bad.csv`: row 2: a quote inside an unquoted field",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "bad.csv"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "cb310c092d6590d26d686fb18b57521031d9e9da3aeca315f7b8841736971fc4"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "header": "type", "kind": "textPattern"},
+            {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"},
+            {"id": "count", "kind": "integer"},
+            {"id": "strict", "kind": "boolean"},
+            {"id": "inspected", "kind": "date"}
+          ]
+        }
+      ],
+      "files": {"bad.csv": "dHlwZSxtaW5fYXJlYSxjb3VudCxzdHJpY3QsaW5zcGVjdGVkCiosNiwxLHRydWUsMjAyNiItMDEtMzEK"},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-49",
+      "title": "root.rules[wall-reference-required].parameters[limits].columns[label].kind: \"colour\" is none of string, textPattern, number, quantity, integer, boolean, selector, reference, date, dateTime",
+      "base": "programme",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns/2",
+          "value": {"id": "label", "kind": "colour"}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "table-files-50",
+      "title": "definition `axioval:example.property-exists` parameter `limits`: table file `defaults.csv`: the file's SHA-256 is 735ba12174cee546eee76993e4d3542aadb440626b12a908077e712eba0af6f2, not the declared 0000000000000000000000000000000000000000000000000000000000000000",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/required",
+          "value": false
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/defaultValue",
+          "value": {
+            "type": "tableFile",
+            "path": "defaults.csv",
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "columns": [
+              {"id": "space_type", "header": "type", "kind": "textPattern"},
+              {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"}
+            ]
+          }
+        }
+      ],
+      "files": {"defaults.csv": "dHlwZSxtaW5fYXJlYQoqLDYK"},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-51",
+      "title": "capability `axioval:capability.expression` parameter `limits` row 0: required column `space_type` is empty",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "bad.csv"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "a6b3dd96a45c9336322bc9aa4210fab9f300abec7c0979df06c636cb360844c6"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "header": "type", "kind": "textPattern"},
+            {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"},
+            {"id": "count", "kind": "integer"},
+            {"id": "strict", "kind": "boolean"},
+            {"id": "inspected", "kind": "date"}
+          ]
+        }
+      ],
+      "files": {"bad.csv": "dHlwZSxtaW5fYXJlYSxjb3VudCxzdHJpY3QsaW5zcGVjdGVkCiw2LDEsdHJ1ZSwyMDI2LTAxLTMxCg=="},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-52",
+      "title": "A default table from a file",
+      "base": "programme",
+      "change": [
+        {"op": "remove", "path": "/ruleset/root/rules/0/parameters/limits"},
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/required",
+          "value": false
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.property-exists/parameters/limits/defaultValue",
+          "value": {
+            "type": "tableFile",
+            "path": "defaults.csv",
+            "sha256": "735ba12174cee546eee76993e4d3542aadb440626b12a908077e712eba0af6f2",
+            "columns": [
+              {"id": "space_type", "header": "type", "kind": "textPattern"},
+              {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"}
+            ]
+          }
+        }
+      ],
+      "files": {"defaults.csv": "dHlwZSxtaW5fYXJlYQoqLDYK"},
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:b80250940da6cd4540921acd1967b83b2811025b4b2fd0f4a2af30db501d9570",
+        "sha256:34c3a34ca263d3fc670d48fdecb57a6bdef3f4514d8e746cad06113f9ea637c2"
+      ]
+    },
+    {
+      "id": "table-files-53",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `broken.xlsx`: row 1 column 1: `2` is not a boolean",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "broken.xlsx"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "a7b0376afb73c244e7e03966a5c6a2326bccbdd72b10a12201e19531ed7c72fd"
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns/2",
+          "value": {"id": "strict", "kind": "boolean"}
+        },
+        {"op": "add", "path": "/ruleset/root/rules/0/parameters/limits/sheet", "value": "Rooms"}
+      ],
+      "files": {
+        "broken.xlsx": "UEsDBBQAAAAAAMtrml3mLWtTkAAAAJAAAAAPAAAAeGwvd29ya2Jvb2sueG1sPHdvcmtib29rIHhtbG5zOnI9InVybjpyIj48c2hlZXRzPjxzaGVldCBuYW1lPSJPdGhlciIgc2hlZXRJZD0iMSIgcjppZD0icklkMSIvPjxzaGVldCBuYW1lPSJSb29tcyIgc2hlZXRJZD0iMiIgcjppZD0icklkMiIvPjwvc2hlZXRzPjwvd29ya2Jvb2s+UEsDBBQAAAAAAMtrml0LwvwfkwAAAJMAAAAaAAAAeGwvX3JlbHMvd29ya2Jvb2sueG1sLnJlbHM8UmVsYXRpb25zaGlwcz48UmVsYXRpb25zaGlwIElkPSJySWQxIiBUYXJnZXQ9IndvcmtzaGVldHMvc2hlZXQxLnhtbCIvPjxSZWxhdGlvbnNoaXAgSWQ9InJJZDIiIFRhcmdldD0iL3hsL3dvcmtzaGVldHMvc2hlZXQyLnhtbCIvPjwvUmVsYXRpb25zaGlwcz5QSwMEFAAAAAAAy2uaXfjvx9gLAAAACwAAABQAAAB4bC9zaGFyZWRTdHJpbmdzLnhtbDxzc3Q+PC9zc3Q+UEsDBBQAAAAAAMtrml3LmGokIwAAACMAAAAYAAAAeGwvd29ya3NoZWV0cy9zaGVldDEueG1sPHdvcmtzaGVldD48c2hlZXREYXRhLz48L3dvcmtzaGVldD5QSwMEFAAAAAAAy2uaXV3wstVbAAAAWwAAABgAAAB4bC93b3Jrc2hlZXRzL3NoZWV0Mi54bWw8d29ya3NoZWV0PjxzaGVldERhdGE+PHJvdyByPSIxIj48YyByPSJBMSIgdD0iYiI+PHY+Mjwvdj48L2M+PC9yb3c+PC9zaGVldERhdGE+PC93b3Jrc2hlZXQ+UEsBAhQDFAAAAAAAy2uaXeYta1OQAAAAkAAAAA8AAAAAAAAAAAAAAIABAAAAAHhsL3dvcmtib29rLnhtbFBLAQIUAxQAAAAAAMtrml0LwvwfkwAAAJMAAAAaAAAAAAAAAAAAAACAAb0AAAB4bC9fcmVscy93b3JrYm9vay54bWwucmVsc1BLAQIUAxQAAAAAAMtrml3478fYCwAAAAsAAAAUAAAAAAAAAAAAAACAAYgBAAB4bC9zaGFyZWRTdHJpbmdzLnhtbFBLAQIUAxQAAAAAAMtrml3LmGokIwAAACMAAAAYAAAAAAAAAAAAAACAAcUBAAB4bC93b3Jrc2hlZXRzL3NoZWV0MS54bWxQSwECFAMUAAAAAADLa5pdXfCy1VsAAABbAAAAGAAAAAAAAAAAAAAAgAEeAgAAeGwvd29ya3NoZWV0cy9zaGVldDIueG1sUEsFBgAAAAAFAAUAUwEAAK8CAAAAAA=="
+      },
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-54",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `bad.csv`: row 2 column `inspected`: \"2026-02-30\" is not an ISO 8601 date (YYYY-MM-DD, optionally with a time zone Z or ±hh:mm): no such day",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "bad.csv"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "6b76075041756cac2defb3db9e09fc37ad8df382d61753fe4e005e408075f0a1"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "header": "type", "kind": "textPattern"},
+            {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"},
+            {"id": "count", "kind": "integer"},
+            {"id": "strict", "kind": "boolean"},
+            {"id": "inspected", "kind": "date"}
+          ]
+        }
+      ],
+      "files": {"bad.csv": "dHlwZSxtaW5fYXJlYSxjb3VudCxzdHJpY3QsaW5zcGVjdGVkCiosNiwxLHRydWUsMjAyNi0wMi0zMAo="},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-55",
+      "title": "Rejects headers and cells the engine rejects",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "ok.csv"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "1391c5176cc8fbd6461e1d70b42bac35762f009a535891bf39bb1aaaca8f91c8"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "header": "type", "kind": "textPattern"},
+            {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"},
+            {"id": "count", "kind": "integer"},
+            {"id": "strict", "kind": "boolean"},
+            {"id": "inspected", "kind": "date"}
+          ]
+        }
+      ],
+      "files": {"ok.csv": "dHlwZSxtaW5fYXJlYSxjb3VudCxzdHJpY3QsaW5zcGVjdGVkCiosNiwxLHRydWUsMjAyNi0wMS0zMQo="},
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:45eb1cc5bac1bc3f9bfeef810e501f1c7b8e3e8df6b235936404769a6cfd383c",
+        "sha256:3cf1b16c82e3b98b398f0e8af8202c20790015a39b2c79e6e4861397cc1c7f84"
+      ]
+    },
+    {
+      "id": "table-files-56",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `rooms.csv`: two columns are headed `type`",
+      "base": "programme",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns/2",
+          "value": {"id": "label", "kind": "string", "header": "type"}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-57",
+      "title": "root.rules[wall-reference-required].parameters[limits].columns[space_type]: is used twice in one list",
+      "base": "programme",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns/2",
+          "value": {"id": "space_type", "kind": "string"}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "table-files-58",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `rooms.csv`: the file's SHA-256 is 735ba12174cee546eee76993e4d3542aadb440626b12a908077e712eba0af6f2, not the declared 0000000000000000000000000000000000000000000000000000000000000000",
+      "base": "programme",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-59",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `bad.csv`: the file is not UTF-8 text",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "bad.csv"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "419b75ec5142b19edcbc2fcfbd55725cab69d25a14a1653b175b089e1b189229"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "header": "type", "kind": "textPattern"},
+            {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"},
+            {"id": "count", "kind": "integer"},
+            {"id": "strict", "kind": "boolean"},
+            {"id": "inspected", "kind": "date"}
+          ]
+        }
+      ],
+      "files": {"bad.csv": "dHlwZSxtaW5fYXJlYSxjb3VudCxzdHJpY3QsaW5zcGVjdGVkCiosNiwxLHRydWUs/wo="},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-60",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `unnamed.xlsx`: the workbook has no sheet `Missing` (its sheets: Other, Rooms)",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "unnamed.xlsx"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "cc451349e8d61cfd2961ab781d765e63819767dbd0b65a43468a74aeab9986a1"
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns/2",
+          "value": {"id": "strict", "kind": "boolean"}
+        },
+        {"op": "add", "path": "/ruleset/root/rules/0/parameters/limits/sheet", "value": "Missing"}
+      ],
+      "files": {
+        "unnamed.xlsx": "UEsDBBQAAAAAAMtrml3mLWtTkAAAAJAAAAAPAAAAeGwvd29ya2Jvb2sueG1sPHdvcmtib29rIHhtbG5zOnI9InVybjpyIj48c2hlZXRzPjxzaGVldCBuYW1lPSJPdGhlciIgc2hlZXRJZD0iMSIgcjppZD0icklkMSIvPjxzaGVldCBuYW1lPSJSb29tcyIgc2hlZXRJZD0iMiIgcjppZD0icklkMiIvPjwvc2hlZXRzPjwvd29ya2Jvb2s+UEsDBBQAAAAAAMtrml0LwvwfkwAAAJMAAAAaAAAAeGwvX3JlbHMvd29ya2Jvb2sueG1sLnJlbHM8UmVsYXRpb25zaGlwcz48UmVsYXRpb25zaGlwIElkPSJySWQxIiBUYXJnZXQ9IndvcmtzaGVldHMvc2hlZXQxLnhtbCIvPjxSZWxhdGlvbnNoaXAgSWQ9InJJZDIiIFRhcmdldD0iL3hsL3dvcmtzaGVldHMvc2hlZXQyLnhtbCIvPjwvUmVsYXRpb25zaGlwcz5QSwMEFAAAAAAAy2uaXfjvx9gLAAAACwAAABQAAAB4bC9zaGFyZWRTdHJpbmdzLnhtbDxzc3Q+PC9zc3Q+UEsDBBQAAAAAAMtrml3LmGokIwAAACMAAAAYAAAAeGwvd29ya3NoZWV0cy9zaGVldDEueG1sPHdvcmtzaGVldD48c2hlZXREYXRhLz48L3dvcmtzaGVldD5QSwMEFAAAAAAAy2uaXdzvexhVAAAAVQAAABgAAAB4bC93b3Jrc2hlZXRzL3NoZWV0Mi54bWw8d29ya3NoZWV0PjxzaGVldERhdGE+PHJvdyByPSIxIj48YyByPSJBMSI+PHY+MTwvdj48L2M+PC9yb3c+PC9zaGVldERhdGE+PC93b3Jrc2hlZXQ+UEsBAhQDFAAAAAAAy2uaXeYta1OQAAAAkAAAAA8AAAAAAAAAAAAAAIABAAAAAHhsL3dvcmtib29rLnhtbFBLAQIUAxQAAAAAAMtrml0LwvwfkwAAAJMAAAAaAAAAAAAAAAAAAACAAb0AAAB4bC9fcmVscy93b3JrYm9vay54bWwucmVsc1BLAQIUAxQAAAAAAMtrml3478fYCwAAAAsAAAAUAAAAAAAAAAAAAACAAYgBAAB4bC9zaGFyZWRTdHJpbmdzLnhtbFBLAQIUAxQAAAAAAMtrml3LmGokIwAAACMAAAAYAAAAAAAAAAAAAACAAcUBAAB4bC93b3Jrc2hlZXRzL3NoZWV0MS54bWxQSwECFAMUAAAAAADLa5pd3O97GFUAAABVAAAAGAAAAAAAAAAAAAAAgAEeAgAAeGwvd29ya3NoZWV0cy9zaGVldDIueG1sUEsFBgAAAAAFAAUAUwEAAKkCAAAAAA=="
+      },
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-61",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `bad.csv`: row 2 column `strict`: `True` is neither `true` nor `false`",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "bad.csv"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "910682e90c705d6aa64d0ea42166b7a2d3960d7e8a32a01aadd79b2caf29682b"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "header": "type", "kind": "textPattern"},
+            {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"},
+            {"id": "count", "kind": "integer"},
+            {"id": "strict", "kind": "boolean"},
+            {"id": "inspected", "kind": "date"}
+          ]
+        }
+      ],
+      "files": {"bad.csv": "dHlwZSxtaW5fYXJlYSxjb3VudCxzdHJpY3QsaW5zcGVjdGVkCiosNiwxLFRydWUsMjAyNi0wMS0zMQo="},
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-62",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `bad.csv`: the header names column `extra`, which is not declared",
+      "base": "programme",
+      "change": [
+        {"op": "replace", "path": "/ruleset/root/rules/0/parameters/limits/path", "value": "bad.csv"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/sha256",
+          "value": "ad9e6c22917b705996a54c4570fe4616d50f892e2e689fce2b552d9989e1588d"
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns",
+          "value": [
+            {"id": "space_type", "header": "type", "kind": "textPattern"},
+            {"id": "minimum_area", "header": "min_area", "kind": "quantity", "unit": "m2"},
+            {"id": "count", "kind": "integer"},
+            {"id": "strict", "kind": "boolean"},
+            {"id": "inspected", "kind": "date"}
+          ]
+        }
+      ],
+      "files": {
+        "bad.csv": "dHlwZSxtaW5fYXJlYSxjb3VudCxzdHJpY3QsaW5zcGVjdGVkLGV4dHJhCiosNiwxLHRydWUsMjAyNi0wMS0zMSx4Cg=="
+      },
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-63",
+      "title": "rule `wall-reference-required` parameter `limits`: table file `rooms.csv`: column `label` is a selector column, which a file cannot hold",
+      "base": "programme",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits/columns/2",
+          "value": {"id": "label", "kind": "selector"}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "table-files-64",
+      "title": "root.rules[wall-reference-required].parameters[limits]: unknown member `rows`",
+      "base": "programme",
+      "change": [{"op": "add", "path": "/ruleset/root/rules/0/parameters/limits/rows", "value": []}],
+      "valid": false,
+      "refusedBy": "structure"
+    }
+  ]
+}

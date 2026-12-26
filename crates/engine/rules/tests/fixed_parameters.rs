@@ -141,7 +141,7 @@ fn a_fixed_parameter_without_a_default_is_refused() {
         serde_json::from_str(&fixture("schema-v0.1.0/ruleset.json")).unwrap();
     ruleset
         .definition_packages
-        .push(definitions[1].package.id.clone());
+        .push(definitions[1].package.id.clone().into());
     assert!(matches!(
         compile(&registry(), &definitions, &ruleset),
         Err(EngineError::FixedWithoutDefault { .. })

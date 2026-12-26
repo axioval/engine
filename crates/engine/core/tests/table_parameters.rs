@@ -139,6 +139,14 @@ fn contract_error(parameter: &Value) -> String {
     }
 }
 
+/// Why the definition's own package is refused.
+fn package_error(parameter: &Value) -> String {
+    match bind(parameter, Some(vec![row("Office*", 10.0)])).unwrap_err() {
+        EngineError::InvalidPackage { detail, .. } => detail,
+        other => panic!("expected a package error, got {other:?}"),
+    }
+}
+
 #[test]
 fn a_capability_receives_the_typed_rows_in_declared_order() {
     let mut full = row("Office", 12.0);
@@ -221,10 +229,12 @@ fn a_default_table_is_checked_like_a_bound_one() {
     });
     let (definitions, ruleset) = packages(&default, None);
     let registry = CapabilityRegistry::new().register(OptionalLimits).unwrap();
-    assert!(matches!(
-        compile(&registry, &[definitions], &ruleset),
-        Err(EngineError::InvalidTableRow { row: 0, .. })
-    ));
+    let error = compile(&registry, &[definitions], &ruleset).unwrap_err();
+    assert!(
+        matches!(&error, EngineError::InvalidPackage { path, detail, .. }
+            if path.ends_with(".defaultValue.value[0]") && detail.contains("`extra`")),
+        "{error}"
+    );
 }
 
 #[test]
@@ -372,26 +382,37 @@ fn definition_columns_must_be_the_capabilitys() {
     optional[0]["required"] = json!(false);
     let mut duplicate = declared_columns();
     duplicate[7] = column("label", "string", false);
-    for columns in [missing, other_kind, optional, duplicate] {
+    for columns in [missing, other_kind, optional] {
         assert_eq!(
             contract_error(&json!({ "columns": columns })),
             "table parameter `limits` columns differ"
         );
     }
+    // No list of the format names an id twice.
+    assert_eq!(
+        package_error(&json!({ "columns": duplicate })),
+        "`label` is used twice in one list"
+    );
 }
 
 #[test]
 fn only_a_table_declares_columns_and_a_table_has_no_allowed_values() {
     assert_eq!(
-        contract_error(&json!({
+        package_error(&json!({
             "allowedValues": [{"type": "table", "value": [row("Office*", 10.0)]}],
         })),
-        "table parameter `limits` must not declare allowedValues"
+        "a table has no allowed values"
     );
+    // A default nobody takes is still one of the table's.
     assert_eq!(
-        contract_error(&json!({ "kind": "stringList" })),
-        "parameter `limits` is of another kind"
+        package_error(&json!({
+            "defaultValue": {"type": "table", "value": [{"colour": {"type": "string", "value": "red"}}]},
+        })),
+        "unknown column `colour`"
     );
+    let declares = "a table declares its columns, and no other kind has any";
+    assert_eq!(package_error(&json!({ "kind": "stringList" })), declares);
+    assert_eq!(package_error(&json!({ "columns": [] })), declares);
     let (definitions, ruleset) = serde_json::from_str::<Value>(include_str!(
         "../../../../fixtures/schema-v0.1.0/definitions.json"
     ))
@@ -411,9 +432,7 @@ fn only_a_table_declares_columns_and_a_table_has_no_allowed_values() {
     let registry = CapabilityRegistry::new().register(Scalar).unwrap();
     assert!(matches!(
         compile(&registry, &[definitions], &ruleset),
-        Err(EngineError::CapabilityContract { detail, .. })
-            if detail == "only a table parameter declares columns, not `property` \
-                          (used by rule `wall-reference-required`)"
+        Err(EngineError::InvalidPackage { detail, .. }) if detail == declares
     ));
 }
 

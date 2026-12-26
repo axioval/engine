@@ -21,7 +21,7 @@ fn registry() -> CapabilityRegistry {
 }
 
 fn like(pattern: &str) -> Value {
-    json!({ "kind": "property", "property": "t.Name", "operator": "like",
+    json!({ "kind": "property", "property": "t:Name", "operator": "like",
             "value": { "type": "string", "value": pattern } })
 }
 
@@ -79,7 +79,7 @@ fn limits() -> Value {
             "key_1": { "type": "propertyReference", "propertySet": "axioval:classification",
                        "property": "space-use" },
             "quantity": { "type": "string", "value": "property" },
-            "quantity_property": { "type": "propertyReference", "property": "t.Area" },
+            "quantity_property": { "type": "propertyReference", "property": "t:Area" },
             "limits": { "type": "table", "value": [
                 { "key_1": { "type": "string", "value": "office" },
                   "minimum": { "type": "number", "value": 10.0 } },
@@ -179,7 +179,7 @@ fn every_selector_reads_a_derived_class() {
         json!({ "kind": "property", "propertySet": "axioval:classification",
                 "property": "space-use", "operator": "equals",
                 "value": { "type": "string", "value": "office" } }),
-        json!({ "property": { "type": "propertyReference", "property": "t.Missing" } }),
+        json!({ "property": { "type": "propertyReference", "property": "t:Missing" } }),
         json!({}),
     );
     let registry = registry();
@@ -211,7 +211,7 @@ fn an_all_match_class_is_a_list_of_every_matching_class() {
         json!({ "kind": "property", "propertySet": "axioval:classification",
                 "property": "space-use", "operator": "equals", "quantifier": "any",
                 "value": { "type": "string", "value": "lab" } }),
-        json!({ "property": { "type": "propertyReference", "property": "t.Missing" } }),
+        json!({ "property": { "type": "propertyReference", "property": "t:Missing" } }),
         json!({}),
     );
     let registry = registry();
@@ -290,7 +290,7 @@ mod compilation {
             compile_rulesets(
                 &registry,
                 std::slice::from_ref(&definitions),
-                &[package("p1", "firstMatch"), package("p2", "firstMatch")],
+                &[package("t:p1", "firstMatch"), package("t:p2", "firstMatch")],
             )
             .is_ok()
         );
@@ -298,7 +298,7 @@ mod compilation {
             compile_rulesets(
                 &registry,
                 &[definitions],
-                &[package("p1", "firstMatch"), package("p2", "allMatch")],
+                &[package("t:p1", "firstMatch"), package("t:p2", "allMatch")],
             ),
             Err(EngineError::InvalidClassification { .. })
         ));

@@ -184,6 +184,14 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   (`GuardEdge::at_most`): bodies shrunk and grown by their deviation and the
   surface's, unmeasured ones anywhere in their certified boxes. Only an
   admitted body without any box refuses the whole request (#605).
+- `src/barrier.rs` answers `measure_barrier` (#628, #623): one barrier told
+  apart into straight runs (`barrier/runs.rs`, along its own edges, never
+  along the coordinate axes) and seen from the side. `barrier/free.rs` finds
+  the largest ball: the lower bound is the disc free in the projection along
+  the run, the upper the ball free in space with its middle in the plane of the
+  run. Never report one without the other, and never narrow the upper one by
+  sampling: a square of places is only left out by a bound over all of it.
+  A part without a surface or material is a `BarrierGap`, never skipped.
 - `src/free_space.rs` implements `FreeSpaceService` for clearance, placement (#423: `assess_clearance` and the placement scene set aside every unmeasured obstacle and refuse once with `UnmeasuredObstacles`, naming each with the host's reason; a clearance leaves one out only through `unmeasured_misses`, its bound or enclosure grown by the deviation strictly apart from the volume, and a measured blocker is reported first; never refuse on the first)
   and free area. `find_placement` builds the scene (scope footprint, and each
   obstacle's `walkable::band_footprint` in the open band from the scope's

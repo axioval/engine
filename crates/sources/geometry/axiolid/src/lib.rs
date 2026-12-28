@@ -19,6 +19,7 @@ pub const MESSAGES: axioval_ir::wording::CatalogueFiles = axioval_ir::wording::C
     de: include_str!("../messages/de.json"),
 };
 
+mod barrier;
 pub mod boundary_coverage;
 pub mod certified_extent;
 mod circulation;

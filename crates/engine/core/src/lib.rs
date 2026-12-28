@@ -1230,6 +1230,7 @@ impl ExecutionPlan {
 mod alignment;
 mod alignment_element;
 mod alignment_span;
+mod barrier;
 mod boundary_coverage;
 pub mod catalogue;
 mod catalogues;
@@ -1326,6 +1327,10 @@ pub use alignment_element::{
     AlignmentLayout, ElementEnd,
 };
 pub use alignment_span::AlignmentSpan;
+pub use barrier::{
+    BarrierError, BarrierEvidence, BarrierFindings, BarrierGap, BarrierOpening, BarrierQuestion,
+    BarrierRequest, BarrierUnderside, Foothold,
+};
 pub use boundary_coverage::{
     BoundaryCoverage, BoundaryCoverageError, BoundaryCoverageRequest, BoundaryCoverageService,
     BoundaryCoverageServiceHandle, BoundaryOverlap, BoundaryPlacement, CoverageAreas,

@@ -31,6 +31,12 @@ All notable changes are documented here. This project follows Semantic Versionin
   the alignment, so a rule can ask for a protecting vehicle 75 m of road ahead
   of a work area, on a curve too. A body over the alignment's end is not
   evaluated. Hosts answer `AlignmentService::measure_alignment_span` (#624).
+- The member lists `barrier_openings` and `footholds` read a railing or parapet by
+  where its material lies, whether one body or many: for each straight run the
+  largest sphere that passes within a height band, with the clear width between
+  the bars and its place, and the parts one can stand on, by height and depth.
+  Panels and glass have no opening. Other adapters answer `measure_barrier` of
+  the guard service, which refuses by default (#628).
 
 ## [0.12.0] - 2026-12-28
 

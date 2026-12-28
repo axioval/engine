@@ -16,6 +16,7 @@ use std::sync::Arc;
 
 use axioval_ir::{Evidence, ObjectId};
 
+use crate::barrier::{BarrierError, BarrierEvidence, BarrierRequest};
 use crate::services::reviewable_exact_evidence;
 
 /// Why fall-protection geometry could not be measured.
@@ -549,6 +550,16 @@ pub trait GuardService: Send + Sync + 'static {
     }
     // gate: measures length
     fn measure_guard_edges(&self, search: GuardSearch) -> Result<GuardEvidence, GuardError>;
+    /// What a barrier leaves open along its length: its openings, its
+    /// footholds or the gap beneath it. A service that does not look at one
+    /// barrier by itself refuses by default.
+    // gate: measures length, plane_angle
+    fn measure_barrier(&self, request: &BarrierRequest) -> Result<BarrierEvidence, BarrierError> {
+        Err(BarrierError::Unavailable(message!(
+            "this guard service does not measure {barrier} by itself",
+            barrier = request.barrier
+        )))
+    }
 }
 
 /// Registry handle for a [`GuardService`].
@@ -564,6 +575,20 @@ impl GuardServiceHandle {
         crate::revision::kept(("guard", "edges"), self.0.content(), &asked, move || {
             self.0.measure_guard_edges(search)
         })
+    }
+    /// What the barrier of `request` leaves open; an answer to another
+    /// request, or with bounds that are none, is refused.
+    pub fn measure_barrier(
+        &self,
+        request: &BarrierRequest,
+    ) -> Result<BarrierEvidence, BarrierError> {
+        let found = crate::revision::kept(("guard", "barrier"), self.0.content(), request, || {
+            self.0.measure_barrier(request)
+        })?;
+        if !found.answers(request) {
+            return Err(BarrierError::ResponseRequestMismatch);
+        }
+        Ok(found)
     }
 }
 

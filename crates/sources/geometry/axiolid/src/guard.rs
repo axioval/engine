@@ -786,6 +786,13 @@ impl GuardService for AxiolidGuardService {
         Some(self)
     }
 
+    fn measure_barrier(
+        &self,
+        request: &axioval_engine::BarrierRequest,
+    ) -> Result<axioval_engine::BarrierEvidence, axioval_engine::BarrierError> {
+        crate::barrier::measure(&self.geometry, request)
+    }
+
     fn measure_guard_edges(&self, search: GuardSearch) -> Result<GuardEvidence, GuardError> {
         let tolerance =
             axiolid_core::Tolerance::new(1.0e-9, 1.0e-9).map_err(|_| GuardError::Unavailable)?;

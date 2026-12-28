@@ -95363,6 +95363,280 @@
       "available": true
     },
     {
+      "name": "barrier_openings",
+      "parameters": [
+        {
+          "key": "over",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The surfaces the barrier stands on or beside, whose tops heights are taken from: source kinds, or `@` a selector parameter of the rule."
+            },
+            {
+              "language": "de",
+              "text": "Die Flächen, auf oder neben denen die Umwehrung steht und von deren Oberseiten aus Höhen zählen: Quellarten oder mit `@` ein Selektorparameter der Regel."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "from",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0",
+          "help": [
+            {
+              "language": "en",
+              "text": "The lower end of the height band above the surfaces, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Das untere Ende des Höhenbereichs über den Flächen in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "to",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The upper end of the height band, in metres; without it the band is open upwards."
+            },
+            {
+              "language": "de",
+              "text": "Das obere Ende des Höhenbereichs in Metern; ohne Angabe ist er nach oben offen."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "reach",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0.3",
+          "help": [
+            {
+              "language": "en",
+              "text": "How far beside the barrier a surface may end, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit neben der Umwehrung eine Fläche enden darf, in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "overhang",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0.3",
+          "help": [
+            {
+              "language": "en",
+              "text": "How far a handrail may reach past the last upright without that end counting, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit ein Handlauf über den letzten Pfosten hinausreichen darf, ohne dass dieses Ende zählt, in Metern."
+            }
+          ],
+          "references": "length"
+        }
+      ],
+      "services": [
+        "guard",
+        "proximity",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "no selected surface lies beneath or beside part of the barrier",
+        "the barrier or a surface has no measured body",
+        "the barrier runs along no straight line",
+        "an object the selection cannot decide may lie beneath"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Barrier openings"
+        },
+        {
+          "language": "de",
+          "text": "Öffnungen der Umwehrung"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "For each straight run of a railing or parapet, whether one body or many, its largest opening that reaches into the height band: the largest sphere that passes and the clear width between the bars to either side. A run without an opening, of glass or a wall, has a sphere of zero. A part that could not be measured is a possible member that says why."
+        },
+        {
+          "language": "de",
+          "text": "Für jeden geraden Abschnitt eines Geländers oder einer Brüstung, ob ein Körper oder viele, die größte Öffnung, die in den Höhenbereich reicht: die größte Kugel, die hindurchpasst, und die lichte Weite zwischen den Stäben zu beiden Seiten. Ein Abschnitt ohne Öffnung, aus Glas oder als Wand, hat eine Kugel von null. Ein Teil, der nicht gemessen werden konnte, ist ein mögliches Element und nennt den Grund."
+        }
+      ],
+      "fields": [
+        {
+          "name": "sphere",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Largest sphere"
+            },
+            {
+              "language": "de",
+              "text": "Größte Kugel"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The diameter of the largest sphere that passes through the run."
+            },
+            {
+              "language": "de",
+              "text": "Der Durchmesser der größten Kugel, die durch den Abschnitt passt."
+            }
+          ]
+        },
+        {
+          "name": "width",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Clear width"
+            },
+            {
+              "language": "de",
+              "text": "Lichte Weite"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The clear width along the run between what stands to either side of that sphere, such as neighbouring bars."
+            },
+            {
+              "language": "de",
+              "text": "Die lichte Weite entlang des Abschnitts zwischen dem, was zu beiden Seiten dieser Kugel steht, etwa benachbarten Stäben."
+            }
+          ]
+        },
+        {
+          "name": "height",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Clear height"
+            },
+            {
+              "language": "de",
+              "text": "Lichte Höhe"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The clear height between what lies below and above that sphere."
+            },
+            {
+              "language": "de",
+              "text": "Die lichte Höhe zwischen dem, was unter und über dieser Kugel liegt."
+            }
+          ]
+        },
+        {
+          "name": "run_length",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Run length"
+            },
+            {
+              "language": "de",
+              "text": "Abschnittslänge"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The length of the run."
+            },
+            {
+              "language": "de",
+              "text": "Die Länge des Abschnitts."
+            }
+          ]
+        },
+        {
+          "name": "place",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Place"
+            },
+            {
+              "language": "de",
+              "text": "Lage"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The middle of the opening: `opening at (x, y, z)`, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Die Mitte der Öffnung: `opening at (x, y, z)`, in Metern."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "available": true
+    },
+    {
       "name": "centre_line_sides",
       "parameters": [
         {
@@ -109614,6 +109888,367 @@
         "stair",
         "stairFlight",
         "slab"
+      ],
+      "available": true
+    },
+    {
+      "name": "footholds",
+      "parameters": [
+        {
+          "key": "over",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The surfaces the barrier stands on or beside, whose tops heights are taken from: source kinds, or `@` a selector parameter of the rule."
+            },
+            {
+              "language": "de",
+              "text": "Die Flächen, auf oder neben denen die Umwehrung steht und von deren Oberseiten aus Höhen zählen: Quellarten oder mit `@` ein Selektorparameter der Regel."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "from",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0",
+          "help": [
+            {
+              "language": "en",
+              "text": "The lower end of the height band above the surfaces, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Das untere Ende des Höhenbereichs über den Flächen in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "to",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The upper end of the height band, in metres; without it the band is open upwards."
+            },
+            {
+              "language": "de",
+              "text": "Das obere Ende des Höhenbereichs in Metern; ohne Angabe ist er nach oben offen."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "depth",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0.01",
+          "help": [
+            {
+              "language": "en",
+              "text": "The least depth of a foothold, in metres; shallower ledges are left out."
+            },
+            {
+              "language": "de",
+              "text": "Die geringste Tiefe eines Auftritts in Metern; schmalere Kanten entfallen."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "clear",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0.05",
+          "help": [
+            {
+              "language": "en",
+              "text": "The height that must be clear above it, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Die Höhe in Metern, die darüber frei sein muss."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "slope",
+          "kind": {
+            "type": "angle",
+            "below": 90.0
+          },
+          "required": false,
+          "default": "45",
+          "help": [
+            {
+              "language": "en",
+              "text": "The steepest a foothold may be, in degrees."
+            },
+            {
+              "language": "de",
+              "text": "Die größte Neigung eines Auftritts in Grad."
+            }
+          ],
+          "references": "angle"
+        },
+        {
+          "key": "reach",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0.3",
+          "help": [
+            {
+              "language": "en",
+              "text": "How far beside the barrier a surface may end, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit neben der Umwehrung eine Fläche enden darf, in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "overhang",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0.3",
+          "help": [
+            {
+              "language": "en",
+              "text": "How far a handrail may reach past the last upright without that end counting, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit ein Handlauf über den letzten Pfosten hinausreichen darf, ohne dass dieses Ende zählt, in Metern."
+            }
+          ],
+          "references": "length"
+        }
+      ],
+      "services": [
+        "guard",
+        "proximity",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "no selected surface lies beneath or beside part of the barrier",
+        "the barrier or a surface has no measured body",
+        "the barrier runs along no straight line",
+        "an object the selection cannot decide may lie beneath"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Footholds"
+        },
+        {
+          "language": "de",
+          "text": "Auftritte"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The parts of a railing or parapet within the height band that one can stand on, whether it is one body or many: rails, ledges and the tops of infill, each as long as it is deep enough and free above. A part that could not be measured, or may be too shallow, is a possible member."
+        },
+        {
+          "language": "de",
+          "text": "Die Teile eines Geländers oder einer Brüstung im Höhenbereich, auf die man treten kann, ob ein Körper oder viele: Holme, Absätze und Oberkanten der Füllung, jeder so lang, wie er tief genug und darüber frei ist. Ein Teil, der nicht gemessen werden konnte oder vielleicht zu schmal ist, ist ein mögliches Element."
+        }
+      ],
+      "fields": [
+        {
+          "name": "height",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Height"
+            },
+            {
+              "language": "de",
+              "text": "Höhe"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its least height above the surface at the same place."
+            },
+            {
+              "language": "de",
+              "text": "Seine geringste Höhe über der Fläche an derselben Stelle."
+            }
+          ]
+        },
+        {
+          "name": "height_highest",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Greatest height"
+            },
+            {
+              "language": "de",
+              "text": "Größte Höhe"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its greatest height above the surface at the same place."
+            },
+            {
+              "language": "de",
+              "text": "Seine größte Höhe über der Fläche an derselben Stelle."
+            }
+          ]
+        },
+        {
+          "name": "depth",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Depth"
+            },
+            {
+              "language": "de",
+              "text": "Tiefe"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How deep it is across the barrier, where it is deepest."
+            },
+            {
+              "language": "de",
+              "text": "Wie tief er quer zur Umwehrung ist, wo er am tiefsten ist."
+            }
+          ]
+        },
+        {
+          "name": "length",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Length"
+            },
+            {
+              "language": "de",
+              "text": "Länge"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How far it goes along the barrier."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit er entlang der Umwehrung reicht."
+            }
+          ]
+        },
+        {
+          "name": "slope",
+          "kind": {
+            "type": "number",
+            "dimension": "plane_angle"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Slope"
+            },
+            {
+              "language": "de",
+              "text": "Neigung"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How steeply it runs along the barrier."
+            },
+            {
+              "language": "de",
+              "text": "Wie steil er entlang der Umwehrung verläuft."
+            }
+          ]
+        },
+        {
+          "name": "place",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Place"
+            },
+            {
+              "language": "de",
+              "text": "Lage"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Where it is deepest: `foothold at (x, y, z)`, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Wo er am tiefsten ist: `foothold at (x, y, z)`, in Metern."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "body"
       ],
       "available": true
     },

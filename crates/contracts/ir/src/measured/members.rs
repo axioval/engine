@@ -20,6 +20,7 @@ use super::{
 use crate::QuantityDimension;
 
 mod along;
+mod barriers;
 mod clash;
 mod curves;
 mod documents;
@@ -833,6 +834,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             ),
         ],
     },
+    barriers::BARRIER_OPENINGS,
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "centre_line_sides",
@@ -3050,6 +3052,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
         ],
     },
     walking::FLIGHTS_ITEM,
+    barriers::FOOTHOLDS,
     searches::FREE_FLOOR_FIT,
     MemberDescriptor {
         list: MeasuredDescriptor {

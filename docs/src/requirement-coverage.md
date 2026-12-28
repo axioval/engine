@@ -110,7 +110,7 @@ value, a list or a capability.
 | DIN 18065 | Openings between treads stay below 12 cm | covered | `steps` |
 | DIN 18065 | The handrail lies 80 to 115 cm above the nosing | covered | `rail_heights` |
 | DIN 18065 | The gap between flight and wall is at most 6 cm | covered | `distance` |
-| DIN 18065 | Guard bars are at most 12 cm apart | covered | `line_spacing` |
+| DIN 18065 | Guard bars are at most 12 cm apart | covered | `line_spacing`, and for a railing of one body `barrier_openings` |
 | DIN 18065 | Doors do not swing over a landing's needed width | covered | `landing_door_conflicts`, `landing_swings` |
 | ASR A1.7 | Powered gates state their safety devices | covered | `property-required` |
 | DIN EN 16005 | Automatic doors keep a safe distance from walls when open | covered | `swing_spaces`, `distance` |

@@ -1,0 +1,262 @@
+//! What a barrier leaves open along its length (#628): the member lists
+//! `barrier_openings` and `footholds`.
+//!
+//! A run the guard service tells nothing of becomes a possible member whose
+//! fields state why: a rule over the list is then not evaluated rather than
+//! passed on the parts that were measured.
+
+use axioval_engine::{
+    BarrierEvidence, BarrierFindings, BarrierOpening, BarrierQuestion, BarrierRequest,
+    BarrierUnderside, Foothold, GuardServiceHandle, LocalOrigin, MeasuredMember, MeasuredProvider,
+    Measurement, MemberFields, MemberValue, NotEvaluatedReason, PropertyResolutionError,
+    ProximityServiceHandle, RuleContext,
+};
+use axioval_ir::measured::{MeasuredArgument, MeasuredCall};
+use axioval_ir::{Evidence, ObjectId, QuantityDimension};
+
+use crate::height_above::beneath;
+use crate::measured_kinds::{interval, refused};
+use crate::support::{Unavailable, invalid, local_origin};
+
+/// Measures the lists of a barrier.
+pub(crate) struct BarrierMeasures;
+
+const OPENINGS: &str = "barrier_openings";
+const FOOTHOLDS: &str = "footholds";
+
+fn number(call: &MeasuredCall, key: &str) -> Option<f64> {
+    match call.argument(key) {
+        Some(MeasuredArgument::Length(value) | MeasuredArgument::Number(value)) => Some(*value),
+        _ => None,
+    }
+}
+
+fn band(call: &MeasuredCall) -> Result<(f64, f64), Unavailable> {
+    let band = (
+        number(call, "from").unwrap_or(0.0),
+        number(call, "to").unwrap_or(f64::INFINITY),
+    );
+    if band.0 < band.1 {
+        Ok(band)
+    } else {
+        Err(invalid("`to` is not above `from`"))
+    }
+}
+
+fn proximity<'c>(context: &'c RuleContext<'_>) -> Result<&'c ProximityServiceHandle, Unavailable> {
+    context.services.get().ok_or_else(|| {
+        (
+            NotEvaluatedReason::MissingService,
+            "proximity service is not registered".to_owned(),
+        )
+    })
+}
+
+/// Words the values of one member.
+struct Wording<'a> {
+    list: &'a str,
+    object: &'a ObjectId,
+    evidence: &'a Evidence,
+    origin: LocalOrigin,
+}
+
+impl Wording<'_> {
+    fn of(&self, field: &str, bounds: (f64, f64), dimension: QuantityDimension) -> MemberValue {
+        MemberValue::Measured(interval(
+            bounds,
+            Some(dimension),
+            self.evidence.exact,
+            format!(
+                "{}:{}:{field};{}",
+                self.list, self.object, self.evidence.locator
+            ),
+        ))
+    }
+
+    fn length(&self, field: &str, bounds: (f64, f64)) -> MemberValue {
+        self.of(field, bounds, QuantityDimension::Length)
+    }
+
+    fn place(&self, what: &str, at: [f64; 3]) -> MemberValue {
+        let [x, y, z] = self.origin.point_to_model(at);
+        let text = match what {
+            "opening" => message!("opening at ({x:.3}, {y:.3}, {z:.3})", x, y, z),
+            "foothold" => message!("foothold at ({x:.3}, {y:.3}, {z:.3})", x, y, z),
+            "least" => message!("least at ({x:.3}, {y:.3}, {z:.3})", x, y, z),
+            "greatest" => message!("greatest at ({x:.3}, {y:.3}, {z:.3})", x, y, z),
+            _ => message!("not measured at ({x:.3}, {y:.3}, {z:.3})", x, y, z),
+        };
+        MemberValue::Text { text }
+    }
+
+    fn member(&self, certain: bool, fields: MemberFields) -> MeasuredMember {
+        MeasuredMember {
+            certain,
+            exact: self.evidence.exact,
+            fields,
+            evidence: vec![self.evidence.clone()],
+        }
+    }
+
+    fn opening(&self, opening: &BarrierOpening) -> MeasuredMember {
+        self.member(
+            true,
+            MemberFields::from([
+                ("sphere", self.length("sphere", opening.sphere)),
+                ("width", self.length("width", opening.width)),
+                ("height", self.length("height", opening.height)),
+                (
+                    "run_length",
+                    self.length("run_length", (opening.run, opening.run)),
+                ),
+                ("place", self.place("opening", opening.at)),
+            ]),
+        )
+    }
+
+    fn foothold(&self, held: &Foothold) -> MeasuredMember {
+        self.member(
+            held.certain,
+            MemberFields::from([
+                ("height", self.length("height", held.lowest)),
+                (
+                    "height_highest",
+                    self.length("height_highest", held.highest),
+                ),
+                ("depth", self.length("depth", held.depth)),
+                ("length", self.length("length", held.length)),
+                (
+                    "slope",
+                    self.of(
+                        "slope",
+                        (held.slope, held.slope),
+                        QuantityDimension::PlaneAngle,
+                    ),
+                ),
+                ("place", self.place("foothold", held.at)),
+            ]),
+        )
+    }
+
+    fn underside(&self, gap: &BarrierUnderside) -> MeasuredMember {
+        self.member(
+            true,
+            MemberFields::from([
+                ("least", self.length("least", gap.least)),
+                ("greatest", self.length("greatest", gap.greatest)),
+                ("length", self.length("length", gap.length)),
+                ("band_length", self.length("band_length", gap.band_length)),
+                ("least_place", self.place("least", gap.least_at)),
+                ("greatest_place", self.place("greatest", gap.greatest_at)),
+            ]),
+        )
+    }
+
+    /// A part nothing is told of, as a member there may be.
+    fn unknown(&self, why: &str, at: [f64; 3]) -> MeasuredMember {
+        let fields = axioval_ir::measured::member_descriptor(self.list)
+            .map(|list| list.fields)
+            .unwrap_or_default();
+        let mut stated: MemberFields = fields
+            .iter()
+            .map(|field| {
+                let why = why.to_owned();
+                (field.name, MemberValue::Undecided { why })
+            })
+            .collect();
+        if let Some(place) = stated.get_mut("place") {
+            *place = self.place("", at);
+        }
+        MeasuredMember {
+            exact: false,
+            ..self.member(false, stated)
+        }
+    }
+
+    fn listed(&self, found: &BarrierEvidence) -> Vec<MeasuredMember> {
+        let mut members: Vec<MeasuredMember> = match &found.found {
+            BarrierFindings::Openings(found) => found.iter().map(|one| self.opening(one)).collect(),
+            BarrierFindings::Footholds(found) => {
+                found.iter().map(|one| self.foothold(one)).collect()
+            }
+            BarrierFindings::Underside(found) => {
+                found.iter().map(|one| self.underside(one)).collect()
+            }
+        };
+        members.extend(found.gaps.iter().map(|gap| self.unknown(&gap.why, gap.at)));
+        members
+    }
+}
+
+fn listed(
+    call: &MeasuredCall,
+    object: &ObjectId,
+    context: &RuleContext<'_>,
+) -> Result<Vec<MeasuredMember>, Unavailable> {
+    let band = band(call)?;
+    let metres = |key: &str| number(call, key).unwrap_or(0.0);
+    let origin = local_origin(context, &object.source);
+    let service = context
+        .services
+        .get::<GuardServiceHandle>()
+        .ok_or_else(|| {
+            (
+                NotEvaluatedReason::MissingService,
+                "guard service is not registered".to_owned(),
+            )
+        })?;
+    let reach = metres("reach");
+    let surfaces = beneath(proximity(context)?, (call, "over"), object, reach, context)?;
+    let found = service
+        .measure_barrier(&BarrierRequest {
+            barrier: object.clone(),
+            surfaces,
+            band,
+            reach,
+            overhang: metres("overhang"),
+            question: match call.name() {
+                FOOTHOLDS => BarrierQuestion::Footholds {
+                    room: metres("clear"),
+                    depth: metres("depth"),
+                    steepest: metres("slope").to_radians(),
+                },
+                _ => BarrierQuestion::Openings,
+            },
+        })
+        .map_err(|error| (NotEvaluatedReason::IncompleteEvidence, error.to_string()))?;
+    let wording = Wording {
+        list: call.name(),
+        object,
+        evidence: &found.evidence,
+        origin,
+    };
+    Ok(wording.listed(&found))
+}
+
+impl MeasuredProvider for BarrierMeasures {
+    fn names(&self) -> &'static [&'static str] {
+        &[]
+    }
+
+    fn member_lists(&self) -> &'static [&'static str] {
+        &[OPENINGS, FOOTHOLDS]
+    }
+
+    fn measure(
+        &self,
+        _: &MeasuredCall,
+        _: &ObjectId,
+        _: &RuleContext<'_>,
+    ) -> Result<Measurement, PropertyResolutionError> {
+        Err(PropertyResolutionError::InvalidRequest)
+    }
+
+    fn members(
+        &self,
+        call: &MeasuredCall,
+        object: &ObjectId,
+        context: &RuleContext<'_>,
+    ) -> Result<Vec<MeasuredMember>, PropertyResolutionError> {
+        listed(call, object, context).map_err(refused(call.name(), object))
+    }
+}

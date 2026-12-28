@@ -52,7 +52,7 @@ impl MeasuredProvider for HeightMeasures {
     }
 }
 
-fn proximity_reason(error: &ProximityError) -> NotEvaluatedReason {
+pub(crate) fn proximity_reason(error: &ProximityError) -> NotEvaluatedReason {
     match error {
         ProximityError::UnsupportedProjection => NotEvaluatedReason::BackendUnavailable,
         ProximityError::OverBudget { .. } => NotEvaluatedReason::ResourceLimit,
@@ -84,7 +84,7 @@ fn height(
         Some("bottom") => SubjectSurface::Bottom,
         _ => SubjectSurface::Top,
     };
-    let surfaces = beneath(service, call, object, context)?;
+    let surfaces = beneath(service, (call, "surface"), object, 0.0, context)?;
     let request = HeightAboveRequest::try_new(object.clone(), surfaces.clone(), edge)
         .map_err(|error| (proximity_reason(&error), error.to_string()))?;
     let measured = service.measure_height_above(&request).map_err(|error| {
@@ -128,17 +128,19 @@ fn height(
     }
 }
 
-/// The selected objects that may lie beneath `object`, sorted: overlapping
-/// its extent in plan and reaching no higher than its top.
-fn beneath(
+/// The objects `key` selects that may lie beneath `object`, sorted: lying
+/// within `reach` metres of its extent in plan and beginning no higher than
+/// its top.
+pub(crate) fn beneath(
     service: &ProximityServiceHandle,
-    call: &MeasuredCall,
+    (call, key): (&MeasuredCall, &str),
     object: &ObjectId,
+    reach: f64,
     context: &RuleContext<'_>,
 ) -> Result<Vec<ObjectId>, Unavailable> {
-    let selected = selection(context, call, "surface", Some(object))
+    let selected = selection(context, call, key, Some(object))
         .map_err(|error| (NotEvaluatedReason::IncompleteEvidence, error.to_string()))?
-        .ok_or_else(|| crate::support::invalid("`surface` is required"))?;
+        .ok_or_else(|| crate::support::invalid(message!("`{key}` is required", key)))?;
     let own = service.bounds(object).map_err(|error| {
         (
             proximity_reason(&error),
@@ -166,7 +168,8 @@ fn beneath(
             }
         };
         let (min, max) = (bounds.enclosing().min(), bounds.enclosing().max());
-        let overlaps = (0..2).all(|axis| min[axis] <= high[axis] && low[axis] <= max[axis]);
+        let overlaps =
+            (0..2).all(|axis| min[axis] <= high[axis] + reach && low[axis] - reach <= max[axis]);
         if !overlaps || min[2] > high[2] {
             continue;
         }

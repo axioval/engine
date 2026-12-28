@@ -19,6 +19,7 @@ mod accessible_route;
 mod alignment_distances;
 mod allowed_profile;
 mod area_ratio;
+mod barrier;
 mod body_extent;
 mod body_facts;
 pub mod catalogue;
@@ -420,6 +421,7 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
             registry.register_measured(alignment_distances::AlignmentDistanceMeasures)
         })
         .and_then(|registry| registry.register_measured(drivable_targets::DrivingMeasures))
+        .and_then(|registry| registry.register_measured(barrier::BarrierMeasures))
         .and_then(|registry| registry.register_measured(cover::CoverMeasures))
         .and_then(|registry| registry.register_measured(height_above::HeightMeasures))
         .and_then(|registry| registry.register_measured(facade_orientation::FacingMeasures))

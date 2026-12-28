@@ -330,6 +330,18 @@ const COVERED: &[(&str, &str, &str)] = &[
         "tests/grid_position.rs",
         "a_distance_from_an_approximate_centre_is_inexact",
     ),
+    // As exact as the service knows the bodies; a part it tells nothing of is
+    // never exact.
+    (
+        "barrier_openings",
+        "tests/barrier.rs",
+        "openings_are_as_exact_as_the_bodies",
+    ),
+    (
+        "footholds",
+        "tests/barrier.rs",
+        "footholds_are_read_with_their_heights_and_doubt",
+    ),
     // A way found is not the shortest: its length never is exact.
     (
         "drivable_targets",

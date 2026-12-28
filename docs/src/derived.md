@@ -1690,6 +1690,7 @@ sites that cite a value exact:
 | `flight_*`, `landing_*`, `stair_rise`, `end_width`, `walking_line_turns` | the flight's, run's or landing's evidence is exact | rounding of derived positions |
 | `steps`, `runs`, `handrails` (members) | the flight's, runs' and landings' evidence is (handrails never are) | rounding |
 | `guard_edges` (members) | every body that may stand at the stretch, and the surface, is known exactly | what may stand there beside what surely does; undecided where only that gives a value |
+| `barrier_openings`, `footholds` (members) | the bodies of the object and of every surface are known exactly | the bodies' deviations; for openings also what bars set off from one another leave open |
 | `plan_diameter`, `well_*`, `centre_line_distance`, `edge_curves`, `recesses`, `end_walls`, `exit_pairs` | the plan-span, section or extent evidence (and for the centre line its rectangle and side distances) is exact | differences rounded outward; the centre line's walls that may lie nearer |
 | `travel_distance` | walked with exact evidence | the possible exits, as `escape-route` cites them (`Cited`) |
 | `free_placements` (members) | a placement is surely found (exact witness and support by contract) | nothing; an open search's placement is never exact |
@@ -1895,6 +1896,8 @@ and declare their parameters and typed fields:
 | `compositions` (every parameter of `group-composition` under its own name, `selection`), of the project | one item per part every maximum matching leaves short or with a surplus, group no row matches, row no group matches, object no group reaches, and group or object left open | `at`, `open`, `unmatched`, `absent`, `ungrouped`, `keys`, `name`, `subject`, `filled`, `places`, `missing`, `found`, `surplus`, `unfit`, `entries`, `verb`, `via`, `related`, `reason` |
 | `free_floor_fit` (`shape` and every parameter of `free-floor-circle` and `free-floor-rectangle` under its own name) | one item: whether the shape fits on the space's free floor, searched as the capabilities search it; a search refused for another reason than the selections refuses the list | `fits` (undecided where only what the selections cannot decide stands in its way), `related` (merged spaces and entrances), `unreached` (it fits where no path from an entrance reaches it) |
 | `guard_edges` (`barrier_gap`, `platform_gap`, `landing_gap`, `landing_width`, `climb_distance`, `climb_side`, `measure_from` or `from_curb`, `climb_height`, `barrier_opening`, `barriers`, `landings`, `climbables`, `surfaces`) | the exposed edges of a walking surface, as the guard service samples them; with `surfaces`, measured together with the others in one request | `guarded_height`, `tallest_barrier`, `tallest`, `tallest_top`, `partial_height`, `barrier_share`, `landing_fall`, `nearest_gap`, `nearest_fall`, `nearest_width`, `nearest`, `climbable_height`, `climbable` |
+| `barrier_openings` (`over`, `from`, `to`, `reach`, `overhang`) | the largest opening of each straight run of a railing or parapet ([Barriers](#barriers)) | `sphere`, `width`, `height`, `run_length`, `place` |
+| `footholds` (`over`, `from`, `to`, `depth`, `clear`, `slope`, `reach`, `overhang`) | the parts of a railing or parapet to stand on | `height`, `height_highest`, `depth`, `length`, `slope`, `place` |
 | `axes_within` (`of`, `reach`) | the objects of the kinds named within reach of the footprint in plan | `angle`, `centre_angle` |
 | `parking_bay` (every `parking-bay` parameter under its own name, `selection`) | what `parking-bay` judges of a bay, in its order | `counting`, `count`, `allowed`, `found_words`, `open_words`, `related`; `sized`, `size` (undecided for why it cannot be measured), `measured`, `low`, `high`, `suffix`, `doubtful`, `applies_why`, `later`; `judged`, `found`, `message` |
 | `parallel_pairs` (`members`, `member_path`, `angle_tolerance`, `reach`) | the parallel pairs of members the object reaches, as `wall-spacing` pairs them | `distance` |
@@ -2226,6 +2229,49 @@ A surface lying above itself, such as a spiral ramp drawn as one object, is not
 evaluated; draw each turn as its own. Spaces are driven on their lower side with
 `on=floor`. The measurements come from `DrivingServiceHandle` (see
 [Typed host services](./services.md)).
+
+### Barriers
+
+Railings are often modelled as one body, so the gap between two bars is no
+distance between two objects. `barrier_openings` and `footholds` read a railing
+or parapet by where its material lies, whether it is one body or many. Each tells it per straight run, from corner to corner, along
+its own lines, so nothing depends on how the building is turned. Heights are
+taken above the surfaces `over`, at the same place along the run: beneath it, or
+where they end up to `reach` beside it (0.3 m unless stated). On a stair they are
+the treads.
+
+`barrier_openings` holds the largest opening of each run that reaches into the
+band from `from` to `to`: the diameter of the largest `sphere` that passes, the
+clear `width` along the run and the clear `height` at that place. Glass, panels
+and walls have a sphere of zero, a perforated panel or a mesh its own; joints of
+up to 2 mm are closed. A handrail reaching past the last post by up to `overhang`
+is no part of the opening. "No sphere of 12 cm passes":
+
+```json
+{"kind": "aggregate", "function": "none",
+ "over": {"kind": "measured", "name": "barrier_openings;over=IfcSlab,IfcStairFlight;to=0.9"},
+ "value": {"kind": "compare", "operator": "greaterThan",
+   "left": {"kind": "property", "propertySet": "axioval:member", "property": "sphere"},
+   "right": {"kind": "literal", "value": {"type": "quantity", "value": 0.12, "unit": "m"}}}}
+```
+
+The sphere is an interval. Its lower end passes straight across; no sphere above
+its upper end gets through, however it winds. For bars in one plane both are the
+same number. For louvres, bars set off from one another and corners without a
+post they lie apart, and a limit between them is not evaluated.
+
+`footholds` lists the parts within the band one can stand on: faces no steeper
+than `slope` (45 degrees), at least `depth` deep (1 cm) and with `clear` (5 cm)
+free above. `height` is the least height above the surface and `height_highest`
+the greatest, `depth` that across the barrier where it is deepest. A round rail
+is as deep as it is thick, as far as its upper side is no steeper along the run.
+A ledge parted by bars is listed once per part.
+
+A part of a barrier that was not measured, because no surface lies beneath it or
+nothing of it lies above the surface, is a possible member whose fields say why, so
+a rule over the list is not evaluated rather than passed. Curved railings are read
+as short straight runs, with wider bounds or left open. The gap sideways between
+a slab's edge and a railing in front of it is not measured.
 
 ### Documents and approvals
 

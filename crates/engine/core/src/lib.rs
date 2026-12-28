@@ -1420,8 +1420,8 @@ pub use groupings::{
     DerivedGroups, GROUP_RELATIONSHIP_PREFIX, Group, Grouping, Membership, PropertyRead, group_id,
 };
 pub use guard::{
-    ClimbableCandidate, GuardCandidate, GuardEdge, GuardError, GuardEvidence, GuardPossible,
-    GuardRefusal, GuardSearch, GuardService, GuardServiceHandle,
+    ClimbableCandidate, GuardCandidate, GuardEdge, GuardError, GuardEvidence, GuardPlace,
+    GuardPossible, GuardRefusal, GuardSearch, GuardService, GuardServiceHandle,
 };
 pub use integrity::{
     IntegrityError, IntegrityIssue, IntegritySeverity, SourceIntegrityService,

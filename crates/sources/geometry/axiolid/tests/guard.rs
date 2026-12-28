@@ -1002,3 +1002,191 @@ mod stretches {
         );
     }
 }
+
+/// Where the edges of a turned and moved deck lie (#621).
+mod places {
+    use super::*;
+
+    const DECK: [[f64; 2]; 6] = [
+        [0.0, 0.0],
+        [6.0, 0.0],
+        [6.0, 4.0],
+        [2.0, 4.0],
+        [2.0, 3.0],
+        [0.0, 3.0],
+    ];
+    const TURNS: [f64; 5] = [0.0, 0.3, 1.0, std::f64::consts::FRAC_PI_2, 3.9];
+
+    fn turned([x, y]: [f64; 2], turn: f64) -> [f64; 2] {
+        let (sin, cos) = turn.sin_cos();
+        [x * cos - y * sin + 7.0, x * sin + y * cos - 11.0]
+    }
+
+    /// Upright prisms over the rectangles `rects`, turned, their triangles
+    /// in the other order and their points numbered anew where `again`.
+    fn prisms(rects: &[[f64; 4]], (z0, z1): (f64, f64), turn: f64, again: bool) -> TriMesh {
+        let mut triangles: Vec<[[f64; 3]; 3]> = Vec::new();
+        for [x0, y0, x1, y1] in rects {
+            let ring = [[*x0, *y0], [*x1, *y0], [*x1, *y1], [*x0, *y1]].map(|at| turned(at, turn));
+            let at = |index: usize, z: f64| [ring[index % 4][0], ring[index % 4][1], z];
+            for first in [0, 2] {
+                triangles.push([at(first, z1), at(first + 1, z1), at(first + 2, z1)]);
+                triangles.push([at(first, z0), at(first + 2, z0), at(first + 1, z0)]);
+            }
+            for side in 0..4 {
+                triangles.push([at(side, z0), at(side + 1, z0), at(side + 1, z1)]);
+                triangles.push([at(side, z0), at(side + 1, z1), at(side, z1)]);
+            }
+        }
+        if again {
+            triangles.reverse();
+            for triangle in &mut triangles {
+                triangle.rotate_left(1);
+            }
+        }
+        let points: Vec<Point3> = triangles
+            .iter()
+            .flatten()
+            .map(|[x, y, z]| Point3::new(*x, *y, *z))
+            .collect();
+        let count = u32::try_from(points.len()).unwrap();
+        TriMesh::new(points, (0..count).collect())
+    }
+
+    /// `DECK` as rectangles.
+    const PARTS: [[f64; 4]; 2] = [[0.0, 0.0, 6.0, 3.0], [2.0, 3.0, 6.0, 4.0]];
+
+    type Found = ([[f64; 2]; 2], (f64, f64), usize);
+
+    fn measured(geometry: AxiolidGeometry, corner: Option<f64>) -> Vec<Found> {
+        let mut search = GuardSearch::try_new(0.3, 0.1)
+            .unwrap()
+            .with_surfaces(vec![id("deck")])
+            .with_landing_candidates(Vec::new());
+        if let Some(corner) = corner {
+            search = search.with_corner(corner);
+        }
+        AxiolidGuardService::new(geometry, source())
+            .measure_guard_edges(search)
+            .unwrap()
+            .edges()
+            .iter()
+            .map(|edge| {
+                let place = edge.place().unwrap();
+                assert_eq!(place.level(), (3.0, 3.0));
+                assert!(place.within_metres().abs() < 1e-12);
+                (place.ends(), place.length(), edge.barriers().len())
+            })
+            .collect()
+    }
+
+    fn near(a: [f64; 2], b: [f64; 2]) -> bool {
+        (a[0] - b[0]).hypot(a[1] - b[1]) < 1e-9
+    }
+
+    /// A reach is met with a slack of a nanometre.
+    fn close(a: [f64; 2], b: [f64; 2]) -> bool {
+        (a[0] - b[0]).hypot(a[1] - b[1]) < 1e-6
+    }
+
+    #[test]
+    fn an_edge_starts_and_ends_at_its_corners_however_the_deck_is_turned() {
+        for turn in TURNS {
+            for again in [false, true] {
+                let geometry = AxiolidGeometry::new()
+                    .with_mesh(id("deck"), prisms(&PARTS, (2.8, 3.0), turn, again));
+                let edges = measured(geometry, Some(0.5));
+                assert_eq!(edges.len(), DECK.len(), "{turn}: {edges:?}");
+                for index in 0..DECK.len() {
+                    let ends = [DECK[index], DECK[(index + 1) % DECK.len()]];
+                    let long = (ends[1][0] - ends[0][0]).hypot(ends[1][1] - ends[0][1]);
+                    let ends = ends.map(|at| turned(at, turn));
+                    assert!(
+                        edges.iter().any(|(found, length, _)| {
+                            near(found[0], ends[0])
+                                && near(found[1], ends[1])
+                                && (length.0 - long).abs() < 1e-9
+                                && (length.1 - long).abs() < 1e-9
+                        }),
+                        "{turn}, {index}: {edges:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// A railing along part of a side ends the edge where it is no longer
+    /// within the search's reach.
+    #[test]
+    fn an_edge_ends_where_something_begins_to_stand() {
+        for turn in TURNS {
+            let geometry = AxiolidGeometry::new()
+                .with_mesh(id("deck"), prisms(&PARTS, (2.8, 3.0), turn, false))
+                .with_mesh(
+                    id("railing"),
+                    prisms(&[[3.0, -0.05, 5.0, 0.0]], (3.0, 4.1), turn, false),
+                );
+            let edges = measured(geometry, Some(0.5));
+            assert_eq!(edges.len(), DECK.len() + 2, "{turn}: {edges:?}");
+            let guarded: Vec<_> = edges.iter().filter(|edge| edge.2 > 0).collect();
+            assert_eq!(guarded.len(), 1);
+            let (ends, length, _) = guarded[0];
+            assert!(close(ends[0], turned([2.7, 0.0], turn)), "{turn}: {ends:?}");
+            assert!(close(ends[1], turned([5.3, 0.0], turn)), "{turn}: {ends:?}");
+            assert!((length.0 - 2.6).abs() < 1e-6 && (length.1 - 2.6).abs() < 1e-6);
+        }
+    }
+
+    /// Without a corner the edges are those there always were: one all
+    /// around, starting and ending at one point.
+    #[test]
+    fn an_edge_runs_on_around_corners_where_none_is_stated() {
+        let geometry =
+            AxiolidGeometry::new().with_mesh(id("deck"), prisms(&PARTS, (2.8, 3.0), 0.3, false));
+        let edges = measured(geometry, None);
+        assert_eq!(edges.len(), 1);
+        let (ends, length, _) = edges[0];
+        assert!(close(ends[0], ends[1]));
+        assert!((length.0 - 20.0).abs() < 1e-9 && (length.1 - 20.0).abs() < 1e-9);
+    }
+
+    /// An outline without a corner starts at its westernmost point whatever
+    /// point it is listed from, and a deck known within a deviation says how
+    /// far its edge may lie from where it is stated.
+    #[test]
+    fn a_round_deck_starts_at_one_point_and_is_as_long_as_it_may_be() {
+        let ring: Vec<[f64; 2]> = (0..64)
+            .map(|index| {
+                let angle = std::f64::consts::TAU * f64::from(index) / 64.0;
+                [2.0 * angle.cos(), 2.0 * angle.sin()]
+            })
+            .collect();
+        let off = 2.0 * (1.0 - (std::f64::consts::PI / 64.0).cos()) + 1e-9;
+        for start in [0, 7, 40] {
+            let at = |index: usize| ring[(index + start) % 64];
+            let mut points = Vec::new();
+            for index in 1..63 {
+                for [x, y] in [at(0), at(index), at(index + 1)] {
+                    points.push(Point3::new(x, y, 3.0));
+                }
+            }
+            let count = u32::try_from(points.len()).unwrap();
+            let mesh = TriMesh::new(points, (0..count).collect());
+            let geometry = AxiolidGeometry::new().with_tessellated_mesh(id("deck"), mesh, off);
+            let evidence = AxiolidGuardService::new(geometry, source())
+                .measure_guard_edges(
+                    GuardSearch::try_new(0.3, 0.1)
+                        .unwrap()
+                        .with_surfaces(vec![id("deck")])
+                        .with_corner(0.5),
+                )
+                .unwrap();
+            assert_eq!(evidence.edges().len(), 1);
+            let place = evidence.edges()[0].place().unwrap();
+            assert!(near(place.ends()[0], [-2.0, 0.0]) && near(place.ends()[1], [-2.0, 0.0]));
+            assert!((place.within_metres() - off).abs() < 1e-12);
+            let round = std::f64::consts::TAU * 2.0;
+            assert!(place.length().0 <= round && round <= place.length().1);
+        }
+    }
+}

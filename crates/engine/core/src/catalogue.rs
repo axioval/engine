@@ -29,8 +29,8 @@ use axioval_ir::contract::{
 };
 use axioval_ir::measured::{
     ANY_BODY, ANY_OBJECT, DomainWith, LocalizedText, MEASURED_MEMBERS, MEASURED_VALUES,
-    MeasuredDescriptor, MeasuredDomain, MemberDescriptor, OBJECT_KINDS, ObjectKind, ParameterNeed,
-    en_de,
+    MeasuredDescriptor, MeasuredDomain, MemberDescriptor, MemberKey, OBJECT_KINDS, ObjectKind,
+    ParameterNeed, en_de,
 };
 use serde::Serialize;
 
@@ -469,6 +469,10 @@ pub struct MemberEntry {
     pub one_of: Option<OneOf>,
     /// The objects the list is defined for, as a measured value's.
     pub defined_for: MeasuredDomain,
+    /// The key its members keep when the model is delivered again; `null`
+    /// where they have none and are told apart only by their place in the
+    /// list.
+    pub lasting_key: Option<MemberKey>,
     pub available: bool,
 }
 
@@ -735,6 +739,11 @@ fn check_measured() -> Result<(), CatalogueError> {
             checked(field.label, what)?;
             checked(field.help, what)?;
         }
+        if let Some(key) = members.lasting_key() {
+            checked(key.derived_from, || {
+                format!("lasting key of member list `{}`", members.list.name)
+            })?;
+        }
     }
     Ok(())
 }
@@ -870,6 +879,7 @@ pub fn catalogue(
                 descriptor,
                 one_of: descriptor.list.one_of(),
                 defined_for: descriptor.list.defined_for(),
+                lasting_key: descriptor.lasting_key(),
                 available: registry.measures_members(descriptor.list.name),
             })
             .collect(),

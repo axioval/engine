@@ -5,7 +5,9 @@ use super::super::{
     MeasuredDescriptor, MeasuredExactness, MeasuredParameter, MeasuredParameterKind,
     MeasuredSubject,
 };
-use super::{LENGTH, MemberDescriptor, MemberFieldKind, field};
+use super::{
+    END_X, END_Y, KEY, LENGTH, MemberDescriptor, MemberFieldKind, START_X, START_Y, field,
+};
 
 pub(super) const EDGE_CURVES: MemberDescriptor = MemberDescriptor {
     list: MeasuredDescriptor {
@@ -95,5 +97,10 @@ pub(super) const EDGE_CURVES: MemberDescriptor = MemberDescriptor {
                 "Wo der Rand am engsten gebogen ist: `curve at (x, y)`, in Metern.",
             ),
         ),
+        START_X,
+        START_Y,
+        END_X,
+        END_Y,
+        KEY,
     ],
 };

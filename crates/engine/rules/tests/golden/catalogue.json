@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.11.0",
+  "schemaVersion": "1.12.0",
   "languages": [
     "en",
     "de"
@@ -93679,6 +93679,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -94139,6 +94140,7 @@
       "definedFor": [
         "alignment"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -94955,6 +94957,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -95227,6 +95230,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -95360,6 +95364,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -95634,6 +95639,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -95909,6 +95915,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -96692,6 +96699,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -98232,6 +98240,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -99647,6 +99656,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -100040,6 +100050,7 @@
         "rampFlight",
         "slab"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -101064,6 +101075,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -101245,6 +101257,7 @@
       "definedFor": [
         "physical"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -102113,6 +102126,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -102530,6 +102544,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -102950,6 +102965,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -103503,6 +103519,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -103717,6 +103734,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -103987,6 +104005,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -104865,6 +104884,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -105403,6 +105423,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -106002,6 +106023,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -106352,6 +106374,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -106701,6 +106724,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -106879,11 +106903,158 @@
               "text": "Wo der Rand am engsten gebogen ist: `curve at (x, y)`, in Metern."
             }
           ]
+        },
+        {
+          "name": "start_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, x"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "start_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, y"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, x"
+            },
+            {
+              "language": "de",
+              "text": "Ende, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate des Endes im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, y"
+            },
+            {
+              "language": "de",
+              "text": "Ende, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate des Endes im Modell."
+            }
+          ]
+        },
+        {
+          "name": "key",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Lasting key"
+            },
+            {
+              "language": "de",
+              "text": "Bleibender Schlüssel"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "A key it keeps when the model is delivered again, unique among the members of the object; not evaluated where a coordinate lies too close to a rounding step to tell."
+            },
+            {
+              "language": "de",
+              "text": "Ein Schlüssel, den es bei einer erneuten Lieferung des Modells behält, eindeutig unter den Elementen des Objekts; nicht auswertbar, wo eine Koordinate zu nah an einer Rundungsgrenze liegt."
+            }
+          ]
         }
       ],
       "definedFor": [
         "body"
       ],
+      "lastingKey": {
+        "field": "key",
+        "derivedFrom": [
+          {
+            "language": "en",
+            "text": "The side the edge curves to and where the edge starts and ends, each coordinate of the model to the millimetre."
+          },
+          {
+            "language": "de",
+            "text": "Die Seite, nach der sich der Rand wölbt, und Anfang und Ende des Rands, jede Koordinate im Modell auf den Millimeter."
+          }
+        ]
+      },
       "available": true
     },
     {
@@ -107292,6 +107463,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -107445,6 +107617,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -107710,6 +107883,7 @@
         "rampFlight",
         "slab"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -107839,6 +108013,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -108668,6 +108843,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -108795,6 +108971,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -109491,6 +109668,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -109672,6 +109850,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -109889,6 +110068,7 @@
         "stairFlight",
         "slab"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -110250,6 +110430,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -110937,6 +111118,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -111247,6 +111429,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -111515,6 +111698,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -111729,6 +111913,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -111999,6 +112184,25 @@
             }
           ],
           "references": "length"
+        },
+        {
+          "key": "corner",
+          "kind": {
+            "type": "angle",
+            "below": 180.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The outline turning by more than this at one point, in degrees, is a corner, where one stretch ends and the next begins; without it a stretch runs on around corners and no edge has a lasting `key`."
+            },
+            {
+              "language": "de",
+              "text": "Knickt der Umriss an einem Punkt um mehr als diesen Winkel in Grad ab, ist das eine Ecke, an der ein Abschnitt endet und der nächste beginnt; ohne Angabe läuft ein Abschnitt um Ecken weiter, und keine Kante hat einen bleibenden `key`."
+            }
+          ],
+          "references": "angle"
         }
       ],
       "services": [
@@ -112377,11 +112581,240 @@
               "text": "Die Auftrittsfläche, die der Kante am nächsten liegt (die erste gleich naher); keine ohne."
             }
           ]
+        },
+        {
+          "name": "start_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, x"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "start_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, y"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "start_z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, z"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The height of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die Höhe des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, x"
+            },
+            {
+              "language": "de",
+              "text": "Ende, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate des Endes im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, y"
+            },
+            {
+              "language": "de",
+              "text": "Ende, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate des Endes im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, z"
+            },
+            {
+              "language": "de",
+              "text": "Ende, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The height of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die Höhe des Endes im Modell."
+            }
+          ]
+        },
+        {
+          "name": "length",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Length"
+            },
+            {
+              "language": "de",
+              "text": "Länge"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How long it is, along itself."
+            },
+            {
+              "language": "de",
+              "text": "Wie lang es ist, an ihm entlang gemessen."
+            }
+          ]
+        },
+        {
+          "name": "key",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Lasting key"
+            },
+            {
+              "language": "de",
+              "text": "Bleibender Schlüssel"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "A key it keeps when the model is delivered again, unique among the members of the object; not evaluated where a coordinate lies too close to a rounding step to tell."
+            },
+            {
+              "language": "de",
+              "text": "Ein Schlüssel, den es bei einer erneuten Lieferung des Modells behält, eindeutig unter den Elementen des Objekts; nicht auswertbar, wo eine Koordinate zu nah an einer Rundungsgrenze liegt."
+            }
+          ]
         }
       ],
       "definedFor": [
         "body"
       ],
+      "lastingKey": {
+        "field": "key",
+        "with": "corner",
+        "derivedFrom": [
+          {
+            "language": "en",
+            "text": "Where the stretch starts and ends, each coordinate of the model to the millimetre; neither what stands there nor how the model numbers it."
+          },
+          {
+            "language": "de",
+            "text": "Anfang und Ende des Abschnitts, jede Koordinate im Modell auf den Millimeter; weder was dort steht noch wie das Modell es nummeriert."
+          }
+        ]
+      },
       "available": true
     },
     {
@@ -112773,6 +113206,7 @@
         "rampFlight",
         "slab"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -113257,6 +113691,7 @@
         "rampFlight",
         "slab"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -113502,6 +113937,7 @@
         "rampFlight",
         "slab"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -113748,6 +114184,7 @@
         "rampFlight",
         "slab"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -114113,6 +114550,7 @@
         "rampFlight",
         "slab"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -114436,6 +114874,7 @@
       "definedFor": [
         "physical"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -114582,6 +115021,7 @@
         "door",
         "window"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -114924,6 +115364,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -115832,6 +116273,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -116217,6 +116659,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -116694,6 +117137,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -117022,6 +117466,7 @@
       "definedFor": [
         "physical"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -117611,6 +118056,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -117915,6 +118361,7 @@
         "physical",
         "void"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -118059,6 +118506,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -118342,6 +118790,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -119269,6 +119718,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -119551,6 +120001,7 @@
         "rampFlight",
         "slab"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -120038,6 +120489,60 @@
               "text": "Der größte Betrag unter den gemessenen Lagen, in Metern: die binäre Rundung dezimaler Koordinaten wächst mit ihm."
             }
           ]
+        },
+        {
+          "name": "x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, x"
+            },
+            {
+              "language": "de",
+              "text": "Lage, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its x coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine x-Koordinate im Modell."
+            }
+          ]
+        },
+        {
+          "name": "y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, y"
+            },
+            {
+              "language": "de",
+              "text": "Lage, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its y coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine y-Koordinate im Modell."
+            }
+          ]
         }
       ],
       "definedFor": [
@@ -120047,6 +120552,7 @@
         "rampFlight",
         "slab"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -120377,6 +120883,114 @@
               "text": "Der größte Betrag unter den gemessenen Lagen, in Metern: die binäre Rundung dezimaler Koordinaten wächst mit ihm."
             }
           ]
+        },
+        {
+          "name": "start_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, x"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "start_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, y"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, x"
+            },
+            {
+              "language": "de",
+              "text": "Ende, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate des Endes im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, y"
+            },
+            {
+              "language": "de",
+              "text": "Ende, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate des Endes im Modell."
+            }
+          ]
         }
       ],
       "definedFor": [
@@ -120386,6 +121000,7 @@
         "rampFlight",
         "slab"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -120752,6 +121367,7 @@
         "rampFlight",
         "slab"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -121014,6 +121630,7 @@
         "rampFlight",
         "slab"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -121316,6 +121933,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -121506,6 +122124,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -121746,6 +122365,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -122319,6 +122939,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -122741,6 +123362,168 @@
               "text": "Wie breit dieses Podest quer zur Gehrichtung ist; `null` ohne."
             }
           ]
+        },
+        {
+          "name": "start_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, x"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "start_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, y"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "start_z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, z"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The height of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die Höhe des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, x"
+            },
+            {
+              "language": "de",
+              "text": "Ende, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate des Endes im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, y"
+            },
+            {
+              "language": "de",
+              "text": "Ende, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate des Endes im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, z"
+            },
+            {
+              "language": "de",
+              "text": "Ende, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The height of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die Höhe des Endes im Modell."
+            }
+          ]
         }
       ],
       "definedFor": [
@@ -122748,6 +123531,7 @@
         "rampFlight",
         "slab"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -123071,6 +123855,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -123419,6 +124204,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -123652,6 +124438,7 @@
       "definedFor": [
         "space"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -123927,6 +124714,7 @@
         "stairFlight",
         "slab"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -124278,6 +125066,7 @@
         "stairFlight",
         "slab"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -124531,6 +125320,7 @@
         "stairFlight",
         "slab"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -124823,6 +125613,195 @@
               "text": "Der größte Betrag unter den Lagen des Laufs, in Metern: die binäre Rundung dezimaler Koordinaten wächst mit ihm."
             }
           ]
+        },
+        {
+          "name": "start_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, x"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "start_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, y"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "start_z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, z"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The height of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die Höhe des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, x"
+            },
+            {
+              "language": "de",
+              "text": "Ende, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate des Endes im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, y"
+            },
+            {
+              "language": "de",
+              "text": "Ende, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate des Endes im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, z"
+            },
+            {
+              "language": "de",
+              "text": "Ende, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The height of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die Höhe des Endes im Modell."
+            }
+          ]
+        },
+        {
+          "name": "length",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Length"
+            },
+            {
+              "language": "de",
+              "text": "Länge"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How long it is, along itself."
+            },
+            {
+              "language": "de",
+              "text": "Wie lang es ist, an ihm entlang gemessen."
+            }
+          ]
         }
       ],
       "definedFor": [
@@ -124830,6 +125809,7 @@
         "stairFlight",
         "slab"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -125138,6 +126118,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -125383,6 +126364,7 @@
         "door",
         "window"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -125685,6 +126667,7 @@
         "stairFlight",
         "slab"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -125802,6 +126785,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -125972,6 +126956,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -126312,6 +127297,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -126791,6 +127777,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -126954,6 +127941,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -127245,6 +128233,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -128543,6 +129532,7 @@
       "definedFor": [
         "body"
       ],
+      "lastingKey": null,
       "available": true
     },
     {
@@ -128727,6 +129717,7 @@
       "definedFor": [
         "any"
       ],
+      "lastingKey": null,
       "available": true
     }
   ],

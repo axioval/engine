@@ -6,16 +6,17 @@
 use std::collections::BTreeMap;
 
 use axioval_engine::{
-    HandrailEvidence, HandrailRequest, LandingRequest, MeasuredInterval, MeasuredMember,
-    MeasuredProvider, Measurement, MemberValue, PropertyResolutionError, RailMeasurement, RailSide,
-    RiserClosure, RuleContext, TreadFlight, TreadFlightRequest, WalkingEnd, WalkingStretch,
-    WalkingSurfaceServiceHandle,
+    HandrailEvidence, HandrailRequest, LandingRequest, LocalOrigin, MeasuredInterval,
+    MeasuredMember, MeasuredProvider, Measurement, MemberValue, PropertyResolutionError,
+    RailMeasurement, RailSide, RiserClosure, RuleContext, SlopedRun, TreadFlight,
+    TreadFlightRequest, WalkingEnd, WalkingLine, WalkingStretch, WalkingSurfaceServiceHandle,
 };
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall};
 use axioval_ir::{Evidence, ObjectId, QuantityDimension};
 
 use super::handrails::RiserOffsets;
 use super::service_error;
+use crate::places::{END, Place, START, midway, untold};
 
 /// Measures stair and ramp values.
 pub(crate) struct StairMeasures;
@@ -151,11 +152,64 @@ fn winder_fields(
     );
 }
 
+/// Where the nosing of the step onto the tread at `index` lies. A step onto a
+/// floor above the last tread has none of the flight's.
+fn nosing_place(
+    flight: &TreadFlight,
+    index: usize,
+    origin: LocalOrigin,
+    at: &dyn Fn(&str) -> String,
+) -> Vec<(&'static str, MemberValue)> {
+    let names = || START.into_iter().chain(END).chain(["length"]);
+    let Some(tread) = flight.treads().get(index) else {
+        return names()
+            .map(|name| (name, number(None, None, at(name))))
+            .collect();
+    };
+    let elevation = tread.elevation();
+    let height = (elevation.lower_metres(), elevation.upper_metres());
+    let ends = match (tread.nosing(), flight.walking_line(), tread.sides()) {
+        (Some(nosing), _, _) => [nosing.from(), nosing.to()]
+            .map(|end| Place::new(origin, end, nosing.radius(), Some(height))),
+        (None, WalkingLine::Straight(direction), Some((left, right))) => [left, right]
+            .map(|side| Place::framed(origin, *direction, (tread.front(), side), Some(elevation))),
+        _ => return untold(names(), "where the step's nosing lies is not measured"),
+    };
+    let long = (ends[0].plan[0] - ends[1].plan[0]).hypot(ends[0].plan[1] - ends[1].plan[1]);
+    let within = ends[0].within + ends[1].within;
+    let mut fields = ends[0].fields(START, at);
+    fields.extend(ends[1].fields(END, at));
+    fields.push((
+        "length",
+        crate::places::length(((long - within).max(0.0), long + within), at("length")),
+    ));
+    fields
+}
+
+/// Where the middle of a ramp's run starts and ends.
+fn run_place(
+    run: &SlopedRun,
+    origin: LocalOrigin,
+    at: &dyn Fn(&str) -> String,
+) -> Vec<(&'static str, MemberValue)> {
+    let Some(beside) = run.sides().and_then(midway) else {
+        return untold(
+            START.into_iter().chain(END),
+            "the sides of the run are not measured, so neither is where its middle lies",
+        );
+    };
+    let place =
+        |along, height| Place::framed(origin, run.direction(), (along, beside), Some(height));
+    let mut fields = place(run.start(), run.bottom()).fields(START, at);
+    fields.extend(place(run.end(), run.top()).fields(END, at));
+    fields
+}
+
 /// One member per riser: step `j` climbs riser `j` onto tread `j`, whose
 /// going, nosing and winder angle are measured from tread `j - 1`. A riser
 /// that may follow the last tread ([`TreadFlight::open_end`]) is one more
 /// member, not surely one, whose riser is undecided.
-fn steps(flight: &TreadFlight, object: &ObjectId) -> Vec<MeasuredMember> {
+fn steps(flight: &TreadFlight, object: &ObjectId, origin: LocalOrigin) -> Vec<MeasuredMember> {
     let risers = flight.risers();
     let goings = flight.goings();
     let nosings = flight.nosings();
@@ -196,6 +250,7 @@ fn steps(flight: &TreadFlight, object: &ObjectId) -> Vec<MeasuredMember> {
                 ),
             );
             winder_fields(&mut fields, &winders, (index, total), &at);
+            fields.extend(nosing_place(flight, index, origin, &at));
             fields.insert(
                 "open_riser",
                 match closures.get(index) {
@@ -270,7 +325,12 @@ fn further_step(flight: &TreadFlight, object: &ObjectId, why: &str) -> MeasuredM
         "nosing",
         "winder_angle",
         "winder_rounding",
-    ] {
+    ]
+    .into_iter()
+    .chain(START)
+    .chain(END)
+    .chain(["length"])
+    {
         fields.insert(field, number(None, None, at(field)));
     }
     MeasuredMember {
@@ -791,9 +851,13 @@ impl MeasuredProvider for StairMeasures {
         if call.name() == "handrails" {
             return handrails(call, object, context, &stairs);
         }
+        let origin = crate::support::local_origin(context, &object.source);
         if call.name() == "steps" {
             let flight = flight(call, object, context)?;
-            return Ok((steps(&flight, object), vec![flight.evidence().clone()]));
+            return Ok((
+                steps(&flight, object, origin),
+                vec![flight.evidence().clone()],
+            ));
         }
         let measured = stairs
             .measure_sloped_runs(object)
@@ -853,6 +917,7 @@ impl MeasuredProvider for StairMeasures {
                     }),
                 ),
             ]);
+            fields.extend(run_place(run, origin, &at));
             let mut exact = measured.evidence().exact;
             for (end, place) in [
                 (WalkingEnd::RunBottom(index), "bottom"),

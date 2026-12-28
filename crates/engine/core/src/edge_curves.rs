@@ -46,6 +46,9 @@ pub struct EdgeCurve {
     pub length: f64,
     /// The middle of the chord it curves most tightly over.
     pub at: [f64; 2],
+    /// Where the edge starts and ends, the footprint on its left. An edge
+    /// without a corner starts and ends at its [`outermost`] point.
+    pub ends: [[f64; 2]; 2],
 }
 
 type Point = [f64; 2];
@@ -75,6 +78,71 @@ fn turn(a: Point, b: Point) -> f64 {
     cross(a, b).atan2(dot(a, b))
 }
 
+/// The index of the westernmost point of `ring`, the southernmost of those as
+/// far west: the point an outline without a corner starts at wherever its
+/// first point is, since none of its points is told apart otherwise.
+#[must_use]
+pub fn outermost(ring: &[Point]) -> usize {
+    let west = ring.iter().map(|point| point[0]).fold(f64::MAX, f64::min);
+    (0..ring.len())
+        .filter(|&index| ring[index][0] <= west + MERGED)
+        .min_by(|&a, &b| ring[a][1].total_cmp(&ring[b][1]))
+        .unwrap_or(0)
+}
+
+/// `ring` without points lying on the one before.
+fn told_apart(ring: &[Point]) -> Vec<Point> {
+    let mut points: Vec<Point> = Vec::with_capacity(ring.len());
+    for point in ring {
+        if points
+            .last()
+            .is_none_or(|last| size(less(*point, *last)) > MERGED)
+        {
+            points.push(*point);
+        }
+    }
+    while points.len() > 1 && size(less(points[0], points[points.len() - 1])) <= MERGED {
+        points.pop();
+    }
+    points
+}
+
+/// The edges of `ring`, each from one corner to the next, where the outline
+/// turns by more than `corner` radians at one point. Without a corner it is
+/// one edge that ends at the point it starts from.
+#[must_use]
+pub fn outline_edges(ring: &[Point], corner: f64) -> Vec<Vec<Point>> {
+    let points = told_apart(ring);
+    let count = points.len();
+    if count < 3 {
+        return Vec::new();
+    }
+    let corners: Vec<usize> = (0..count)
+        .filter(|&index| {
+            let before = less(points[index], points[(index + count - 1) % count]);
+            let after = less(points[(index + 1) % count], points[index]);
+            turn(before, after).abs() > corner
+        })
+        .collect();
+    if corners.is_empty() {
+        return vec![points.iter().copied().chain([points[0]]).collect()];
+    }
+    (0..corners.len())
+        .map(|index| {
+            let from = corners[index];
+            let to = corners[(index + 1) % corners.len()];
+            let span = if to > from {
+                to - from
+            } else {
+                to + count - from
+            };
+            (0..=span)
+                .map(|step| points[(from + step) % count])
+                .collect()
+        })
+        .collect()
+}
+
 /// The curves of the edges of `rings`, each running with the footprint on its
 /// left (outer rings counter-clockwise, holes clockwise), known within
 /// `within` metres, over chords of `chord` metres; an edge ends where the
@@ -86,52 +154,24 @@ fn turn(a: Point, b: Point) -> f64 {
 pub fn edge_curves(rings: &[Vec<Point>], within: f64, chord: f64, corner: f64) -> Vec<EdgeCurve> {
     let mut found = Vec::new();
     for ring in rings {
-        let mut points: Vec<Point> = Vec::with_capacity(ring.len());
-        for point in ring {
-            if points
-                .last()
-                .is_none_or(|last| size(less(*point, *last)) > MERGED)
-            {
-                points.push(*point);
+        for mut edge in outline_edges(ring, corner) {
+            let mut ends = [edge[0], edge[edge.len() - 1]];
+            // Only an edge without a corner ends at the very point it starts
+            // from, or one with a single corner: that one keeps it.
+            let closed = (0..2).all(|axis| ends[0][axis].total_cmp(&ends[1][axis]).is_eq()) && {
+                let count = edge.len();
+                turn(less(edge[0], edge[count - 2]), less(edge[1], edge[0])).abs() <= corner
+            };
+            if closed {
+                ends = [edge[outermost(&edge)]; 2];
+                // Run on past the start by as much as a chord spans.
+                edge.extend_from_within(1..);
             }
-        }
-        while points.len() > 1 && size(less(points[0], points[points.len() - 1])) <= MERGED {
-            points.pop();
-        }
-        let count = points.len();
-        if count < 3 {
-            continue;
-        }
-        let corners: Vec<usize> = (0..count)
-            .filter(|&index| {
-                let before = less(points[index], points[(index + count - 1) % count]);
-                let after = less(points[(index + 1) % count], points[index]);
-                turn(before, after).abs() > corner
-            })
-            .collect();
-        let edges: Vec<(Vec<Point>, bool)> = if corners.is_empty() {
-            // Closed: run on past the start by as much as a chord spans.
-            let mut edge = points.clone();
-            edge.extend(points.iter().copied());
-            edge.push(points[0]);
-            vec![(edge, true)]
-        } else {
-            (0..corners.len())
-                .map(|index| {
-                    let from = corners[index];
-                    let to = corners[(index + 1) % corners.len()];
-                    let span = if to > from {
-                        to - from
-                    } else {
-                        to + count - from
-                    };
-                    let edge = (0..=span).map(|step| points[(from + step) % count]);
-                    (edge.collect(), false)
-                })
-                .collect()
-        };
-        for (edge, closed) in edges {
-            found.extend(along_edge(&edge, closed, within, chord));
+            found.extend(
+                along_edge(&edge, closed, within, chord)
+                    .into_iter()
+                    .map(|curve| EdgeCurve { ends, ..curve }),
+            );
         }
     }
     found
@@ -240,6 +280,7 @@ fn along_edge(edge: &[Point], closed: bool, within: f64, chord: f64) -> Vec<Edge
                 radius: (tight, wide.max(tight)),
                 length,
                 at: bulge.at,
+                ends: [edge[0], edge[edge.len() - 1]],
             })
         })
         .collect()
@@ -313,6 +354,38 @@ mod tests {
         let mut ring = arc(centre, outer, (from, to), off);
         ring.extend(arc(centre, inner, (to, from), off));
         ring
+    }
+
+    /// An edge says where it starts and ends, wherever the outline is listed
+    /// from; a round one at its westernmost point.
+    #[test]
+    fn an_edge_says_where_it_starts_and_ends() {
+        let near = |a: Point, b: Point| size(less(a, b)) < 1e-9;
+        for turned in [0.0, 0.3, 2.0] {
+            let ring = ramp([4.0, -7.0], (5.0, 8.0), (turned, turned + 1.0), 1e-3);
+            let at = |r: f64, angle: f64| [4.0 + r * angle.cos(), -7.0 + r * angle.sin()];
+            for start in [0, 5, ring.len() - 2] {
+                let mut ring = ring.clone();
+                ring.rotate_left(start);
+                let curves = edge_curves(&[ring], 1e-3, 2.0, FRAC_PI_4);
+                let outer = curves
+                    .iter()
+                    .find(|curve| curve.side == EdgeSide::Outer && curve.radius.1.is_finite())
+                    .unwrap();
+                assert!(near(outer.ends[0], at(8.0, turned)), "{outer:?}");
+                assert!(near(outer.ends[1], at(8.0, turned + 1.0)), "{outer:?}");
+            }
+        }
+        let mut disc = arc([1.0, 2.0], 3.0, (0.0, 2.0 * PI), 1e-3);
+        disc.pop();
+        let west = disc[outermost(&disc)];
+        for start in [0, 11, 40] {
+            let mut disc = disc.clone();
+            disc.rotate_left(start);
+            for curve in edge_curves(&[disc], 1e-3, 2.0, FRAC_PI_4) {
+                assert!(near(curve.ends[0], west) && near(curve.ends[1], west));
+            }
+        }
     }
 
     #[test]

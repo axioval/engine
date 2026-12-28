@@ -2108,6 +2108,12 @@ impl RailMeasurement {
         Ok(self)
     }
 
+    /// The positions of its lowest and highest points across the direction.
+    #[must_use]
+    pub fn across(&self) -> (ElevationInterval, ElevationInterval) {
+        (self.left, self.right)
+    }
+
     /// Position of the rail's nearest point along the stretch.
     #[must_use]
     pub fn start(&self) -> ElevationInterval {
@@ -2294,6 +2300,12 @@ impl HandrailEvidence {
     #[must_use]
     pub fn sides(&self) -> (ElevationInterval, ElevationInterval) {
         self.first().sides
+    }
+
+    /// The direction of the part a rail is measured along.
+    #[must_use]
+    pub fn direction_of(&self, rail: &RailMeasurement) -> MetricDirection {
+        self.part(rail).direction
     }
 
     fn first(&self) -> &StretchPart {

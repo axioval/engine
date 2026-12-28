@@ -28,10 +28,14 @@ mod driving;
 pub(super) mod grids;
 mod materials;
 pub(super) mod network;
+mod places;
 mod runs;
 mod searches;
 mod walking;
 mod zones;
+
+pub use places::MemberKey;
+use places::{END_X, END_Y, END_Z, KEY, PLACE_LENGTH, START_X, START_Y, START_Z};
 
 /// One list of measured members.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
@@ -3183,7 +3187,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "guard_edges",
-            parameters: &GUARD,
+            parameters: &const { places::cornered::<14, 15>(&GUARD) },
             dimension: None,
             services: &["guard", "type-hierarchy"],
             exactness: MeasuredExactness::Stated,
@@ -3365,6 +3369,14 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
                      naher); keine ohne.",
                 ),
             ),
+            START_X,
+            START_Y,
+            START_Z,
+            END_X,
+            END_Y,
+            END_Z,
+            PLACE_LENGTH,
+            KEY,
         ],
     },
     walking::HANDRAIL_STRETCHES,
@@ -5501,6 +5513,12 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
                     "Wie breit dieses Podest quer zur Gehrichtung ist; `null` ohne.",
                 ),
             },
+            START_X,
+            START_Y,
+            START_Z,
+            END_X,
+            END_Y,
+            END_Z,
         ],
     },
     MemberDescriptor {
@@ -6013,6 +6031,13 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
                      Rundung dezimaler Koordinaten wächst mit ihm.",
                 ),
             },
+            START_X,
+            START_Y,
+            START_Z,
+            END_X,
+            END_Y,
+            END_Z,
+            PLACE_LENGTH,
         ],
     },
     barriers::SURFACE_DISTANCES,

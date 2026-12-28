@@ -34,6 +34,7 @@ use super::{
     Check, Checks, Selected, clear_width, continuity, landing_level, landing_scale, obstruction,
     ramp_ends, service_error,
 };
+use crate::places::{END, POINT, Place, START, midway, untold};
 
 /// Measures the stair and ramp items: the number of a ramp's runs, and the
 /// item lists.
@@ -848,6 +849,25 @@ fn measured_rails(
     )
 }
 
+/// Why no place is stated for a rail's end.
+const UNPLACED: &str = "where the handrail ends is not measured";
+
+/// Where a rail ends in plan, at its lower or its upper end, midway across it.
+fn rail_end(
+    measured: &axioval_engine::HandrailEvidence,
+    rail: &axioval_engine::RailMeasurement,
+    bottom: bool,
+    origin: axioval_engine::LocalOrigin,
+) -> Option<Place> {
+    let along = if bottom { rail.start() } else { rail.end() };
+    Some(Place::framed(
+        origin,
+        measured.direction_of(rail),
+        (along, midway(rail.across())?),
+        None,
+    ))
+}
+
 /// The handrail lists: each stretch measured (`handrail_stretches`: the
 /// sides a rail runs along), each rail's height (`rail_heights`), each end
 /// extension of the handrail along a side or of a rail over the middle
@@ -875,6 +895,7 @@ fn rails(
         _ => None,
     };
     let from_riser = risers.is_some();
+    let origin = crate::support::local_origin(context, &object.source);
     let mut members = Vec::new();
     for (index, (stretch, label, width)) in stretches(walked).into_iter().enumerate() {
         let numbered = index + 1;
@@ -1033,23 +1054,27 @@ fn rails(
                             place
                         )),
                     };
-                    member(
-                        exact,
-                        BTreeMap::from([
-                            ("stretch", key()),
-                            ("label", text(label.clone())),
-                            ("rail", text(rail.to_string())),
-                            ("rails", objects(std::slice::from_ref(rail))),
-                            ("end", text(word)),
-                            ("other", text(other)),
-                            ("from", text(from)),
-                            ("place", text(place)),
-                            ("reach", reach),
-                            ("rise", rise),
-                            ("over_middle", truth(over_middle, locator("over_middle"))),
-                            ("scale", plain(scale, locator("scale"))),
-                        ]),
-                    )
+                    let mut fields = BTreeMap::from([
+                        ("stretch", key()),
+                        ("label", text(label.clone())),
+                        ("rail", text(rail.to_string())),
+                        ("rails", objects(std::slice::from_ref(rail))),
+                        ("end", text(word)),
+                        ("other", text(other)),
+                        ("from", text(from)),
+                        ("place", text(place)),
+                        ("reach", reach),
+                        ("rise", rise),
+                        ("over_middle", truth(over_middle, locator("over_middle"))),
+                        ("scale", plain(scale, locator("scale"))),
+                    ]);
+                    fields.extend(
+                        rail_end(&measured, measurement, bottom, origin).map_or_else(
+                            || untold(["x", "y"], UNPLACED),
+                            |place| place.fields(POINT, &locator),
+                        ),
+                    );
+                    member(exact, fields)
                 };
                 for side in [RailSide::Left, RailSide::Right] {
                     match measured.side_rail(side) {
@@ -1081,6 +1106,8 @@ fn rails(
                                     ("rise", undecided(why)),
                                     ("over_middle", truth(false, locator("over_middle"))),
                                     ("scale", plain(scale, locator("scale"))),
+                                    ("x", undecided(UNPLACED)),
+                                    ("y", undecided(UNPLACED)),
                                 ]),
                             ));
                         }
@@ -1124,17 +1151,23 @@ fn rails(
                                         named
                                     )),
                                 };
-                                members.push(member(
-                                    exact,
-                                    BTreeMap::from([
-                                        ("stretch", key()),
-                                        ("label", text(label.clone())),
-                                        ("pair", text(named)),
-                                        ("rails", objects(&[lower.clone(), upper.clone()])),
-                                        ("gap", gap),
-                                        ("scale", plain(scale, locator("scale"))),
-                                    ]),
-                                ));
+                                let mut fields = BTreeMap::from([
+                                    ("stretch", key()),
+                                    ("label", text(label.clone())),
+                                    ("pair", text(named)),
+                                    ("rails", objects(&[lower.clone(), upper.clone()])),
+                                    ("gap", gap),
+                                    ("scale", plain(scale, locator("scale"))),
+                                ]);
+                                for (rail, bottom, names) in [(a, false, START), (b, true, END)] {
+                                    fields.extend(
+                                        rail_end(&measured, rail, bottom, origin).map_or_else(
+                                            || untold(names[..2].iter().copied(), UNPLACED),
+                                            |place| place.fields(names, &locator),
+                                        ),
+                                    );
+                                }
+                                members.push(member(exact, fields));
                             }
                         }
                         Err(pieces) => {
@@ -1142,17 +1175,17 @@ fn rails(
                                 "{along}, so its continuity is not measured",
                                 along = handrails::unordered(side, &pieces, &along)
                             );
-                            members.push(member(
-                                exact,
-                                BTreeMap::from([
-                                    ("stretch", key()),
-                                    ("label", text(label.clone())),
-                                    ("pair", text("")),
-                                    ("rails", objects(&[])),
-                                    ("gap", undecided(why)),
-                                    ("scale", plain(scale, locator("scale"))),
-                                ]),
-                            ));
+                            let mut fields = BTreeMap::from([
+                                ("stretch", key()),
+                                ("label", text(label.clone())),
+                                ("pair", text("")),
+                                ("rails", objects(&[])),
+                                ("gap", undecided(why)),
+                                ("scale", plain(scale, locator("scale"))),
+                            ]);
+                            let names = START[..2].iter().chain(&END[..2]).copied();
+                            fields.extend(untold(names, UNPLACED));
+                            members.push(member(exact, fields));
                         }
                     }
                 }

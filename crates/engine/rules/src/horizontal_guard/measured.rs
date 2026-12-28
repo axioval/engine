@@ -12,7 +12,9 @@
 //!   covering it (`landing_fall`), the landing nearest it (`nearest_gap`,
 //!   `nearest_fall`, `nearest_width`, `nearest`) and the lowest object
 //!   beside a barrier to climb (`climbable_height`, and, with
-//!   `climb_height`, the first no taller, `climbable`);
+//!   `climb_height`, the first no taller, `climbable`), where it starts and
+//!   ends in the model, how long it is, and, where `corner` ends it at every
+//!   corner, a `key` it keeps in the next delivery;
 //! - `guard_surfaces`: how many surfaces the one request measured, refused
 //!   as `horizontal-guard` leaves its rule open.
 //!
@@ -31,8 +33,8 @@ use std::sync::Arc;
 
 use axioval_engine::{
     Citation, GuardCandidate, GuardEdge, GuardEvidence, GuardSearch, GuardServiceHandle,
-    MeasuredMember, MeasuredMemo, MeasuredProvider, Measurement, MemberFields, MemberValue,
-    NotEvaluatedReason, PropertyResolutionError, RuleContext,
+    LocalOrigin, MeasuredMember, MeasuredMemo, MeasuredProvider, Measurement, MemberFields,
+    MemberValue, NotEvaluatedReason, PropertyResolutionError, RuleContext,
 };
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall, MeasuredSelection};
 use axioval_ir::wording::Listed as _;
@@ -44,7 +46,8 @@ use super::{
     tallest_reaching_barrier, unmeasured_reason, wide_enough,
 };
 use crate::measured_kinds::{interval, refused, resolution_error, selection};
-use crate::support::Unavailable;
+use crate::places::{END, Place, START, keep_unique, key, length as metres, untold};
+use crate::support::{Unavailable, local_origin};
 
 /// Measures the exposed edges of walking surfaces.
 pub(crate) struct GuardMeasures;
@@ -130,7 +133,8 @@ fn measured(
     object: Option<&ObjectId>,
 ) -> Result<Arc<Measured>, Unavailable> {
     #[derive(Hash, PartialEq, Eq)]
-    struct Key(Named, [u64; 5], [Option<Named>; 3]);
+    struct Key(Named, [u64; 5], Option<u64>, [Option<Named>; 3]);
+    let corner = corner(call);
     let gaps = [
         length(call, "barrier_gap"),
         length(call, "platform_gap"),
@@ -158,6 +162,7 @@ fn measured(
     let key = Key(
         surfaces,
         gaps.map(f64::to_bits),
+        corner.map(f64::to_bits),
         ["barriers", "landings", "climbables"].map(|role| named(call, role)),
     );
     MeasuredMemo::of(context.services, key, || {
@@ -183,6 +188,9 @@ fn measured(
                 .unwrap_or_default(),
         };
         let mut search = search.with_surfaces(surfaces);
+        if let Some(corner) = corner {
+            search = search.with_corner(corner.to_radians());
+        }
         // An object a role selection cannot decide might be the rail that
         // guards an edge, or the cupboard that must not.
         let decided = |picked: Option<MeasuredSelection>| match picked {
@@ -210,6 +218,46 @@ fn measured(
             .map_err(|error| (unmeasured_reason(error), error.to_string()))?;
         Ok(Arc::new(Measured::of(evidence, &search)))
     })
+}
+
+/// The angle in degrees above which a corner ends an edge, where stated.
+fn corner(call: &MeasuredCall) -> Option<f64> {
+    match call.argument("corner") {
+        Some(MeasuredArgument::Length(value) | MeasuredArgument::Number(value)) => Some(*value),
+        _ => None,
+    }
+}
+
+/// Where an edge lies, in the model, and its key.
+fn place_fields(
+    call: &MeasuredCall,
+    edge: &GuardEdge,
+    origin: LocalOrigin,
+    at: &dyn Fn(&str) -> String,
+) -> Vec<(&'static str, MemberValue)> {
+    let Some(place) = edge.place() else {
+        return untold(
+            START.into_iter().chain(END).chain(["length", "key"]),
+            "the guard service does not say where the edge lies",
+        );
+    };
+    let ends = place
+        .ends()
+        .map(|end| Place::new(origin, end, place.within_metres(), Some(place.level())));
+    let mut fields = ends[0].fields(START, at);
+    fields.extend(ends[1].fields(END, at));
+    fields.push(("length", metres(place.length(), at("length"))));
+    let lasting = if corner(call).is_some() {
+        key("edge", &ends)
+    } else {
+        MemberValue::Undecided {
+            why: "it has no lasting key: without `corner` an edge runs on around corners and \
+                  begins wherever the outline does"
+                .to_owned(),
+        }
+    };
+    fields.push(("key", lasting));
+    fields
 }
 
 /// The least (or greatest) `key` at which the candidates within `gap`
@@ -489,18 +537,24 @@ fn edges(
         })?;
     let total = edges.len();
     let name = call.name();
-    Ok(edges
+    let origin = local_origin(context, &object.source);
+    let mut members: Vec<MeasuredMember> = edges
         .iter()
         .enumerate()
         .map(|(index, edge)| {
-            edge_member(measured.exact, call, edge, &|field: &str| {
+            let at = |field: &str| {
                 // Kept for every field of every edge: without spare room.
                 let mut locator = format!("{name}:{object}#{}/{total}:{field}", index + 1);
                 locator.shrink_to_fit();
                 locator
-            })
+            };
+            let mut member = edge_member(measured.exact, call, edge, &at);
+            member.fields.extend(place_fields(call, edge, origin, &at));
+            member
         })
-        .collect())
+        .collect();
+    keep_unique(&mut members);
+    Ok(members)
 }
 
 impl MeasuredProvider for GuardMeasures {

@@ -54,6 +54,7 @@ pub struct GuardSearch {
     sample_spacing_metres: f64,
     reaches: Vec<f64>,
     barrier_opening_metres: Option<f64>,
+    corner_radians: Option<f64>,
     surfaces: Vec<ObjectId>,
     barriers: Option<Vec<ObjectId>>,
     landings: Option<Vec<ObjectId>>,
@@ -86,6 +87,7 @@ impl GuardSearch {
             sample_spacing_metres,
             reaches: Vec::new(),
             barrier_opening_metres: None,
+            corner_radians: None,
             surfaces: Vec::new(),
             barriers: None,
             landings: None,
@@ -119,6 +121,20 @@ impl GuardSearch {
     /// The widest opening below or within a barrier, where one is stated.
     pub fn barrier_opening_metres(&self) -> Option<f64> {
         self.barrier_opening_metres
+    }
+    /// Ends every edge where the outline turns by more than this angle at one
+    /// point, so each runs from a corner, or from where something else begins
+    /// to stand, to the next, wherever the outline happens to start (#621).
+    /// Without it an edge runs on around corners. Anything but a finite angle
+    /// of at least zero is no corner stated.
+    #[must_use]
+    pub fn with_corner(mut self, radians: f64) -> Self {
+        self.corner_radians = Some(radians).filter(|angle| angle.is_finite() && *angle >= 0.0);
+        self
+    }
+    /// The angle above which a corner ends an edge, where one is stated.
+    pub fn corner_radians(&self) -> Option<f64> {
+        self.corner_radians
     }
     /// The gaps to report within, ascending, the search radius last.
     pub fn reaches(&self) -> impl Iterator<Item = f64> + '_ {
@@ -309,6 +325,62 @@ impl ClimbableCandidate {
     }
 }
 
+/// Where an edge lies, the walking surface on its left, in the frame its
+/// surface is measured in.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GuardPlace {
+    ends: [[f64; 2]; 2],
+    within_metres: f64,
+    level: (f64, f64),
+    length: (f64, f64),
+}
+
+impl GuardPlace {
+    /// An edge from the first of `ends` to the second in plan, each known
+    /// within `within_metres`, at `level` and as long as `length`, both the
+    /// least and the most they may be.
+    pub fn try_new(
+        ends: [[f64; 2]; 2],
+        within_metres: f64,
+        level: (f64, f64),
+        length: (f64, f64),
+    ) -> Result<Self, GuardError> {
+        let ordered =
+            |(least, most): (f64, f64)| least.is_finite() && most.is_finite() && least <= most;
+        if !ends.iter().flatten().all(|at| at.is_finite())
+            || !within_metres.is_finite()
+            || within_metres < 0.0
+            || !ordered(level)
+            || !ordered(length)
+            || length.0 < 0.0
+        {
+            return Err(GuardError::InvalidQuantity);
+        }
+        Ok(Self {
+            ends,
+            within_metres,
+            level,
+            length,
+        })
+    }
+    /// Its start and end in plan.
+    pub fn ends(&self) -> [[f64; 2]; 2] {
+        self.ends
+    }
+    /// How far the true ends may lie from those stated.
+    pub fn within_metres(&self) -> f64 {
+        self.within_metres
+    }
+    /// The least and greatest height of the walking level.
+    pub fn level(&self) -> (f64, f64) {
+        self.level
+    }
+    /// The least and greatest length along the outline.
+    pub fn length(&self) -> (f64, f64) {
+        self.length
+    }
+}
+
 /// One exposed edge of a walking surface, or a stretch of one, and what
 /// sits near it.
 ///
@@ -322,6 +394,7 @@ pub struct GuardEdge {
     landings: Vec<GuardCandidate>,
     climbables: Vec<ClimbableCandidate>,
     possible: Option<Box<GuardPossible>>,
+    place: Option<GuardPlace>,
 }
 
 /// What may stand at an edge beyond what surely does: each candidate as
@@ -369,7 +442,18 @@ impl GuardEdge {
             landings,
             climbables,
             possible: None,
+            place: None,
         }
+    }
+    /// States where the edge lies.
+    #[must_use]
+    pub fn with_place(mut self, place: GuardPlace) -> Self {
+        self.place = Some(place);
+        self
+    }
+    /// Where the edge lies, where the service states it.
+    pub fn place(&self) -> Option<&GuardPlace> {
+        self.place.as_ref()
     }
     /// States what may stand at the edge beyond what surely does.
     #[must_use]
@@ -596,12 +680,12 @@ crate::renamed::named! {
     struct ClimbableCandidate { element, barrier, distance_to_barrier_metres, top_offset_metres, minimum_side_length_metres }
     struct GuardCandidate { element, horizontal_gap_metres, top_offset_metres, edge_interval, landing_width_metres, curb_top_offset_metres }
     struct GuardPossible { barriers, landings, climbables, because }
-    struct GuardEdge { surface, barriers, landings, climbables, possible }
+    struct GuardEdge { surface, barriers, landings, climbables, possible, place }
     struct GuardRefusal { surface, why }
     struct GuardEvidence { edges, evaluated_surfaces, evidence, refused }
 }
 
-crate::renamed::nameless!(GuardError);
+crate::renamed::nameless!(GuardError, GuardPlace);
 
 #[cfg(test)]
 mod tests {

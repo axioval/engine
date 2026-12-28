@@ -1867,11 +1867,11 @@ and declare their parameters and typed fields:
 
 | List | Members | Fields |
 | --- | --- | --- |
-| `steps` (`walking_line_offset`) | one per riser of a flight, bottom to top | `riser`, `going`, `step_length` (`2r + g`), `nosing`, `winder_angle`, `winder_rounding`, `open_riser` |
-| `runs` (`landing`) | a ramp's sloped runs, lowest first | `run`, `slope`, `length`, `rise`, `width`, and with `landing` `bottom_landing`, `top_landing` and their `_depth` and `_width` |
+| `steps` (`walking_line_offset`) | one per riser of a flight, bottom to top | `riser`, `going`, `step_length` (`2r + g`), `nosing`, `winder_angle`, `winder_rounding`, `open_riser`; `start_x` … `end_z`, `length` of its nosing |
+| `runs` (`landing`) | a ramp's sloped runs, lowest first | `run`, `slope`, `length`, `rise`, `width`, and with `landing` `bottom_landing`, `top_landing` and their `_depth` and `_width`; `start_x` … `end_z` of its middle |
 | `handrails` (`rails`, `reach_across`, `reach_above`, `level_over`, `from`, `of`) | each rail along a flight or each run of a ramp | `run`, `left`, `right`, `height_lowest`, `height_highest`, `extension_bottom`, `extension_top`, `bottom_rise`, `top_rise`, `first_on_side`, `last_on_side`, `gap_after` |
 | `face_pieces` (`face`, `direction`, `tolerance`) | the planar or smooth pieces of a face of the body, as the vertical-extent service lists them; with `face=facing`, a piece whose facing is undecided is a possible member | `slope`, `area`, `gradient_direction` |
-| `edge_curves` (`chord`, `corner`) | the edges of a footprint that curve, each with its tightest curve to either side (below) | `side` (`inner` for the inside of a bend, `outer`), `radius`, `length` of the whole edge, `place` |
+| `edge_curves` (`chord`, `corner`) | the edges of a footprint that curve, each with its tightest curve to either side (below) | `side` (`inner` for the inside of a bend, `outer`), `radius`, `length` of the whole edge, `place`; `start_x`, `start_y`, `end_x`, `end_y`, `key` |
 | `recesses` (`requirements`) | the pockets between a footprint's boundary and its convex hull | `place`, `width`, `depth`, and with `requirements` the first row whose depth range holds the recess (`row`, `null` for none, undecided where the depth straddles a row's bound) and the width it requires (`required`) |
 | `wall_spacing` (every `wall-spacing` parameter under its own name) | what `wall-spacing` judges of a storey | `close`, `distance`, `apart`, `pair` (a pair surely parallel and facing); `doubt`, `spacing` (undecided, why some pair may stand closer); `cover`, `uncovered` (undecided for why it cannot be measured), `what`, `unknown`, `related` (a footprint) |
 | `well_gaps` (`members`) | each pair of consecutive spaces of a light well, ordered by their bottoms | `gap` (none below zero), `below`, `above`, `members` |
@@ -1900,6 +1900,7 @@ and declare their parameters and typed fields:
 | `footholds` (`over`, `from`, `to`, `depth`, `clear`, `slope`, `reach`, `overhang`) | the parts of a railing or parapet to stand on | `height`, `height_highest`, `depth`, `length`, `slope`, `place` |
 | `underside_gaps` (`over`, `from`, `to`, `support_width`, `bridge`, `reach`, `overhang`) | the gap beneath each straight run of a railing or parapet | `least`, `greatest`, `length`, `band_length`, `least_place`, `greatest_place` |
 | `surface_distances` (`surface`, `edge`, `from`, `to`) | one item: the vertical distance between two surfaces at every place both lie at | `least`, `greatest`, `area`, `band_area`, `uncovered_area`, `least_place`, `greatest_place` |
+| `guard_edges` (`barrier_gap`, `platform_gap`, `landing_gap`, `landing_width`, `climb_distance`, `climb_side`, `measure_from` or `from_curb`, `climb_height`, `barrier_opening`, `barriers`, `landings`, `climbables`, `surfaces`, `corner`) | the exposed edges of a walking surface, as the guard service samples them; with `surfaces`, measured together with the others in one request | `guarded_height`, `tallest_barrier`, `tallest`, `tallest_top`, `partial_height`, `barrier_share`, `landing_fall`, `nearest_gap`, `nearest_fall`, `nearest_width`, `nearest`, `climbable_height`, `climbable`; `start_x` … `end_z`, `length`, `key` |
 | `axes_within` (`of`, `reach`) | the objects of the kinds named within reach of the footprint in plan | `angle`, `centre_angle` |
 | `parking_bay` (every `parking-bay` parameter under its own name, `selection`) | what `parking-bay` judges of a bay, in its order | `counting`, `count`, `allowed`, `found_words`, `open_words`, `related`; `sized`, `size` (undecided for why it cannot be measured), `measured`, `low`, `high`, `suffix`, `doubtful`, `applies_why`, `later`; `judged`, `found`, `message` |
 | `parallel_pairs` (`members`, `member_path`, `angle_tolerance`, `reach`) | the parallel pairs of members the object reaches, as `wall-spacing` pairs them | `distance` |
@@ -1921,11 +1922,54 @@ and declare their parameters and typed fields:
 | `clearances` (`of`, `side`, `obstacles`) | the headroom above a flight or ramp, or the clearance below it over the floors of the spaces `obstacles` names: one item | `clearance` (`null` where nothing governs it), `governing`, `noun` |
 | `landings` (`of`, `walking_line_offset`, `landing`) | the landing at each end of a flight, or at both ends of each of a ramp's runs | `label`, `noun`, `present`, `depth`, `width`, `carrier`, `carriers`, `walking`, `outermost`, `scale` |
 | `clear_widths` (`of`, `walking_line_offset`, `obstacles`, `band_from`, `band_to`, `landing`, `ends`, `stretch`) | the clear width of a flight and the landings at its ends, or of each of a ramp's runs | `label`, `above`, `width`, `governing`, `place` |
-| `handrail_stretches`, `rail_heights`, `rail_extensions`, `rail_gaps` (`of`, `walking_line_offset`, `rails`, `reach_across`, `reach_above`, `level_over`, `from`) | each stretch (a flight, or a ramp's run) and the sides its rails run along; each rail's height; each end extension of the handrail along a side and of each rail over the middle; each gap between consecutive pieces | `stretch`, `label`; `measured`, `sides`, `side`, `on_sides`, `width`; `rail`, `rails`, `lowest`, `highest`; `end`, `other`, `from`, `place`, `reach`, `rise`, `over_middle`; `pair`, `gap`; `scale` |
+| `handrail_stretches`, `rail_heights`, `rail_extensions`, `rail_gaps` (`of`, `walking_line_offset`, `rails`, `reach_across`, `reach_above`, `level_over`, `from`) | each stretch (a flight, or a ramp's run) and the sides its rails run along; each rail's height; each end extension of the handrail along a side and of each rail over the middle; each gap between consecutive pieces | `stretch`, `label`; `measured`, `sides`, `side`, `on_sides`, `width`; `rail`, `rails`, `lowest`, `highest`; `end`, `other`, `from`, `place`, `reach`, `rise`, `over_middle`, `x`, `y`; `pair`, `gap`, `start_x`, `start_y`, `end_x`, `end_y`; `scale` |
 | `end_spaces` (`of`, `obstacles`, `depth`, `width`, `height`), `landing_doors`, `landing_swings` (`of`, `landing`, `doors`, `height`), `rail_continuity` (`rails`, reaches, `tolerance`, `gap`), `rail_obstructions` (`rails`, `surfaces`, reaches) | one search per end, per landing, per broken side or per rail over a surface | `found`, `finding`, `objects`, `label` |
 | `flights` (`walking_line_offset`) | the flight itself | `rise`, `width`, `scale`, `turning` |
 | `tactile_strips` (`walking_line_offset`, `tactiles`, `offset`, `depth`, `stair`, `path`, `flights`) | one search per end of a flight | `found`, `finding`, `objects`, `label`, `intermediate` (the end lies between two of the stair's flights) |
 | `stairs`, `stair_continuity`, `stair_clear_widths` (`walking_line_offset`, `path`, `flights`, …) | a whole stair: itself; each side broken across a landing between its flights; each flight's and intermediate landing's clear width | `rise`, `scale`, `missing`, `complete`; the search's fields; `width`, `owned`, `governing`, `owner` |
+
+#### Where a member lies
+
+A list whose members describe a place names its coordinates alike, in metres
+and the coordinates of the model: `start_x`, `start_y`, `start_z` and `end_x`,
+`end_y`, `end_z` for what runs from one point to another, `x`, `y`, `z` for a
+point, and `length` where it has one. A list that knows a place in plan only
+leaves the height out. A coordinate of a body known within a deviation is the
+interval the true one lies in.
+
+A member's number in its list is no name for it: the next delivery of the
+model may list it elsewhere. `lastingKey` of the
+[catalogue](./catalogue.md#keys-that-last) says which lists give their members
+a `key` that lasts, and what it is made of. It is made of coordinates only, each
+to the millimetre, never of the object or of an entity's number; it is unique
+among the members of one object, so name the object beside it. Two deliveries
+that differ by less than a micrometre give the same keys. Where a coordinate
+lies that close to where one millimetre becomes the next (0.37 mm past a whole
+one, off what models are drawn to), the key is not evaluated. A place moved by a
+millimetre or more has another key, and so has a stretch that begins or ends
+elsewhere because something else stands there now.
+
+The key of `guard_edges` needs `corner`, the angle in degrees above which a bend
+of the outline ends an edge. Without it an edge runs on around corners, as it
+always did, and begins wherever the outline of the export does. With it a
+rectangular slab nothing stands at has four edges, and moving one side changes
+the keys of that side and of the two it meets:
+
+```json
+{"kind": "aggregate", "function": "all",
+ "over": {"kind": "measured", "name": "guard_edges;corner=30;…"},
+ "value": {"kind": "or", "operands": [
+   {"kind": "compare", "operator": "greaterThanOrEquals",
+    "left": {"kind": "property", "propertySet": "axioval:member", "property": "guarded_height"},
+    "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}},
+   {"kind": "compare", "operator": "equals",
+    "left": {"kind": "property", "propertySet": "axioval:member", "property": "key"},
+    "right": {"kind": "literal", "value": {"type": "string", "value": "edge:0,0,3000/6000,0,3000"}}}]}}
+```
+
+An edge ends where a body comes within the gaps the list states, not where the
+body itself ends: beside a railing 2 m long it is up to twice the greatest gap
+longer.
 
 The stair and ramp lists are what `stair-geometry` and `ramp-geometry`
 judge item by item ([Capability templates](./templates.md)). A text field

@@ -96,6 +96,7 @@ mod parallel_run;
 pub mod parity;
 mod parking_bay;
 mod passing_spaces;
+mod places;
 mod plan_area;
 mod plan_coverage;
 mod property_comparison;

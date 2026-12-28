@@ -13,15 +13,18 @@
 //! Every ring of the surface's plan outline is walked, openings included,
 //! and split into stretches along each of which the same bodies stand at
 //! the same height (`along`, #604). Each stretch is an edge of its own, so
-//! a railing guards the stretch it runs along and no other.
+//! a railing guards the stretch it runs along and no other. Where the search
+//! states a corner, every stretch ends there too, so none depends on where
+//! the outline starts (#621). Each edge says where it lies.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use axiolid_core::Point2;
 use axiolid_overlay::{Polygon, Ring};
+use axioval_engine::edge_curves::{outermost, outline_edges};
 use axioval_engine::{
-    ClimbableCandidate, GuardCandidate, GuardEdge, GuardError, GuardEvidence, GuardPossible,
-    GuardRefusal, GuardSearch, GuardService,
+    ClimbableCandidate, GuardCandidate, GuardEdge, GuardError, GuardEvidence, GuardPlace,
+    GuardPossible, GuardRefusal, GuardSearch, GuardService,
 };
 use axioval_ir::{Evidence, ObjectId, SourceId};
 
@@ -201,10 +204,10 @@ impl AxiolidGuardService {
         let mut aids: BTreeMap<(&ObjectId, bool), Vec<ClimbableCandidate>> = BTreeMap::new();
         // Every segment an opposite rim may lie on, whichever ring.
         let rims: Vec<(Point2, Point2)> = rings.iter().flat_map(ring_segments).collect();
-        for ring in rings {
+        for run in rings.iter().flat_map(|ring| runs(ring, asked.search)) {
             let mut pieces = Vec::new();
             let mut length = 0.0;
-            for (a, b) in ring_segments(ring) {
+            for &(a, b) in &run {
                 for sure in [true, false] {
                     if sure || open {
                         let segment = (a, b, length);
@@ -213,7 +216,10 @@ impl AxiolidGuardService {
                 }
                 length += (b - a).length();
             }
+            let mut from = 0.0;
             for stretch in stretches(length, pieces) {
+                let place = placed(asked, &run, (from, stretch.to))?;
+                from = stretch.to;
                 let mut side = |may: bool| -> Result<Side, GuardError> {
                     let mut side = Side::default();
                     for piece in stretch.pieces.iter().filter(|piece| may || piece.sure) {
@@ -228,7 +234,8 @@ impl AxiolidGuardService {
                     sure.barriers.clone(),
                     sure.landings.clone(),
                     sure.climbables.clone(),
-                );
+                )
+                .with_place(place);
                 edges.push(match may {
                     Some(may)
                         if may.barriers != sure.barriers
@@ -387,6 +394,8 @@ struct Asked<'a> {
     search: &'a GuardSearch,
     surfaces: &'a BTreeSet<ObjectId>,
     level: f64,
+    /// The least and greatest height the walking level may have.
+    levels: (f64, f64),
     /// By how much the surface may differ from its mesh: its outline in
     /// plan, and its walking level.
     surface: Grown,
@@ -570,6 +579,77 @@ fn segment_pieces<'mesh>(
         }
     }
     pieces
+}
+
+/// The parts of a ring walked as one, each a run of segments: the whole ring
+/// from its first point, or, where the search states a corner, every edge
+/// from one corner to the next.
+fn runs(ring: &Ring, search: &GuardSearch) -> Vec<Vec<(Point2, Point2)>> {
+    let Some(corner) = search.corner_radians() else {
+        return vec![ring_segments(ring)];
+    };
+    let mut points: Vec<[f64; 2]> = ring.points.iter().map(|point| [point.x, point.y]).collect();
+    let first = outermost(&points);
+    points.rotate_left(first);
+    outline_edges(&points, corner)
+        .into_iter()
+        .map(|edge| {
+            edge.windows(2)
+                .map(|pair| {
+                    let [a, b] = [pair[0], pair[1]].map(|[x, y]| Point2::new(x, y));
+                    (a, b)
+                })
+                .collect()
+        })
+        .collect()
+}
+
+/// Where the stretch of `run` between two distances from its start lies.
+fn placed(
+    asked: &Asked<'_>,
+    run: &[(Point2, Point2)],
+    (from, to): (f64, f64),
+) -> Result<GuardPlace, GuardError> {
+    let mut ends = [run.first(), run.last()]
+        .map(|segment| segment.map_or(Point2::ZERO, |(a, _)| *a))
+        .map(|point| [point.x, point.y]);
+    let mut start = 0.0;
+    let mut touched = 0.0;
+    for (index, (a, b)) in run.iter().enumerate() {
+        let length = (*b - *a).length();
+        for (at, end) in [from, to].into_iter().zip(&mut ends) {
+            let last = index + 1 == run.len();
+            // The corner itself, where it is one.
+            if at >= start - ROUNDING && (at < start + length - ROUNDING || last) {
+                let along = at - start;
+                let point = if along <= ROUNDING {
+                    *a
+                } else if along >= length - ROUNDING {
+                    *b
+                } else {
+                    *a + (*b - *a) * (along / length)
+                };
+                *end = [point.x, point.y];
+            }
+        }
+        if start < to && start + length > from {
+            touched += 1.0;
+        }
+        start += length;
+    }
+    // A curve bulging by no more than the deviation off a chord is longer
+    // than it by at most twice that.
+    let within = asked.surface.plan;
+    let length = to - from;
+    GuardPlace::try_new(
+        ends,
+        within,
+        asked.levels,
+        (
+            (length - 2.0 * within).max(0.0),
+            length + 2.0 * within * touched,
+        ),
+    )
 }
 
 /// Vertical span of a triangle set as `(min_z, max_z)`.
@@ -853,6 +933,7 @@ impl GuardService for AxiolidGuardService {
                 search: &search,
                 surfaces: &surfaces,
                 level: walking_level,
+                levels: bounds.top,
                 surface: Grown {
                     plan: deviation,
                     up: (bounds.top.1 - walking_level).max(walking_level - bounds.top.0),

@@ -134,6 +134,9 @@ Keep this crate serializable and deterministic. It must not depend on a source f
   several parameters, or one beside another, needs an entry there; `measured_one_of.rs` of the rules
   crate holds the two to each other. A
   member list takes none.
+  Which lists give their members a key that lasts, and from what, is
+  `measured/members/places.rs` (`MemberDescriptor::lasting_key`), with the
+  fields a place is stated in; a list without an entry has none.
   Which objects a value or list is defined for is `measured/domain.rs`
   (`MeasuredDescriptor::defined_for`), the one table the engine refuses an
   object by and the catalogue lists; every registered name needs an entry.

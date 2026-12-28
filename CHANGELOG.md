@@ -42,6 +42,14 @@ All notable changes are documented here. This project follows Semantic Versionin
   distance between two surfaces at every place: least, greatest, and the length or
   plan area where it lies in a band. Other adapters answer `measure_local_heights`
   of the proximity service (#623).
+- Members of measured lists say where they lie in the model, in metres:
+  `guard_edges`, `steps` and `runs` by `start_x` … `end_z`, `edge_curves` and
+  `rail_gaps` in plan, `rail_extensions` by `x` and `y`; `guard_edges` and
+  `steps` also by their `length`. `guard_edges;corner=…` ends an edge at every
+  corner of the outline and gives each a `key` it keeps when the model is
+  delivered again, as `edge_curves` does without a parameter. The catalogue
+  states per list whether its members have such a key and what it is derived
+  from (`lastingKey`). Without `corner` the edges are those there were (#621).
 
 ## [0.12.0] - 2026-12-28
 

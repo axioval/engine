@@ -590,7 +590,7 @@ impl PlanMeasures {
         let total = curves.len();
         let exact = outline.evidence().exact;
         let origin = crate::support::local_origin(context, &object.source);
-        Ok(curves
+        let mut members: Vec<MeasuredMember> = curves
             .into_iter()
             .enumerate()
             .map(|(index, curve)| {
@@ -603,10 +603,21 @@ impl PlanMeasures {
                     (curve.length - 2.0 * outline.within_metres()).max(0.0),
                     curve.length + 2.0 * outline.within_metres(),
                 );
+                let side = match curve.side {
+                    EdgeSide::Inner => "inner",
+                    EdgeSide::Outer => "outer",
+                };
+                let within = outline.within_metres();
+                let [start, end] = curve
+                    .ends
+                    .map(|end| crate::places::Place::new(origin, end, within, None));
+                let mut fields = start.fields(crate::places::START, &at);
+                fields.extend(end.fields(crate::places::END, &at));
+                fields.push(("key", crate::places::key(side, &[start, end])));
                 MeasuredMember {
                     certain: curve.radius.1.is_finite(),
                     exact,
-                    fields: MemberFields::from([
+                    fields: MemberFields::from_iter(fields.into_iter().chain([
                         (
                             "length",
                             MemberValue::Measured(value(length, LENGTH, exact, at("length"))),
@@ -624,18 +635,16 @@ impl PlanMeasures {
                         (
                             "side",
                             MemberValue::Text {
-                                text: match curve.side {
-                                    EdgeSide::Inner => "inner",
-                                    EdgeSide::Outer => "outer",
-                                }
-                                .to_owned(),
+                                text: side.to_owned(),
                             },
                         ),
-                    ]),
+                    ])),
                     evidence: vec![outline.evidence().clone()],
                 }
             })
-            .collect())
+            .collect();
+        crate::places::keep_unique(&mut members);
+        Ok(members)
     }
 
     /// The recesses of the footprint, each with the first row of the

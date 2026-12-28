@@ -845,6 +845,8 @@ pub(super) const RAIL_EXTENSIONS: MemberDescriptor = MemberDescriptor {
             ),
         ),
         SCALE,
+        super::places::X,
+        super::places::Y,
     ],
 };
 
@@ -892,6 +894,10 @@ pub(super) const RAIL_GAPS: MemberDescriptor = MemberDescriptor {
             ),
         ),
         SCALE,
+        super::START_X,
+        super::START_Y,
+        super::END_X,
+        super::END_Y,
     ],
 };
 

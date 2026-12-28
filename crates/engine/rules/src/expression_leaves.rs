@@ -360,7 +360,7 @@ impl<'a> ObjectLeaves<'a> {
         {
             return Arc::clone(listed);
         }
-        let listed = Arc::new(self.measure_members(list));
+        let listed = Arc::new(self.measure_members(list, &[]));
         self.lists
             .borrow_mut()
             .push((Arc::from(list), Arc::clone(&listed)));
@@ -370,16 +370,17 @@ impl<'a> ObjectLeaves<'a> {
     /// The member list `list` for one reader alone: handed over where it
     /// was read already, measured and not kept otherwise, so its members
     /// can be dropped as they are judged.
-    pub(crate) fn members_once(&self, list: &str) -> Arc<Listed> {
+    /// Fields the reader never reads (`unread`) may be left out.
+    pub(crate) fn members_once(&self, list: &str, unread: &[&'static str]) -> Arc<Listed> {
         let mut lists = self.lists.borrow_mut();
         if let Some(index) = lists.iter().position(|(written, _)| &**written == list) {
             return lists.swap_remove(index).1;
         }
         drop(lists);
-        Arc::new(self.measure_members(list))
+        Arc::new(self.measure_members(list, unread))
     }
 
-    fn measure_members(&self, list: &str) -> Listed {
+    fn measure_members(&self, list: &str, unread: &[&'static str]) -> Listed {
         // A list naming no anchor is read as the plan keeps it, uncopied.
         let shared = self
             .arguments
@@ -404,8 +405,9 @@ impl<'a> ObjectLeaves<'a> {
             owned = call;
             &owned
         };
-        axioval_engine::measured_members_bound(self.context.services, &self.object.id, call)
-            .map_err(|error| {
+        let services = self.context.services;
+        axioval_engine::measured_members_without(services, &self.object.id, call, unread).map_err(
+            |error| {
                 let (reason, message) = crate::selection::property_error(error);
                 let message = message
                     .strip_prefix("property evidence conflicts: ")
@@ -425,7 +427,8 @@ impl<'a> ObjectLeaves<'a> {
                     .and_then(|rest| rest.split_once(": "))
                     .map_or(message, |(_, why)| why);
                 (reason, why.to_owned())
-            })
+            },
+        )
     }
 
     /// The measured name `name` (a list where `list`) parsed and the

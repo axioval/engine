@@ -398,6 +398,24 @@ pub trait MeasuredProvider: Send + Sync + 'static {
             .map(|members| (members, Vec::new()))
     }
 
+    /// [`Self::members_cited`] for a reader that never reads the fields
+    /// `unread`: a list of many members may leave them out, and states every
+    /// other as ever.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::measure`].
+    fn members_without(
+        &self,
+        unread: &[&'static str],
+        call: &MeasuredCall,
+        object: &ObjectId,
+        context: &RuleContext<'_>,
+    ) -> Result<(Vec<MeasuredMember>, Vec<Evidence>), PropertyResolutionError> {
+        let _ = unread;
+        self.members_cited(call, object, context)
+    }
+
     /// [`Self::measure`], with what the measurement was made against; by
     /// default nothing.
     ///
@@ -605,6 +623,21 @@ pub fn measured_members_bound(
     object: &ObjectId,
     call: &axioval_ir::measured::MeasuredCall,
 ) -> Result<(Vec<MeasuredMember>, Vec<Evidence>), PropertyResolutionError> {
+    measured_members_without(services, object, call, &[])
+}
+
+/// [`measured_members_bound`] for a reader that never reads the fields
+/// `unread`, which the list may leave out.
+///
+/// # Errors
+///
+/// As [`measured_members`].
+pub fn measured_members_without(
+    services: &ServiceRegistry,
+    object: &ObjectId,
+    call: &axioval_ir::measured::MeasuredCall,
+    unread: &[&'static str],
+) -> Result<(Vec<MeasuredMember>, Vec<Evidence>), PropertyResolutionError> {
     call.check_parameters()
         .map_err(|error| PropertyResolutionError::InvalidArgument(error.to_string()))?;
     let providers = services.get::<Providers>().ok_or_else(|| {
@@ -649,7 +682,7 @@ pub fn measured_members_bound(
         services.get::<crate::TypeHierarchyServiceHandle>(),
     )?;
     let _on = progress::subject(object);
-    provider.members_cited(call, object, &context)
+    provider.members_without(unread, call, object, &context)
 }
 
 /// What `provider` measures of `call` for `object`: of the object itself,

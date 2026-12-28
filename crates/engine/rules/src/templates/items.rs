@@ -683,7 +683,7 @@ pub(super) fn judge_items(
     // item is dropped once judged, as a capability judged one at a time.
     let release = items.combined.is_none() && plan.reads_list_once(items.list);
     let mut listed = if release {
-        leaves.members_once(&list)
+        leaves.members_once(&list, &plan.unread)
     } else {
         leaves.bound_members(&list)
     };

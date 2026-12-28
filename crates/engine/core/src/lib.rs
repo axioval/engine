@@ -1448,6 +1448,7 @@ pub use measured::layers::MaterialLayerMeasures;
 pub use measured::provider::{
     ArgumentsKey, Citation, MeasuredMember, MeasuredMemo, MeasuredProvider, Measurement,
     MemberFields, MemberValue, measured_members, measured_members_bound, measured_members_cited,
+    measured_members_without,
 };
 pub use measured::{BoundRead, MeasuredRead, MeasuredValues, PreparedRead, measured_value};
 pub use memory::MemoryBudget;

@@ -195,6 +195,9 @@ struct Bound {
     /// Whether the form names `@selection` anywhere: only then is the
     /// rule's selection made a bound selection.
     reads_selection: bool,
+    /// The fields saying where a member lies that the form names nowhere: a
+    /// list of many members may leave them out.
+    unread: Vec<&'static str>,
     /// Each member list the form reads, as written for the rule: written
     /// once and kept with the plan, since it depends only on the template
     /// and the rule's parameters.
@@ -1511,6 +1514,8 @@ fn bind(template: &Template, rule: &CompiledRule) -> Result<Bound, Unavailable> 
                 .collect()
         })
         .collect();
+    let text = serde_json::to_string(form).ok();
+    let names = |name: &str| text.as_ref().is_none_or(|text| text.contains(name));
     Ok(Bound {
         written: Mutex::new(BTreeMap::new()),
         form: index,
@@ -1525,9 +1530,11 @@ fn bind(template: &Template, rule: &CompiledRule) -> Result<Bound, Unavailable> 
         grading,
         once,
         project,
-        reads_selection: serde_json::to_string(form).map_or(true, |written| {
-            written.contains(&format!("@{}", axioval_engine::template::SELECTION))
-        }),
+        reads_selection: names(&format!("@{}", axioval_engine::template::SELECTION)),
+        unread: crate::places::PLACING
+            .into_iter()
+            .filter(|name| !names(name))
+            .collect(),
         measured: Arc::default(),
         unless_applies: std::sync::OnceLock::new(),
         shown: constants

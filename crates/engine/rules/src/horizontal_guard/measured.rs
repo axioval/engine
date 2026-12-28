@@ -38,7 +38,7 @@ use axioval_engine::{
 };
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall, MeasuredSelection};
 use axioval_ir::wording::Listed as _;
-use axioval_ir::{ObjectId, QuantityDimension};
+use axioval_ir::{Evidence, ObjectId, QuantityDimension};
 
 use super::{
     BARRIER_OPENING_M, EPSILON_M, REQUIRED_COVERAGE, admitted, at_most, barrier_height,
@@ -46,7 +46,7 @@ use super::{
     tallest_reaching_barrier, unmeasured_reason, wide_enough,
 };
 use crate::measured_kinds::{interval, refused, resolution_error, selection};
-use crate::places::{END, Place, START, keep_unique, key, length as metres, untold};
+use crate::places::{END, KEY, Place, START, keep_unique, key, length as metres, untold};
 use crate::support::{Unavailable, local_origin};
 
 /// Measures the exposed edges of walking surfaces.
@@ -228,18 +228,22 @@ fn corner(call: &MeasuredCall) -> Option<f64> {
     }
 }
 
-/// Where an edge lies, in the model, and its key.
+/// Where an edge lies, in the model, and its key, without the fields
+/// `unread`: a slab may have hundreds of edges, all held at once.
 fn place_fields(
     call: &MeasuredCall,
     edge: &GuardEdge,
     origin: LocalOrigin,
+    unread: &[&'static str],
     at: &dyn Fn(&str) -> String,
 ) -> Vec<(&'static str, MemberValue)> {
+    let placing = || START.into_iter().chain(END).chain(["length", KEY]);
+    if placing().all(|name| unread.contains(&name)) {
+        return Vec::new();
+    }
     let Some(place) = edge.place() else {
-        return untold(
-            START.into_iter().chain(END).chain(["length", "key"]),
-            "the guard service does not say where the edge lies",
-        );
+        let stated = placing().filter(|name| !unread.contains(name));
+        return untold(stated, "the guard service does not say where the edge lies");
     };
     let ends = place
         .ends()
@@ -256,7 +260,8 @@ fn place_fields(
                 .to_owned(),
         }
     };
-    fields.push(("key", lasting));
+    fields.push((KEY, lasting));
+    fields.retain(|(name, _)| !unread.contains(name));
     fields
 }
 
@@ -515,8 +520,10 @@ fn edge_fields(call: &MeasuredCall, edge: &GuardEdge, at: &dyn Fn(&str) -> Strin
     ])
 }
 
-/// The edges of `object` the search measured.
+/// The edges of `object` the search measured, without the fields `unread`
+/// saying where one lies.
 fn edges(
+    unread: &[&'static str],
     context: &RuleContext<'_>,
     call: &MeasuredCall,
     object: &ObjectId,
@@ -549,7 +556,9 @@ fn edges(
                 locator
             };
             let mut member = edge_member(measured.exact, call, edge, &at);
-            member.fields.extend(place_fields(call, edge, origin, &at));
+            member
+                .fields
+                .extend(place_fields(call, edge, origin, unread, &at));
             member
         })
         .collect();
@@ -612,6 +621,18 @@ impl MeasuredProvider for GuardMeasures {
         object: &ObjectId,
         context: &RuleContext<'_>,
     ) -> Result<Vec<MeasuredMember>, PropertyResolutionError> {
-        edges(context, call, object).map_err(refused(call.name(), object))
+        edges(&[], context, call, object).map_err(refused(call.name(), object))
+    }
+
+    fn members_without(
+        &self,
+        unread: &[&'static str],
+        call: &MeasuredCall,
+        object: &ObjectId,
+        context: &RuleContext<'_>,
+    ) -> Result<(Vec<MeasuredMember>, Vec<Evidence>), PropertyResolutionError> {
+        edges(unread, context, call, object)
+            .map(|members| (members, Vec::new()))
+            .map_err(refused(call.name(), object))
     }
 }

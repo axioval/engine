@@ -384,6 +384,19 @@ impl MeasuredCall {
         self.arguments.get(key)
     }
 
+    /// The dimension of the value this call names, by which its unit is
+    /// checked before a run: the registry's, or, where the registry leaves
+    /// it to the arguments, theirs. `counterpart_uncovered` and
+    /// `counterpart_whole` of a region `shared_with` others are areas.
+    #[must_use]
+    pub fn dimension(&self) -> Option<QuantityDimension> {
+        let region = matches!(self.name(), "counterpart_uncovered" | "counterpart_whole")
+            && self.argument("shared_with").is_some();
+        self.descriptor
+            .dimension
+            .or_else(|| region.then_some(QuantityDimension::Area))
+    }
+
     /// The option chosen for `key`, if it is a choice stated or defaulted.
     #[must_use]
     pub fn choice(&self, key: &str) -> Option<&'static str> {

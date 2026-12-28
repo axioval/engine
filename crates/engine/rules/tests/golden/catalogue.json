@@ -74005,6 +74005,86 @@
             }
           ],
           "references": "number"
+        },
+        {
+          "key": "shared_with",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Other objects the element shares a region with, `,`-separated kinds or a selector parameter of the rule: that region, not the element, is then the whole measured. With `measure=plan` alone, without `frame` and `axis_tolerance`; neither the element nor these objects cover it."
+            },
+            {
+              "language": "de",
+              "text": "Andere Objekte, mit denen das Bauteil einen Bereich teilt, als Arten, durch `,` getrennt, oder ein Selektorparameter der Regel: gemessen wird dann dieser Bereich statt des Bauteils. Nur mit `measure=plan`, ohne `frame` und `axis_tolerance`; weder das Bauteil noch diese Objekte bedecken ihn."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "meeting",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "plan",
+              "face"
+            ]
+          },
+          "required": false,
+          "default": "plan",
+          "help": [
+            {
+              "language": "en",
+              "text": "The region shared: where the footprints overlap (`plan`), or where parallel faces look at each other from within `gap` (`face`), seen square to them."
+            },
+            {
+              "language": "de",
+              "text": "Der geteilte Bereich: wo sich die Grundflächen überlappen (`plan`), oder wo parallele Flächen einander im Abstand von höchstens `gap` gegenüberliegen (`face`), senkrecht zu ihnen gesehen."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "gap",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0.001",
+          "help": [
+            {
+              "language": "en",
+              "text": "The greatest distance between two faces that meet, in metres: the thickness of the layer between them."
+            },
+            {
+              "language": "de",
+              "text": "Der größte Abstand zweier Flächen, die aneinander anschließen, in Metern: die Dicke der Schicht dazwischen."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "between",
+          "kind": {
+            "type": "truth"
+          },
+          "required": false,
+          "default": "false",
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether a counterpart covers the shared region only where it lies between the two objects; otherwise wherever it stands above, below or behind."
+            },
+            {
+              "language": "de",
+              "text": "Ob ein Gegenstück den geteilten Bereich nur bedeckt, wo es zwischen den beiden Objekten liegt; sonst gleich, ob es darüber, darunter oder dahinter steht."
+            }
+          ],
+          "references": "boolean"
         }
       ],
       "services": [
@@ -74188,6 +74268,86 @@
             }
           ],
           "references": "number"
+        },
+        {
+          "key": "shared_with",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Other objects the element shares a region with, `,`-separated kinds or a selector parameter of the rule: that region, not the element, is then the whole measured. With `measure=plan` alone, without `frame` and `axis_tolerance`; neither the element nor these objects cover it."
+            },
+            {
+              "language": "de",
+              "text": "Andere Objekte, mit denen das Bauteil einen Bereich teilt, als Arten, durch `,` getrennt, oder ein Selektorparameter der Regel: gemessen wird dann dieser Bereich statt des Bauteils. Nur mit `measure=plan`, ohne `frame` und `axis_tolerance`; weder das Bauteil noch diese Objekte bedecken ihn."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "meeting",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "plan",
+              "face"
+            ]
+          },
+          "required": false,
+          "default": "plan",
+          "help": [
+            {
+              "language": "en",
+              "text": "The region shared: where the footprints overlap (`plan`), or where parallel faces look at each other from within `gap` (`face`), seen square to them."
+            },
+            {
+              "language": "de",
+              "text": "Der geteilte Bereich: wo sich die Grundflächen überlappen (`plan`), oder wo parallele Flächen einander im Abstand von höchstens `gap` gegenüberliegen (`face`), senkrecht zu ihnen gesehen."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "gap",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0.001",
+          "help": [
+            {
+              "language": "en",
+              "text": "The greatest distance between two faces that meet, in metres: the thickness of the layer between them."
+            },
+            {
+              "language": "de",
+              "text": "Der größte Abstand zweier Flächen, die aneinander anschließen, in Metern: die Dicke der Schicht dazwischen."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "between",
+          "kind": {
+            "type": "truth"
+          },
+          "required": false,
+          "default": "false",
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether a counterpart covers the shared region only where it lies between the two objects; otherwise wherever it stands above, below or behind."
+            },
+            {
+              "language": "de",
+              "text": "Ob ein Gegenstück den geteilten Bereich nur bedeckt, wo es zwischen den beiden Objekten liegt; sonst gleich, ob es darüber, darunter oder dahinter steht."
+            }
+          ],
+          "references": "boolean"
         }
       ],
       "services": [
@@ -74371,6 +74531,86 @@
             }
           ],
           "references": "number"
+        },
+        {
+          "key": "shared_with",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Other objects the element shares a region with, `,`-separated kinds or a selector parameter of the rule: that region, not the element, is then the whole measured. With `measure=plan` alone, without `frame` and `axis_tolerance`; neither the element nor these objects cover it."
+            },
+            {
+              "language": "de",
+              "text": "Andere Objekte, mit denen das Bauteil einen Bereich teilt, als Arten, durch `,` getrennt, oder ein Selektorparameter der Regel: gemessen wird dann dieser Bereich statt des Bauteils. Nur mit `measure=plan`, ohne `frame` und `axis_tolerance`; weder das Bauteil noch diese Objekte bedecken ihn."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "meeting",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "plan",
+              "face"
+            ]
+          },
+          "required": false,
+          "default": "plan",
+          "help": [
+            {
+              "language": "en",
+              "text": "The region shared: where the footprints overlap (`plan`), or where parallel faces look at each other from within `gap` (`face`), seen square to them."
+            },
+            {
+              "language": "de",
+              "text": "Der geteilte Bereich: wo sich die Grundflächen überlappen (`plan`), oder wo parallele Flächen einander im Abstand von höchstens `gap` gegenüberliegen (`face`), senkrecht zu ihnen gesehen."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "gap",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0.001",
+          "help": [
+            {
+              "language": "en",
+              "text": "The greatest distance between two faces that meet, in metres: the thickness of the layer between them."
+            },
+            {
+              "language": "de",
+              "text": "Der größte Abstand zweier Flächen, die aneinander anschließen, in Metern: die Dicke der Schicht dazwischen."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "between",
+          "kind": {
+            "type": "truth"
+          },
+          "required": false,
+          "default": "false",
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether a counterpart covers the shared region only where it lies between the two objects; otherwise wherever it stands above, below or behind."
+            },
+            {
+              "language": "de",
+              "text": "Ob ein Gegenstück den geteilten Bereich nur bedeckt, wo es zwischen den beiden Objekten liegt; sonst gleich, ob es darüber, darunter oder dahinter steht."
+            }
+          ],
+          "references": "boolean"
         }
       ],
       "services": [
@@ -74554,6 +74794,86 @@
             }
           ],
           "references": "number"
+        },
+        {
+          "key": "shared_with",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Other objects the element shares a region with, `,`-separated kinds or a selector parameter of the rule: that region, not the element, is then the whole measured. With `measure=plan` alone, without `frame` and `axis_tolerance`; neither the element nor these objects cover it."
+            },
+            {
+              "language": "de",
+              "text": "Andere Objekte, mit denen das Bauteil einen Bereich teilt, als Arten, durch `,` getrennt, oder ein Selektorparameter der Regel: gemessen wird dann dieser Bereich statt des Bauteils. Nur mit `measure=plan`, ohne `frame` und `axis_tolerance`; weder das Bauteil noch diese Objekte bedecken ihn."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "meeting",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "plan",
+              "face"
+            ]
+          },
+          "required": false,
+          "default": "plan",
+          "help": [
+            {
+              "language": "en",
+              "text": "The region shared: where the footprints overlap (`plan`), or where parallel faces look at each other from within `gap` (`face`), seen square to them."
+            },
+            {
+              "language": "de",
+              "text": "Der geteilte Bereich: wo sich die Grundflächen überlappen (`plan`), oder wo parallele Flächen einander im Abstand von höchstens `gap` gegenüberliegen (`face`), senkrecht zu ihnen gesehen."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "gap",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0.001",
+          "help": [
+            {
+              "language": "en",
+              "text": "The greatest distance between two faces that meet, in metres: the thickness of the layer between them."
+            },
+            {
+              "language": "de",
+              "text": "Der größte Abstand zweier Flächen, die aneinander anschließen, in Metern: die Dicke der Schicht dazwischen."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "between",
+          "kind": {
+            "type": "truth"
+          },
+          "required": false,
+          "default": "false",
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether a counterpart covers the shared region only where it lies between the two objects; otherwise wherever it stands above, below or behind."
+            },
+            {
+              "language": "de",
+              "text": "Ob ein Gegenstück den geteilten Bereich nur bedeckt, wo es zwischen den beiden Objekten liegt; sonst gleich, ob es darüber, darunter oder dahinter steht."
+            }
+          ],
+          "references": "boolean"
         }
       ],
       "services": [
@@ -74737,6 +75057,86 @@
             }
           ],
           "references": "number"
+        },
+        {
+          "key": "shared_with",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Other objects the element shares a region with, `,`-separated kinds or a selector parameter of the rule: that region, not the element, is then the whole measured. With `measure=plan` alone, without `frame` and `axis_tolerance`; neither the element nor these objects cover it."
+            },
+            {
+              "language": "de",
+              "text": "Andere Objekte, mit denen das Bauteil einen Bereich teilt, als Arten, durch `,` getrennt, oder ein Selektorparameter der Regel: gemessen wird dann dieser Bereich statt des Bauteils. Nur mit `measure=plan`, ohne `frame` und `axis_tolerance`; weder das Bauteil noch diese Objekte bedecken ihn."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "meeting",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "plan",
+              "face"
+            ]
+          },
+          "required": false,
+          "default": "plan",
+          "help": [
+            {
+              "language": "en",
+              "text": "The region shared: where the footprints overlap (`plan`), or where parallel faces look at each other from within `gap` (`face`), seen square to them."
+            },
+            {
+              "language": "de",
+              "text": "Der geteilte Bereich: wo sich die Grundflächen überlappen (`plan`), oder wo parallele Flächen einander im Abstand von höchstens `gap` gegenüberliegen (`face`), senkrecht zu ihnen gesehen."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "gap",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0.001",
+          "help": [
+            {
+              "language": "en",
+              "text": "The greatest distance between two faces that meet, in metres: the thickness of the layer between them."
+            },
+            {
+              "language": "de",
+              "text": "Der größte Abstand zweier Flächen, die aneinander anschließen, in Metern: die Dicke der Schicht dazwischen."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "between",
+          "kind": {
+            "type": "truth"
+          },
+          "required": false,
+          "default": "false",
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether a counterpart covers the shared region only where it lies between the two objects; otherwise wherever it stands above, below or behind."
+            },
+            {
+              "language": "de",
+              "text": "Ob ein Gegenstück den geteilten Bereich nur bedeckt, wo es zwischen den beiden Objekten liegt; sonst gleich, ob es darüber, darunter oder dahinter steht."
+            }
+          ],
+          "references": "boolean"
         }
       ],
       "services": [

@@ -916,6 +916,14 @@ pub(crate) fn grown_polygons(triangles: &[Triangle], radius: f64, disc: Disc) ->
 /// [`grown_polygons`] hands it every triangle grown.
 pub(crate) fn grown_region(region: &[Polygon], radius: f64, disc: Disc) -> Vec<Polygon> {
     let mut grown = region.to_vec();
+    grown.extend(grown_outline(region, radius, disc));
+    grown
+}
+
+/// The boundary of a region alone, each edge grown by `radius` as
+/// [`grown_region`] grows it.
+pub(crate) fn grown_outline(region: &[Polygon], radius: f64, disc: Disc) -> Vec<Polygon> {
+    let mut grown = Vec::new();
     let Some(offsets) = growth_offsets(radius, disc) else {
         return grown;
     };

@@ -1299,6 +1299,7 @@
   "this-plan-area-service-does-not-measure-setbacks": "this plan-area service does not measure setbacks ({object})",
   "this-plan-area-service-does-not-measure-the": "this plan-area service does not measure the coverage of {subject}",
   "this-plan-area-service-does-not-measure-the-2": "this plan-area service does not measure the elevation of {object}",
+  "this-plan-area-service-does-not-measure-the-3": "this plan-area service does not measure the region {object} shares with others",
   "this-plan-area-service-does-not-measure-uncovered": "this plan-area service does not measure uncovered areas",
   "this-plan-span-service-does-not-find-the": "this plan-span service does not find the corridor ends of {space}",
   "this-plan-span-service-does-not-locate-the": "this plan-span service does not locate the centre of {object}",

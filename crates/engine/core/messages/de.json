@@ -1299,6 +1299,7 @@
   "this-plan-area-service-does-not-measure-setbacks": "dieser Dienst für Grundflächen misst keine Abstandsflächen ({object})",
   "this-plan-area-service-does-not-measure-the": "dieser Dienst für Grundflächen misst die Abdeckung von {subject} nicht",
   "this-plan-area-service-does-not-measure-the-2": "dieser Dienst für Grundflächen misst die Ansicht von {object} nicht",
+  "this-plan-area-service-does-not-measure-the-3": "dieser Grundrissflächendienst misst den Bereich nicht, den {object} mit anderen teilt",
   "this-plan-area-service-does-not-measure-uncovered": "dieser Dienst für Grundflächen misst keine nicht abgedeckten Flächen",
   "this-plan-span-service-does-not-find-the": "dieser Dienst für Grundrissabstände bestimmt die Flurenden nicht: {space}",
   "this-plan-span-service-does-not-locate-the": "dieser Dienst für Grundrissabstände bestimmt den Mittelpunkt nicht: {object}",

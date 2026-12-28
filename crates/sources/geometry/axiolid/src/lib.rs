@@ -54,6 +54,7 @@ pub mod plan_area;
 pub mod plan_span;
 pub(crate) mod planar;
 pub mod proximity;
+mod region_cover;
 pub(crate) mod setback;
 pub(crate) mod shell;
 mod side_distance;

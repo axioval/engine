@@ -196,7 +196,7 @@ impl ConceptCatalog {
             }
             Some(axioval_ir::MEASURED_SET) => {
                 let call = axioval_ir::measured::parse(property).ok()?;
-                Some(if call.descriptor.dimension.is_some() {
+                Some(if call.dimension().is_some() {
                     PropertyValueKind::Quantity
                 } else {
                     PropertyValueKind::Number

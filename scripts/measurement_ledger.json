@@ -229,6 +229,14 @@
         "uncovered_area"
       ]
     },
+    "counterpart_coverage::region::summary::measure_region_cover": {
+      "count": 1,
+      "providedBy": [
+        "counterpart_uncovered_share",
+        "counterpart_uncovered",
+        "counterpart_whole"
+      ]
+    },
     "distance::admit::measure_vertical_extent": {
       "count": 1,
       "providedBy": [

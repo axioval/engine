@@ -574,6 +574,7 @@ ignoring ASCII case):
 | `boundary_off_surface_count[;plane=<m>]` | how many of a space's declared boundaries lie on no face of its body, a plain number | `BoundaryCoverageService` |
 | `counterpart_uncovered_share;by=<objects>[;measure=plan\|height\|elevation\|plan_and_height][;horizontal=<m>][;vertical=<m>][;axis_tolerance=<degrees>][;frame=<objects>][;infill_above=<share>]` | the share of the footprint, height or elevation outside every counterpart, as `counterpart-coverage` measures it (kinds, or `@` a selector parameter, whose undecided objects may cover) | built in, over `PlanAreaService`, `ProximityService`, `VerticalExtentService`, `PlanSpanService` |
 | `counterpart_uncovered`, `counterpart_whole` (the same arguments) | the part left uncovered and the whole it is a share of: an area in plan and in the elevation, a height for `height` | the same |
+| the same five with `;shared_with=<objects>[;meeting=plan\|face][;gap=<m>][;between=true\|false]` | the same of the region the object shares with those objects, not of the object: where the footprints overlap, or where parallel faces look at each other from within `gap`; with `between`, only what lies between the two covers | built in, over `PlanAreaService`, `ProximityService` |
 | `counterpart_covering` (the same arguments) | how many counterparts cover part of the element, from those surely covering to every one that may, those that cannot be read included | the same |
 | `effective_reaching`, `effective_area`, `effective_covered`, `effective_share`, `effective_capacity`, `effective_unread` `;sources=<objects>[;blockers=<objects>][;mode=grown\|touching\|travel\|visible\|disc];range=<m>\|range_property=<set/name>[;touch_tolerance=<m>][;area_property=<set/name>][;access_path=<steps>;door_selector=…;opening_selector=…;space_selector=…][;capacity_property=<set/name>;capacity_multiplier=<n>\|capacity_multiplier_property=<set/name>]` | as `effective-coverage` measures an element: how many sources reach it (stated absent where it states no area under `area_property`), the area the cover is a share of, the part covered and its share (citing the sources surely contributing, noting why it may be covered more), the summed capacity over the contributions read and how many cannot be read | built in, over `PlanAreaService::measure_coverage`, `ProximityService` and, for `disc`, `ObjectFrameService` |
 | `distance_items` (every `distance` parameter under its own name, `selection`) | what `distance` judges of a subject: one item | `missing` (true, and nothing else judged, for a subject measured by a disc stating no radius), `missing_words`; `apart_checked`, `apart` (undecided for why it is open, the item's `reason` stating why where not incomplete evidence), `apart_words`, `apart_related`; `reach_checked`, `reach`, `reach_words`, `reach_related`, `none_within`; `count_checked`, `count`, `count_words`, `count_related` |
@@ -1357,6 +1358,27 @@ severity, reaches the capability's grades on its fixtures, except where a
 share above the lowest threshold straddles a higher one: the capability
 grades it by the band its upper bound reaches, the band rules by the band
 it surely exceeds.
+
+With `shared_with` the whole is the region the element shares with other
+objects (#625). Two workplaces above one another need a net where they
+overlap, not under all of the lower one:
+`counterpart_uncovered_share;by=<nets>;shared_with=<workplaces>;between=true`.
+Where a wall joins another, the cladding has to run on behind the whole
+junction, with `gap` the thickness of the layer between the two:
+`counterpart_uncovered_share;by=<claddings>;shared_with=<walls>;meeting=face;gap=0.0125;between=true`.
+A region between faces is seen square to them, so it does not matter how the
+walls stand; faces reaching up to 1 mm into each other still meet, and faces
+up to 10° from parallel may be meant to, so they widen the bounds. The
+regions with several others are one in plan, and add up over the faces.
+`counterpart_whole` is the area of the region, zero where there is none:
+compare it to tell whether a requirement applies, since the share is then
+`null`. With `shared_with` it and `counterpart_uncovered` are areas (m²).
+
+An object that may be one of the others, and one that may cover, widen the
+values: the uncovered area reaches from the sure others under every possible
+cover to all possible others under the sure covers alone. An other without a
+readable extent, a possible region that is not a sure one (for the share)
+and curved faces with `meeting=face` leave the values not evaluated.
 
 `space-validation` grades its aspects with fixed severities (a duplicate
 or an intersection is an error, a low or uncovered boundary a warning, a

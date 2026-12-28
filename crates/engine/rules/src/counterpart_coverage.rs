@@ -28,6 +28,7 @@ use crate::support::Unavailable;
 mod measured;
 #[cfg(feature = "parity-reference")]
 pub(crate) mod reference;
+mod region;
 mod template;
 
 pub(crate) use measured::CoverageMeasures;

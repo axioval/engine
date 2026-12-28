@@ -16,6 +16,10 @@
 //!   covers (1), may cover (between 0 and 1) or does not (0), citing the
 //!   frame's members.
 //!
+//! With `shared_with` the whole is the region the element shares with those
+//! objects, in plan or between faces, in place of the element itself
+//! ([`super::region`]).
+//!
 //! The counterparts are the objects `by` names, the frame members those
 //! `frame` names: source kinds, or a rule's selection with the objects it
 //! leaves undecided, which may cover. A counterpart whose extent cannot be
@@ -30,6 +34,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use axioval_engine::rounding::of_area_share;
 use axioval_engine::{
     Citation, MeasuredMemo, MeasuredProvider, Measurement, NotEvaluatedReason,
     PropertyResolutionError, RuleContext, VerticalExtentServiceHandle,
@@ -37,6 +42,7 @@ use axioval_engine::{
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall, MeasuredSelection, SelectionIdentity};
 use axioval_ir::{Object, ObjectId, QuantityDimension};
 
+use super::region::{Shared, SharedKey};
 use super::{Config, Counterparts, Cover, Services, Share, Subject};
 use crate::measured_kinds::{refused, selection};
 use crate::near::{Candidates, bounds};
@@ -66,7 +72,7 @@ enum Check {
     Elevation,
 }
 
-fn number(call: &MeasuredCall, key: &str) -> Option<f64> {
+pub(super) fn number(call: &MeasuredCall, key: &str) -> Option<f64> {
     match call.argument(key) {
         Some(MeasuredArgument::Length(value) | MeasuredArgument::Number(value)) => Some(*value),
         _ => None,
@@ -75,7 +81,7 @@ fn number(call: &MeasuredCall, key: &str) -> Option<f64> {
 
 /// The objects an `objects` argument names, as a memo keys them.
 #[derive(Clone, Hash, PartialEq, Eq)]
-enum Named {
+pub(super) enum Named {
     /// The objects of source kinds, as written.
     Kinds(String),
     /// A rule's selection, by identity.
@@ -83,7 +89,7 @@ enum Named {
 }
 
 /// The counterparts `key` names, with how a memo keys them.
-fn named(
+pub(super) fn named(
     context: &RuleContext<'_>,
     call: &MeasuredCall,
     key: &str,
@@ -112,6 +118,7 @@ struct Key {
     axis: Option<u64>,
     elevation: bool,
     infill: Option<u64>,
+    shared: Option<SharedKey>,
 }
 
 /// One call, read.
@@ -125,6 +132,8 @@ struct Asked {
     cover: Config,
     by: MeasuredSelection,
     frame: Option<MeasuredSelection>,
+    /// The region measured in place of the element.
+    shared: Option<Shared>,
     key: Key,
 }
 
@@ -140,6 +149,7 @@ fn asked(context: &RuleContext<'_>, call: &MeasuredCall) -> Result<Asked, Unavai
         (growth >= 0.0).then_some(growth)
     };
     let elevation = check == Check::Elevation;
+    let shared = Shared::of(context, call)?;
     let (by, by_named) =
         named(context, call, "by")?.ok_or_else(|| invalid("`by` names no counterparts"))?;
     let frame = if elevation {
@@ -175,6 +185,7 @@ fn asked(context: &RuleContext<'_>, call: &MeasuredCall) -> Result<Asked, Unavai
         axis: cover.axis.map(f64::to_bits),
         elevation,
         infill: cover.infill.map(f64::to_bits),
+        shared: shared.as_ref().map(Shared::key),
     };
     Ok(Asked {
         check,
@@ -182,12 +193,13 @@ fn asked(context: &RuleContext<'_>, call: &MeasuredCall) -> Result<Asked, Unavai
         cover,
         by,
         frame: frame.map(|(selection, _)| selection),
+        shared,
         key,
     })
 }
 
 /// The candidates `picked` names, their extents read once per run.
-fn candidates(
+pub(super) fn candidates(
     context: &RuleContext<'_>,
     services: &Services<'_>,
     picked: &MeasuredSelection,
@@ -223,8 +235,10 @@ fn near(
 
 /// One check's share, as the values read it.
 #[derive(Clone)]
-struct Part {
-    share: (f64, f64),
+pub(super) struct Part {
+    /// The share, or why there is none to state; `None` where the element
+    /// shares no region, so nothing is a share of it.
+    share: Option<Result<(f64, f64), Unavailable>>,
     uncovered: (f64, f64),
     whole: (f64, f64),
     rounding: f64,
@@ -235,11 +249,11 @@ struct Part {
 /// What an element's cover came to: the counterparts surely covering,
 /// how many may, why it may be covered more, each check's share and the
 /// frame's infill.
-struct Summary {
+pub(super) struct Summary {
     least: Vec<ObjectId>,
     counted: (usize, usize),
     notes: Vec<String>,
-    plan: Option<Result<Part, Unavailable>>,
+    pub(super) plan: Option<Result<Part, Unavailable>>,
     height: Option<Result<Part, Unavailable>>,
     elevation: Option<Part>,
     infill: Option<(Tri, Vec<ObjectId>)>,
@@ -247,7 +261,7 @@ struct Summary {
 
 fn part(share: &Share, cover: &Cover) -> Part {
     Part {
-        share: share.interval,
+        share: Some(Ok(share.interval)),
         uncovered: share.uncovered,
         whole: share.whole,
         rounding: share.rounding,
@@ -255,8 +269,56 @@ fn part(share: &Share, cover: &Cover) -> Part {
     }
 }
 
+impl Part {
+    /// No region shared.
+    pub(super) fn none(exact: bool) -> Self {
+        Self {
+            share: None,
+            uncovered: (0.0, 0.0),
+            whole: (0.0, 0.0),
+            rounding: 0.0,
+            exact,
+        }
+    }
+
+    /// A region with these areas, `surely` there or only possibly.
+    pub(super) fn shared(
+        uncovered: (f64, f64),
+        covered: (f64, f64),
+        whole: (f64, f64),
+        surely: bool,
+        exact: bool,
+    ) -> Self {
+        // The share grows with the uncovered area and falls with the covered.
+        let share = |part: f64, rest: f64| {
+            if part > 0.0 {
+                (part / (part + rest)).clamp(0.0, 1.0)
+            } else {
+                0.0
+            }
+        };
+        Self {
+            share: Some(if surely {
+                Ok((share(uncovered.0, covered.1), share(uncovered.1, covered.0)))
+            } else {
+                Err((
+                    NotEvaluatedReason::IncompleteEvidence,
+                    message!(
+                        "whether it shares a region is not known: at most {most} m²",
+                        most = whole.1
+                    ),
+                ))
+            }),
+            uncovered,
+            whole,
+            rounding: of_area_share(whole),
+            exact,
+        }
+    }
+}
+
 impl Summary {
-    fn of(cover: &Cover) -> Self {
+    pub(super) fn of(cover: &Cover) -> Self {
         // The counterparts surely covering (a frame's members are no
         // counterparts), to every one that may, unread ones included.
         let sure = cover
@@ -302,6 +364,22 @@ fn summary(
                 message!("{message}; its coverage was not checked", message),
             )
         })?;
+        if let Some(shared) = &asked.shared {
+            let growth = asked
+                .cover
+                .horizontal
+                .ok_or_else(|| invalid("the plan check is off: `horizontal` is negative"))?;
+            return shared
+                .summary(
+                    context,
+                    &services,
+                    (&asked.by, &asked.key.by),
+                    growth,
+                    object,
+                    &own,
+                )
+                .map(Arc::new);
+        }
         let margin = asked.cover.margin();
         let found = near(counterparts, &object.id, &own, margin);
         let frame = match (&asked.frame, &asked.key.frame) {
@@ -440,17 +518,23 @@ fn value(
             cited(part.whole.0, part.whole.1, Some(dimension), part.exact),
             Citation::default(),
         ),
-        _ => (
-            cited(part.share.0, part.share.1, None, part.exact).within(part.rounding),
-            Citation {
-                // What surely covers part of it, which a finding relates.
-                related: summary.least.clone(),
-                evidence: Vec::new(),
-                // Why it may be covered more than measured.
-                notes: summary.notes.clone(),
-                sources: Vec::new(),
-            },
-        ),
+        _ => {
+            let Some(share) = part.share else {
+                return Ok((Measurement::Absent { locator }, Citation::default()));
+            };
+            let share = share?;
+            (
+                cited(share.0, share.1, None, part.exact).within(part.rounding),
+                Citation {
+                    // What surely covers part of it, which a finding relates.
+                    related: summary.least.clone(),
+                    evidence: Vec::new(),
+                    // Why it may be covered more than measured.
+                    notes: summary.notes.clone(),
+                    sources: Vec::new(),
+                },
+            )
+        }
     })
 }
 

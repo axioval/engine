@@ -1284,6 +1284,7 @@ mod provenance;
 mod proximity;
 pub mod reference_system;
 mod refinement;
+mod region_cover;
 mod relations;
 mod relationships;
 mod release_gaps;
@@ -1500,6 +1501,7 @@ pub use refinement::{
     Deviation, LocationMethod, LocationPolicy, OutcomeRefiner, Refining, RuleRefinement,
     report_severity,
 };
+pub use region_cover::{RegionCover, RegionCoverRequest, RegionMeeting};
 pub use relations::{
     DeclaredRelations, RELATION_RELATIONSHIP_PREFIX, Relation, SuppliedPairs,
     UnknownRelationObject, unknown_relation_objects,

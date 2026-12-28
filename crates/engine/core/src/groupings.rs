@@ -752,6 +752,18 @@ impl PlanAreaService for GroupAreas {
         self.inner.measure_elevation_cover(request)
     }
 
+    fn measure_region_cover(
+        &self,
+        request: &crate::RegionCoverRequest,
+    ) -> Result<crate::RegionCover, PlanAreaError> {
+        let objects: Vec<&ObjectId> = std::iter::once(request.object())
+            .chain(request.others())
+            .chain(request.cover())
+            .collect();
+        self.refuse_groups(&objects)?;
+        self.inner.measure_region_cover(request)
+    }
+
     fn measure_zone_area(
         &self,
         request: &crate::ZoneAreaRequest,

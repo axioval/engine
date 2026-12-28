@@ -989,6 +989,13 @@ impl PlanAreaService for AxiolidPlanAreaService {
         crate::coverage::measure(self, request)
     }
 
+    fn measure_region_cover(
+        &self,
+        request: &axioval_engine::RegionCoverRequest,
+    ) -> Result<axioval_engine::RegionCover, PlanAreaError> {
+        crate::region_cover::measure(self, request)
+    }
+
     fn measure_elevation_cover(
         &self,
         request: &ElevationRequest,

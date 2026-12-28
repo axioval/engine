@@ -17,6 +17,13 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Added
 
+- The `counterpart_…` coverage values take `shared_with=<objects>`: the whole is
+  then the region the object shares with those, where they overlap in plan or,
+  with `meeting=face`, where parallel faces look at each other from within
+  `gap`; with `between=true` only what lies between the two covers it. A rule
+  can so ask for a net under the 3 m two workplaces overlap over, or for
+  cladding running on behind a whole junction of walls. Hosts answer
+  `PlanAreaService::measure_region_cover` (#625).
 - `body_station;alignment=…;end=low|high` measures the least or the greatest
   station of an object's body along an alignment, and the member list
   `alignment_distances;alignment=…;to=…` the clear distance along it to every

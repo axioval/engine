@@ -344,12 +344,26 @@ fn within(
     tolerance: axiolid_core::Tolerance,
     object: &ObjectId,
 ) -> Result<Vec<Polygon>, PlanAreaError> {
+    slab(soup, (lo, hi), true, tolerance, object)
+}
+
+/// [`within`]; of a body that is not `closed`, which has no cross-section,
+/// its surface inside the slab alone.
+pub(crate) fn slab(
+    soup: &[Triangle],
+    (lo, hi): (f64, f64),
+    closed: bool,
+    tolerance: axiolid_core::Tolerance,
+    object: &ObjectId,
+) -> Result<Vec<Polygon>, PlanAreaError> {
     let mut inside = Vec::new();
     let (mut below, mut above) = (Vec::new(), Vec::new());
     for triangle in soup {
         inside.extend(fan(clip(&clip(triangle, |p| p.z - lo), |p| hi - p.z)));
-        below.extend(fan(clip(triangle, |p| lo - p.z)));
-        above.extend(fan(clip(triangle, |p| p.z - hi)));
+        if closed {
+            below.extend(fan(clip(triangle, |p| lo - p.z)));
+            above.extend(fan(clip(triangle, |p| p.z - hi)));
+        }
     }
     let mut polygons = projected_polygons(&inside);
     for part in [below, above] {

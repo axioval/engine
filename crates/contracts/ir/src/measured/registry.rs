@@ -737,6 +737,59 @@ const COVERAGE: &[MeasuredParameter] = &[
             "Der Anteil, unter 1, ab dem die Ausfachung des Rahmens bedeckt.",
         ),
     },
+    selected(
+        "shared_with",
+        false,
+        &en_de(
+            "Other objects the element shares a region with, `,`-separated kinds or a selector \
+             parameter of the rule: that region, not the element, is then the whole measured. \
+             With `measure=plan` alone, without `frame` and `axis_tolerance`; neither the \
+             element nor these objects cover it.",
+            "Andere Objekte, mit denen das Bauteil einen Bereich teilt, als Arten, durch `,` \
+             getrennt, oder ein Selektorparameter der Regel: gemessen wird dann dieser Bereich \
+             statt des Bauteils. Nur mit `measure=plan`, ohne `frame` und `axis_tolerance`; \
+             weder das Bauteil noch diese Objekte bedecken ihn.",
+        ),
+    ),
+    MeasuredParameter {
+        key: "meeting",
+        kind: MeasuredParameterKind::Choice {
+            options: &["plan", "face"],
+        },
+        required: false,
+        default: Some("plan"),
+        help: &en_de(
+            "The region shared: where the footprints overlap (`plan`), or where parallel faces \
+             look at each other from within `gap` (`face`), seen square to them.",
+            "Der geteilte Bereich: wo sich die Grundflächen überlappen (`plan`), oder wo \
+             parallele Flächen einander im Abstand von höchstens `gap` gegenüberliegen (`face`), \
+             senkrecht zu ihnen gesehen.",
+        ),
+    },
+    MeasuredParameter {
+        key: "gap",
+        kind: MeasuredParameterKind::Length { minimum: 0.0 },
+        required: false,
+        default: Some("0.001"),
+        help: &en_de(
+            "The greatest distance between two faces that meet, in metres: the thickness of the \
+             layer between them.",
+            "Der größte Abstand zweier Flächen, die aneinander anschließen, in Metern: die Dicke \
+             der Schicht dazwischen.",
+        ),
+    },
+    MeasuredParameter {
+        key: "between",
+        kind: MeasuredParameterKind::Truth,
+        required: false,
+        default: Some("false"),
+        help: &en_de(
+            "Whether a counterpart covers the shared region only where it lies between the two \
+             objects; otherwise wherever it stands above, below or behind.",
+            "Ob ein Gegenstück den geteilten Bereich nur bedeckt, wo es zwischen den beiden \
+             Objekten liegt; sonst gleich, ob es darüber, darunter oder dahinter steht.",
+        ),
+    },
 ];
 
 /// What every measurement of `effective-coverage` takes, each named as the

@@ -16,8 +16,8 @@ use axioval_engine::{
     ElevationRequest, GeometryFidelity, ObjectBounds, PlanArea, PlanAreaError, PlanAreaService,
     PlanAreaServiceHandle, PlanLength, PlanRectangle, PlanSpan, PlanSpanError, PlanSpanService,
     PlanSpanServiceHandle, ProximityError, ProximityEvidence, ProximityRequest, ProximityService,
-    ProximityServiceHandle, RectangleOrientation, VerticalExtent, VerticalExtentError,
-    VerticalExtentService, VerticalExtentServiceHandle,
+    ProximityServiceHandle, RectangleOrientation, RegionCover, RegionCoverRequest, VerticalExtent,
+    VerticalExtentError, VerticalExtentService, VerticalExtentServiceHandle,
 };
 use axioval_ir::contract::{ComparisonOperator, ParameterValue, Selector};
 use axioval_ir::{Evidence, NotEvaluatedReason, ObjectId, Severity};
@@ -114,6 +114,13 @@ fn outside(plan: [f64; 4], cover: &[[f64; 4]]) -> f64 {
 }
 
 impl PlanAreaService for Boxes {
+    fn measure_region_cover(
+        &self,
+        request: &RegionCoverRequest,
+    ) -> Result<RegionCover, PlanAreaError> {
+        self.region(request)
+    }
+
     fn measure_footprint(&self, object: &ObjectId) -> Result<PlanArea, PlanAreaError> {
         let body = self.get(object)?;
         let [x0, y0, x1, y1] = body.plan;
@@ -226,6 +233,42 @@ impl PlanAreaService for Boxes {
                 (open - slack).max(0.0),
                 (open + slack).min(whole + subject.deviation),
             ),
+            evidence,
+        )
+    }
+}
+
+impl Boxes {
+    /// The region in plan: what others and cover leave of the object tells
+    /// what they share.
+    fn region(&self, request: &RegionCoverRequest) -> Result<RegionCover, PlanAreaError> {
+        let body = self.get(request.object())?;
+        let (mut slack, mut approximate) = (body.deviation, body.tessellated);
+        let mut plans = |objects: &[ObjectId], growth: f64| {
+            objects
+                .iter()
+                .map(|member| {
+                    let member = self.get(member)?;
+                    slack += member.deviation;
+                    approximate |= member.tessellated;
+                    let [x0, y0, x1, y1] = member.plan;
+                    Ok([x0 - growth, y0 - growth, x1 + growth, y1 + growth])
+                })
+                .collect::<Result<Vec<_>, PlanAreaError>>()
+        };
+        let others = plans(request.others(), 0.0)?;
+        let cover = plans(request.cover(), request.growth_metres())?;
+        let both: Vec<[f64; 4]> = others.iter().chain(&cover).copied().collect();
+        let region = outside(body.plan, &[]) - outside(body.plan, &others);
+        let open = outside(body.plan, &cover) - outside(body.plan, &both);
+        let within = |value: f64| ((value - slack).max(0.0), (value + slack).max(0.0));
+        let mut evidence = Evidence::exact(source(), format!("region:{}", request.object()));
+        evidence.exact = !approximate;
+        RegionCover::try_new(
+            request.object().clone(),
+            within(region),
+            within(open),
+            within(region - open),
             evidence,
         )
     }
@@ -1347,6 +1390,238 @@ fn a_share_measured_on_a_tessellation_is_inexact() {
             );
             assert_eq!(cited, exact, "{name}, deviation {deviation:?}");
         }
+    }
+}
+
+/// The region an element shares with others as the whole measured (#625): a
+/// lower workplace 10 m long and 2 m wide, a higher one over its last 3 m.
+mod shared_regions {
+    use serde_json::json;
+
+    use super::*;
+
+    const NET: &str = "by=net;shared_with=structure;horizontal=0";
+
+    fn workplaces() -> Boxes {
+        Boxes::default()
+            .with("w1", [0.0, 0.0, 10.0, 2.0], 0.0, 0.2)
+            .with("s1", [7.0, 0.0, 17.0, 2.0], 5.0, 5.2)
+    }
+
+    fn net(boxes: Boxes, local: &str, from: f64) -> Boxes {
+        boxes.with(local, [from, 0.0, 17.0, 2.0], 3.0, 3.1)
+    }
+
+    fn register(boxes: Boxes) -> impl Fn(&mut axioval_engine::ServiceRegistry) {
+        let shared = Arc::new(boxes);
+        move |services| {
+            services
+                .register(PlanAreaServiceHandle::new(shared.clone()))
+                .unwrap();
+            services
+                .register(ProximityServiceHandle::new(shared.clone()))
+                .unwrap();
+            services
+                .register(VerticalExtentServiceHandle::new(shared.clone()))
+                .unwrap();
+            services
+                .register(PlanSpanServiceHandle::new(shared.clone()))
+                .unwrap();
+        }
+    }
+
+    /// The boxes as objects: `w…` walls, `s…` structure, `n…` nets.
+    fn objects(boxes: &Boxes) -> Model {
+        boxes.0.keys().fold(Model::default(), |model, id| {
+            let kind = match &id.local_id[..1] {
+                "w" => "wall",
+                "s" => "structure",
+                "n" => "net",
+                _ => "other",
+            };
+            model.object(&id.local_id, kind)
+        })
+    }
+
+    fn value(boxes: Boxes, name: &str) -> Result<Option<(f64, f64)>, String> {
+        let (project, mut services) = objects(&boxes).services();
+        register(boxes)(&mut services);
+        common::measured(&services, &project, &id("w1"), name)
+    }
+
+    #[track_caller]
+    fn holds(found: Result<Option<(f64, f64)>, String>, low: f64, high: f64) {
+        let (lower, upper) = found.unwrap().unwrap();
+        assert!(
+            (lower - low).abs() < 1e-5 && (upper - high).abs() < 1e-5,
+            "[{lower}, {upper}] is not [{low}, {high}]"
+        );
+    }
+
+    #[test]
+    fn the_region_two_share_is_the_whole() {
+        for (nets, left) in [(vec![], 1.0), (vec![8.5], 0.5), (vec![7.0], 0.0)] {
+            let boxes = || {
+                nets.iter()
+                    .fold(workplaces(), |boxes, from| net(boxes, "n1", *from))
+            };
+            let of = |name: &str| value(boxes(), &format!("{name};{NET}"));
+            holds(of("counterpart_uncovered_share"), left, left);
+            holds(of("counterpart_uncovered"), 6.0 * left, 6.0 * left);
+            holds(of("counterpart_whole"), 6.0, 6.0);
+            let covering = if nets.is_empty() { 0.0 } else { 1.0 };
+            holds(of("counterpart_covering"), covering, covering);
+        }
+        // Without it, the net leaves 7 m of the lower workplace.
+        let whole = "counterpart_uncovered_share;by=net;horizontal=0";
+        holds(value(net(workplaces(), "n1", 7.0), whole), 0.7, 0.7);
+    }
+
+    #[test]
+    fn where_nothing_is_shared_nothing_is_a_share_of_it() {
+        let apart = || {
+            Boxes::default()
+                .with("w1", [0.0, 0.0, 10.0, 2.0], 0.0, 0.2)
+                .with("s1", [20.0, 0.0, 27.0, 2.0], 5.0, 5.2)
+        };
+        let of = |name: &str| value(apart(), &format!("{name};{NET}"));
+        assert_eq!(of("counterpart_uncovered_share"), Ok(None));
+        holds(of("counterpart_uncovered"), 0.0, 0.0);
+        holds(of("counterpart_whole"), 0.0, 0.0);
+        // Beside each other within a tessellation's deviation: open.
+        let close = Boxes::default()
+            .with("w1", [0.0, 0.0, 10.0, 2.0], 0.0, 0.2)
+            .with("s1", [10.0, 0.0, 27.0, 2.0], 5.0, 5.2)
+            .tessellated("s1", 0.05);
+        let open = value(close, &format!("counterpart_uncovered_share;{NET}"));
+        assert!(open.unwrap_err().contains("whether it shares a region"));
+    }
+
+    #[test]
+    fn a_tessellated_net_widens_the_share() {
+        let boxes = net(workplaces(), "n1", 8.5).tessellated("n1", 0.3);
+        let (lower, upper) = value(boxes, &format!("counterpart_uncovered_share;{NET}"))
+            .unwrap()
+            .unwrap();
+        assert!(
+            lower < 0.46 && 0.54 < upper && 0.4 < lower && upper < 0.6,
+            "[{lower}, {upper}]"
+        );
+    }
+
+    #[test]
+    fn a_region_is_declared_in_plan_and_with_its_others() {
+        for wrong in [
+            "by=net;meeting=face",
+            "by=net;between=true",
+            "by=net;shared_with=structure;measure=height",
+            "by=net;shared_with=structure;measure=elevation",
+            "by=net;shared_with=structure;frame=beam",
+            "by=net;shared_with=structure;horizontal=-1",
+        ] {
+            let found = value(
+                net(workplaces(), "n1", 7.0),
+                &format!("counterpart_uncovered_share;{wrong}"),
+            );
+            assert!(found.is_err(), "{wrong}: {found:?}");
+        }
+    }
+
+    /// `held`, `broken` or `open`: at most a hundredth of what `w1` shares
+    /// with structure is left by nets. An object of neither kind whose
+    /// properties are `unreadable` may be either, as `maybe` says.
+    fn verdict(boxes: Boxes, maybe: &str, unread: &[&str], bodiless: Option<&str>) -> &'static str {
+        let either = |known: &str, role: &str| {
+            if maybe != role {
+                return kind(known);
+            }
+            Selector::AnyOf {
+                operands: vec![
+                    kind(known),
+                    Selector::AllOf {
+                        operands: vec![
+                            kind("other"),
+                            Selector::Property {
+                                property_set: Some("Pset".into()),
+                                property: "Role".into(),
+                                operator: ComparisonOperator::Exists,
+                                value: None,
+                                case_sensitive: true,
+                                trim: false,
+                                quantifier: None,
+                                precision: None,
+                            },
+                        ],
+                    },
+                ],
+            }
+        };
+        let mut model = unread
+            .iter()
+            .fold(objects(&boxes), |model, local| model.unreadable(local));
+        if let Some(kind) = bodiless {
+            model = model.object("bodiless", kind);
+        }
+        let requirement = json!({"kind": "compare", "operator": "lessThanOrEquals",
+            "left": {"kind": "property", "propertySet": "axioval:measured",
+                     "property": "counterpart_uncovered_share;by=@nets;shared_with=@above;\
+                                  horizontal=0"},
+            "right": {"kind": "literal", "value": {"type": "number", "value": 0.01}}});
+        let declared = rule(
+            "axioval:capability.expression",
+            kind("wall"),
+            vec![
+                ("requirement", common::expression(requirement)),
+                ("nets", selector(either("net", "net"))),
+                ("above", selector(either("structure", "above"))),
+            ],
+        );
+        let evaluation = model.evaluate_measured(
+            &axioval_rules::ExpressionRequirement,
+            &declared,
+            register(boxes),
+        );
+        if !unevaluated(&evaluation).is_empty() {
+            "open"
+        } else if evaluation.findings().is_empty() {
+            "held"
+        } else {
+            "broken"
+        }
+    }
+
+    #[test]
+    fn undecided_objects_widen_the_share() {
+        // `x1` may be a net under all of the region.
+        let maybe_net = |boxes| net(boxes, "x1", 7.0);
+        let ask = |boxes, maybe| verdict(boxes, maybe, &["x1"], None);
+        assert_eq!(ask(maybe_net(workplaces()), "net"), "open");
+        assert_eq!(ask(maybe_net(workplaces()), ""), "broken");
+        assert_eq!(ask(maybe_net(net(workplaces(), "n1", 7.0)), "net"), "held");
+        // Under the last metre alone it cannot save the rest.
+        assert_eq!(ask(net(workplaces(), "x1", 9.0), "net"), "broken");
+        // `x1` may be a workplace above the metres from 4 to 7.
+        let maybe_above = |boxes: Boxes| boxes.with("x1", [4.0, 0.0, 7.0, 2.0], 5.0, 5.2);
+        assert_eq!(
+            ask(maybe_above(net(workplaces(), "n1", 7.0)), "above"),
+            "open"
+        );
+        assert_eq!(ask(maybe_above(net(workplaces(), "n1", 7.0)), ""), "held");
+        assert_eq!(
+            ask(maybe_above(net(workplaces(), "n1", 4.0)), "above"),
+            "held"
+        );
+        assert_eq!(ask(maybe_above(workplaces()), "above"), "broken");
+    }
+
+    #[test]
+    fn objects_without_a_body_leave_the_share_open() {
+        let ask = |boxes, kind| verdict(boxes, "", &[], Some(kind));
+        // A net somewhere only matters where one is missing.
+        assert_eq!(ask(workplaces(), "net"), "open");
+        assert_eq!(ask(net(workplaces(), "n1", 7.0), "net"), "held");
+        // A workplace somewhere may stand over anything.
+        assert_eq!(ask(net(workplaces(), "n1", 7.0), "structure"), "open");
     }
 }
 

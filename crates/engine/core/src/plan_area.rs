@@ -31,6 +31,7 @@ use axioval_ir::{Evidence, ObjectId};
 use thiserror::Error;
 
 use crate::coverage::{CoverageEvidence, CoverageRequest, check_answer};
+use crate::region_cover::{RegionCover, RegionCoverRequest};
 use crate::setback::{SetbackArea, SetbackRequest};
 use crate::zone_area::{ZoneArea, ZoneAreaRequest};
 
@@ -614,6 +615,23 @@ pub trait PlanAreaService: Send + Sync + 'static {
         )))
     }
 
+    /// The region the request's object shares with others, in plan or
+    /// between faces, and how much of it the request's cover leaves
+    /// uncovered.
+    ///
+    /// A service that does not measure shared regions refuses; it never
+    /// answers with no region or with the whole footprint.
+    // gate: measures area
+    fn measure_region_cover(
+        &self,
+        request: &RegionCoverRequest,
+    ) -> Result<RegionCover, PlanAreaError> {
+        Err(PlanAreaError::Unavailable(message!(
+            "this plan-area service does not measure the region {object} shares with others",
+            object = request.object()
+        )))
+    }
+
     /// The footprint of the request's objects, united, and how much of it
     /// lies inside and outside the request's zone, under every boundary
     /// the zone's accuracy allows.
@@ -824,6 +842,25 @@ impl PlanAreaServiceHandle {
             self.0.content(),
             request,
             || self.0.measure_elevation_cover(request),
+        )?;
+        if answer.object() != request.object() {
+            return Err(PlanAreaError::InvalidMeasurement);
+        }
+        Ok(answer)
+    }
+
+    /// The region the request's object shares, and its uncovered part.
+    ///
+    /// An answer about another object is refused.
+    pub fn measure_region_cover(
+        &self,
+        request: &RegionCoverRequest,
+    ) -> Result<RegionCover, PlanAreaError> {
+        let answer = crate::revision::kept(
+            ("plan-area", "region-cover"),
+            self.0.content(),
+            request,
+            || self.0.measure_region_cover(request),
         )?;
         if answer.object() != request.object() {
             return Err(PlanAreaError::InvalidMeasurement);

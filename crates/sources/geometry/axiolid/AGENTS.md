@@ -1494,6 +1494,9 @@ path. Take the shortcut out once to see the test fail.
   answer would turn with it) and links samples up to the joint, once and again a
   spacing farther; an end found once only is uncertain. Samples only find an end:
   its place, direction and distances come from the mesh's own faces, and a
-  rounded end's from samples widened by their spacing. Never take an unmeasured
+  rounded end's from samples widened by their spacing. A rounded end beside a
+  branch leaves its ball more than once; `crowded` looks for it along the
+  straight parts nearby and lists it as uncertain, never as sure: a bend looks
+  much alike. Never take an unmeasured
   or undecided target for nothing. `tests/rail_ends.rs` pins every case at five
   turns.

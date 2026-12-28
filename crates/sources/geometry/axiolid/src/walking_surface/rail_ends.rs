@@ -236,6 +236,8 @@ impl End<'_> {
         let within = tip.within + self.off;
         let doubt = if tip.wide {
             Some("the rail is wider here than `thickness`, so this may be the corner of a panel")
+        } else if tip.crowded {
+            Some("something branches off so near that this may be no end of the rail")
         } else if tip.sure {
             None
         } else {

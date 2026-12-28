@@ -468,6 +468,7 @@
   "slab-has-no-footprint": "slab {element} has no footprint",
   "so-the-band-it-bounds-is-not-measured": "{member} {inexact}, so the band it bounds is not measured",
   "solid-column": "solid column",
+  "something-branches-off-so-near-that-this-may": "something branches off so near that this may be no end of the rail",
   "space-bodies": "space bodies",
   "space-has-a-body-that-was-not-measured": "space {space} has a body that was not measured",
   "space-has-a-body-that-was-not-measured-2": "space {space} has a body that was not measured: {reason}",

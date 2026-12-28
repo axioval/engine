@@ -7,9 +7,11 @@
 //! of the rail lies, with a straight part of the same section behind it. What
 //! branches off nearby hides no such end. A small ball finds the others: one
 //! about a point on a thin rail is left by the rail once where the rail ends
-//! there, twice along it and three times at a post. The samples lie on each
-//! triangle in its own directions, so nothing depends on how the model is
-//! turned.
+//! there, twice along it and three times at a post. Where something branches
+//! off beside such an end, the ball is left by both: there an end is looked
+//! for along the straight parts nearby, as a cap no wider than the rail behind
+//! it, and is only possible. The samples lie on each triangle in its own
+//! directions, so nothing depends on how the model is turned.
 //!
 //! How samples happen to fall must decide nothing: the ends are looked for
 //! with parts linked up to the joint and again a sample's spacing farther,
@@ -37,6 +39,13 @@ const FLAT: f64 = 1e-6;
 /// against its axis.
 const STRAIGHT: f64 = 0.0175;
 
+/// The most planes of faces about a point its straight parts are found by.
+const MOST_FACES: usize = 24;
+
+/// The most directions straight parts about a point are looked for in, those
+/// of the most faces.
+const MOST_AXES: usize = 12;
+
 /// How far beyond the ball a branch is followed to the junction it leaves.
 const BRANCH: f64 = 0.4;
 
@@ -61,6 +70,8 @@ pub(super) struct Tip {
     pub(super) lower: Option<bool>,
     /// Wider than a rail: a corner of a panel, say.
     pub(super) wide: bool,
+    /// Beside something that branches off, so near that it may be none.
+    pub(super) crowded: bool,
     /// Whether it is found however the samples link.
     pub(super) sure: bool,
 }
@@ -90,11 +101,12 @@ pub(super) fn trace(
     let step = joint / 2.0;
     let cloud = Cloud::of(own, others, step)?;
     let mut posts: Vec<([f64; 2], f64)> = Vec::new();
-    let mut near = Tracer::new(&cloud, thickness, joint).tips(&mut posts);
-    let far = Tracer::new(&cloud, thickness, joint + 1.5 * step).tips(&mut posts);
+    let mut near = Tracer::new(&cloud, (thickness, joint), joint).tips(&mut posts);
+    let far = Tracer::new(&cloud, (thickness, joint), joint + 1.5 * step).tips(&mut posts);
     let same = |a: &Tip, b: &Tip| a.wide == b.wide && (a.at - b.at).length() <= thickness;
     for tip in &mut near {
-        tip.sure = !tip.wide && far.iter().any(|other| same(tip, other));
+        tip.sure =
+            !tip.wide && !tip.crowded && far.iter().any(|other| !other.crowded && same(tip, other));
     }
     for tip in far {
         if !near.iter().any(|other| same(&tip, other)) {
@@ -336,6 +348,7 @@ struct Seen {
 struct Tracer<'c, 't> {
     cloud: &'c Cloud<'t>,
     thickness: f64,
+    joint: f64,
     link: f64,
     /// How far from an end the rail must go on, and how far it is looked at.
     inner: f64,
@@ -348,7 +361,7 @@ struct Tracer<'c, 't> {
 }
 
 impl<'c, 't> Tracer<'c, 't> {
-    fn new(cloud: &'c Cloud<'t>, thickness: f64, link: f64) -> Self {
+    fn new(cloud: &'c Cloud<'t>, (thickness, joint): (f64, f64), link: f64) -> Self {
         let inner = 2.0 * thickness;
         let outer = inner + 2.0 * link;
         let mut balls = Grid::new(outer);
@@ -359,6 +372,7 @@ impl<'c, 't> Tracer<'c, 't> {
         Self {
             cloud,
             thickness,
+            joint,
             link,
             inner,
             outer,
@@ -456,6 +470,7 @@ impl<'c, 't> Tracer<'c, 't> {
     fn tips(mut self, posts: &mut Vec<([f64; 2], f64)>) -> Vec<Tip> {
         let mut queries = Grid::new(self.inner / 4.0);
         let mut seen: Vec<Seen> = Vec::new();
+        let mut unseen: Vec<u32> = Vec::new();
         for index in (0_u32..).take(self.cloud.points.len()) {
             if !self.cloud.is_own(index) {
                 continue;
@@ -467,7 +482,10 @@ impl<'c, 't> Tracer<'c, 't> {
                 .is_some();
             if !asked {
                 queries.insert(index, at);
-                seen.extend(self.look(index));
+                match self.look(index) {
+                    Some(once) => seen.push(once),
+                    None => unseen.push(index),
+                }
             }
         }
         // The queries about one end see one another.
@@ -484,7 +502,8 @@ impl<'c, 't> Tracer<'c, 't> {
                 }
             }
         }
-        let mut tips = self.flat_ends(posts);
+        let mut none: Vec<Point3> = Vec::new();
+        let mut tips = self.flat_ends(posts, &mut none);
         for held in group.iter().copied().collect::<BTreeSet<usize>>() {
             let away = |seen: &Seen| Length((self.point(seen.at) - seen.leaves).length());
             let Some(farthest) = seen
@@ -498,19 +517,202 @@ impl<'c, 't> Tracer<'c, 't> {
                 continue;
             };
             let (at, leaves, wide) = (farthest.at, farthest.leaves, farthest.wide);
-            if let Some(tip) = self.tip(at, leaves, wide, posts)
-                && !tips
-                    .iter()
-                    .any(|other: &Tip| (other.at - tip.at).length() <= self.thickness)
+            let Some(tip) = self.tip(at, leaves, wide, posts) else {
+                none.push(self.point(at));
+                continue;
+            };
+            if !tips
+                .iter()
+                .any(|other: &Tip| (other.at - tip.at).length() <= self.thickness)
             {
                 tips.push(tip);
             }
         }
+        for at in unseen {
+            self.crowded(at, &mut tips, &mut none, posts);
+        }
         tips
     }
 
-    /// The flat ends, each by its own end face.
-    fn flat_ends(&mut self, posts: &mut Vec<([f64; 2], f64)>) -> Vec<Tip> {
+    /// The ends about the sample `at` that what branches off beside them
+    /// hides, unless known as `tips` or as `none` already.
+    fn crowded(
+        &mut self,
+        at: u32,
+        tips: &mut Vec<Tip>,
+        none: &mut Vec<Point3>,
+        posts: &mut Vec<([f64; 2], f64)>,
+    ) {
+        let from = self.point(at);
+        let ball = self.ball(at);
+        let close: Vec<u32> = ball
+            .iter()
+            .copied()
+            .filter(|&index| (self.point(index) - from).length() <= self.thickness)
+            .collect();
+        // Along a rail as much of it lies one way as the other.
+        if (from - self.middle(&close)).length() < 0.3 * self.thickness {
+            return;
+        }
+        for axis in self.straight(&ball) {
+            for axis in [axis, -axis] {
+                let Some(&first) = close
+                    .iter()
+                    .max_by_key(|&&index| Length((self.point(index) - from).dot(axis)))
+                else {
+                    continue;
+                };
+                let end = self.point(first);
+                let known = |other: Point3| (other - end).length() <= self.thickness;
+                if none.iter().any(|other| known(*other)) || tips.iter().any(|tip| known(tip.at)) {
+                    continue;
+                }
+                let Some((middle, cap)) = self.cap(first, axis, &ball) else {
+                    continue;
+                };
+                let tip = Tip {
+                    at: middle,
+                    within: self.thickness / 2.0,
+                    direction: Some((axis, STRAIGHT)),
+                    face: Face::Round(cap),
+                    lower: None,
+                    wide: false,
+                    crowded: true,
+                    sure: false,
+                };
+                match self.settled(first, tip, middle - axis, posts) {
+                    Some(tip) => tips.push(tip),
+                    None => none.push(end),
+                }
+            }
+        }
+    }
+
+    /// The directions the straight parts in a ball run in: each lies in the
+    /// plane of many of its faces.
+    fn straight(&self, ball: &[u32]) -> Vec<Vec3> {
+        let mut faces: Vec<(Vec3, usize)> = Vec::new();
+        for &index in ball {
+            let normal = self.cloud.normals[self.cloud.on[index as usize] as usize];
+            if normal.length_squared() < 0.5 {
+                continue;
+            }
+            match faces
+                .iter_mut()
+                .find(|(held, _)| held.dot(normal).abs() > 1.0 - 1e-4)
+            {
+                Some((_, count)) => *count += 1,
+                None => faces.push((normal, 1)),
+            }
+        }
+        let all: usize = faces.iter().map(|(_, count)| count).sum();
+        // Stable, so that equal ones stay in the order of the samples.
+        faces.sort_by_key(|(_, count)| Reverse(*count));
+        faces.truncate(MOST_FACES);
+        let mut found: Vec<(Vec3, usize)> = Vec::new();
+        for (index, (a, _)) in faces.iter().enumerate() {
+            for (b, _) in &faces[..index] {
+                let axis = a.cross(*b);
+                if axis.length() < 0.3 {
+                    continue;
+                }
+                let axis = axis.normalize();
+                let along: usize = faces
+                    .iter()
+                    .filter(|(normal, _)| normal.dot(axis).abs() <= STRAIGHT)
+                    .map(|(_, count)| count)
+                    .sum();
+                let known = |held: &(Vec3, usize)| held.0.dot(axis).abs() > 1.0 - 1e-5;
+                if 6 * along >= all && !found.iter().any(known) {
+                    found.push((axis, along));
+                }
+            }
+        }
+        found.sort_by_key(|(_, along)| Reverse(*along));
+        found.truncate(MOST_AXES);
+        found.into_iter().map(|(axis, _)| axis).collect()
+    }
+
+    /// The end of a rail along `axis` whose foremost sample is `first`: its
+    /// middle and the samples as far as `joint` behind it, where nothing goes
+    /// on past it and it is nowhere wider than the rail farther behind.
+    fn cap(&mut self, first: u32, axis: Vec3, seen: &[u32]) -> Option<(Point3, Vec<Point3>)> {
+        let end = self.point(first);
+        let behind = |tracer: &Self, index: u32| (end - tracer.point(index)).dot(axis);
+        // Most are told by the samples `seen` already: a side runs on.
+        let ahead: Vec<u32> = seen
+            .iter()
+            .copied()
+            .filter(|&index| {
+                behind(self, index) <= self.joint
+                    && (self.point(index) - end).length() <= self.outer
+            })
+            .collect();
+        let part = self.parts(&ahead, Some(first)).pop()?;
+        if part.iter().any(|&index| {
+            behind(self, index) < -FLAT
+                || (self.point(index) - end).length() > self.thickness + 2.0 * self.joint
+        }) {
+            return None;
+        }
+        let ball = self.ball(first);
+        let ahead: Vec<u32> = ball
+            .iter()
+            .copied()
+            .filter(|&index| behind(self, index) <= self.joint)
+            .collect();
+        let cap = self.parts(&ahead, Some(first)).pop()?;
+        if cap.iter().any(|&index| behind(self, index) < -FLAT) {
+            return None;
+        }
+        let aside = |index: u32| {
+            let to = self.point(index) - end;
+            to - axis * to.dot(axis)
+        };
+        let side = if axis.z.abs() < UPRIGHT {
+            Vec3::new(0.0, 0.0, 1.0)
+        } else {
+            Vec3::new(1.0, 0.0, 0.0)
+        };
+        let across = axis.cross(side).normalize();
+        let up = axis.cross(across);
+        let reach = |of: &[Vec3], angle: f64| {
+            let toward = across * angle.cos() + up * angle.sin();
+            of.iter()
+                .map(|point| point.dot(toward))
+                .fold(f64::NEG_INFINITY, f64::max)
+        };
+        let caps: Vec<Vec3> = cap.iter().map(|&index| aside(index)).collect();
+        // Past what branches off the rail is seen alone somewhere.
+        let middle = (0..=8).map(f64::from).find_map(|step| {
+            let depth = self.thickness * (1.0 + step / 8.0);
+            let section: Vec<Vec3> = ball
+                .iter()
+                .filter(|&&index| (behind(self, index) - depth).abs() <= 0.4 * self.joint)
+                .map(|&index| aside(index))
+                .filter(|aside| aside.length() <= 2.0 * self.thickness)
+                .collect();
+            let alone = !section.is_empty() && widest(&section) <= self.thickness;
+            let covers = || {
+                (0..16).all(|turn| {
+                    let angle = f64::from(turn) * std::f64::consts::TAU / 16.0;
+                    reach(&caps, angle) <= reach(&section, angle) + 0.4 * self.joint
+                })
+            };
+            (alone && covers()).then(|| {
+                let half = |angle: f64| {
+                    let back = reach(&section, angle + std::f64::consts::PI);
+                    f64::midpoint(reach(&section, angle), -back)
+                };
+                end + across * half(0.0) + up * half(std::f64::consts::FRAC_PI_2)
+            })
+        })?;
+        Some((middle, cap.iter().map(|&index| self.point(index)).collect()))
+    }
+
+    /// The flat ends, each by its own end face; `none` are those of a post or
+    /// a bracket.
+    fn flat_ends(&mut self, posts: &mut Vec<([f64; 2], f64)>, none: &mut Vec<Point3>) -> Vec<Tip> {
         let mut tips = Vec::new();
         for (normal, triangles) in self.small_faces() {
             let Some((middle, long)) = centre(&triangles) else {
@@ -569,12 +771,16 @@ impl<'c, 't> Tracer<'c, 't> {
                 face: Face::Flat(triangles),
                 lower: None,
                 wide: false,
+                crowded: false,
                 sure: false,
             };
-            if let Some(tip) = self.settled(at, tip, middle - axis, posts)
-                && !tips
-                    .iter()
-                    .any(|other: &Tip| (other.at - tip.at).length() <= FLAT)
+            let Some(tip) = self.settled(at, tip, middle - axis, posts) else {
+                none.push(middle);
+                continue;
+            };
+            if !tips
+                .iter()
+                .any(|other: &Tip| (other.at - tip.at).length() <= FLAT)
             {
                 tips.push(tip);
             }
@@ -650,11 +856,20 @@ impl<'c, 't> Tracer<'c, 't> {
         })
     }
 
-    /// The axis of the straight part behind an end face.
+    /// The axis of the straight part behind an end face; what lies beside it
+    /// farther off, as a rail sloping past a post's foot, says nothing of it.
     fn behind(&self, ball: &[u32], middle: Point3, normal: Vec3, long: f64) -> Option<(Vec3, f64)> {
+        let close: Vec<u32> = ball
+            .iter()
+            .copied()
+            .filter(|&index| {
+                let to = self.point(index) - middle;
+                (to - normal * to.dot(normal)).length() <= 1.5 * long
+            })
+            .collect();
         [(0.0, 0.75), (0.3, 1.2), (0.0, 0.3)]
             .into_iter()
-            .find_map(|(from, to)| self.axis(ball, middle, normal, (from * long, to * long)))
+            .find_map(|(from, to)| self.axis(&close, middle, normal, (from * long, to * long)))
     }
 
     /// Whether the rail leaves the ball about a sample once.
@@ -724,6 +939,7 @@ impl<'c, 't> Tracer<'c, 't> {
                 face: Face::Round(Vec::new()),
                 lower: None,
                 wide,
+                crowded: false,
                 sure: false,
             });
         }
@@ -907,6 +1123,7 @@ impl<'c, 't> Tracer<'c, 't> {
             face: Face::Round(cap),
             lower: None,
             wide: false,
+            crowded: false,
             sure: false,
         }
     }

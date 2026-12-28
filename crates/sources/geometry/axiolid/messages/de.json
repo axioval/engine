@@ -468,6 +468,7 @@
   "slab-has-no-footprint": "Decke {element} hat keine Grundrissfläche",
   "so-the-band-it-bounds-is-not-measured": "{member} {inexact}, das dadurch begrenzte Band wird daher nicht gemessen",
   "solid-column": "massive Säule",
+  "something-branches-off-so-near-that-this-may": "etwas zweigt so nah ab, dass dies kein Ende des Handlaufs sein muss",
   "space-bodies": "Raumkörper",
   "space-has-a-body-that-was-not-measured": "Raum {space} hat einen Körper, der nicht gemessen wurde",
   "space-has-a-body-that-was-not-measured-2": "Raum {space} hat einen nicht gemessenen Körper: {reason}",

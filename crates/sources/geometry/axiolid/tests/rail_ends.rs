@@ -513,6 +513,132 @@ fn a_domed_end_is_bounded_not_exact() {
     }
 }
 
+/// A domed end just past a post, a baluster or two, or both, may be hidden by
+/// them: it is listed as one that may be none, never left out.
+#[test]
+fn a_domed_end_beside_a_branch_is_listed_as_possible() {
+    let rail = || Solids::default().round([1.2, -0.5, 0.9], [2.0, -0.5, 0.9], 0.02);
+    let post =
+        |rail: Solids, x: f64, size: [f64; 2]| rail.bar([x, -0.5, 0.4], [x, -0.5, 0.9], size);
+    let thin = [0.02, 0.02];
+    for turn in TURNS {
+        let mut railings = Vec::new();
+        for off in [0.05, 0.12, 0.2] {
+            railings.push((off, post(rail(), 2.0 - off, TUBE)));
+            let two = post(rail(), 2.0 - off, TUBE);
+            railings.push((off, post(two, 1.9 - off, thin)));
+        }
+        for (off, railing) in railings {
+            let ends = ends_of(&railing, [&[], &[("floor", floor())], &[], &[]], turn);
+            let tip = moved([2.0, -0.5, 0.9], turn);
+            let end = ends
+                .iter()
+                .find(|end| near(end.position, tip, end.within))
+                .unwrap_or_else(|| {
+                    panic!("no end {off} m past the post, turned {turn}: {ends:#?}")
+                });
+            assert!(end.doubt.is_some() || off > 0.16, "{off}: {end:?}");
+            let hidden = |end: &&RailEnd| {
+                let doubt = end.doubt.as_deref().unwrap_or_default();
+                doubt.starts_with("something branches off")
+            };
+            assert!(ends.iter().filter(hidden).count() <= 1, "{ends:#?}");
+        }
+    }
+}
+
+/// Corners, bends and posts of ordinary railings hide no end: every end they
+/// have is told.
+#[test]
+fn an_ordinary_railing_has_no_possible_ends() {
+    let infill = |mut rail: Solids, slope: f64| {
+        for step in 1..8 {
+            let x = 0.12 * f64::from(step);
+            rail = rail.bar(
+                [x, 0.0, 0.1 + slope * x],
+                [x, 0.0, 0.9 + slope * x],
+                [0.02, 0.02],
+            );
+        }
+        rail
+    };
+    for slope in [0.0, 0.4, 0.7] {
+        let at = |x: f64, z: f64| [x, 0.0, z + slope * x];
+        // Both rails end in the middle of the posts, whose heads close them.
+        let mut rail = Solids::default().bar(at(0.0, 0.9), at(1.0, 0.9), TUBE).bar(
+            at(0.0, 0.1),
+            at(1.0, 0.1),
+            TUBE,
+        );
+        for x in [0.0, 1.0] {
+            rail = rail.bar([x, 0.0, slope * x - 0.1], at(x, 0.93), [0.05, 0.05]);
+        }
+        for turn in TURNS {
+            let ends = ends_of(&infill(rail.clone(), slope), [&[], &[], &[], &[]], turn);
+            assert!(
+                ends.iter().all(|end| end.doubt.is_none()),
+                "{slope}, {turn}: {ends:#?}"
+            );
+        }
+    }
+}
+
+/// A rail led round in an arc, down to the floor or back below itself, with a
+/// post, a bracket or a finial beside the bend.
+#[test]
+fn a_bend_beside_a_branch_is_no_possible_end() {
+    // About a quarter or half of a circle of `radius` below the rail's end.
+    let bent = |radius: f64, quarters: u32| {
+        let at = |step: u32| {
+            let angle = f64::from(step) * std::f64::consts::FRAC_PI_2 / 6.0;
+            [
+                2.0 + radius * angle.sin(),
+                0.0,
+                0.9 - radius + radius * angle.cos(),
+            ]
+        };
+        let mut rail = Solids::default().bar([1.2, 0.0, 0.9], [2.0, 0.0, 0.9], TUBE);
+        for step in 0..6 * quarters {
+            rail = rail.bar(at(step), at(step + 1), TUBE);
+        }
+        let last = at(6 * quarters);
+        if quarters == 1 {
+            rail.bar(last, [last[0], 0.0, 0.4], TUBE)
+        } else {
+            rail.bar(last, [1.2, 0.0, last[2]], TUBE)
+        }
+    };
+    let post = |rail: Solids, x: f64| rail.bar([x, 0.0, 0.4], [x, 0.0, 0.9], TUBE);
+    let bracket = |rail: Solids, x: f64| {
+        rail.bar([x, 0.0, 0.9], [x, 0.0, 0.8], [0.02, 0.02]).bar(
+            [x, -0.01, 0.8],
+            [x, 0.1, 0.8],
+            [0.02, 0.02],
+        )
+    };
+    let finial =
+        |rail: Solids, x: f64| post(rail, x).bar([x, 0.0, 0.9], [x, 0.0, 0.98], [0.07, 0.07]);
+    for turn in TURNS {
+        for (radius, quarters, off) in [(0.05, 1, 0.15), (0.08, 2, 0.1), (0.15, 2, 0.05)] {
+            let rail = || bent(radius, quarters);
+            for rail in [
+                post(rail(), 2.0 - off),
+                bracket(rail(), 2.0 - off),
+                finial(rail(), 2.0 - off),
+            ] {
+                let ends = ends_of(&rail, [&[], &[], &[], &[]], turn);
+                assert!(
+                    !ends.iter().any(|end| end
+                        .doubt
+                        .as_deref()
+                        .is_some_and(|doubt| doubt.starts_with("something"))),
+                    "{radius} {quarters} {off} {turn}: {ends:#?}"
+                );
+            }
+        }
+    }
+}
+
 /// What is not known to be there leaves a distance open; it is never taken
 /// for nothing.
 #[test]

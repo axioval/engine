@@ -52,7 +52,8 @@ All notable changes are documented here. This project follows Semantic Versionin
   of and however many objects it goes on in: where it is, where it points, and
   the distance to the first wall, floor or post straight on and to the nearest in
   any direction, with a lasting `key`. What cannot be told, or bounded, is not
-  evaluated (#626).
+  evaluated; a rounded end that a post or baluster close by may hide is listed as
+  uncertain (#626).
 - Members of measured lists say where they lie in the model, in metres:
   `guard_edges`, `steps` and `runs` by `start_x` … `end_z`, `edge_curves` and
   `rail_gaps` in plan, `rail_extensions` by `x` and `y`; `guard_edges` and

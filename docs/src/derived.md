@@ -1984,18 +1984,23 @@ across is a rail. An end is where such a part goes on one way only:
   the rail passes or runs past by more than `thickness` is no end but
   something an end may meet (`post`);
 - a bracket up to 0.4 m long, and what rises from the rail, are no ends;
-- a part wider than `thickness`, the corner of a panel say, and an end beside a gap
-  about as wide as `joint` are uncertain members, with why in `doubt`.
+- a part wider than `thickness`, the corner of a panel say, an end beside a gap
+  about as wide as `joint`, and a rounded end close to a post or baluster are
+  uncertain members, with why in `doubt`.
 
 `ahead` is measured on the line from the centre of the end in the direction it
 points, `nearest`, `wall`, `floor`, `post` and `piece` from its end face in any
 direction. Zero is touching or run into. `null` says that surely nothing lies within
 `reach`; a role the list does not name, or an object without a measured body that
 may stand there, leaves the distance not evaluated or an interval. A rail that is
-bent or tapers where it ends points in no one direction. An end that is not flat
-is not found where something branches off the rail within twice `thickness` of it,
-and a bracket that near an end is taken for one. A rounded end is known to
+bent or tapers where it ends points in no one direction. A rounded end is known to
 half a `thickness`.
+
+Where something branches off within twice `thickness` of an end that is not flat,
+the end is an uncertain member, since a bend with a branch looks much alike. That
+near a branch such an end is not found at all if it is thicker than the rail
+behind it (a ball), if the rail is bent there, or if it reaches past the branch by
+no more than `joint`. A bracket that near an end is taken for one.
 
 "Every handrail end meets a wall, the floor or a post within 2 cm":
 

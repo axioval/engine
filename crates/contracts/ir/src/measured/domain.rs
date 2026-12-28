@@ -440,12 +440,14 @@ const DOMAINS: &[(MeasuredDomain, &[&str])] = &[
     (
         MeasuredDomain::AnyBody,
         &[
+            "alignment_distances",
             "angle_to",
             "area",
             "axes_within",
             "azimuth",
             "body_extent",
             "body_position",
+            "body_station",
             "bottom",
             "bottom_above_level",
             "centre_line_distance",

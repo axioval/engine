@@ -15,6 +15,16 @@ All notable changes are documented here. This project follows Semantic Versionin
 - **Breaking.** `axioval_ir::causes::Cause` states its outcomes: `members` holds
   their indices in `Report::not_evaluated` (#618).
 
+### Added
+
+- `body_station;alignment=…;end=low|high` measures the least or the greatest
+  station of an object's body along an alignment, and the member list
+  `alignment_distances;alignment=…;to=…` the clear distance along it to every
+  other object's body, positive ahead and negative behind in the direction of
+  the alignment, so a rule can ask for a protecting vehicle 75 m of road ahead
+  of a work area, on a curve too. A body over the alignment's end is not
+  evaluated. Hosts answer `AlignmentService::measure_alignment_span` (#624).
+
 ## [0.12.0] - 2026-12-28
 
 Rule packages have a format of their own, which the

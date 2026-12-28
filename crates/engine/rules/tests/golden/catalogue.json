@@ -71533,6 +71533,106 @@
       "available": true
     },
     {
+      "name": "body_station",
+      "parameters": [
+        {
+          "key": "alignment",
+          "kind": {
+            "type": "sourceKind"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The source kinds of the alignment, `,`-separated; subtypes match. The one object of these kinds the path reaches, or without a path the one in the object's source."
+            },
+            {
+              "language": "de",
+              "text": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "path",
+          "kind": {
+            "type": "path"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The relationship steps from the object to its alignment; without it, every object of the alignment's kinds in the object's source is a candidate."
+            },
+            {
+              "language": "de",
+              "text": "Die Beziehungsschritte vom Objekt zu seiner Achse; ohne sie ist jedes Objekt der Arten der Achse in der Quelle des Objekts ein Kandidat."
+            }
+          ],
+          "references": "stringList"
+        },
+        {
+          "key": "end",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "low",
+              "high"
+            ]
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "Which end of the body: `low`, its least station, or `high`, its greatest."
+            },
+            {
+              "language": "de",
+              "text": "Welches Ende des Körpers: `low`, seine kleinste Station, oder `high`, seine größte."
+            }
+          ],
+          "references": "string"
+        }
+      ],
+      "dimension": "length",
+      "services": [
+        "alignment",
+        "type-hierarchy",
+        "relationship-selection"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the alignment cannot be read as a centreline, the object has no measured body, or not exactly one alignment is selected",
+        "the body reaches before the alignment's start or beyond its end",
+        "part of the body lies about as near to one place of the alignment as to another"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Station of a body's end"
+        },
+        {
+          "language": "de",
+          "text": "Station eines Körperendes"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The least or the greatest station any point of the object's body stands at along the alignment, where `station` reads its reference point alone."
+        },
+        {
+          "language": "de",
+          "text": "Die kleinste oder größte Station, an der ein Punkt des Körpers des Objekts entlang der Achse liegt; `station` liest dagegen nur seinen Bezugspunkt."
+        }
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "unit": "m",
+      "available": true
+    },
+    {
       "name": "bottom",
       "parameters": [],
       "dimension": "length",
@@ -93004,6 +93104,183 @@
     }
   ],
   "measuredMembers": [
+    {
+      "name": "alignment_distances",
+      "parameters": [
+        {
+          "key": "alignment",
+          "kind": {
+            "type": "sourceKind"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The source kinds of the alignment, `,`-separated; subtypes match. The one object of these kinds the path reaches, or without a path the one in the object's source."
+            },
+            {
+              "language": "de",
+              "text": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "path",
+          "kind": {
+            "type": "path"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The relationship steps from the object to its alignment; without it, every object of the alignment's kinds in the object's source is a candidate."
+            },
+            {
+              "language": "de",
+              "text": "Die Beziehungsschritte vom Objekt zu seiner Achse; ohne sie ist jedes Objekt der Arten der Achse in der Quelle des Objekts ein Kandidat."
+            }
+          ],
+          "references": "stringList"
+        },
+        {
+          "key": "to",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The other objects: their source kinds, or `@` a selector parameter of the rule. The object itself is never among them."
+            },
+            {
+              "language": "de",
+              "text": "Die anderen Objekte: ihre Quellarten oder mit `@` ein Selektorparameter der Regel. Das Objekt selbst gehört nie dazu."
+            }
+          ],
+          "references": "selector"
+        }
+      ],
+      "services": [
+        "alignment",
+        "type-hierarchy",
+        "relationship-selection"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the alignment cannot be read as a centreline, or not exactly one is selected",
+        "a body reaches before the alignment's start or beyond its end",
+        "part of a body lies about as near to one place of the alignment as to another",
+        "a body cannot be measured (the object's: the whole list; another's: its fields)"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Distances along an alignment"
+        },
+        {
+          "language": "de",
+          "text": "Abstände entlang einer Achse"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "Every other object with the clear distance along the alignment between its body and the object's, end to end: a protecting vehicle ahead of a work area."
+        },
+        {
+          "language": "de",
+          "text": "Jedes andere Objekt mit dem lichten Abstand entlang der Achse zwischen seinem Körper und dem des Objekts, von Ende zu Ende: ein Sicherungsfahrzeug vor einer Arbeitsstelle."
+        }
+      ],
+      "fields": [
+        {
+          "name": "distance",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Clear distance"
+            },
+            {
+              "language": "de",
+              "text": "Lichter Abstand"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The clear distance along the plan curve: positive where the other object lies ahead in the direction of the alignment, negative where it lies behind, zero where the two lie side by side."
+            },
+            {
+              "language": "de",
+              "text": "Der lichte Abstand entlang der Achse im Lageplan: positiv, wo das andere Objekt in Richtung der Achse voraus liegt, negativ, wo es zurück liegt, null, wo beide nebeneinander liegen."
+            }
+          ]
+        },
+        {
+          "name": "beside",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Length side by side"
+            },
+            {
+              "language": "de",
+              "text": "Gemeinsame Länge"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How long the stretch of the alignment is that both bodies lie beside; zero where one lies wholly ahead of the other."
+            },
+            {
+              "language": "de",
+              "text": "Wie lang der Abschnitt der Achse ist, neben dem beide Körper liegen; null, wo einer ganz vor dem anderen liegt."
+            }
+          ]
+        },
+        {
+          "name": "other",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Other object"
+            },
+            {
+              "language": "de",
+              "text": "Anderes Objekt"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The other object."
+            },
+            {
+              "language": "de",
+              "text": "Das andere Objekt."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "available": true
+    },
     {
       "name": "alignment_elements",
       "parameters": [

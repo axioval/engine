@@ -85,6 +85,7 @@ mod elements;
 mod profile;
 mod section;
 mod sight;
+mod span;
 
 /// Width, in metres of plan distance, below which a bracket is no longer
 /// split.
@@ -1066,6 +1067,13 @@ impl AlignmentService for IfcAlignmentService {
             interval(foot.height)?,
             evidence(&object.source, locator, false),
         )
+    }
+
+    fn measure_alignment_span(
+        &self,
+        request: &AlignmentRequest,
+    ) -> Result<axioval_engine::AlignmentSpan, AlignmentError> {
+        self.span(request)
     }
 
     fn measure_alignment_parameter(

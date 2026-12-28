@@ -41,6 +41,7 @@ use axioval_ir::{Evidence, ObjectId};
 use thiserror::Error;
 
 use crate::alignment_element::{AlignmentElements, AlignmentElementsRequest};
+use crate::alignment_span::AlignmentSpan;
 use crate::section::{EnvelopeRequest, EnvelopeSweep, Section, SectionRequest};
 use crate::sight_distance::{SightDistance, SightDistanceRequest, SightObstruction};
 use crate::station_profile::{AlignmentProfile, AlignmentProfileRequest};
@@ -360,6 +361,22 @@ pub trait AlignmentService: Send + Sync + 'static {
         request: &AlignmentRequest,
     ) -> Result<AlignmentPosition, AlignmentError>;
 
+    /// How far the body of `request`'s object reaches along its alignment
+    /// ([`AlignmentSpan`]).
+    ///
+    /// The default refuses, so a service that measures no bodies fails
+    /// closed rather than answering with the reference point.
+    // gate: measures length
+    fn measure_alignment_span(
+        &self,
+        request: &AlignmentRequest,
+    ) -> Result<AlignmentSpan, AlignmentError> {
+        let _ = request;
+        Err(AlignmentError::Unavailable(
+            "this alignment service measures no bodies along an alignment".into(),
+        ))
+    }
+
     /// A parameter of an alignment over a stretch.
     ///
     /// The default refuses, so a service that reads no parameters fails
@@ -473,6 +490,19 @@ impl AlignmentServiceHandle {
             return Err(AlignmentError::InvalidMeasurement);
         }
         Ok(position)
+    }
+
+    /// How far the body of `request`'s object reaches along its alignment.
+    /// An answer about another request is refused.
+    pub fn measure_alignment_span(
+        &self,
+        request: &AlignmentRequest,
+    ) -> Result<AlignmentSpan, AlignmentError> {
+        let span = crate::timing::host("alignment", || self.0.measure_alignment_span(request))?;
+        if span.request() != request {
+            return Err(AlignmentError::InvalidMeasurement);
+        }
+        Ok(span)
     }
 
     /// A parameter of an alignment over a stretch. An answer about another

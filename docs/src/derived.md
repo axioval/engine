@@ -634,6 +634,7 @@ ignoring ASCII case):
 | `external_declarations;derivations=<derivations>[;bounding=…][;groups=…;group_path=…];objects=<objects>` | of a source: how many of its objects the model declares external in any derivation, up to those of unknown declaration | built in, over `EnvelopeMembershipService` |
 | `any_external;host_selector=<objects>;external_property=<set/name>`, `host_walls`, `undeclared_hosts`, `possible_hosts` (the same arguments) | of a source, as `opening-spaces` reads it: whether any of its walls declares itself external (1, 0, or between where a wall declaring nothing or an object that may be a wall could; read in identity order up to the first that does); how many walls it holds; how many declare nothing usable where none declares itself external; how many more objects may be walls. `any_external` cites the walls where none does | built in, over the property resolution |
 | `station`, `offset[;side=left\|right]`, `height_above_gradient` `;alignment=<kinds>[;path=<steps>]` | the reference point's station along an alignment, its signed plan offset from it and its height above the gradient line, each a length | `AlignmentService::measure_alignment_position`, `TypeHierarchyService`, `RelationshipSelectionService` for a path |
+| `body_station;alignment=<kinds>[;path=<steps>];end=low\|high` | the least or the greatest station any point of the object's body stands at along an alignment, a length | `AlignmentService::measure_alignment_span`, `TypeHierarchyService`, `RelationshipSelectionService` for a path |
 | `alignment_curvature`, `alignment_radius`, `alignment_gradient`, `alignment_cant`, `alignment_cant_ratio`, `alignment_vertical_curvature`, `alignment_vertical_radius` `;alignment=<kinds>[;path=<steps>]` | the alignment's plan curvature (per metre) and radius, gradient, cant, cant over the rail head distance, and the gradient line's curvature and radius in its vertical plane at the reference point's station | `AlignmentService::measure_alignment_parameter` |
 | `max_along`, `min_along` `;of=gradient\|curvature\|cant\|cant_ratio\|vertical_curvature[;from=<m>][;to=<m>][;step=<m>][;rate=true]` | of an alignment: the greatest or least value of `of` (with `rate=true` its rate of change per metre) from station `from` to `to`, the stations where it may be attained in the evidence | `AlignmentService::measure_alignment_profile` |
 | `rate_along;of=…;station=<m>[;over=<m>]` | of an alignment: how fast `of` changes per metre at a station, or over `over` metres from it | `AlignmentService::measure_alignment_profile` |
@@ -1682,6 +1683,7 @@ sites that cite a value exact:
 | `reach_overlaps` (members) | the radii, the placements and the elevations compared are exact | rounding |
 | `line_spacing` (members) | the object's and the members' directional extents are exact | rounding |
 | `alignment_elements` (members) | every station is a point (the service reads stated parameters exactly) | rounding |
+| `body_station`, `alignment_distances` (members) | every end of the bodies is a point, which a search for a foot practically never finds | the deviation of a tessellated body and the search |
 | `roof_features` (members) | the body's edges (and a level's placement) are exact | rounding |
 | `level_rise`, `prevailing_rise`, `prevailing_elevation` | the heights' or extent's evidence is exact (points decide the prevailing value, as `level-spacing` decides it) | rounding |
 | `shelf_length`, `shelf_clear_height` | always: the linear-quantity service refuses inexact evidence | nothing |
@@ -1875,6 +1877,7 @@ and declare their parameters and typed fields:
 | `parking_bay` (every `parking-bay` parameter under its own name, `selection`) | what `parking-bay` judges of a bay, in its order | `counting`, `count`, `allowed`, `found_words`, `open_words`, `related`; `sized`, `size` (undecided for why it cannot be measured), `measured`, `low`, `high`, `suffix`, `doubtful`, `applies_why`, `later`; `judged`, `found`, `message` |
 | `parallel_pairs` (`members`, `member_path`, `angle_tolerance`, `reach`) | the parallel pairs of members the object reaches, as `wall-spacing` pairs them | `distance` |
 | `alignment_elements` (`layout`) | of an alignment: the elements of its plan or gradient line, in order ([Alignment elements](#alignment-elements)) | `index`, `kind`, `type`, `element`, `from`, `to`, `length`, `start_curvature`, `end_curvature`, `start_radius`, `end_radius` (not evaluated where straight), `radius` (`null` for a transition), `clothoid_parameter` (`null` but for a clothoid), `start_gradient`, `end_gradient` (`null` in plan) |
+| `alignment_distances` (`alignment`, `path`, `to`) | each other object, with the clear distance along the alignment between its body and the object's ([Alignments](#alignments)) | `distance` (positive ahead, negative behind, zero side by side), `beside`, `other` |
 | `layers` (`spaces`) | an element's material layers as its source states them, inside first where the inside is decided ([Material layers](#material-layers)) | `layer`, `index`, `position` (not evaluated where the inside is not decided), `material` (`null` for none), `layer_name`, `layer_category`, `thickness`, `from_inside` (not evaluated where the inside is not decided), `ventilated`, `priority` |
 | `zone_neighbours` (`zone` or `stands_in`, `kinds`) | the supplied areas beside a [context zone](./context-zones.md#neighbouring-zones), in the order supplied: sure where their stated boundaries share a stretch, uncertain where they only come within their accuracies | `zone`, `kind`, `area` |
 | `reach_overlaps` (`counterparts`, `reach`, `elevation`, `elevation_property`) | each counterpart whose reach, the disc of the radius it states about its placement point, may overlap the object's in plan ([Overlapping reaches](./capabilities.md#overlapping-reaches)) | `counterpart`, `overlaps` (undecided where the radii, the selection or an unreadable value leave it open), `doubt` (why), `depth`, `difference` (of the two elevations; `null` where none is asked for), `rounding`, `reason` |
@@ -2698,6 +2701,37 @@ nearest one where there are several:
 match). The alignment is the one object of those kinds that `path` reaches
 from the object or, without a path, the one in the object's source. None
 selected is an exact absence; several are refused, never picked from.
+
+A reference point says nothing of how long an object is. `body_station`
+reads the ends of its body instead: `end=low` the least station any of its
+points stands at, `end=high` the greatest. `alignment_distances` lists the
+objects `to` names (source kinds, or `@` a selector) with the clear
+`distance` along the alignment between the two bodies: from the object's far
+end to the other's near end where the other lies ahead in the direction of
+the alignment (positive), and the other way round where it lies behind
+(negative); zero where the two lie side by side, over the length `beside`.
+It is measured along the plan curve and never between station labels, which a
+station equation makes jump. A protecting vehicle stands 75 m ahead of every
+work area:
+
+```json
+{"kind": "aggregate", "function": "all",
+ "over": {"kind": "measured",
+          "name": "alignment_distances;alignment=IfcAlignment;to=@work-areas"},
+ "value": {"kind": "compare", "operator": "greaterThanOrEquals",
+           "left": {"kind": "property", "propertySet": "axioval:member", "property": "distance"},
+           "right": {"kind": "literal", "value": {"type": "quantity", "value": 75.0, "unit": "m"}}}}
+```
+
+A body reaching before the alignment's start or beyond its end, part of which
+is as near to one place of the alignment as to another, or which cannot be
+measured, is not evaluated: as the object it leaves the value or the list
+open, as one of `to` its own fields. So does an alignment whose plan turns a
+corner beside the body. Without exactly one alignment the list is not
+evaluated, never empty. Along a plan of straights, arcs and transitions the
+ends are certified, whichever way the model is turned
+(`AlignmentServiceHandle::measure_alignment_span`, `AlignmentSpan`; refused by
+default).
 
 The parameters read the alignment at the stretch of plan distances the
 foot may lie in (`AlignmentParameterRequest`,

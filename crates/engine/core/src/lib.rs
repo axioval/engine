@@ -1229,6 +1229,7 @@ impl ExecutionPlan {
 
 mod alignment;
 mod alignment_element;
+mod alignment_span;
 mod boundary_coverage;
 pub mod catalogue;
 mod catalogues;
@@ -1323,6 +1324,7 @@ pub use alignment_element::{
     AlignmentElement, AlignmentElementKind, AlignmentElements, AlignmentElementsRequest,
     AlignmentLayout, ElementEnd,
 };
+pub use alignment_span::AlignmentSpan;
 pub use boundary_coverage::{
     BoundaryCoverage, BoundaryCoverageError, BoundaryCoverageRequest, BoundaryCoverageService,
     BoundaryCoverageServiceHandle, BoundaryOverlap, BoundaryPlacement, CoverageAreas,

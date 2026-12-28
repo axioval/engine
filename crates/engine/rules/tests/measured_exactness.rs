@@ -336,6 +336,11 @@ const COVERED: &[(&str, &str, &str)] = &[
         "tests/drivable_targets.rs",
         "each_target_is_reached_not_reached_or_open_and_never_exact",
     ),
+    (
+        "alignment_distances",
+        "tests/alignment_distances.rs",
+        "distances_are_signed_and_as_inexact_as_the_bodies",
+    ),
     // Axes are stated: the service's evidence must be exact.
     (
         "parallel_runs",

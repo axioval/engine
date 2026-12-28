@@ -2337,7 +2337,8 @@ unmeasured with that reason, never placed where the curve alone would put
 it.
 
 With `--geometry` the bridge also registers an alignment service, so the
-measured values `station`, `offset`, `height_above_gradient` and
+measured values `station`, `body_station`, `offset`, `height_above_gradient`,
+the member list `alignment_distances` and
 `alignment_*` (see [Alignments](./derived.md#alignments)) are answered
 along each `IfcAlignment`. Its centreline is the 3D curve its `Axis`
 representation holds (a gradient curve; a banked curve is read by its

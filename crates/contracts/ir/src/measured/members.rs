@@ -19,6 +19,7 @@ use super::{
 };
 use crate::QuantityDimension;
 
+mod along;
 mod clash;
 mod curves;
 mod documents;
@@ -550,6 +551,7 @@ const ZONE: [MeasuredParameter; 21] = [
 
 /// Every list of measured members, sorted by name.
 pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
+    along::DISTANCES,
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "alignment_elements",

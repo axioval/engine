@@ -16,6 +16,7 @@ pub const MESSAGES: axioval_ir::wording::CatalogueFiles = axioval_ir::wording::C
 use axioval_engine::{CapabilityRegistry, EngineError};
 
 mod accessible_route;
+mod alignment_distances;
 mod allowed_profile;
 mod area_ratio;
 mod body_extent;
@@ -415,6 +416,9 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
         .and_then(|registry| registry.register_measured(network_route::NetworkRouteMeasures))
         .and_then(|registry| registry.register_measured(grid_position::GridMeasures))
         .and_then(|registry| registry.register_measured(parallel_run::RunMeasures))
+        .and_then(|registry| {
+            registry.register_measured(alignment_distances::AlignmentDistanceMeasures)
+        })
         .and_then(|registry| registry.register_measured(drivable_targets::DrivingMeasures))
         .and_then(|registry| registry.register_measured(cover::CoverMeasures))
         .and_then(|registry| registry.register_measured(height_above::HeightMeasures))

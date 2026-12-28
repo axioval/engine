@@ -1,4 +1,5 @@
-//! Positions along an alignment as values: the station, signed offset and
+//! Positions along an alignment as values: the least and greatest station
+//! of an object's body, the station, signed offset and
 //! height above the gradient line of an object's reference point, and the
 //! alignment's curvature, radius, gradient and cant at that station, in
 //! plan and in the vertical, each as the alignment service measures it
@@ -22,6 +23,8 @@ use crate::properties::PropertyResolutionError;
 
 /// The station along the alignment.
 pub(super) const STATION: &str = "station";
+/// The least or the greatest station of the object's body.
+pub(super) const BODY_STATION: &str = "body_station";
 /// The signed plan offset from the alignment.
 pub(super) const OFFSET: &str = "offset";
 /// The height above the gradient line.
@@ -53,6 +56,7 @@ pub(super) const NAMES: &[&str] = &[
     RADIUS,
     VERTICAL_CURVATURE,
     VERTICAL_RADIUS,
+    BODY_STATION,
     HEIGHT,
     OFFSET,
     STATION,
@@ -120,6 +124,22 @@ impl Measures {
         };
         let request = AlignmentRequest::try_new(object.clone(), alignment.clone())
             .map_err(|_| PropertyResolutionError::InvalidRequest)?;
+        if name == BODY_STATION {
+            let span = service.measure_alignment_span(&request).map_err(refused)?;
+            let [least, greatest] = span.stations();
+            let station = match call.choice("end") {
+                Some("low") => least,
+                Some("high") => greatest,
+                _ => return Err(PropertyResolutionError::InvalidRequest),
+            };
+            return Ok(Answer::Value(
+                station.lower(),
+                station.upper(),
+                Some(QuantityDimension::Length),
+                span.evidence().locator.clone(),
+                span.evidence().exact,
+            ));
+        }
         let position = service
             .measure_alignment_position(&request)
             .map_err(refused)?;
@@ -262,6 +282,21 @@ mod tests {
             }
         }
 
+        fn measure_alignment_span(
+            &self,
+            request: &AlignmentRequest,
+        ) -> Result<crate::AlignmentSpan, AlignmentError> {
+            if request.object().local_id != "pier" {
+                return Err(AlignmentError::OffRange("it reaches beyond the end".into()));
+            }
+            crate::AlignmentSpan::try_new(
+                request.clone(),
+                [interval(2.999, 3.001), interval(6.999, 7.001)],
+                [interval(102.999, 103.001), interval(106.999, 107.001)],
+                evidence("body along #175"),
+            )
+        }
+
         fn measure_alignment_parameter(
             &self,
             request: &AlignmentParameterRequest,
@@ -327,6 +362,14 @@ mod tests {
         let length = Some(QuantityDimension::Length);
         for (name, expected) in [
             ("station;alignment=IfcAlignment", (104.999, 105.001)),
+            (
+                "body_station;alignment=IfcAlignment;end=low",
+                (102.999, 103.001),
+            ),
+            (
+                "body_station;alignment=IfcAlignment;end=high",
+                (106.999, 107.001),
+            ),
             ("offset;alignment=IfcAlignment", (1.999, 2.001)),
             ("offset;alignment=IfcAlignment;side=left", (1.999, 2.001)),
             ("offset;alignment=IfcAlignment;side=right", (-2.001, -1.999)),

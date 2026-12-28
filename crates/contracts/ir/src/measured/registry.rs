@@ -2340,7 +2340,7 @@ const HOST_OPENINGS: &[MeasuredParameter] = &[
     OPENINGS_CITED,
 ];
 
-const ALIGNMENT: MeasuredParameter = MeasuredParameter {
+pub(super) const ALIGNMENT: MeasuredParameter = MeasuredParameter {
     key: "alignment",
     kind: MeasuredParameterKind::SourceKind,
     required: true,
@@ -2355,7 +2355,7 @@ const ALIGNMENT: MeasuredParameter = MeasuredParameter {
     ),
 };
 
-const ALIGNMENT_PATH: MeasuredParameter = MeasuredParameter {
+pub(super) const ALIGNMENT_PATH: MeasuredParameter = MeasuredParameter {
     key: "path",
     kind: MeasuredParameterKind::Path,
     required: false,
@@ -2590,6 +2590,19 @@ const SETBACK_OTHERS_UNREAD: &str = "a compared wall's setback cannot be measure
 
 /// The three positions along an alignment take the same parameters.
 const ALONG: &[MeasuredParameter] = &[ALIGNMENT, ALIGNMENT_PATH];
+
+const STATION_END: MeasuredParameter = MeasuredParameter {
+    key: "end",
+    kind: MeasuredParameterKind::Choice {
+        options: &["low", "high"],
+    },
+    required: true,
+    default: None,
+    help: &en_de(
+        "Which end of the body: `low`, its least station, or `high`, its greatest.",
+        "Welches Ende des Körpers: `low`, seine kleinste Station, oder `high`, seine größte.",
+    ),
+};
 
 const STATION: MeasuredParameter = MeasuredParameter {
     key: "station",
@@ -3474,6 +3487,27 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
              Ursprung der Koordinaten entlang der Achse. `body_extent` ist das hohe weniger \
              das tiefe Ende; die Lagen sind die Größen, mit denen die binäre Rundung dieser \
              Differenz wächst.",
+        ),
+    },
+    MeasuredDescriptor {
+        name: "body_station",
+        parameters: &[ALIGNMENT, ALIGNMENT_PATH, STATION_END],
+        dimension: Some(QuantityDimension::Length),
+        services: ALIGNMENT_SERVICES,
+        exactness: MeasuredExactness::Measured,
+        subject: MeasuredSubject::Object,
+        not_evaluated: &[
+            "the alignment cannot be read as a centreline, the object has no measured body, or \
+             not exactly one alignment is selected",
+            "the body reaches before the alignment's start or beyond its end",
+            "part of the body lies about as near to one place of the alignment as to another",
+        ],
+        label: &en_de("Station of a body's end", "Station eines Körperendes"),
+        help: &en_de(
+            "The least or the greatest station any point of the object's body stands at along the \
+             alignment, where `station` reads its reference point alone.",
+            "Die kleinste oder größte Station, an der ein Punkt des Körpers des Objekts entlang \
+             der Achse liegt; `station` liest dagegen nur seinen Bezugspunkt.",
         ),
     },
     plain!(

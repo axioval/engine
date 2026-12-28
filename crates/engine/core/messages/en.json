@@ -1274,6 +1274,7 @@
   "the-zone-has-no-polygon": "the zone has no polygon",
   "thickness": "thickness",
   "this-alignment-service-cuts-no-sections": "this alignment service cuts no sections",
+  "this-alignment-service-measures-no-bodies-along-an": "this alignment service measures no bodies along an alignment",
   "this-alignment-service-measures-no-sight-distance": "this alignment service measures no sight distance",
   "this-alignment-service-reads-no-alignment-elements": "this alignment service reads no alignment elements",
   "this-alignment-service-reads-no-alignment-parameters": "this alignment service reads no alignment parameters",

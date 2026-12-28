@@ -1078,6 +1078,77 @@
         "sha256:881c849e246f81bbb8e785f5c4c26dde6715a471dcbc8912083095b0559e37ff",
         "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
       ]
+    },
+    {
+      "id": "selectors-18",
+      "title": "A selection left undecided where a missing statement could change it",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "certain",
+            "operand": {
+              "kind": "not",
+              "operand": {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "propertySet": "axioval:example.ifc.pset-wall-common",
+                "operator": "equals",
+                "value": {"type": "string", "value": "W-01"}
+              }
+            }
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:720e95857320ac28883864d27b37ecf7ca71e2cd513e360fa4279cb6ae4bcae7",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "selectors-19",
+      "title": "`certain` lacks its operand",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {"op": "replace", "path": "/ruleset/root/rules/0/applicability", "value": {"kind": "certain"}},
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "selectors-20",
+      "title": "`certain` takes one operand",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "certain",
+            "operands": [
+              {
+                "kind": "property",
+                "property": "axioval:example.ifc.reference",
+                "propertySet": "axioval:example.ifc.pset-wall-common",
+                "operator": "equals",
+                "value": {"type": "string", "value": "W-01"}
+              }
+            ]
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "structure"
     }
   ]
 }

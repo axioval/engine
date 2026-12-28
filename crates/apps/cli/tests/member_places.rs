@@ -68,7 +68,7 @@ fn of_kind(kind: &str, name: &str, model: &str, requirement: &Value) -> (usize, 
         "tags": [],
     });
     let mut ruleset = read("ruleset.json");
-    ruleset["schemaVersion"] = json!("0.2.0");
+    ruleset["schemaVersion"] = json!("0.3.0");
     let rule = &mut ruleset["root"]["rules"][0];
     rule["id"] = json!("under-test");
     rule["definitionId"] = json!("axioval:example.under-test");

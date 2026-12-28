@@ -2485,6 +2485,531 @@
       ],
       "valid": false,
       "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-85",
+      "title": "The least station of a body along an alignment",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "body_station;alignment=IfcAlignment;end=low",
+            "operator": "lessThan",
+            "value": {"type": "quantity", "value": 1.0, "unit": "m"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:db342012c677d841cc2fe7d799be2b3d42035501c2521f50eddfdd801373a295",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-86",
+      "title": "`body_station` needs an `end`",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "body_station;alignment=IfcAlignment",
+            "operator": "lessThan",
+            "value": {"type": "quantity", "value": 1.0, "unit": "m"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-87",
+      "title": "`end` of `body_station` is `low` or `high`",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "body_station;alignment=IfcAlignment;end=middle",
+            "operator": "lessThan",
+            "value": {"type": "quantity", "value": 1.0, "unit": "m"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-88",
+      "title": "The part of a region shared in plan that something between leaves open",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "counterpart_uncovered_share;by=IfcPlate;shared_with=IfcSlab;between=true",
+            "operator": "lessThan",
+            "value": {"type": "number", "value": 0.1},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:59aa805256eb1f0fd02128bfc3ba323f754b42820149e22760a133ffd1adb71c",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-89",
+      "title": "The part of a region shared by faces that something between leaves open",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "counterpart_uncovered_share;by=IfcPlate;shared_with=IfcSlab;meeting=face;gap=0.0125;between=true",
+            "operator": "lessThan",
+            "value": {"type": "number", "value": 0.1},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:846cd187a0994082d9dd8db9ed1a4ce38f64af5ad794135f1156bec5cf70d7d9",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-90",
+      "title": "With `shared_with` the uncovered part is an area",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "counterpart_uncovered;by=IfcPlate;shared_with=IfcSlab",
+            "operator": "lessThan",
+            "value": {"type": "quantity", "value": 1.0, "unit": "m2"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:eddf60a1f30288533982aed689af1b4de0034b20aa53bb4d4b15c949e440df66",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-91",
+      "title": "The coverage of a shared region knows no `measure=volume`",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "counterpart_uncovered_share;by=IfcPlate;shared_with=IfcSlab;measure=volume",
+            "operator": "lessThan",
+            "value": {"type": "number", "value": 0.1},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-92",
+      "title": "The clear distance to other bodies along an alignment",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "alignment_distances;alignment=IfcAlignment;to=IfcVehicle"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "distance"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:d317a3b19d14b9f6d17a01e4dbcd6f204ef595fb0a8e2c171478b8b7ce8c6260",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-93",
+      "title": "`alignment_distances` needs `to`",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "alignment_distances;alignment=IfcAlignment"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "distance"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-94",
+      "title": "The largest sphere passing a barrier within a height band",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "barrier_openings;over=IfcSlab;from=0;to=1"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "sphere"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:0d9e5cbdc1a5badb19eb6cbfba66c092b979ff11d41500cbbcb411647281e607",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-95",
+      "title": "`barrier_openings` needs `over`",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "barrier_openings;to=1"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "sphere"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-96",
+      "title": "The members of `barrier_openings` state no `radius`",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "barrier_openings;over=IfcSlab"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "radius"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-97",
+      "title": "The parts of a barrier one can stand on",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "footholds;over=IfcSlab;from=0.15;to=0.6;depth=0.02;slope=30"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "height"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:d764928060b23667a6fc07eadc78360d539b1e01d1b0141b1c7a5e5bd05071c7",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-98",
+      "title": "A foothold is less steep than 90 degrees",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "footholds;over=IfcSlab;slope=90"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "height"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-99",
+      "title": "The gap beneath a barrier, without its posts",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "underside_gaps;over=IfcSlab;support_width=0.1"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "greatest"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:27c33590c086c986e154491e1479b850e6f7514080e449b0b1227a99809c060e",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-100",
+      "title": "A width of supports is not negative",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "underside_gaps;over=IfcSlab;support_width=-0.1"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "greatest"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-101",
+      "title": "The vertical distance between two surfaces at every place",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "surface_distances;surface=IfcSlab;edge=bottom;from=1.25"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "least"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:a9dd83d84299b0fd94eac2805c39afc684c6bd5d0cbf4a61df3283d277b05002",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-102",
+      "title": "The ends of a handrail and what they meet",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "handrail_ends;walls=IfcWall"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "x"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:ee7c7d9d4f37033b86a17b095047bf4ab6b801dd9dc5c7c54e300e0bb9d21852",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-103",
+      "title": "An edge ending at every corner has a lasting key",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {
+              "kind": "measured",
+              "name": "guard_edges;barrier_gap=0.1;platform_gap=0.1;landing_gap=0.1;landing_width=1;climb_distance=0.5;climb_side=0.5;corner=30"
+            },
+            "value": {
+              "kind": "compare",
+              "operator": "notEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "key"},
+              "right": {"kind": "literal", "value": {"type": "string", "value": "edge:0,0,3000/6000,0,3000"}}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:62927946f8cfa245f10fc774f75a3ad6e8a4f23bbbbb45de87ac3a47a3d819b7",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-104",
+      "title": "A document of version 0.1.0 cannot name `footholds`",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "footholds;over=IfcSlab"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "height"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
     }
   ]
 }

@@ -152,11 +152,11 @@ fn a_package_states_the_version_it_needs() {
     match refused("0.1.0", pin(&package)) {
         EngineError::UnderstatedSchemaVersion { part, needs, .. } => {
             assert!(part.starts_with("definitionPackages["), "{part}");
-            assert_eq!(needs, FormatVersion::SUPPORTED);
+            assert_eq!(needs, "0.2.0".parse::<FormatVersion>().unwrap());
         }
         other => panic!("{other:?}"),
     }
-    for version in ["0.3.0", "1.0.0", "0.2", "latest"] {
+    for version in ["0.4.0", "1.0.0", "0.2", "latest"] {
         assert!(
             matches!(
                 refused(version, package.package.id.as_str().into()),

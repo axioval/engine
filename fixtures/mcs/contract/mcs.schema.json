@@ -5676,6 +5676,25 @@
             "expression"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`operand`, decided only where no missing statement could change it.\nElsewhere a property the source states no value for, or `null`, answers a comparison with no. Within `certain` it leaves the comparison undecided, and `allOf`, `anyOf`, `not` and `related` carry that on: an object is selected, or not, only when that holds however the missing statements were filled in, and is not evaluated otherwise. An object without a classification in the system asked for, a source field that holds nothing and an expression that is `null` count as missing too. What asks for presence itself (`exists`, `isEmpty`, `isNotEmpty`) and what the engine derives or measures stay decided.",
+          "properties": {
+            "kind": {
+              "const": "certain",
+              "type": "string"
+            },
+            "operand": {
+              "$ref": "#/$defs/Selector"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object",
+          "x-since": "0.3.0"
         }
       ]
     },
@@ -6155,7 +6174,7 @@
       "type": "object"
     }
   },
-  "$id": "https://axioval.github.io/mcs/contract/0.2.0/mcs.schema.json",
+  "$id": "https://axioval.github.io/mcs/contract/0.3.0/mcs.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "The normalized documents of a rule package: a rule set, a definition package or a test.",
   "oneOf": [
@@ -6170,5 +6189,5 @@
     }
   ],
   "title": "Axioval Model Checking Specification",
-  "x-version": "0.2.0"
+  "x-version": "0.3.0"
 }

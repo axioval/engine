@@ -495,6 +495,40 @@
       ]
     },
     {
+      "name": "body_station",
+      "label": {"en": "Station of a body's end", "de": "Station eines Körperendes"},
+      "help": {"en": "The least or the greatest station any point of the object's body stands at along the alignment, where `station` reads its reference point alone.", "de": "Die kleinste oder größte Station, an der ein Punkt des Körpers des Objekts entlang der Achse liegt; `station` liest dagegen nur seinen Bezugspunkt."},
+      "unit": "m",
+      "dimension": "length",
+      "parameters": [
+        {
+          "name": "alignment",
+          "kind": {"type": "sourceKind"},
+          "required": true,
+          "references": "string",
+          "help": {"en": "The source kinds of the alignment, `,`-separated; subtypes match. The one object of these kinds the path reaches, or without a path the one in the object's source.", "de": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."}
+        },
+        {
+          "name": "path",
+          "kind": {"type": "path"},
+          "required": false,
+          "references": "stringList",
+          "help": {"en": "The relationship steps from the object to its alignment; without it, every object of the alignment's kinds in the object's source is a candidate.", "de": "Die Beziehungsschritte vom Objekt zu seiner Achse; ohne sie ist jedes Objekt der Arten der Achse in der Quelle des Objekts ein Kandidat."}
+        },
+        {
+          "name": "end",
+          "kind": {
+            "type": "choice",
+            "options": ["low", "high"]
+          },
+          "required": true,
+          "references": "string",
+          "help": {"en": "Which end of the body: `low`, its least station, or `high`, its greatest.", "de": "Welches Ende des Körpers: `low`, seine kleinste Station, oder `high`, seine größte."}
+        }
+      ],
+      "x-since": "0.3.0"
+    },
+    {
       "name": "bottom",
       "label": {"en": "Bottom elevation", "de": "Unterkante"},
       "help": {"en": "The elevation of the object's lowest point.", "de": "Die Höhe des tiefsten Punkts des Objekts."},
@@ -1269,6 +1303,44 @@
           "default": "0.5",
           "references": "number",
           "help": {"en": "The share, below 1, above which the frame's infill covers.", "de": "Der Anteil, unter 1, ab dem die Ausfachung des Rahmens bedeckt."}
+        },
+        {
+          "name": "shared_with",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "Other objects the element shares a region with, `,`-separated kinds or a selector parameter of the rule: that region, not the element, is then the whole measured. With `measure=plan` alone, without `frame` and `axis_tolerance`; neither the element nor these objects cover it.", "de": "Andere Objekte, mit denen das Bauteil einen Bereich teilt, als Arten, durch `,` getrennt, oder ein Selektorparameter der Regel: gemessen wird dann dieser Bereich statt des Bauteils. Nur mit `measure=plan`, ohne `frame` und `axis_tolerance`; weder das Bauteil noch diese Objekte bedecken ihn."},
+          "x-since": "0.3.0"
+        },
+        {
+          "name": "meeting",
+          "kind": {
+            "type": "choice",
+            "options": ["plan", "face"]
+          },
+          "required": false,
+          "default": "plan",
+          "references": "string",
+          "help": {"en": "The region shared: where the footprints overlap (`plan`), or where parallel faces look at each other from within `gap` (`face`), seen square to them.", "de": "Der geteilte Bereich: wo sich die Grundflächen überlappen (`plan`), oder wo parallele Flächen einander im Abstand von höchstens `gap` gegenüberliegen (`face`), senkrecht zu ihnen gesehen."},
+          "x-since": "0.3.0"
+        },
+        {
+          "name": "gap",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0.001",
+          "references": "length",
+          "help": {"en": "The greatest distance between two faces that meet, in metres: the thickness of the layer between them.", "de": "Der größte Abstand zweier Flächen, die aneinander anschließen, in Metern: die Dicke der Schicht dazwischen."},
+          "x-since": "0.3.0"
+        },
+        {
+          "name": "between",
+          "kind": {"type": "truth"},
+          "required": false,
+          "default": "false",
+          "references": "boolean",
+          "help": {"en": "Whether a counterpart covers the shared region only where it lies between the two objects; otherwise wherever it stands above, below or behind.", "de": "Ob ein Gegenstück den geteilten Bereich nur bedeckt, wo es zwischen den beiden Objekten liegt; sonst gleich, ob es darüber, darunter oder dahinter steht."},
+          "x-since": "0.3.0"
         }
       ]
     },
@@ -1333,6 +1405,44 @@
           "default": "0.5",
           "references": "number",
           "help": {"en": "The share, below 1, above which the frame's infill covers.", "de": "Der Anteil, unter 1, ab dem die Ausfachung des Rahmens bedeckt."}
+        },
+        {
+          "name": "shared_with",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "Other objects the element shares a region with, `,`-separated kinds or a selector parameter of the rule: that region, not the element, is then the whole measured. With `measure=plan` alone, without `frame` and `axis_tolerance`; neither the element nor these objects cover it.", "de": "Andere Objekte, mit denen das Bauteil einen Bereich teilt, als Arten, durch `,` getrennt, oder ein Selektorparameter der Regel: gemessen wird dann dieser Bereich statt des Bauteils. Nur mit `measure=plan`, ohne `frame` und `axis_tolerance`; weder das Bauteil noch diese Objekte bedecken ihn."},
+          "x-since": "0.3.0"
+        },
+        {
+          "name": "meeting",
+          "kind": {
+            "type": "choice",
+            "options": ["plan", "face"]
+          },
+          "required": false,
+          "default": "plan",
+          "references": "string",
+          "help": {"en": "The region shared: where the footprints overlap (`plan`), or where parallel faces look at each other from within `gap` (`face`), seen square to them.", "de": "Der geteilte Bereich: wo sich die Grundflächen überlappen (`plan`), oder wo parallele Flächen einander im Abstand von höchstens `gap` gegenüberliegen (`face`), senkrecht zu ihnen gesehen."},
+          "x-since": "0.3.0"
+        },
+        {
+          "name": "gap",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0.001",
+          "references": "length",
+          "help": {"en": "The greatest distance between two faces that meet, in metres: the thickness of the layer between them.", "de": "Der größte Abstand zweier Flächen, die aneinander anschließen, in Metern: die Dicke der Schicht dazwischen."},
+          "x-since": "0.3.0"
+        },
+        {
+          "name": "between",
+          "kind": {"type": "truth"},
+          "required": false,
+          "default": "false",
+          "references": "boolean",
+          "help": {"en": "Whether a counterpart covers the shared region only where it lies between the two objects; otherwise wherever it stands above, below or behind.", "de": "Ob ein Gegenstück den geteilten Bereich nur bedeckt, wo es zwischen den beiden Objekten liegt; sonst gleich, ob es darüber, darunter oder dahinter steht."},
+          "x-since": "0.3.0"
         }
       ]
     },
@@ -1397,6 +1507,44 @@
           "default": "0.5",
           "references": "number",
           "help": {"en": "The share, below 1, above which the frame's infill covers.", "de": "Der Anteil, unter 1, ab dem die Ausfachung des Rahmens bedeckt."}
+        },
+        {
+          "name": "shared_with",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "Other objects the element shares a region with, `,`-separated kinds or a selector parameter of the rule: that region, not the element, is then the whole measured. With `measure=plan` alone, without `frame` and `axis_tolerance`; neither the element nor these objects cover it.", "de": "Andere Objekte, mit denen das Bauteil einen Bereich teilt, als Arten, durch `,` getrennt, oder ein Selektorparameter der Regel: gemessen wird dann dieser Bereich statt des Bauteils. Nur mit `measure=plan`, ohne `frame` und `axis_tolerance`; weder das Bauteil noch diese Objekte bedecken ihn."},
+          "x-since": "0.3.0"
+        },
+        {
+          "name": "meeting",
+          "kind": {
+            "type": "choice",
+            "options": ["plan", "face"]
+          },
+          "required": false,
+          "default": "plan",
+          "references": "string",
+          "help": {"en": "The region shared: where the footprints overlap (`plan`), or where parallel faces look at each other from within `gap` (`face`), seen square to them.", "de": "Der geteilte Bereich: wo sich die Grundflächen überlappen (`plan`), oder wo parallele Flächen einander im Abstand von höchstens `gap` gegenüberliegen (`face`), senkrecht zu ihnen gesehen."},
+          "x-since": "0.3.0"
+        },
+        {
+          "name": "gap",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0.001",
+          "references": "length",
+          "help": {"en": "The greatest distance between two faces that meet, in metres: the thickness of the layer between them.", "de": "Der größte Abstand zweier Flächen, die aneinander anschließen, in Metern: die Dicke der Schicht dazwischen."},
+          "x-since": "0.3.0"
+        },
+        {
+          "name": "between",
+          "kind": {"type": "truth"},
+          "required": false,
+          "default": "false",
+          "references": "boolean",
+          "help": {"en": "Whether a counterpart covers the shared region only where it lies between the two objects; otherwise wherever it stands above, below or behind.", "de": "Ob ein Gegenstück den geteilten Bereich nur bedeckt, wo es zwischen den beiden Objekten liegt; sonst gleich, ob es darüber, darunter oder dahinter steht."},
+          "x-since": "0.3.0"
         }
       ]
     },
@@ -1461,6 +1609,44 @@
           "default": "0.5",
           "references": "number",
           "help": {"en": "The share, below 1, above which the frame's infill covers.", "de": "Der Anteil, unter 1, ab dem die Ausfachung des Rahmens bedeckt."}
+        },
+        {
+          "name": "shared_with",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "Other objects the element shares a region with, `,`-separated kinds or a selector parameter of the rule: that region, not the element, is then the whole measured. With `measure=plan` alone, without `frame` and `axis_tolerance`; neither the element nor these objects cover it.", "de": "Andere Objekte, mit denen das Bauteil einen Bereich teilt, als Arten, durch `,` getrennt, oder ein Selektorparameter der Regel: gemessen wird dann dieser Bereich statt des Bauteils. Nur mit `measure=plan`, ohne `frame` und `axis_tolerance`; weder das Bauteil noch diese Objekte bedecken ihn."},
+          "x-since": "0.3.0"
+        },
+        {
+          "name": "meeting",
+          "kind": {
+            "type": "choice",
+            "options": ["plan", "face"]
+          },
+          "required": false,
+          "default": "plan",
+          "references": "string",
+          "help": {"en": "The region shared: where the footprints overlap (`plan`), or where parallel faces look at each other from within `gap` (`face`), seen square to them.", "de": "Der geteilte Bereich: wo sich die Grundflächen überlappen (`plan`), oder wo parallele Flächen einander im Abstand von höchstens `gap` gegenüberliegen (`face`), senkrecht zu ihnen gesehen."},
+          "x-since": "0.3.0"
+        },
+        {
+          "name": "gap",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0.001",
+          "references": "length",
+          "help": {"en": "The greatest distance between two faces that meet, in metres: the thickness of the layer between them.", "de": "Der größte Abstand zweier Flächen, die aneinander anschließen, in Metern: die Dicke der Schicht dazwischen."},
+          "x-since": "0.3.0"
+        },
+        {
+          "name": "between",
+          "kind": {"type": "truth"},
+          "required": false,
+          "default": "false",
+          "references": "boolean",
+          "help": {"en": "Whether a counterpart covers the shared region only where it lies between the two objects; otherwise wherever it stands above, below or behind.", "de": "Ob ein Gegenstück den geteilten Bereich nur bedeckt, wo es zwischen den beiden Objekten liegt; sonst gleich, ob es darüber, darunter oder dahinter steht."},
+          "x-since": "0.3.0"
         }
       ]
     },
@@ -1525,6 +1711,44 @@
           "default": "0.5",
           "references": "number",
           "help": {"en": "The share, below 1, above which the frame's infill covers.", "de": "Der Anteil, unter 1, ab dem die Ausfachung des Rahmens bedeckt."}
+        },
+        {
+          "name": "shared_with",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "Other objects the element shares a region with, `,`-separated kinds or a selector parameter of the rule: that region, not the element, is then the whole measured. With `measure=plan` alone, without `frame` and `axis_tolerance`; neither the element nor these objects cover it.", "de": "Andere Objekte, mit denen das Bauteil einen Bereich teilt, als Arten, durch `,` getrennt, oder ein Selektorparameter der Regel: gemessen wird dann dieser Bereich statt des Bauteils. Nur mit `measure=plan`, ohne `frame` und `axis_tolerance`; weder das Bauteil noch diese Objekte bedecken ihn."},
+          "x-since": "0.3.0"
+        },
+        {
+          "name": "meeting",
+          "kind": {
+            "type": "choice",
+            "options": ["plan", "face"]
+          },
+          "required": false,
+          "default": "plan",
+          "references": "string",
+          "help": {"en": "The region shared: where the footprints overlap (`plan`), or where parallel faces look at each other from within `gap` (`face`), seen square to them.", "de": "Der geteilte Bereich: wo sich die Grundflächen überlappen (`plan`), oder wo parallele Flächen einander im Abstand von höchstens `gap` gegenüberliegen (`face`), senkrecht zu ihnen gesehen."},
+          "x-since": "0.3.0"
+        },
+        {
+          "name": "gap",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0.001",
+          "references": "length",
+          "help": {"en": "The greatest distance between two faces that meet, in metres: the thickness of the layer between them.", "de": "Der größte Abstand zweier Flächen, die aneinander anschließen, in Metern: die Dicke der Schicht dazwischen."},
+          "x-since": "0.3.0"
+        },
+        {
+          "name": "between",
+          "kind": {"type": "truth"},
+          "required": false,
+          "default": "false",
+          "references": "boolean",
+          "help": {"en": "Whether a counterpart covers the shared region only where it lies between the two objects; otherwise wherever it stands above, below or behind.", "de": "Ob ein Gegenstück den geteilten Bereich nur bedeckt, wo es zwischen den beiden Objekten liegt; sonst gleich, ob es darüber, darunter oder dahinter steht."},
+          "x-since": "0.3.0"
         }
       ]
     },
@@ -7559,6 +7783,55 @@
   ],
   "members": [
     {
+      "name": "alignment_distances",
+      "label": {"en": "Distances along an alignment", "de": "Abstände entlang einer Achse"},
+      "help": {"en": "Every other object with the clear distance along the alignment between its body and the object's, end to end: a protecting vehicle ahead of a work area.", "de": "Jedes andere Objekt mit dem lichten Abstand entlang der Achse zwischen seinem Körper und dem des Objekts, von Ende zu Ende: ein Sicherungsfahrzeug vor einer Arbeitsstelle."},
+      "fields": [
+        {
+          "name": "distance",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Clear distance", "de": "Lichter Abstand"},
+          "help": {"en": "The clear distance along the plan curve: positive where the other object lies ahead in the direction of the alignment, negative where it lies behind, zero where the two lie side by side.", "de": "Der lichte Abstand entlang der Achse im Lageplan: positiv, wo das andere Objekt in Richtung der Achse voraus liegt, negativ, wo es zurück liegt, null, wo beide nebeneinander liegen."}
+        },
+        {
+          "name": "beside",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Length side by side", "de": "Gemeinsame Länge"},
+          "help": {"en": "How long the stretch of the alignment is that both bodies lie beside; zero where one lies wholly ahead of the other.", "de": "Wie lang der Abschnitt der Achse ist, neben dem beide Körper liegen; null, wo einer ganz vor dem anderen liegt."}
+        },
+        {
+          "name": "other",
+          "kind": {"type": "objects"},
+          "label": {"en": "Other object", "de": "Anderes Objekt"},
+          "help": {"en": "The other object.", "de": "Das andere Objekt."}
+        }
+      ],
+      "parameters": [
+        {
+          "name": "alignment",
+          "kind": {"type": "sourceKind"},
+          "required": true,
+          "references": "string",
+          "help": {"en": "The source kinds of the alignment, `,`-separated; subtypes match. The one object of these kinds the path reaches, or without a path the one in the object's source.", "de": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."}
+        },
+        {
+          "name": "path",
+          "kind": {"type": "path"},
+          "required": false,
+          "references": "stringList",
+          "help": {"en": "The relationship steps from the object to its alignment; without it, every object of the alignment's kinds in the object's source is a candidate.", "de": "Die Beziehungsschritte vom Objekt zu seiner Achse; ohne sie ist jedes Objekt der Arten der Achse in der Quelle des Objekts ein Kandidat."}
+        },
+        {
+          "name": "to",
+          "kind": {"type": "objects"},
+          "required": true,
+          "references": "selector",
+          "help": {"en": "The other objects: their source kinds, or `@` a selector parameter of the rule. The object itself is never among them.", "de": "Die anderen Objekte: ihre Quellarten oder mit `@` ein Selektorparameter der Regel. Das Objekt selbst gehört nie dazu."}
+        }
+      ],
+      "x-since": "0.3.0"
+    },
+    {
       "name": "alignment_elements",
       "label": {"en": "Alignment elements", "de": "Elemente der Achse"},
       "help": {"en": "The elements of one layout of the alignment, in order along it: each with its kind, stations, length, the curvature and radius at both ends, its one radius, a clothoid's parameter and a vertical element's gradients. Relate consecutive elements with `pairs` by `index`.", "de": "Die Elemente eines Entwurfs der Achse, in ihrer Reihenfolge: jedes mit Art, Stationen, Länge, Krümmung und Radius an beiden Enden, seinem einen Radius, dem Parameter einer Klothoide und den Längsneigungen eines Höhenelements. Aufeinanderfolgende Elemente verknüpft `pairs` nach `index`."},
@@ -8006,6 +8279,84 @@
           "help": {"en": "How far from the footprint in plan an object counts, in metres; 0, the default, is touching it.", "de": "Wie weit vom Grundriss entfernt ein Objekt zählt, in Metern; 0, die Vorgabe, ist berührend."}
         }
       ]
+    },
+    {
+      "name": "barrier_openings",
+      "label": {"en": "Barrier openings", "de": "Öffnungen der Umwehrung"},
+      "help": {"en": "For each straight run of a railing or parapet, whether one body or many, its largest opening that reaches into the height band: the largest sphere that passes and the clear width between the bars to either side. A run without an opening, of glass or a wall, has a sphere of zero. A part that could not be measured is a possible member that says why.", "de": "Für jeden geraden Abschnitt eines Geländers oder einer Brüstung, ob ein Körper oder viele, die größte Öffnung, die in den Höhenbereich reicht: die größte Kugel, die hindurchpasst, und die lichte Weite zwischen den Stäben zu beiden Seiten. Ein Abschnitt ohne Öffnung, aus Glas oder als Wand, hat eine Kugel von null. Ein Teil, der nicht gemessen werden konnte, ist ein mögliches Element und nennt den Grund."},
+      "fields": [
+        {
+          "name": "sphere",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Largest sphere", "de": "Größte Kugel"},
+          "help": {"en": "The diameter of the largest sphere that passes through the run.", "de": "Der Durchmesser der größten Kugel, die durch den Abschnitt passt."}
+        },
+        {
+          "name": "width",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Clear width", "de": "Lichte Weite"},
+          "help": {"en": "The clear width along the run between what stands to either side of that sphere, such as neighbouring bars.", "de": "Die lichte Weite entlang des Abschnitts zwischen dem, was zu beiden Seiten dieser Kugel steht, etwa benachbarten Stäben."}
+        },
+        {
+          "name": "height",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Clear height", "de": "Lichte Höhe"},
+          "help": {"en": "The clear height between what lies below and above that sphere.", "de": "Die lichte Höhe zwischen dem, was unter und über dieser Kugel liegt."}
+        },
+        {
+          "name": "run_length",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Run length", "de": "Abschnittslänge"},
+          "help": {"en": "The length of the run.", "de": "Die Länge des Abschnitts."}
+        },
+        {
+          "name": "place",
+          "kind": {"type": "text"},
+          "label": {"en": "Place", "de": "Lage"},
+          "help": {"en": "The middle of the opening: `opening at (x, y, z)`, in metres.", "de": "Die Mitte der Öffnung: `opening at (x, y, z)`, in Metern."}
+        }
+      ],
+      "parameters": [
+        {
+          "name": "over",
+          "kind": {"type": "objects"},
+          "required": true,
+          "references": "selector",
+          "help": {"en": "The surfaces the barrier stands on or beside, whose tops heights are taken from: source kinds, or `@` a selector parameter of the rule.", "de": "Die Flächen, auf oder neben denen die Umwehrung steht und von deren Oberseiten aus Höhen zählen: Quellarten oder mit `@` ein Selektorparameter der Regel."}
+        },
+        {
+          "name": "from",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0",
+          "references": "length",
+          "help": {"en": "The lower end of the height band above the surfaces, in metres.", "de": "Das untere Ende des Höhenbereichs über den Flächen in Metern."}
+        },
+        {
+          "name": "to",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "references": "length",
+          "help": {"en": "The upper end of the height band, in metres; without it the band is open upwards.", "de": "Das obere Ende des Höhenbereichs in Metern; ohne Angabe ist er nach oben offen."}
+        },
+        {
+          "name": "reach",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0.3",
+          "references": "length",
+          "help": {"en": "How far beside the barrier a surface may end, in metres.", "de": "Wie weit neben der Umwehrung eine Fläche enden darf, in Metern."}
+        },
+        {
+          "name": "overhang",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0.3",
+          "references": "length",
+          "help": {"en": "How far a handrail may reach past the last upright without that end counting, in metres.", "de": "Wie weit ein Handlauf über den letzten Pfosten hinausreichen darf, ohne dass dieses Ende zählt, in Metern."}
+        }
+      ],
+      "x-since": "0.3.0"
     },
     {
       "name": "centre_line_sides",
@@ -11356,6 +11707,36 @@
           "kind": {"type": "text"},
           "label": {"en": "Place", "de": "Lage"},
           "help": {"en": "Where the edge curves most tightly: `curve at (x, y)`, in metres.", "de": "Wo der Rand am engsten gebogen ist: `curve at (x, y)`, in Metern."}
+        },
+        {
+          "name": "start_x",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Start, x", "de": "Anfang, x"},
+          "help": {"en": "The x coordinate of its start in the model.", "de": "Die x-Koordinate des Anfangs im Modell."}
+        },
+        {
+          "name": "start_y",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Start, y", "de": "Anfang, y"},
+          "help": {"en": "The y coordinate of its start in the model.", "de": "Die y-Koordinate des Anfangs im Modell."}
+        },
+        {
+          "name": "end_x",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "End, x", "de": "Ende, x"},
+          "help": {"en": "The x coordinate of its end in the model.", "de": "Die x-Koordinate des Endes im Modell."}
+        },
+        {
+          "name": "end_y",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "End, y", "de": "Ende, y"},
+          "help": {"en": "The y coordinate of its end in the model.", "de": "Die y-Koordinate des Endes im Modell."}
+        },
+        {
+          "name": "key",
+          "kind": {"type": "text"},
+          "label": {"en": "Lasting key", "de": "Bleibender Schlüssel"},
+          "help": {"en": "A key it keeps when the model is delivered again, unique among the members of the object; not evaluated where a coordinate lies too close to a rounding step to tell.", "de": "Ein Schlüssel, den es bei einer erneuten Lieferung des Modells behält, eindeutig unter den Elementen des Objekts; nicht auswertbar, wo eine Koordinate zu nah an einer Rundungsgrenze liegt."}
         }
       ],
       "parameters": [
@@ -12297,6 +12678,114 @@
       ]
     },
     {
+      "name": "footholds",
+      "label": {"en": "Footholds", "de": "Auftritte"},
+      "help": {"en": "The parts of a railing or parapet within the height band that one can stand on, whether it is one body or many: rails, ledges and the tops of infill, each as long as it is deep enough and free above. A part that could not be measured, or may be too shallow, is a possible member.", "de": "Die Teile eines Geländers oder einer Brüstung im Höhenbereich, auf die man treten kann, ob ein Körper oder viele: Holme, Absätze und Oberkanten der Füllung, jeder so lang, wie er tief genug und darüber frei ist. Ein Teil, der nicht gemessen werden konnte oder vielleicht zu schmal ist, ist ein mögliches Element."},
+      "fields": [
+        {
+          "name": "height",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Height", "de": "Höhe"},
+          "help": {"en": "Its least height above the surface at the same place.", "de": "Seine geringste Höhe über der Fläche an derselben Stelle."}
+        },
+        {
+          "name": "height_highest",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Greatest height", "de": "Größte Höhe"},
+          "help": {"en": "Its greatest height above the surface at the same place.", "de": "Seine größte Höhe über der Fläche an derselben Stelle."}
+        },
+        {
+          "name": "depth",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Depth", "de": "Tiefe"},
+          "help": {"en": "How deep it is across the barrier, where it is deepest.", "de": "Wie tief er quer zur Umwehrung ist, wo er am tiefsten ist."}
+        },
+        {
+          "name": "length",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Length", "de": "Länge"},
+          "help": {"en": "How far it goes along the barrier.", "de": "Wie weit er entlang der Umwehrung reicht."}
+        },
+        {
+          "name": "slope",
+          "kind": {"type": "number", "dimension": "plane_angle"},
+          "label": {"en": "Slope", "de": "Neigung"},
+          "help": {"en": "How steeply it runs along the barrier.", "de": "Wie steil er entlang der Umwehrung verläuft."}
+        },
+        {
+          "name": "place",
+          "kind": {"type": "text"},
+          "label": {"en": "Place", "de": "Lage"},
+          "help": {"en": "Where it is deepest: `foothold at (x, y, z)`, in metres.", "de": "Wo er am tiefsten ist: `foothold at (x, y, z)`, in Metern."}
+        }
+      ],
+      "parameters": [
+        {
+          "name": "over",
+          "kind": {"type": "objects"},
+          "required": true,
+          "references": "selector",
+          "help": {"en": "The surfaces the barrier stands on or beside, whose tops heights are taken from: source kinds, or `@` a selector parameter of the rule.", "de": "Die Flächen, auf oder neben denen die Umwehrung steht und von deren Oberseiten aus Höhen zählen: Quellarten oder mit `@` ein Selektorparameter der Regel."}
+        },
+        {
+          "name": "from",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0",
+          "references": "length",
+          "help": {"en": "The lower end of the height band above the surfaces, in metres.", "de": "Das untere Ende des Höhenbereichs über den Flächen in Metern."}
+        },
+        {
+          "name": "to",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "references": "length",
+          "help": {"en": "The upper end of the height band, in metres; without it the band is open upwards.", "de": "Das obere Ende des Höhenbereichs in Metern; ohne Angabe ist er nach oben offen."}
+        },
+        {
+          "name": "depth",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0.01",
+          "references": "length",
+          "help": {"en": "The least depth of a foothold, in metres; shallower ledges are left out.", "de": "Die geringste Tiefe eines Auftritts in Metern; schmalere Kanten entfallen."}
+        },
+        {
+          "name": "clear",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0.05",
+          "references": "length",
+          "help": {"en": "The height that must be clear above it, in metres.", "de": "Die Höhe in Metern, die darüber frei sein muss."}
+        },
+        {
+          "name": "slope",
+          "kind": {"type": "angle", "below": 90.0},
+          "required": false,
+          "default": "45",
+          "references": "angle",
+          "help": {"en": "The steepest a foothold may be, in degrees.", "de": "Die größte Neigung eines Auftritts in Grad."}
+        },
+        {
+          "name": "reach",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0.3",
+          "references": "length",
+          "help": {"en": "How far beside the barrier a surface may end, in metres.", "de": "Wie weit neben der Umwehrung eine Fläche enden darf, in Metern."}
+        },
+        {
+          "name": "overhang",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0.3",
+          "references": "length",
+          "help": {"en": "How far a handrail may reach past the last upright without that end counting, in metres.", "de": "Wie weit ein Handlauf über den letzten Pfosten hinausreichen darf, ohne dass dieses Ende zählt, in Metern."}
+        }
+      ],
+      "x-since": "0.3.0"
+    },
+    {
       "name": "free_floor_fit",
       "label": {"en": "Free-floor fit", "de": "Passt auf die freie Bodenfläche"},
       "help": {"en": "One item: whether the shape fits on the space's free floor, searched as `free-floor-circle` and `free-floor-rectangle` search it, obstacles and swings the selections cannot decide sent first and a proof of absence asked again without them; undecided where the selections leave it open.", "de": "Ein Element: ob die Form auf die freie Bodenfläche des Raums passt, gesucht wie `free-floor-circle` und `free-floor-rectangle` suchen, von den Auswahlen unentschiedene Hindernisse und Aufschläge zuerst mitgeschickt und ein Nachweis des Fehlens ohne sie erneut erfragt; unentschieden, wo die Auswahlen es offenlassen."},
@@ -12826,6 +13315,54 @@
           "kind": {"type": "objects"},
           "label": {"en": "Nearest landing", "de": "Nächste Auftrittsfläche"},
           "help": {"en": "The landing nearest the edge (the first of equally near ones); none without one.", "de": "Die Auftrittsfläche, die der Kante am nächsten liegt (die erste gleich naher); keine ohne."}
+        },
+        {
+          "name": "start_x",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Start, x", "de": "Anfang, x"},
+          "help": {"en": "The x coordinate of its start in the model.", "de": "Die x-Koordinate des Anfangs im Modell."}
+        },
+        {
+          "name": "start_y",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Start, y", "de": "Anfang, y"},
+          "help": {"en": "The y coordinate of its start in the model.", "de": "Die y-Koordinate des Anfangs im Modell."}
+        },
+        {
+          "name": "start_z",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Start, z", "de": "Anfang, z"},
+          "help": {"en": "The height of its start in the model.", "de": "Die Höhe des Anfangs im Modell."}
+        },
+        {
+          "name": "end_x",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "End, x", "de": "Ende, x"},
+          "help": {"en": "The x coordinate of its end in the model.", "de": "Die x-Koordinate des Endes im Modell."}
+        },
+        {
+          "name": "end_y",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "End, y", "de": "Ende, y"},
+          "help": {"en": "The y coordinate of its end in the model.", "de": "Die y-Koordinate des Endes im Modell."}
+        },
+        {
+          "name": "end_z",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "End, z", "de": "Ende, z"},
+          "help": {"en": "The height of its end in the model.", "de": "Die Höhe des Endes im Modell."}
+        },
+        {
+          "name": "length",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Length", "de": "Länge"},
+          "help": {"en": "How long it is, along itself.", "de": "Wie lang es ist, an ihm entlang gemessen."}
+        },
+        {
+          "name": "key",
+          "kind": {"type": "text"},
+          "label": {"en": "Lasting key", "de": "Bleibender Schlüssel"},
+          "help": {"en": "A key it keeps when the model is delivered again, unique among the members of the object; not evaluated where a coordinate lies too close to a rounding step to tell.", "de": "Ein Schlüssel, den es bei einer erneuten Lieferung des Modells behält, eindeutig unter den Elementen des Objekts; nicht auswertbar, wo eine Koordinate zu nah an einer Rundungsgrenze liegt."}
         }
       ],
       "parameters": [
@@ -12932,8 +13469,192 @@
           "references": "length",
           "help": {"en": "The widest opening below or within a barrier, upwards from the walking level: what stands above a wider one is none, so neither the wall of the storey above nor a lintel guards an edge. Barriers standing on one another count together.", "de": "Die größte Öffnung unter oder in einer Absturzsicherung, von der Lauffläche aufwärts: was über einer größeren steht, ist keine, weder die Wand des Geschosses darüber noch ein Sturz. Übereinander stehende Absturzsicherungen zählen zusammen."},
           "x-since": "0.2.0"
+        },
+        {
+          "name": "corner",
+          "kind": {"type": "angle", "below": 180.0},
+          "required": false,
+          "references": "angle",
+          "help": {"en": "The outline turning by more than this at one point, in degrees, is a corner, where one stretch ends and the next begins; without it a stretch runs on around corners and no edge has a lasting `key`.", "de": "Knickt der Umriss an einem Punkt um mehr als diesen Winkel in Grad ab, ist das eine Ecke, an der ein Abschnitt endet und der nächste beginnt; ohne Angabe läuft ein Abschnitt um Ecken weiter, und keine Kante hat einen bleibenden `key`."},
+          "x-since": "0.3.0"
         }
       ]
+    },
+    {
+      "name": "handrail_ends",
+      "label": {"en": "Ends of a handrail", "de": "Enden eines Handlaufs"},
+      "help": {"en": "Each end of the handrail the object is, whatever solids its body is made of: where it is, where it points, and what it meets straight on and nearby. A rail led down to the floor ends there; a bracket and a post are no ends.", "de": "Jedes Ende des Handlaufs, der das Objekt ist, gleich aus welchen Körpern er besteht: wo es liegt, wohin es zeigt und worauf es geradeaus und in der Nähe trifft. Ein zum Boden geführter Handlauf endet dort; eine Halterung und ein Pfosten sind keine Enden."},
+      "fields": [
+        {
+          "name": "x",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Position, x", "de": "Lage, x"},
+          "help": {"en": "Its x coordinate in the model.", "de": "Seine x-Koordinate im Modell."}
+        },
+        {
+          "name": "y",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Position, y", "de": "Lage, y"},
+          "help": {"en": "Its y coordinate in the model.", "de": "Seine y-Koordinate im Modell."}
+        },
+        {
+          "name": "z",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Position, z", "de": "Lage, z"},
+          "help": {"en": "Its height in the model.", "de": "Seine Höhe im Modell."}
+        },
+        {
+          "name": "direction_x",
+          "kind": {"type": "number"},
+          "label": {"en": "Direction, x", "de": "Richtung, x"},
+          "help": {"en": "The x component of the unit direction the rail points in where it ends; undecided where it is not straight there.", "de": "Die x-Komponente der Einheitsrichtung, in die der Handlauf an seinem Ende zeigt; unentschieden, wo er dort nicht gerade ist."}
+        },
+        {
+          "name": "direction_y",
+          "kind": {"type": "number"},
+          "label": {"en": "Direction, y", "de": "Richtung, y"},
+          "help": {"en": "The y component of the unit direction the rail points in where it ends; undecided where it is not straight there.", "de": "Die y-Komponente der Einheitsrichtung, in die der Handlauf an seinem Ende zeigt; unentschieden, wo er dort nicht gerade ist."}
+        },
+        {
+          "name": "direction_z",
+          "kind": {"type": "number"},
+          "label": {"en": "Direction, z", "de": "Richtung, z"},
+          "help": {"en": "The z component of the unit direction the rail points in where it ends; undecided where it is not straight there.", "de": "Die z-Komponente der Einheitsrichtung, in die der Handlauf an seinem Ende zeigt; unentschieden, wo er dort nicht gerade ist."}
+        },
+        {
+          "name": "ahead",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Distance ahead", "de": "Abstand in Richtung"},
+          "help": {"en": "How far straight on from the end the first wall, floor or post lies: 0 where it touches; `null` for none within `reach`.", "de": "Wie weit geradeaus vor dem Ende die erste Wand, der erste Boden oder Pfosten liegt: 0 bei Berührung; `null`, wenn innerhalb von `reach` nichts liegt."}
+        },
+        {
+          "name": "ahead_kind",
+          "kind": {"type": "text"},
+          "label": {"en": "What lies ahead", "de": "Was in Richtung liegt"},
+          "help": {"en": "`wall`, `floor` or `post`, the first of them where several are equally near; empty for none.", "de": "`wall`, `floor` oder `post`, bei gleichem Abstand das erste davon; leer, wenn nichts dort liegt."}
+        },
+        {
+          "name": "ahead_objects",
+          "kind": {"type": "objects"},
+          "label": {"en": "Object ahead", "de": "Objekt in Richtung"},
+          "help": {"en": "The objects that lie there first.", "de": "Die Objekte, die dort zuerst liegen."}
+        },
+        {
+          "name": "nearest",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Nearest distance", "de": "Kleinster Abstand"},
+          "help": {"en": "How far the nearest wall, floor or post is from the end in any direction; `null` for none within `reach`.", "de": "Wie weit die nächste Wand, der nächste Boden oder Pfosten in beliebiger Richtung vom Ende entfernt ist; `null`, wenn innerhalb von `reach` nichts liegt."}
+        },
+        {
+          "name": "nearest_kind",
+          "kind": {"type": "text"},
+          "label": {"en": "What is nearest", "de": "Was am nächsten ist"},
+          "help": {"en": "`wall`, `floor` or `post`, the first of them where several are equally near; empty for none.", "de": "`wall`, `floor` oder `post`, bei gleichem Abstand das erste davon; leer, wenn nichts dort liegt."}
+        },
+        {
+          "name": "nearest_objects",
+          "kind": {"type": "objects"},
+          "label": {"en": "Nearest object", "de": "Nächstes Objekt"},
+          "help": {"en": "The objects nearest the end.", "de": "Die Objekte, die dem Ende am nächsten sind."}
+        },
+        {
+          "name": "wall",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Distance to a wall", "de": "Abstand zur Wand"},
+          "help": {"en": "How far the nearest of `walls` is from the end; `null` for none within `reach`.", "de": "Wie weit die nächste der `walls` vom Ende entfernt ist; `null`, wenn innerhalb von `reach` keine liegt."}
+        },
+        {
+          "name": "floor",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Distance to a floor", "de": "Abstand zum Boden"},
+          "help": {"en": "How far the nearest of `floors` is from the end; `null` for none within `reach`.", "de": "Wie weit der nächste der `floors` vom Ende entfernt ist; `null`, wenn innerhalb von `reach` keiner liegt."}
+        },
+        {
+          "name": "post",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Distance to a post", "de": "Abstand zum Pfosten"},
+          "help": {"en": "How far the nearest of `posts`, or of the posts in the rail's own body, is from the end; `null` for none within `reach`.", "de": "Wie weit der nächste der `posts` oder der Pfosten im Körper des Handlaufs selbst vom Ende entfernt ist; `null`, wenn innerhalb von `reach` keiner liegt."}
+        },
+        {
+          "name": "piece",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Distance to the next piece", "de": "Abstand zum nächsten Stück"},
+          "help": {"en": "How far the nearest of `pieces`, which the rail does not join here, is from the end; `null` for none within `reach`.", "de": "Wie weit das nächste der `pieces`, an das der Handlauf hier nicht anschließt, vom Ende entfernt ist; `null`, wenn innerhalb von `reach` keines liegt."}
+        },
+        {
+          "name": "lower",
+          "kind": {"type": "truth"},
+          "label": {"en": "Below another rail", "de": "Unter einem anderen Holm"},
+          "help": {"en": "Whether the same body runs on above the end, as over a knee rail.", "de": "Ob derselbe Körper über dem Ende weiterläuft, wie über einer Knieleiste."}
+        },
+        {
+          "name": "doubt",
+          "kind": {"type": "text"},
+          "label": {"en": "Why it may be no end", "de": "Warum es kein Ende sein kann"},
+          "help": {"en": "Why the rail may go on here; empty for what surely is an end.", "de": "Warum der Handlauf hier weitergehen kann; leer bei einem sicheren Ende."}
+        },
+        {
+          "name": "key",
+          "kind": {"type": "text"},
+          "label": {"en": "Lasting key", "de": "Bleibender Schlüssel"},
+          "help": {"en": "A key it keeps when the model is delivered again, unique among the members of the object; not evaluated where a coordinate lies too close to a rounding step to tell.", "de": "Ein Schlüssel, den es bei einer erneuten Lieferung des Modells behält, eindeutig unter den Elementen des Objekts; nicht auswertbar, wo eine Koordinate zu nah an einer Rundungsgrenze liegt."}
+        }
+      ],
+      "parameters": [
+        {
+          "name": "walls",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "The walls an end may meet; without it no distance to one is evaluated.", "de": "Die Wände, auf die ein Ende treffen kann; ohne Angabe wird kein Abstand zu einer ausgewertet."}
+        },
+        {
+          "name": "floors",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "The floors, stairs and the like an end may meet; without it no distance to one is evaluated.", "de": "Die Böden, Treppen und dergleichen, auf die ein Ende treffen kann; ohne Angabe wird kein Abstand zu einem ausgewertet."}
+        },
+        {
+          "name": "posts",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "Posts that are objects of their own; those in the rail's own body are always seen.", "de": "Pfosten, die eigene Objekte sind; die im Körper des Handlaufs selbst werden immer erkannt."}
+        },
+        {
+          "name": "pieces",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "The other objects the rail goes on in: where one joins it, it has no end.", "de": "Die anderen Objekte, in denen der Handlauf weiterläuft: wo eines anschließt, hat er kein Ende."}
+        },
+        {
+          "name": "thickness",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0.08",
+          "references": "length",
+          "help": {"en": "The most a handrail measures across; a part that is wider ends undecided.", "de": "Die größte Dicke eines Handlaufs; bei einem breiteren Teil bleibt das Ende unentschieden."}
+        },
+        {
+          "name": "joint",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0.02",
+          "references": "length",
+          "help": {"en": "The widest gap between two parts of one rail, at most half its thickness.", "de": "Der breiteste Spalt zwischen zwei Teilen eines Handlaufs, höchstens die halbe Dicke."}
+        },
+        {
+          "name": "reach",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "1",
+          "references": "length",
+          "help": {"en": "How far from an end anything is looked for.", "de": "Wie weit um ein Ende gesucht wird."}
+        }
+      ],
+      "x-since": "0.3.0"
     },
     {
       "name": "handrail_stretches",
@@ -15086,6 +15807,18 @@
           "kind": {"type": "number"},
           "label": {"en": "Scale", "de": "Größenordnung"},
           "help": {"en": "The largest magnitude among the positions measured, in metres: the binary rounding of decimal coordinates grows with it.", "de": "Der größte Betrag unter den gemessenen Lagen, in Metern: die binäre Rundung dezimaler Koordinaten wächst mit ihm."}
+        },
+        {
+          "name": "x",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Position, x", "de": "Lage, x"},
+          "help": {"en": "Its x coordinate in the model.", "de": "Seine x-Koordinate im Modell."}
+        },
+        {
+          "name": "y",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Position, y", "de": "Lage, y"},
+          "help": {"en": "Its y coordinate in the model.", "de": "Seine y-Koordinate im Modell."}
         }
       ],
       "parameters": [
@@ -15187,6 +15920,30 @@
           "kind": {"type": "number"},
           "label": {"en": "Scale", "de": "Größenordnung"},
           "help": {"en": "The largest magnitude among the positions measured, in metres: the binary rounding of decimal coordinates grows with it.", "de": "Der größte Betrag unter den gemessenen Lagen, in Metern: die binäre Rundung dezimaler Koordinaten wächst mit ihm."}
+        },
+        {
+          "name": "start_x",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Start, x", "de": "Anfang, x"},
+          "help": {"en": "The x coordinate of its start in the model.", "de": "Die x-Koordinate des Anfangs im Modell."}
+        },
+        {
+          "name": "start_y",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Start, y", "de": "Anfang, y"},
+          "help": {"en": "The y coordinate of its start in the model.", "de": "Die y-Koordinate des Anfangs im Modell."}
+        },
+        {
+          "name": "end_x",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "End, x", "de": "Ende, x"},
+          "help": {"en": "The x coordinate of its end in the model.", "de": "Die x-Koordinate des Endes im Modell."}
+        },
+        {
+          "name": "end_y",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "End, y", "de": "Ende, y"},
+          "help": {"en": "The y coordinate of its end in the model.", "de": "Die y-Koordinate des Endes im Modell."}
         }
       ],
       "parameters": [
@@ -15908,6 +16665,42 @@
           "kind": {"type": "number", "dimension": "length"},
           "label": {"en": "Landing width at the top", "de": "Podestbreite oben"},
           "help": {"en": "How wide that landing is across the walking direction; `null` without one.", "de": "Wie breit dieses Podest quer zur Gehrichtung ist; `null` ohne."}
+        },
+        {
+          "name": "start_x",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Start, x", "de": "Anfang, x"},
+          "help": {"en": "The x coordinate of its start in the model.", "de": "Die x-Koordinate des Anfangs im Modell."}
+        },
+        {
+          "name": "start_y",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Start, y", "de": "Anfang, y"},
+          "help": {"en": "The y coordinate of its start in the model.", "de": "Die y-Koordinate des Anfangs im Modell."}
+        },
+        {
+          "name": "start_z",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Start, z", "de": "Anfang, z"},
+          "help": {"en": "The height of its start in the model.", "de": "Die Höhe des Anfangs im Modell."}
+        },
+        {
+          "name": "end_x",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "End, x", "de": "Ende, x"},
+          "help": {"en": "The x coordinate of its end in the model.", "de": "Die x-Koordinate des Endes im Modell."}
+        },
+        {
+          "name": "end_y",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "End, y", "de": "Ende, y"},
+          "help": {"en": "The y coordinate of its end in the model.", "de": "Die y-Koordinate des Endes im Modell."}
+        },
+        {
+          "name": "end_z",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "End, z", "de": "Ende, z"},
+          "help": {"en": "The height of its end in the model.", "de": "Die Höhe des Endes im Modell."}
         }
       ],
       "parameters": [
@@ -16477,6 +17270,48 @@
           "kind": {"type": "number"},
           "label": {"en": "Scale", "de": "Größenordnung"},
           "help": {"en": "The largest magnitude among the flight's positions, in metres: the binary rounding of decimal coordinates grows with it.", "de": "Der größte Betrag unter den Lagen des Laufs, in Metern: die binäre Rundung dezimaler Koordinaten wächst mit ihm."}
+        },
+        {
+          "name": "start_x",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Start, x", "de": "Anfang, x"},
+          "help": {"en": "The x coordinate of its start in the model.", "de": "Die x-Koordinate des Anfangs im Modell."}
+        },
+        {
+          "name": "start_y",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Start, y", "de": "Anfang, y"},
+          "help": {"en": "The y coordinate of its start in the model.", "de": "Die y-Koordinate des Anfangs im Modell."}
+        },
+        {
+          "name": "start_z",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Start, z", "de": "Anfang, z"},
+          "help": {"en": "The height of its start in the model.", "de": "Die Höhe des Anfangs im Modell."}
+        },
+        {
+          "name": "end_x",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "End, x", "de": "Ende, x"},
+          "help": {"en": "The x coordinate of its end in the model.", "de": "Die x-Koordinate des Endes im Modell."}
+        },
+        {
+          "name": "end_y",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "End, y", "de": "Ende, y"},
+          "help": {"en": "The y coordinate of its end in the model.", "de": "Die y-Koordinate des Endes im Modell."}
+        },
+        {
+          "name": "end_z",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "End, z", "de": "Ende, z"},
+          "help": {"en": "The height of its end in the model.", "de": "Die Höhe des Endes im Modell."}
+        },
+        {
+          "name": "length",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Length", "de": "Länge"},
+          "help": {"en": "How long it is, along itself.", "de": "Wie lang es ist, an ihm entlang gemessen."}
         }
       ],
       "parameters": [
@@ -16488,6 +17323,91 @@
           "help": {"en": "Where a turning flight is walked: this far from the side it turns towards; without it, midway across its treads.", "de": "Wo ein gewendelter Lauf begangen wird: so weit von der Seite, zu der er sich wendet; ohne Angabe mittig über die Stufen."}
         }
       ]
+    },
+    {
+      "name": "surface_distances",
+      "label": {"en": "Distances between surfaces", "de": "Abstände zwischen Flächen"},
+      "help": {"en": "The vertical distance from the object's surface down to the nearest surface beneath, at every place both lie at, as one member: the least, the greatest and the plan area where it lies in the band from `from` to `to`, such as the depth of a trench under falling ground.", "de": "Der senkrechte Abstand von der Fläche des Objekts zur nächsten Fläche darunter, an jeder Stelle, an der beide liegen, als ein Element: der kleinste, der größte und die Grundrissfläche, auf der er zwischen `from` und `to` liegt, etwa die Tiefe eines Grabens unter geneigtem Gelände."},
+      "fields": [
+        {
+          "name": "least",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Least distance", "de": "Kleinster Abstand"},
+          "help": {"en": "The least vertical distance.", "de": "Der kleinste senkrechte Abstand."}
+        },
+        {
+          "name": "greatest",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Greatest distance", "de": "Größter Abstand"},
+          "help": {"en": "The greatest vertical distance.", "de": "Der größte senkrechte Abstand."}
+        },
+        {
+          "name": "area",
+          "kind": {"type": "number", "dimension": "area"},
+          "label": {"en": "Area", "de": "Fläche"},
+          "help": {"en": "The plan area over which both surfaces lie.", "de": "Die Grundrissfläche, auf der beide Flächen liegen."}
+        },
+        {
+          "name": "band_area",
+          "kind": {"type": "number", "dimension": "area"},
+          "label": {"en": "Area in the band", "de": "Fläche im Bereich"},
+          "help": {"en": "The plan area where the distance lies within the band.", "de": "Die Grundrissfläche, auf der der Abstand im Bereich liegt."}
+        },
+        {
+          "name": "uncovered_area",
+          "kind": {"type": "number", "dimension": "area"},
+          "label": {"en": "Area with nothing beneath", "de": "Fläche ohne Gegenfläche"},
+          "help": {"en": "The plan area of the object with no selected surface beneath, which is not measured.", "de": "Die Grundrissfläche des Objekts, unter der keine gewählte Fläche liegt und die nicht gemessen wird."}
+        },
+        {
+          "name": "least_place",
+          "kind": {"type": "text"},
+          "label": {"en": "Place of the least", "de": "Lage des kleinsten"},
+          "help": {"en": "Where the distance is least: `least at (x, y, z)`, in metres.", "de": "Wo der Abstand am kleinsten ist: `least at (x, y, z)`, in Metern."}
+        },
+        {
+          "name": "greatest_place",
+          "kind": {"type": "text"},
+          "label": {"en": "Place of the greatest", "de": "Lage des größten"},
+          "help": {"en": "Where the distance is greatest: `greatest at (x, y, z)`, in metres.", "de": "Wo der Abstand am größten ist: `greatest at (x, y, z)`, in Metern."}
+        }
+      ],
+      "parameters": [
+        {
+          "name": "surface",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "The objects whose tops lie beneath, such as the floor of a trench: source kinds, or `@` a selector parameter of the rule. Without it the distance is that from the object's top to its own underside.", "de": "Die Objekte, deren Oberseiten darunter liegen, etwa die Sohle eines Grabens: Quellarten oder mit `@` ein Selektorparameter der Regel. Ohne Angabe gilt der Abstand von der Oberseite des Objekts zu seiner eigenen Unterseite."}
+        },
+        {
+          "name": "edge",
+          "kind": {
+            "type": "choice",
+            "options": ["top", "bottom"]
+          },
+          "required": false,
+          "default": "top",
+          "references": "string",
+          "help": {"en": "The side of the object measured from: its `top` or its underside (`bottom`).", "de": "Die Seite des Objekts, von der gemessen wird: seine Oberseite (`top`) oder seine Unterseite (`bottom`)."}
+        },
+        {
+          "name": "from",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0",
+          "references": "length",
+          "help": {"en": "The lower end of the band the distance is held against, in metres.", "de": "Das untere Ende des Bereichs, an dem der Abstand gemessen wird, in Metern."}
+        },
+        {
+          "name": "to",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "references": "length",
+          "help": {"en": "The upper end of that band, in metres; without it the band is open upwards.", "de": "Das obere Ende dieses Bereichs in Metern; ohne Angabe ist er nach oben offen."}
+        }
+      ],
+      "x-since": "0.3.0"
     },
     {
       "name": "swing_spaces",
@@ -16709,6 +17629,106 @@
         }
       ],
       "parameters": []
+    },
+    {
+      "name": "underside_gaps",
+      "label": {"en": "Gap beneath", "de": "Abstand darunter"},
+      "help": {"en": "For each straight run of a railing or parapet the vertical distance from its underside to the surface beneath, at every place along it: the least, the greatest and the length over which it lies in the band from `from` to `to`. A part that could not be measured is a possible member that says why.", "de": "Für jeden geraden Abschnitt eines Geländers oder einer Brüstung der senkrechte Abstand seiner Unterseite zur Fläche darunter, an jeder Stelle entlang des Abschnitts: der kleinste, der größte und die Länge, auf der er zwischen `from` und `to` liegt. Ein Teil, der nicht gemessen werden konnte, ist ein mögliches Element und nennt den Grund."},
+      "fields": [
+        {
+          "name": "least",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Least distance", "de": "Kleinster Abstand"},
+          "help": {"en": "The least vertical distance.", "de": "Der kleinste senkrechte Abstand."}
+        },
+        {
+          "name": "greatest",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Greatest distance", "de": "Größter Abstand"},
+          "help": {"en": "The greatest vertical distance.", "de": "Der größte senkrechte Abstand."}
+        },
+        {
+          "name": "length",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Length", "de": "Länge"},
+          "help": {"en": "The length measured, without the supports left out.", "de": "Die gemessene Länge ohne die ausgelassenen Stützen."}
+        },
+        {
+          "name": "band_length",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Length in the band", "de": "Länge im Bereich"},
+          "help": {"en": "The length over which the distance lies within the band.", "de": "Die Länge, auf der der Abstand im Bereich liegt."}
+        },
+        {
+          "name": "least_place",
+          "kind": {"type": "text"},
+          "label": {"en": "Place of the least", "de": "Lage des kleinsten"},
+          "help": {"en": "Where the distance is least: `least at (x, y, z)`, in metres.", "de": "Wo der Abstand am kleinsten ist: `least at (x, y, z)`, in Metern."}
+        },
+        {
+          "name": "greatest_place",
+          "kind": {"type": "text"},
+          "label": {"en": "Place of the greatest", "de": "Lage des größten"},
+          "help": {"en": "Where the distance is greatest: `greatest at (x, y, z)`, in metres.", "de": "Wo der Abstand am größten ist: `greatest at (x, y, z)`, in Metern."}
+        }
+      ],
+      "parameters": [
+        {
+          "name": "over",
+          "kind": {"type": "objects"},
+          "required": true,
+          "references": "selector",
+          "help": {"en": "The surfaces the barrier stands on or beside, whose tops heights are taken from: source kinds, or `@` a selector parameter of the rule.", "de": "Die Flächen, auf oder neben denen die Umwehrung steht und von deren Oberseiten aus Höhen zählen: Quellarten oder mit `@` ein Selektorparameter der Regel."}
+        },
+        {
+          "name": "from",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0",
+          "references": "length",
+          "help": {"en": "The lower end of the height band above the surfaces, in metres.", "de": "Das untere Ende des Höhenbereichs über den Flächen in Metern."}
+        },
+        {
+          "name": "to",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "references": "length",
+          "help": {"en": "The upper end of the height band, in metres; without it the band is open upwards.", "de": "Das obere Ende des Höhenbereichs in Metern; ohne Angabe ist er nach oben offen."}
+        },
+        {
+          "name": "support_width",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0",
+          "references": "length",
+          "help": {"en": "Parts standing on the surface over no more than this length, such as posts, are left out, in metres.", "de": "Teile, die auf höchstens dieser Länge auf der Fläche stehen, etwa Pfosten, bleiben außer Betracht, in Metern."}
+        },
+        {
+          "name": "bridge",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0",
+          "references": "length",
+          "help": {"en": "Breaks in the underside up to this long, such as between bars, are passed over, in metres.", "de": "Lücken der Unterseite bis zu dieser Länge, etwa zwischen Stäben, werden übergangen, in Metern."}
+        },
+        {
+          "name": "reach",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0.3",
+          "references": "length",
+          "help": {"en": "How far beside the barrier a surface may end, in metres.", "de": "Wie weit neben der Umwehrung eine Fläche enden darf, in Metern."}
+        },
+        {
+          "name": "overhang",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0.3",
+          "references": "length",
+          "help": {"en": "How far a handrail may reach past the last upright without that end counting, in metres.", "de": "Wie weit ein Handlauf über den letzten Pfosten hinausreichen darf, ohne dass dieses Ende zählt, in Metern."}
+        }
+      ],
+      "x-since": "0.3.0"
     },
     {
       "name": "wall_spacing",

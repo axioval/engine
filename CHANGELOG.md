@@ -15,6 +15,12 @@ All notable changes are documented here. This project follows Semantic Versionin
 - **Breaking.** `axioval_ir::causes::Cause` states its outcomes: `members` holds
   their indices in `Report::not_evaluated` (#618).
 
+### Package format 0.3.0
+
+- Packages may state `schemaVersion` 0.3.0 of the Model Checking Specification,
+  which has everything below that a rule can name. Packages of 0.1.0 and 0.2.0
+  are read as before.
+
 ### Added
 
 - The `counterpart_…` coverage values take `shared_with=<objects>`: the whole is
@@ -42,7 +48,6 @@ All notable changes are documented here. This project follows Semantic Versionin
   distance between two surfaces at every place: least, greatest, and the length or
   plan area where it lies in a band. Other adapters answer `measure_local_heights`
   of the proximity service (#623).
-
 - `handrail_ends` lists each end of a handrail, whatever solids its body is made
   of and however many objects it goes on in: where it is, where it points, and
   the distance to the first wall, floor or post straight on and to the nearest in

@@ -78,7 +78,7 @@ fn a_package_of_a_later_format_is_refused_by_its_version() {
     ]);
     assert_eq!(output.status.code(), Some(1));
     let said = said(&output);
-    assert!(said.contains("9.1.0") && said.contains("0.2.0"), "{said}");
+    assert!(said.contains("9.1.0") && said.contains("0.3.0"), "{said}");
     assert!(!said.contains("somethingNew"), "{said}");
 }
 

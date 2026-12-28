@@ -27,6 +27,7 @@ use axioval_ir::{Evidence, NotEvaluatedReason, Object, ObjectId};
 use super::{Constant, Outcome, Plan, Read, placeholder};
 use crate::expression_leaves::ObjectLeaves;
 use crate::level_spacing::{metres, shown};
+use crate::places::PLACING;
 use crate::plan_area::{Verdict, deviation, judge_measured};
 
 /// An interval of an item's number.
@@ -1589,15 +1590,21 @@ fn surely(present: &[&MeasuredMember]) -> usize {
     present.iter().filter(|member| member.certain).count()
 }
 
-/// Why an item is not surely there: the first of its undecided fields.
+/// Why an item is not surely there: the first of its undecided fields, one
+/// saying where it lies only where no other is.
 fn unsure(member: &MeasuredMember) -> Option<&str> {
     if member.certain {
         return None;
     }
-    member.fields.values().find_map(|value| match value {
-        MemberValue::Undecided { why } => Some(why.as_str()),
-        _ => None,
-    })
+    let why = |placing: bool| {
+        member.fields.iter().find_map(|(name, value)| match value {
+            MemberValue::Undecided { why } if PLACING.contains(name) == placing => {
+                Some(why.as_str())
+            }
+            _ => None,
+        })
+    };
+    why(false).or_else(|| why(true))
 }
 
 /// The names of a template's items that count them, without the count: how

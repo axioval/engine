@@ -205,3 +205,20 @@ fn a_straight_ramp_has_no_curve_to_fail() {
         );
     }
 }
+
+/// The tightest curve is named by its place, not by the key it keeps in the
+/// next delivery (#621).
+#[test]
+fn a_finding_names_a_curve_by_its_place() {
+    let field =
+        |name: &str| json!({"kind": "property", "propertySet": "axioval:member", "property": name});
+    let tightest = json!({"kind": "compare", "operator": "greaterThan",
+        "left": {"kind": "argmin", "over": {"kind": "measured", "name": "edge_curves;chord=2"},
+                 "by": field("radius"), "value": field("radius")},
+        "right": literal(&json!({"type": "quantity", "value": 100.0, "unit": "m"}))});
+    let ramp = model(&sector([5.2, 8.9], 1.5), [0.0; 3], 0.0);
+    let result = check("edge-curves-named", &ramp, &tightest);
+    let findings = result["report"]["findings"].to_string();
+    assert!(findings.contains("curve at ("), "{findings}");
+    assert!(!findings.contains("inner:"), "{findings}");
+}

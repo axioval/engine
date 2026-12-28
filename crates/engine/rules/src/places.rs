@@ -118,6 +118,14 @@ impl Place {
     }
 }
 
+/// The field holding a member's key.
+pub(crate) const KEY: &str = "key";
+
+/// The fields saying where a member lies.
+pub(crate) const PLACING: [&str; 11] = [
+    "start_x", "start_y", "start_z", "end_x", "end_y", "end_z", "length", KEY, "x", "y", "z",
+];
+
 pub(crate) const POINT: [&str; 3] = ["x", "y", "z"];
 pub(crate) const START: [&str; 3] = ["start_x", "start_y", "start_z"];
 pub(crate) const END: [&str; 3] = ["end_x", "end_y", "end_z"];

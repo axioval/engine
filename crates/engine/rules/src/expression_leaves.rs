@@ -1083,10 +1083,13 @@ fn cited(evaluation: &axioval_engine::expression::Evaluation) -> Vec<Evidence> {
 }
 
 /// How a finding names the measured member `index` of `count`, by its
-/// words, else its place, and the objects relating it.
+/// words, else its place in the list, and the objects relating it. The key
+/// it keeps in the next delivery is no name to read, nor is what the end of a
+/// handrail meets.
 fn measured_words(member: &MeasuredMember, index: usize, count: usize) -> (String, Vec<ObjectId>) {
-    let words = member.fields.values().find_map(|field| match field {
-        MemberValue::Text { text } => Some(text.clone()),
+    let named = !member.fields.contains_key("ahead_kind");
+    let words = member.fields.iter().find_map(|(name, field)| match field {
+        MemberValue::Text { text } if named && *name != crate::places::KEY => Some(text.clone()),
         _ => None,
     });
     let name =

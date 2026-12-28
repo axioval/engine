@@ -4,6 +4,37 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-28
+
+Rule packages have a format of their own, which the
+[Model Checking Specification](https://axioval.github.io/mcs/) (MCS) states and
+the engine follows. A rule set can say exactly which library it was written for,
+a result says exactly what it was computed with, and a package carries its own
+tests. Many more things of a model can be checked: grids, networks, documents,
+schedules, colours, lanes and laps.
+
+**Results that change**, on the same model with the same rules:
+
+- `horizontal-guard` and `guard_edges` look at every stretch of an edge, and
+  count a barrier only as high as it is closed. Open edges that passed are
+  found (#604, #606).
+- Rules left open for a relationship that is not defined for an object, such as
+  the spaces beside a door exchanged as a proxy, no longer find something (#611).
+- Doors without panel properties, walls whose thickness changes, and property
+  sets sharing a name with a quantity set are read, so rules on them decide
+  (#420, #424, #594).
+
+**Breaking for rule sets**
+
+- Packages that state `schemaVersion` 0.1.0 are still read. Refused when
+  compiled are ids without a scheme (`t.Wall` instead of `t:Wall`), and
+  references that name nothing, such as a requirement of a target group the rule
+  does not have (#612).
+- A definition package given twice with different content is refused unless the
+  rule set pins one of them (#614).
+
+**Breaking for hosts**: see the entries marked so below.
+
 ### The package format is the one MCS states
 
 The [Model Checking Specification](https://github.com/axioval/mcs) owns the

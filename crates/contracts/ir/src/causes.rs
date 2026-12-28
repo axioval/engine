@@ -46,6 +46,9 @@ pub struct Cause {
     pub model_data: usize,
     /// The index in [`Report::not_evaluated`] of the first outcome.
     pub first: usize,
+    /// The index there of every outcome, in the report's order. The causes
+    /// of a report share none and leave none out.
+    pub members: Vec<usize>,
 }
 
 /// What an outcome is judged by when a host tells whether its cause is model
@@ -148,9 +151,11 @@ pub fn causes(
             rules: BTreeSet::new(),
             model_data: 0,
             first: index,
+            members: Vec::new(),
         });
         group.alike &= group.stated.text(words) == exact.text(words);
         group.outcomes += 1;
+        group.members.push(index);
         group.objects.extend(outcome.scope.object());
         group.rules.insert(outcome.rule_id.to_string());
         group.model_data += usize::from(blamed);
@@ -183,6 +188,7 @@ pub fn causes(
                 rules: group.rules,
                 model_data: group.model_data,
                 first: group.first,
+                members: group.members,
             }
         })
         .collect();
@@ -236,6 +242,7 @@ struct Group<'a> {
     rules: BTreeSet<String>,
     model_data: usize,
     first: usize,
+    members: Vec<usize>,
 }
 
 /// The outcome's wording, or the one the recording has for it.
@@ -848,6 +855,14 @@ mod tests {
             [0, 4, 8, 7]
         );
         assert_eq!((english[0].model_data, english[1].model_data), (4, 0));
+        // Every outcome is in exactly one cause, the one that counts it.
+        assert_eq!(
+            english
+                .iter()
+                .map(|cause| cause.members.clone())
+                .collect::<Vec<_>>(),
+            [vec![0, 1, 2, 3], vec![4, 5, 6], vec![8, 9], vec![7]]
+        );
         let german = causes(&report, words(Locale::De), known);
         assert_eq!(
             told(&german),
@@ -875,9 +890,20 @@ mod tests {
         assert_eq!(causes(&report, saved, known), german);
         // Without the catalogue they are told by a whole message.
         let untold = causes(&report, None, |_| false);
+        assert!(
+            untold
+                .iter()
+                .all(|cause| cause.outcomes == cause.members.len()
+                    && cause.members.first() == Some(&cause.first))
+        );
+        let mut members: Vec<usize> = untold
+            .iter()
+            .flat_map(|cause| cause.members.iter().copied())
+            .collect();
+        members.sort_unstable();
         assert_eq!(
-            untold.iter().map(|cause| cause.outcomes).sum::<usize>(),
-            report.not_evaluated().len()
+            members,
+            (0..report.not_evaluated().len()).collect::<Vec<_>>()
         );
     }
 

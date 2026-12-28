@@ -377,6 +377,7 @@ fn what_was_not_evaluated_has_a_sheet_by_cause() {
             rules: ["walls".to_owned()].into(),
             model_data: 2,
             first: 1,
+            members: vec![1, 2, 3],
         }],
         locale: Locale::De,
         ..options()

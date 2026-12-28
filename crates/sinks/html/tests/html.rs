@@ -566,6 +566,7 @@ fn hostile_text_stays_text_everywhere() {
             rules: ["evil".to_owned()].into(),
             model_data: 1,
             first: 0,
+            members: vec![0],
         }],
         cited: 20,
         not_evaluated: OutcomeList::Folded,
@@ -807,6 +808,7 @@ fn what_was_not_evaluated_is_summed_up_by_cause_ahead_of_its_list() {
         rules: ["walls".to_owned()].into(),
         model_data: outcomes,
         first: 1,
+        members: (1..=outcomes).collect(),
     };
     let german = Options {
         causes: vec![cause(3)],

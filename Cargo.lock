@@ -205,9 +205,9 @@ dependencies = [
 
 [[package]]
 name = "axiolid-evaluate"
-version = "0.3.30"
+version = "0.3.31"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1fda2ed9934642996effc2ca61808297e1f0c33fb38f792c92a93b8f05cfdab5"
+checksum = "759355b5b8939e5bfc6f90a26fdbacf19d0d5fa14061fd1653e71f48eab73ecd"
 dependencies = [
  "axiolid-contracts",
  "axiolid-core",
@@ -300,9 +300,9 @@ dependencies = [
 
 [[package]]
 name = "axiolid-measure"
-version = "0.3.22"
+version = "0.3.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2cebba6d668489ac3ec1b5aa708ed4b5df4c19bb3d4b0efddc1f8db9805fa892"
+checksum = "2300b3a9130183d4d11499130d29de6d0789718d657eefe27d42ad0eee1f69a1"
 dependencies = [
  "axiolid-brep",
  "axiolid-core",
@@ -353,9 +353,9 @@ dependencies = [
 
 [[package]]
 name = "axiolid-mesh-compile"
-version = "0.3.69"
+version = "0.3.71"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "590b8801a96565fbbd21323ab2b05ac4f1ed9bc6f82d1e1316646bab9ecd2e18"
+checksum = "374383ebe774c34b66751b6b2b4e8d2018fbf278c3a5b4ce9a26f791b4bcb955"
 dependencies = [
  "axiolid-brep",
  "axiolid-brep-boolean",
@@ -365,6 +365,7 @@ dependencies = [
  "axiolid-curve",
  "axiolid-exact-compile-contract",
  "axiolid-guarantees",
+ "axiolid-heal",
  "axiolid-inspect",
  "axiolid-mesh",
  "axiolid-mesh-boolean-contract",
@@ -437,9 +438,9 @@ checksum = "d4520e836fa102a24742b5aba2823ffca86ec9e8d5c8f1f2fb52e04a69f96569"
 
 [[package]]
 name = "axiolid-nurbs"
-version = "0.3.18"
+version = "0.3.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3c35f22b992c6e2a6d568c5f8ad0e25c75d13db80b1d213865c34381499e571d"
+checksum = "d86b9428680cec5cdf3024d13a2ca08c37d185b3f3e86a88f21d60b2a2eb203d"
 dependencies = [
  "axiolid-contracts",
  "axiolid-core",
@@ -547,9 +548,9 @@ dependencies = [
 
 [[package]]
 name = "axiolid-spatial"
-version = "0.3.9"
+version = "0.3.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6b8f874527ddff8bb2fc961d76ef96823fe5bc34a5d8ff713130b0d0800a0303"
+checksum = "e0d2eb1e2c7c5e79af3c6f94003ba84ec343eb85450c2bbfa9b4e6bf312a1d62"
 dependencies = [
  "axiolid-core",
 ]
@@ -735,7 +736,7 @@ dependencies = [
  "axioval-engine",
  "axioval-ir",
  "openbim-xplanung",
- "quick-xml",
+ "quick-xml 0.43.0",
  "thiserror",
 ]
 
@@ -786,7 +787,7 @@ dependencies = [
  "axioval-ir",
  "foldhash",
  "indexmap",
- "quick-xml",
+ "quick-xml 0.43.0",
  "regex",
  "serde",
  "serde_json",
@@ -899,7 +900,7 @@ dependencies = [
  "ifc-systems",
  "ifc-xml",
  "openbim-ifc",
- "quick-xml",
+ "quick-xml 0.43.0",
  "sha2",
  "thiserror",
  "yoke",
@@ -916,7 +917,7 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
- "smallvec",
+ "smallvec 2.0.0",
  "thiserror",
  "uuid",
 ]
@@ -938,7 +939,7 @@ dependencies = [
  "axioval-rules",
  "caseless",
  "flate2",
- "quick-xml",
+ "quick-xml 0.43.0",
  "serde",
  "serde_json",
  "sha2",
@@ -971,7 +972,7 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
- "smallvec",
+ "smallvec 2.0.0",
  "thiserror",
 ]
 
@@ -1658,7 +1659,7 @@ dependencies = [
  "icu_normalizer_data",
  "icu_properties",
  "icu_provider",
- "smallvec",
+ "smallvec 1.16.7",
  "zerovec",
 ]
 
@@ -1711,7 +1712,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3b0875f23caa03898994f6ddc501886a45c7d3d62d04d2d90788d47be1b1e4de"
 dependencies = [
  "idna_adapter",
- "smallvec",
+ "smallvec 1.16.7",
  "utf8_iter",
 ]
 
@@ -1976,7 +1977,7 @@ checksum = "fcfbfbf3c6a035a4d084579901dd7f22520c0b625807a00da4844c5dce90e95f"
 dependencies = [
  "ifc-model",
  "ifc-schema",
- "quick-xml",
+ "quick-xml 0.42.0",
  "thiserror",
 ]
 
@@ -2102,11 +2103,12 @@ checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
 
 [[package]]
 name = "libmimalloc-sys"
-version = "0.1.49"
+version = "3.7.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6a45a52f43e1c16f667ccfe4dd8c85b7f7c204fd5e3bf46c5b0db9a5c3c0b8e9"
+checksum = "0c332fe7553efa50a4235f786c4d1c4f84c7d22ad125e0d5eeaaaf2bea28bbd2"
 dependencies = [
  "cc",
+ "rustversion",
 ]
 
 [[package]]
@@ -2165,11 +2167,12 @@ checksum = "c2a86d3146ed3995b5913c414f6664344b9617457320782e64f0bb44afd49d74"
 
 [[package]]
 name = "mimalloc"
-version = "0.1.52"
+version = "3.7.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d4139bb28d14ad1facf21d5eb8825051b326e172d216b39f6d31df53cc97862"
+checksum = "e946aba5f3f43cc5637f603fb533f7506a17908d3a0a23a9c034892fb6602217"
 dependencies = [
  "libmimalloc-sys",
+ "rustversion",
 ]
 
 [[package]]
@@ -2270,7 +2273,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "840490c08be424b16d2acfa609e45c88071eded8ec15a32ec87cff3b8c795e10"
 dependencies = [
  "openbim-core",
- "quick-xml",
+ "quick-xml 0.42.0",
  "zip",
 ]
 
@@ -2337,7 +2340,7 @@ version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8968455b13e155486e1499d3e9aa315d3362de284c536614725c5ad2df16a2f4"
 dependencies = [
- "quick-xml",
+ "quick-xml 0.42.0",
 ]
 
 [[package]]
@@ -2425,7 +2428,7 @@ dependencies = [
  "oxilangtag",
  "oxiri",
  "oxrdf",
- "quick-xml",
+ "quick-xml 0.42.0",
  "thiserror",
 ]
 
@@ -2448,7 +2451,7 @@ dependencies = [
  "cfg-if",
  "libc",
  "redox_syscall",
- "smallvec",
+ "smallvec 1.16.7",
  "windows-link",
 ]
 
@@ -2530,6 +2533,15 @@ name = "quick-xml"
 version = "0.42.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "41b1177fdf999d2321d3fb46ff47159d9c1fb9ad66a4879f8c50a0b504615e9b"
+dependencies = [
+ "memchr",
+]
+
+[[package]]
+name = "quick-xml"
+version = "0.43.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d2163a4eb88ec81db00536d33b0a98bc395555c95c6df9da1e5e12b9733b40d7"
 dependencies = [
  "memchr",
 ]
@@ -2666,9 +2678,9 @@ dependencies = [
 
 [[package]]
 name = "rust_xlsxwriter"
-version = "0.106.0"
+version = "0.107.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aaa3476bc9f6fa85789163b4f7ee65b25c984aa1d5f5db19a48371c8fa72174f"
+checksum = "aa9eb129d2e27b0ae98885cabe9e6389acfd98c31181294552828b0c6907a248"
 dependencies = [
  "zip",
 ]
@@ -2864,8 +2876,14 @@ name = "smallvec"
 version = "1.16.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
+
+[[package]]
+name = "smallvec"
+version = "2.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "67e30a71d94fb456138fe66a47afec4a944113e0ae911e6f58237c089ed39915"
 dependencies = [
- "serde",
+ "serde_core",
 ]
 
 [[package]]
@@ -2949,22 +2967,23 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.21"
+version = "2.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e"
+checksum = "ea02127266918ef4da7ab8c4599b7fbd21e7bc6627fc2454b9834b3a17cfb7c6"
 dependencies = [
  "thiserror-impl",
 ]
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.21"
+version = "2.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524"
+checksum = "8affb847cf9e2042115052c2c7103652ebffd3a83225849e2434b0266e7a0e1f"
 dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+ "unicode-ident",
 ]
 
 [[package]]
@@ -3170,9 +3189,9 @@ checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
 
 [[package]]
 name = "uuid"
-version = "1.29.3"
+version = "1.30.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64"
+checksum = "22fba122fa19a06b197404c06a270ca3f71336b6be37e3caacbb1f8060bd844b"
 dependencies = [
  "js-sys",
  "serde_core",
@@ -3419,9 +3438,9 @@ dependencies = [
 
 [[package]]
 name = "zip"
-version = "9.10.0"
+version = "9.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9fffaf455379727f22cc7e9c3cbb53957829e61d7d92d8462d626e7f9114d304"
+checksum = "2818a6b0a5ec71ca380f55ac6af397b26bfdb8e3764115e2e628245e096a6611"
 dependencies = [
  "constant_time_eq",
  "crc32fast",

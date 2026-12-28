@@ -597,6 +597,7 @@ const DOMAINS: &[(MeasuredDomain, &[&str])] = &[
             "clearance_below",
             "clearances",
             "fall_in_flow",
+            "handrail_ends",
             "headroom",
             "layers",
             "middle_face_area",

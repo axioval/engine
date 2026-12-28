@@ -3379,6 +3379,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             KEY,
         ],
     },
+    walking::HANDRAIL_ENDS,
     walking::HANDRAIL_STRETCHES,
     MemberDescriptor {
         list: MeasuredDescriptor {

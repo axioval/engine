@@ -42,6 +42,12 @@ All notable changes are documented here. This project follows Semantic Versionin
   distance between two surfaces at every place: least, greatest, and the length or
   plan area where it lies in a band. Other adapters answer `measure_local_heights`
   of the proximity service (#623).
+
+- `handrail_ends` lists each end of a handrail, whatever solids its body is made
+  of and however many objects it goes on in: where it is, where it points, and
+  the distance to the first wall, floor or post straight on and to the nearest in
+  any direction, with a lasting `key`. What cannot be told, or bounded, is not
+  evaluated (#626).
 - Members of measured lists say where they lie in the model, in metres:
   `guard_edges`, `steps` and `runs` by `start_x` … `end_z`, `edge_curves` and
   `rail_gaps` in plan, `rail_extensions` by `x` and `y`; `guard_edges` and

@@ -59,6 +59,7 @@ use std::collections::BTreeMap;
 mod arrival;
 mod clear_width;
 mod handrail;
+mod rail_ends;
 pub(crate) mod separate;
 
 use axiolid_core::{Point3, Tolerance};
@@ -67,8 +68,9 @@ use axioval_engine::{
     Arrival, ClearWidthEvidence, ClearWidthRequest, ClearanceBelow, ClearanceBelowRequest,
     ElevationInterval, HIGHEST_RISER, HandrailEvidence, HandrailRequest, Headroom, HeadroomRequest,
     Landing, LandingClearWidthEvidence, LandingClearWidthRequest, LandingEvidence, LandingExtent,
-    LandingRequest, MeasuredInterval, MetricDirection, SlopedRun, SlopedSurface, TreadFlight,
-    TreadFlightRequest, WalkingEnd, WalkingLine, WalkingSurfaceError, WalkingSurfaceService,
+    LandingRequest, MeasuredInterval, MetricDirection, RailEndsEvidence, RailEndsRequest,
+    SlopedRun, SlopedSurface, TreadFlight, TreadFlightRequest, WalkingEnd, WalkingLine,
+    WalkingSurfaceError, WalkingSurfaceService,
 };
 use axioval_ir::{Evidence, ObjectId};
 
@@ -944,6 +946,13 @@ impl WalkingSurfaceService for AxiolidWalkingSurfaceService {
         request: &HandrailRequest,
     ) -> Result<HandrailEvidence, WalkingSurfaceError> {
         self.handrails(request)
+    }
+
+    fn measure_rail_ends(
+        &self,
+        request: &RailEndsRequest,
+    ) -> Result<RailEndsEvidence, WalkingSurfaceError> {
+        self.rail_ends(request)
     }
 
     fn measure_clear_width(

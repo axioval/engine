@@ -1284,6 +1284,7 @@ pub mod progress;
 mod properties;
 mod provenance;
 mod proximity;
+mod rail_ends;
 pub mod reference_system;
 mod refinement;
 mod region_cover;
@@ -1503,6 +1504,7 @@ pub use proximity::{
     SurfaceDistanceEvidence, SurfaceDistanceRequest, VerticalDirection, VerticalSurfaces,
     VolumeInterval, WITNESS_ROUNDING_METRES,
 };
+pub use rail_ends::{RailEnd, RailEndsEvidence, RailEndsRequest, RailGap, RailTarget, RailTargets};
 pub use reference_system::ReferenceSystem;
 pub use refinement::{
     Deviation, LocationMethod, LocationPolicy, OutcomeRefiner, Refining, RuleRefinement,

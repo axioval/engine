@@ -112818,6 +112818,693 @@
       "available": true
     },
     {
+      "name": "handrail_ends",
+      "parameters": [
+        {
+          "key": "walls",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The walls an end may meet; without it no distance to one is evaluated."
+            },
+            {
+              "language": "de",
+              "text": "Die Wände, auf die ein Ende treffen kann; ohne Angabe wird kein Abstand zu einer ausgewertet."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "floors",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The floors, stairs and the like an end may meet; without it no distance to one is evaluated."
+            },
+            {
+              "language": "de",
+              "text": "Die Böden, Treppen und dergleichen, auf die ein Ende treffen kann; ohne Angabe wird kein Abstand zu einem ausgewertet."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "posts",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Posts that are objects of their own; those in the rail's own body are always seen."
+            },
+            {
+              "language": "de",
+              "text": "Pfosten, die eigene Objekte sind; die im Körper des Handlaufs selbst werden immer erkannt."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "pieces",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The other objects the rail goes on in: where one joins it, it has no end."
+            },
+            {
+              "language": "de",
+              "text": "Die anderen Objekte, in denen der Handlauf weiterläuft: wo eines anschließt, hat er kein Ende."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "thickness",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0.08",
+          "help": [
+            {
+              "language": "en",
+              "text": "The most a handrail measures across; a part that is wider ends undecided."
+            },
+            {
+              "language": "de",
+              "text": "Die größte Dicke eines Handlaufs; bei einem breiteren Teil bleibt das Ende unentschieden."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "joint",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0.02",
+          "help": [
+            {
+              "language": "en",
+              "text": "The widest gap between two parts of one rail, at most half its thickness."
+            },
+            {
+              "language": "de",
+              "text": "Der breiteste Spalt zwischen zwei Teilen eines Handlaufs, höchstens die halbe Dicke."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "reach",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "1",
+          "help": [
+            {
+              "language": "en",
+              "text": "How far from an end anything is looked for."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit um ein Ende gesucht wird."
+            }
+          ],
+          "references": "length"
+        }
+      ],
+      "services": [
+        "walking-surface"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the rail or one of its pieces has no measured body, or one too large to trace",
+        "a selector parameter it names picks objects it cannot list"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Ends of a handrail"
+        },
+        {
+          "language": "de",
+          "text": "Enden eines Handlaufs"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "Each end of the handrail the object is, whatever solids its body is made of: where it is, where it points, and what it meets straight on and nearby. A rail led down to the floor ends there; a bracket and a post are no ends."
+        },
+        {
+          "language": "de",
+          "text": "Jedes Ende des Handlaufs, der das Objekt ist, gleich aus welchen Körpern er besteht: wo es liegt, wohin es zeigt und worauf es geradeaus und in der Nähe trifft. Ein zum Boden geführter Handlauf endet dort; eine Halterung und ein Pfosten sind keine Enden."
+        }
+      ],
+      "fields": [
+        {
+          "name": "x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, x"
+            },
+            {
+              "language": "de",
+              "text": "Lage, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its x coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine x-Koordinate im Modell."
+            }
+          ]
+        },
+        {
+          "name": "y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, y"
+            },
+            {
+              "language": "de",
+              "text": "Lage, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its y coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine y-Koordinate im Modell."
+            }
+          ]
+        },
+        {
+          "name": "z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, z"
+            },
+            {
+              "language": "de",
+              "text": "Lage, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its height in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine Höhe im Modell."
+            }
+          ]
+        },
+        {
+          "name": "direction_x",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Direction, x"
+            },
+            {
+              "language": "de",
+              "text": "Richtung, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x component of the unit direction the rail points in where it ends; undecided where it is not straight there."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Komponente der Einheitsrichtung, in die der Handlauf an seinem Ende zeigt; unentschieden, wo er dort nicht gerade ist."
+            }
+          ]
+        },
+        {
+          "name": "direction_y",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Direction, y"
+            },
+            {
+              "language": "de",
+              "text": "Richtung, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y component of the unit direction the rail points in where it ends; undecided where it is not straight there."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Komponente der Einheitsrichtung, in die der Handlauf an seinem Ende zeigt; unentschieden, wo er dort nicht gerade ist."
+            }
+          ]
+        },
+        {
+          "name": "direction_z",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Direction, z"
+            },
+            {
+              "language": "de",
+              "text": "Richtung, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The z component of the unit direction the rail points in where it ends; undecided where it is not straight there."
+            },
+            {
+              "language": "de",
+              "text": "Die z-Komponente der Einheitsrichtung, in die der Handlauf an seinem Ende zeigt; unentschieden, wo er dort nicht gerade ist."
+            }
+          ]
+        },
+        {
+          "name": "ahead",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Distance ahead"
+            },
+            {
+              "language": "de",
+              "text": "Abstand in Richtung"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How far straight on from the end the first wall, floor or post lies: 0 where it touches; `null` for none within `reach`."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit geradeaus vor dem Ende die erste Wand, der erste Boden oder Pfosten liegt: 0 bei Berührung; `null`, wenn innerhalb von `reach` nichts liegt."
+            }
+          ]
+        },
+        {
+          "name": "ahead_kind",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "What lies ahead"
+            },
+            {
+              "language": "de",
+              "text": "Was in Richtung liegt"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "`wall`, `floor` or `post`, the first of them where several are equally near; empty for none."
+            },
+            {
+              "language": "de",
+              "text": "`wall`, `floor` oder `post`, bei gleichem Abstand das erste davon; leer, wenn nichts dort liegt."
+            }
+          ]
+        },
+        {
+          "name": "ahead_objects",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Object ahead"
+            },
+            {
+              "language": "de",
+              "text": "Objekt in Richtung"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The objects that lie there first."
+            },
+            {
+              "language": "de",
+              "text": "Die Objekte, die dort zuerst liegen."
+            }
+          ]
+        },
+        {
+          "name": "nearest",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Nearest distance"
+            },
+            {
+              "language": "de",
+              "text": "Kleinster Abstand"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How far the nearest wall, floor or post is from the end in any direction; `null` for none within `reach`."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit die nächste Wand, der nächste Boden oder Pfosten in beliebiger Richtung vom Ende entfernt ist; `null`, wenn innerhalb von `reach` nichts liegt."
+            }
+          ]
+        },
+        {
+          "name": "nearest_kind",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "What is nearest"
+            },
+            {
+              "language": "de",
+              "text": "Was am nächsten ist"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "`wall`, `floor` or `post`, the first of them where several are equally near; empty for none."
+            },
+            {
+              "language": "de",
+              "text": "`wall`, `floor` oder `post`, bei gleichem Abstand das erste davon; leer, wenn nichts dort liegt."
+            }
+          ]
+        },
+        {
+          "name": "nearest_objects",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Nearest object"
+            },
+            {
+              "language": "de",
+              "text": "Nächstes Objekt"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The objects nearest the end."
+            },
+            {
+              "language": "de",
+              "text": "Die Objekte, die dem Ende am nächsten sind."
+            }
+          ]
+        },
+        {
+          "name": "wall",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Distance to a wall"
+            },
+            {
+              "language": "de",
+              "text": "Abstand zur Wand"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How far the nearest of `walls` is from the end; `null` for none within `reach`."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit die nächste der `walls` vom Ende entfernt ist; `null`, wenn innerhalb von `reach` keine liegt."
+            }
+          ]
+        },
+        {
+          "name": "floor",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Distance to a floor"
+            },
+            {
+              "language": "de",
+              "text": "Abstand zum Boden"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How far the nearest of `floors` is from the end; `null` for none within `reach`."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit der nächste der `floors` vom Ende entfernt ist; `null`, wenn innerhalb von `reach` keiner liegt."
+            }
+          ]
+        },
+        {
+          "name": "post",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Distance to a post"
+            },
+            {
+              "language": "de",
+              "text": "Abstand zum Pfosten"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How far the nearest of `posts`, or of the posts in the rail's own body, is from the end; `null` for none within `reach`."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit der nächste der `posts` oder der Pfosten im Körper des Handlaufs selbst vom Ende entfernt ist; `null`, wenn innerhalb von `reach` keiner liegt."
+            }
+          ]
+        },
+        {
+          "name": "piece",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Distance to the next piece"
+            },
+            {
+              "language": "de",
+              "text": "Abstand zum nächsten Stück"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How far the nearest of `pieces`, which the rail does not join here, is from the end; `null` for none within `reach`."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit das nächste der `pieces`, an das der Handlauf hier nicht anschließt, vom Ende entfernt ist; `null`, wenn innerhalb von `reach` keines liegt."
+            }
+          ]
+        },
+        {
+          "name": "lower",
+          "kind": {
+            "type": "truth"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Below another rail"
+            },
+            {
+              "language": "de",
+              "text": "Unter einem anderen Holm"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether the same body runs on above the end, as over a knee rail."
+            },
+            {
+              "language": "de",
+              "text": "Ob derselbe Körper über dem Ende weiterläuft, wie über einer Knieleiste."
+            }
+          ]
+        },
+        {
+          "name": "doubt",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Why it may be no end"
+            },
+            {
+              "language": "de",
+              "text": "Warum es kein Ende sein kann"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Why the rail may go on here; empty for what surely is an end."
+            },
+            {
+              "language": "de",
+              "text": "Warum der Handlauf hier weitergehen kann; leer bei einem sicheren Ende."
+            }
+          ]
+        },
+        {
+          "name": "key",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Lasting key"
+            },
+            {
+              "language": "de",
+              "text": "Bleibender Schlüssel"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "A key it keeps when the model is delivered again, unique among the members of the object; not evaluated where a coordinate lies too close to a rounding step to tell."
+            },
+            {
+              "language": "de",
+              "text": "Ein Schlüssel, den es bei einer erneuten Lieferung des Modells behält, eindeutig unter den Elementen des Objekts; nicht auswertbar, wo eine Koordinate zu nah an einer Rundungsgrenze liegt."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "physical"
+      ],
+      "lastingKey": {
+        "field": "key",
+        "derivedFrom": [
+          {
+            "language": "en",
+            "text": "The centre of the end, each coordinate of the model to the millimetre; not what it meets."
+          },
+          {
+            "language": "de",
+            "text": "Die Mitte des Endes, jede Koordinate im Modell auf den Millimeter; nicht, worauf es trifft."
+          }
+        ]
+      },
+      "available": true
+    },
+    {
       "name": "handrail_stretches",
       "parameters": [
         {

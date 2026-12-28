@@ -1090,6 +1090,7 @@
   "the-driving-service-answered-for-other-targets-than": "the driving service answered for other targets than asked",
   "the-element-states-no-layers": "the element states no layers",
   "the-elevation-bounds-are-not-an-interval-of": "the elevation bounds are not an interval of angles above the horizon",
+  "the-ends-of-are-not-measured-by-this": "the ends of {subject} are not measured by this service",
   "the-engine-measures-it": "the engine measures it",
   "the-entries-of": "the entries of `{origin}`: {detail}",
   "the-evidence-has-no-locator": "the evidence has no locator",

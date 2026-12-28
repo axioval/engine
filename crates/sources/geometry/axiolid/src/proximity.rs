@@ -159,7 +159,8 @@ mod zero_area;
 
 use enclosure::Apart;
 pub(crate) use zero_area::Winding;
-use zero_area::{point_triangle_distance, segment_hit, triangle_pair_distance};
+use zero_area::segment_hit;
+pub(crate) use zero_area::{point_triangle_distance, triangle_pair_distance};
 
 /// Linear tolerance for mesh audits, overlay and crossing tests.
 ///

@@ -923,6 +923,12 @@
         "handrails"
       ]
     },
+    "stair_geometry::rail_ends::members::measure_rail_ends": {
+      "count": 1,
+      "providedBy": [
+        "handrail_ends"
+      ]
+    },
     "stair_geometry::reference::headroom::measure_headroom": {
       "count": 1,
       "providedBy": [

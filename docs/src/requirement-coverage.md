@@ -88,6 +88,7 @@ value, a list or a capability.
 | DIN 18040-1 | Controls lie 0.85 m above the floor | covered | `bottom_above_level` |
 | DIN 18040-1 | Controls keep 0.50 m from corners | covered | `distance` |
 | DIN 18040-1 | Handrails run on past the first and last step by 0.30 m | covered | `rail_extensions` |
+| DIN 18040-1 | The ends of handrails are led down or to the side, not left in the air | covered | `handrail_ends` |
 | DIN 18040-1 | Tactile strips lie before the stairs | covered | `tactile_strips`, `missing_tactile_strips` |
 | DIN 18040-1 | Door signs contrast with their background | outside the model |  |
 | DIN 18040-1 | Lift cars are at least 1.10 m by 1.40 m | covered | `free-floor-rectangle` |

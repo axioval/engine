@@ -690,6 +690,228 @@ pub(super) const HANDRAIL_STRETCHES: MemberDescriptor = MemberDescriptor {
     ],
 };
 
+/// `handrail_ends`.
+pub(super) const HANDRAIL_ENDS: MemberDescriptor = MemberDescriptor {
+    list: list(
+        "handrail_ends",
+        &[
+            objects(
+                "walls",
+                false,
+                &en_de(
+                    "The walls an end may meet; without it no distance to one is evaluated.",
+                    "Die Wände, auf die ein Ende treffen kann; ohne Angabe wird kein Abstand zu einer ausgewertet.",
+                ),
+            ),
+            objects(
+                "floors",
+                false,
+                &en_de(
+                    "The floors, stairs and the like an end may meet; without it no distance to one is evaluated.",
+                    "Die Böden, Treppen und dergleichen, auf die ein Ende treffen kann; ohne Angabe wird kein Abstand zu einem ausgewertet.",
+                ),
+            ),
+            objects(
+                "posts",
+                false,
+                &en_de(
+                    "Posts that are objects of their own; those in the rail's own body are always seen.",
+                    "Pfosten, die eigene Objekte sind; die im Körper des Handlaufs selbst werden immer erkannt.",
+                ),
+            ),
+            objects(
+                "pieces",
+                false,
+                &en_de(
+                    "The other objects the rail goes on in: where one joins it, it has no end.",
+                    "Die anderen Objekte, in denen der Handlauf weiterläuft: wo eines anschließt, hat er kein Ende.",
+                ),
+            ),
+            MeasuredParameter {
+                key: "thickness",
+                kind: MeasuredParameterKind::Length { minimum: 0.0 },
+                required: false,
+                default: Some("0.08"),
+                help: &en_de(
+                    "The most a handrail measures across; a part that is wider ends undecided.",
+                    "Die größte Dicke eines Handlaufs; bei einem breiteren Teil bleibt das Ende unentschieden.",
+                ),
+            },
+            MeasuredParameter {
+                key: "joint",
+                kind: MeasuredParameterKind::Length { minimum: 0.0 },
+                required: false,
+                default: Some("0.02"),
+                help: &en_de(
+                    "The widest gap between two parts of one rail, at most half its thickness.",
+                    "Der breiteste Spalt zwischen zwei Teilen eines Handlaufs, höchstens die halbe Dicke.",
+                ),
+            },
+            MeasuredParameter {
+                key: "reach",
+                kind: MeasuredParameterKind::Length { minimum: 0.0 },
+                required: false,
+                default: Some("1"),
+                help: &en_de(
+                    "How far from an end anything is looked for.",
+                    "Wie weit um ein Ende gesucht wird.",
+                ),
+            },
+        ],
+        FLIGHTS,
+        &[
+            "the rail or one of its pieces has no measured body, or one too large to trace",
+            "a selector parameter it names picks objects it cannot list",
+        ],
+        &en_de("Ends of a handrail", "Enden eines Handlaufs"),
+        &en_de(
+            "Each end of the handrail the object is, whatever solids its body is made of: where it is, where it points, and what it meets straight on and nearby. A rail led down to the floor ends there; a bracket and a post are no ends.",
+            "Jedes Ende des Handlaufs, der das Objekt ist, gleich aus welchen Körpern er besteht: wo es liegt, wohin es zeigt und worauf es geradeaus und in der Nähe trifft. Ein zum Boden geführter Handlauf endet dort; eine Halterung und ein Pfosten sind keine Enden.",
+        ),
+    ),
+    fields: &[
+        super::places::X,
+        super::places::Y,
+        super::places::Z,
+        field(
+            "direction_x",
+            RATIO,
+            &en_de("Direction, x", "Richtung, x"),
+            &en_de(
+                "The x component of the unit direction the rail points in where it ends; undecided where it is not straight there.",
+                "Die x-Komponente der Einheitsrichtung, in die der Handlauf an seinem Ende zeigt; unentschieden, wo er dort nicht gerade ist.",
+            ),
+        ),
+        field(
+            "direction_y",
+            RATIO,
+            &en_de("Direction, y", "Richtung, y"),
+            &en_de(
+                "The y component of the unit direction the rail points in where it ends; undecided where it is not straight there.",
+                "Die y-Komponente der Einheitsrichtung, in die der Handlauf an seinem Ende zeigt; unentschieden, wo er dort nicht gerade ist.",
+            ),
+        ),
+        field(
+            "direction_z",
+            RATIO,
+            &en_de("Direction, z", "Richtung, z"),
+            &en_de(
+                "The z component of the unit direction the rail points in where it ends; undecided where it is not straight there.",
+                "Die z-Komponente der Einheitsrichtung, in die der Handlauf an seinem Ende zeigt; unentschieden, wo er dort nicht gerade ist.",
+            ),
+        ),
+        field(
+            "ahead",
+            LENGTH,
+            &en_de("Distance ahead", "Abstand in Richtung"),
+            &en_de(
+                "How far straight on from the end the first wall, floor or post lies: 0 where it touches; `null` for none within `reach`.",
+                "Wie weit geradeaus vor dem Ende die erste Wand, der erste Boden oder Pfosten liegt: 0 bei Berührung; `null`, wenn innerhalb von `reach` nichts liegt.",
+            ),
+        ),
+        field(
+            "ahead_kind",
+            TEXT,
+            &en_de("What lies ahead", "Was in Richtung liegt"),
+            &en_de(
+                "`wall`, `floor` or `post`, the first of them where several are equally near; empty for none.",
+                "`wall`, `floor` oder `post`, bei gleichem Abstand das erste davon; leer, wenn nichts dort liegt.",
+            ),
+        ),
+        field(
+            "ahead_objects",
+            OBJECTS,
+            &en_de("Object ahead", "Objekt in Richtung"),
+            &en_de(
+                "The objects that lie there first.",
+                "Die Objekte, die dort zuerst liegen.",
+            ),
+        ),
+        field(
+            "nearest",
+            LENGTH,
+            &en_de("Nearest distance", "Kleinster Abstand"),
+            &en_de(
+                "How far the nearest wall, floor or post is from the end in any direction; `null` for none within `reach`.",
+                "Wie weit die nächste Wand, der nächste Boden oder Pfosten in beliebiger Richtung vom Ende entfernt ist; `null`, wenn innerhalb von `reach` nichts liegt.",
+            ),
+        ),
+        field(
+            "nearest_kind",
+            TEXT,
+            &en_de("What is nearest", "Was am nächsten ist"),
+            &en_de(
+                "`wall`, `floor` or `post`, the first of them where several are equally near; empty for none.",
+                "`wall`, `floor` oder `post`, bei gleichem Abstand das erste davon; leer, wenn nichts dort liegt.",
+            ),
+        ),
+        field(
+            "nearest_objects",
+            OBJECTS,
+            &en_de("Nearest object", "Nächstes Objekt"),
+            &en_de(
+                "The objects nearest the end.",
+                "Die Objekte, die dem Ende am nächsten sind.",
+            ),
+        ),
+        field(
+            "wall",
+            LENGTH,
+            &en_de("Distance to a wall", "Abstand zur Wand"),
+            &en_de(
+                "How far the nearest of `walls` is from the end; `null` for none within `reach`.",
+                "Wie weit die nächste der `walls` vom Ende entfernt ist; `null`, wenn innerhalb von `reach` keine liegt.",
+            ),
+        ),
+        field(
+            "floor",
+            LENGTH,
+            &en_de("Distance to a floor", "Abstand zum Boden"),
+            &en_de(
+                "How far the nearest of `floors` is from the end; `null` for none within `reach`.",
+                "Wie weit der nächste der `floors` vom Ende entfernt ist; `null`, wenn innerhalb von `reach` keiner liegt.",
+            ),
+        ),
+        field(
+            "post",
+            LENGTH,
+            &en_de("Distance to a post", "Abstand zum Pfosten"),
+            &en_de(
+                "How far the nearest of `posts`, or of the posts in the rail's own body, is from the end; `null` for none within `reach`.",
+                "Wie weit der nächste der `posts` oder der Pfosten im Körper des Handlaufs selbst vom Ende entfernt ist; `null`, wenn innerhalb von `reach` keiner liegt.",
+            ),
+        ),
+        field(
+            "piece",
+            LENGTH,
+            &en_de("Distance to the next piece", "Abstand zum nächsten Stück"),
+            &en_de(
+                "How far the nearest of `pieces`, which the rail does not join here, is from the end; `null` for none within `reach`.",
+                "Wie weit das nächste der `pieces`, an das der Handlauf hier nicht anschließt, vom Ende entfernt ist; `null`, wenn innerhalb von `reach` keines liegt.",
+            ),
+        ),
+        field(
+            "lower",
+            TRUTH,
+            &en_de("Below another rail", "Unter einem anderen Holm"),
+            &en_de(
+                "Whether the same body runs on above the end, as over a knee rail.",
+                "Ob derselbe Körper über dem Ende weiterläuft, wie über einer Knieleiste.",
+            ),
+        ),
+        field(
+            "doubt",
+            TEXT,
+            &en_de("Why it may be no end", "Warum es kein Ende sein kann"),
+            &en_de(
+                "Why the rail may go on here; empty for what surely is an end.",
+                "Warum der Handlauf hier weitergehen kann; leer bei einem sicheren Ende.",
+            ),
+        ),
+        super::KEY,
+    ],
+};
+
 /// `rail_heights`.
 pub(super) const RAIL_HEIGHTS: MemberDescriptor = MemberDescriptor {
     list: list(

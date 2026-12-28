@@ -1090,6 +1090,7 @@
   "the-driving-service-answered-for-other-targets-than": "der Dienst für die Befahrbarkeit hat für andere Ziele geantwortet als gefragt",
   "the-element-states-no-layers": "das Bauteil gibt keine Schichten an",
   "the-elevation-bounds-are-not-an-interval-of": "die Grenzen des Höhenwinkels bilden kein Intervall von Winkeln über dem Horizont",
+  "the-ends-of-are-not-measured-by-this": "die Enden von {subject} werden von diesem Dienst nicht gemessen",
   "the-engine-measures-it": "das Prüfprogramm misst ihn selbst",
   "the-entries-of": "die Einträge aus `{origin}`: {detail}",
   "the-evidence-has-no-locator": "der Nachweis hat keine Fundstelle",

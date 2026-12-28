@@ -1756,7 +1756,7 @@ fn tolerance() -> Result<Tolerance, String> {
 }
 
 /// Whether `point` lies inside the closed body `mesh`.
-fn inside(mesh: &TriMesh, point: Point3) -> Result<bool, String> {
+pub(crate) fn inside(mesh: &TriMesh, point: Point3) -> Result<bool, String> {
     let winding = WindingMesh::prepare(mesh, tolerance()?).map_err(|error| {
         message!(
             "winding number unavailable: {error}",
@@ -1793,7 +1793,7 @@ fn nearest_point(point: Point3, triangles: &[Triangle]) -> Result<Point3, String
 
 /// Distance along the unit `direction` at which a ray from `start` first
 /// meets `triangles`, when that is within `reach`.
-fn first_hit(
+pub(crate) fn first_hit(
     start: Point3,
     direction: Vec3,
     reach: f64,

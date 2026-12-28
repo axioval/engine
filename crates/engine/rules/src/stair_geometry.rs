@@ -18,6 +18,7 @@ mod handrails;
 mod items;
 mod measured;
 mod obstruction;
+mod rail_ends;
 mod ramp_ends;
 #[cfg(feature = "parity-reference")]
 pub(crate) mod reference;

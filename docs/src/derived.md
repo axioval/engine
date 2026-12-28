@@ -1923,6 +1923,7 @@ and declare their parameters and typed fields:
 | `landings` (`of`, `walking_line_offset`, `landing`) | the landing at each end of a flight, or at both ends of each of a ramp's runs | `label`, `noun`, `present`, `depth`, `width`, `carrier`, `carriers`, `walking`, `outermost`, `scale` |
 | `clear_widths` (`of`, `walking_line_offset`, `obstacles`, `band_from`, `band_to`, `landing`, `ends`, `stretch`) | the clear width of a flight and the landings at its ends, or of each of a ramp's runs | `label`, `above`, `width`, `governing`, `place` |
 | `handrail_stretches`, `rail_heights`, `rail_extensions`, `rail_gaps` (`of`, `walking_line_offset`, `rails`, `reach_across`, `reach_above`, `level_over`, `from`) | each stretch (a flight, or a ramp's run) and the sides its rails run along; each rail's height; each end extension of the handrail along a side and of each rail over the middle; each gap between consecutive pieces | `stretch`, `label`; `measured`, `sides`, `side`, `on_sides`, `width`; `rail`, `rails`, `lowest`, `highest`; `end`, `other`, `from`, `place`, `reach`, `rise`, `over_middle`, `x`, `y`; `pair`, `gap`, `start_x`, `start_y`, `end_x`, `end_y`; `scale` |
+| `handrail_ends` (`walls`, `floors`, `posts`, `pieces`, `thickness`, `joint`, `reach`), of the rail itself | each end of the handrail ([Ends of a handrail](#ends-of-a-handrail)) | `x`, `y`, `z`, `direction_x` … `direction_z`; `ahead`, `ahead_kind`, `ahead_objects`; `nearest`, `nearest_kind`, `nearest_objects`; `wall`, `floor`, `post`, `piece`; `lower`, `doubt`, `key` |
 | `end_spaces` (`of`, `obstacles`, `depth`, `width`, `height`), `landing_doors`, `landing_swings` (`of`, `landing`, `doors`, `height`), `rail_continuity` (`rails`, reaches, `tolerance`, `gap`), `rail_obstructions` (`rails`, `surfaces`, reaches) | one search per end, per landing, per broken side or per rail over a surface | `found`, `finding`, `objects`, `label` |
 | `flights` (`walking_line_offset`) | the flight itself | `rise`, `width`, `scale`, `turning` |
 | `tactile_strips` (`walking_line_offset`, `tactiles`, `offset`, `depth`, `stair`, `path`, `flights`) | one search per end of a flight | `found`, `finding`, `objects`, `label`, `intermediate` (the end lies between two of the stair's flights) |
@@ -1970,6 +1971,43 @@ the keys of that side and of the two it meets:
 An edge ends where a body comes within the gaps the list states, not where the
 body itself ends: beside a railing 2 m long it is up to twice the greatest gap
 longer.
+
+#### Ends of a handrail
+
+`handrail_ends` reads the body of the rail alone, so it answers the same for a
+rail in one solid with its posts, one of several solids and one of several
+objects (`pieces`). Parts up to `joint` apart are one; a part up to `thickness`
+across is a rail. An end is where such a part goes on one way only:
+
+- an end returned to the wall lies at the wall, not at the bend;
+- a rail led down, or standing on a post at its very end, ends at the foot; a post
+  the rail passes or runs past by more than `thickness` is no end but
+  something an end may meet (`post`);
+- a bracket up to 0.4 m long, and what rises from the rail, are no ends;
+- a part wider than `thickness`, the corner of a panel say, and an end beside a gap
+  about as wide as `joint` are uncertain members, with why in `doubt`.
+
+`ahead` is measured on the line from the centre of the end in the direction it
+points, `nearest`, `wall`, `floor`, `post` and `piece` from its end face in any
+direction. Zero is touching or run into. `null` says that surely nothing lies within
+`reach`; a role the list does not name, or an object without a measured body that
+may stand there, leaves the distance not evaluated or an interval. A rail that is
+bent or tapers where it ends points in no one direction. An end that is not flat
+is not found where something branches off the rail within twice `thickness` of it,
+and a bracket that near an end is taken for one. A rounded end is known to
+half a `thickness`.
+
+"Every handrail end meets a wall, the floor or a post within 2 cm":
+
+```json
+{"kind": "aggregate", "function": "all",
+ "over": {"kind": "measured", "name": "handrail_ends;walls=IfcWall;floors=IfcSlab,IfcStairFlight"},
+ "value": {"kind": "and", "operands": [
+   {"kind": "isDefined", "operand": {"kind": "property", "propertySet": "axioval:member", "property": "ahead"}},
+   {"kind": "compare", "operator": "lessThanOrEquals",
+    "left": {"kind": "property", "propertySet": "axioval:member", "property": "ahead"},
+    "right": {"kind": "literal", "value": {"type": "quantity", "value": 0.02, "unit": "m"}}}]}}
+```
 
 The stair and ramp lists are what `stair-geometry` and `ramp-geometry`
 judge item by item ([Capability templates](./templates.md)). A text field

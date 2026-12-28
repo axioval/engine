@@ -32,7 +32,7 @@ use axioval_ir::{Evidence, ObjectId, QuantityDimension};
 use super::handrails::{self, Along, HandrailCheck, RiserOffsets};
 use super::{
     Check, Checks, Selected, clear_width, continuity, landing_level, landing_scale, obstruction,
-    ramp_ends, service_error,
+    rail_ends, ramp_ends, service_error,
 };
 use crate::places::{END, POINT, Place, START, midway, untold};
 
@@ -89,6 +89,7 @@ pub(super) const LISTS: &[&str] = &[
     "clearances",
     "end_spaces",
     "flights",
+    "handrail_ends",
     "handrail_stretches",
     "landing_doors",
     "landing_swings",
@@ -129,19 +130,19 @@ fn plain(value: f64, locator: String) -> MemberValue {
     })
 }
 
-fn text(words: impl Into<String>) -> MemberValue {
+pub(super) fn text(words: impl Into<String>) -> MemberValue {
     MemberValue::Text { text: words.into() }
 }
 
-fn truth(value: bool, locator: String) -> MemberValue {
+pub(super) fn truth(value: bool, locator: String) -> MemberValue {
     MemberValue::Truth { value, locator }
 }
 
-fn undecided(why: impl Into<String>) -> MemberValue {
+pub(super) fn undecided(why: impl Into<String>) -> MemberValue {
     MemberValue::Undecided { why: why.into() }
 }
 
-fn objects(objects: &[ObjectId]) -> MemberValue {
+pub(super) fn objects(objects: &[ObjectId]) -> MemberValue {
     MemberValue::Objects {
         objects: objects.to_vec(),
     }
@@ -156,7 +157,11 @@ fn member(exact: bool, fields: BTreeMap<&'static str, MemberValue>) -> MeasuredM
     }
 }
 
-fn refused(call: &MeasuredCall, object: &ObjectId, why: &str) -> PropertyResolutionError {
+pub(super) fn refused(
+    call: &MeasuredCall,
+    object: &ObjectId,
+    why: &str,
+) -> PropertyResolutionError {
     crate::measured_kinds::resolution_error((
         axioval_ir::NotEvaluatedReason::IncompleteEvidence,
         message!(
@@ -182,7 +187,7 @@ pub(super) fn walking(
         })
 }
 
-fn length(call: &MeasuredCall, key: &str) -> Option<f64> {
+pub(super) fn length(call: &MeasuredCall, key: &str) -> Option<f64> {
     match call.argument(key) {
         Some(MeasuredArgument::Length(value)) => Some(*value),
         _ => None,
@@ -453,6 +458,12 @@ pub(super) fn members(
     let stairs = walking(context)?;
     // A whole stair's lists measure its flights, never the stair itself.
     match call.name() {
+        "handrail_ends" => {
+            return Ok((
+                rail_ends::members(call, object, context, &stairs)?,
+                Vec::new(),
+            ));
+        }
         "stairs" => return Ok((stairs_item(call, object, context)?, Vec::new())),
         "stair_continuity" => {
             return Ok((

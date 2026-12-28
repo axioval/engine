@@ -54,7 +54,9 @@ use std::sync::Arc;
 use axioval_ir::{Evidence, ObjectId};
 use thiserror::Error;
 
-use crate::{ConvexPlanRegion, ElevationInterval, MetricDirection};
+use crate::{
+    ConvexPlanRegion, ElevationInterval, MetricDirection, RailEndsEvidence, RailEndsRequest,
+};
 
 /// Failure to measure a stair flight, a ramp or headroom.
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
@@ -2508,6 +2510,19 @@ pub trait WalkingSurfaceService: Send + Sync + 'static {
         )))
     }
 
+    /// The ends of the requested handrail and what each meets. The default
+    /// refuses.
+    // gate: measures length, truth
+    fn measure_rail_ends(
+        &self,
+        request: &RailEndsRequest,
+    ) -> Result<RailEndsEvidence, WalkingSurfaceError> {
+        Err(WalkingSurfaceError::Unsupported(message!(
+            "the ends of {subject} are not measured by this service",
+            subject = request.subject()
+        )))
+    }
+
     /// The clear width along the requested stretch. The default refuses: a
     /// service that does not measure clear widths never answers with the
     /// walking surface's own width.
@@ -2653,6 +2668,24 @@ impl WalkingSurfaceServiceHandle {
             return Err(WalkingSurfaceError::InvalidMeasurement);
         }
         Ok(rails)
+    }
+
+    /// The ends of a handrail answering `request`; an answer to another
+    /// request is refused.
+    pub fn measure_rail_ends(
+        &self,
+        request: &RailEndsRequest,
+    ) -> Result<RailEndsEvidence, WalkingSurfaceError> {
+        let ends = crate::revision::kept(
+            ("walking-surface", "rail-ends"),
+            self.0.content(),
+            request,
+            || self.0.measure_rail_ends(request),
+        )?;
+        if ends.request() != request {
+            return Err(WalkingSurfaceError::InvalidMeasurement);
+        }
+        Ok(ends)
     }
 
     /// The clear width answering `request`; an answer to another request is

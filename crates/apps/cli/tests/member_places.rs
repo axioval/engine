@@ -563,3 +563,60 @@ fn a_ramps_runs_and_the_ends_of_its_rails_say_where_they_lie() {
         }
     }
 }
+
+/// A rail returned to a wall at one end and led down to the floor at the
+/// other, and the same one stopping short of both (#626).
+#[test]
+fn the_ends_of_a_rail_say_what_they_meet() {
+    let rail = |from: f64, foot: f64| {
+        [
+            [from, 0.88],
+            [3.96, 0.88],
+            [3.96, foot],
+            [4.0, foot],
+            [4.0, 0.92],
+            [from, 0.92],
+        ]
+    };
+    let (met, short) = (rail(0.0, 0.0), rail(0.3, 0.25));
+    let wall: &[[f64; 2]] = &[[-0.2, 0.0], [0.0, 0.0], [0.0, 2.5], [-0.2, 2.5]];
+    let floor: &[[f64; 2]] = &[[-0.2, -0.2], [5.0, -0.2], [5.0, 0.0], [-0.2, 0.0]];
+    let list = "handrail_ends;walls=IfcWall;floors=IfcSlab";
+    let is_kind = |name: &str, kind: &str| {
+        json!({"kind": "compare", "operator": "equals", "left": field(name),
+               "right": {"kind": "literal", "value": {"type": "string", "value": kind}}})
+    };
+    for place in PLACES {
+        for (rail, start, foot) in [(&met, 0.0, 0.0), (&short, 0.3, 0.25)] {
+            let model = from_the_side(
+                &[
+                    ("IFCRAILING", rail, [0.5, 0.54]),
+                    ("IFCWALL", wall, [-1.0, 2.0]),
+                    ("IFCSLAB", floor, [-1.0, 2.0]),
+                ],
+                place,
+            );
+            for (at, height, gap, kind) in [
+                (moved([start, 0.52], place), 0.9, start, "wall"),
+                (moved([3.98, 0.52], place), foot, foot, "floor"),
+            ] {
+                let end = json!({"kind": "and", "operands": [
+                    lies(&[("x", at[0]), ("y", at[1]), ("z", height),
+                           ("ahead", gap), ("nearest", gap), (kind, gap)]),
+                    is_kind("ahead_kind", kind),
+                    is_kind("nearest_kind", kind),
+                ]});
+                assert_eq!(
+                    of_kind(
+                        "IfcRailing",
+                        "member-places-rail-ends",
+                        &model,
+                        &count_is(list, &end, 1)
+                    ),
+                    (0, 0),
+                    "{kind} {gap} at {place:?}"
+                );
+            }
+        }
+    }
+}

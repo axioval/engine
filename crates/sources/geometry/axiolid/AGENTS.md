@@ -1488,3 +1488,12 @@ else the machine runs. Count steps where there are any (`Work::spent`,
 for a child process with all its threads, the only one of the two that sees
 work handed to other threads. The command line's tests take it from here by
 path. Take the shortcut out once to see the test fail.
+- `src/walking_surface/rail_ends.rs` and its `trace.rs` (#626) find a handrail's
+  ends on its body and measure what each meets. `trace` samples the surface in
+  each triangle's own directions (never on a grid of the model's axes: the
+  answer would turn with it) and links samples up to the joint, once and again a
+  spacing farther; an end found once only is uncertain. Samples only find an end:
+  its place, direction and distances come from the mesh's own faces, and a
+  rounded end's from samples widened by their spacing. Never take an unmeasured
+  or undecided target for nothing. `tests/rail_ends.rs` pins every case at five
+  turns.

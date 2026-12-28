@@ -56,6 +56,19 @@ const KEYS: &[(&str, MemberKey)] = &[
             ),
         },
     ),
+    (
+        "handrail_ends",
+        MemberKey {
+            field: "key",
+            with: None,
+            derived_from: &en_de(
+                "The centre of the end, each coordinate of the model to the millimetre; not \
+                 what it meets.",
+                "Die Mitte des Endes, jede Koordinate im Modell auf den Millimeter; nicht, \
+                 worauf es trifft.",
+            ),
+        },
+    ),
 ];
 
 impl MemberDescriptor {
@@ -140,6 +153,11 @@ pub(super) const Y: MemberField = coordinate(
         "Its y coordinate in the model.",
         "Seine y-Koordinate im Modell.",
     ),
+);
+pub(super) const Z: MemberField = coordinate(
+    "z",
+    &en_de("Position, z", "Lage, z"),
+    &en_de("Its height in the model.", "Seine Höhe im Modell."),
 );
 pub(super) const PLACE_LENGTH: MemberField = coordinate(
     "length",

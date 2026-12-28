@@ -3653,6 +3653,7 @@ mod tests {
             (OverlayError::HoleOutsideOuter, "HoleOutsideOuter"),
             (OverlayError::HolesOverlap, "HolesOverlap"),
             (OverlayError::PolygonsOverlap, "PolygonsOverlap"),
+            (OverlayError::Unsettled, "Unsettled"),
         ] {
             let refused = ProximityError::Refused(crate::planar::overlay_refusal(&error));
             let message = refused.to_string();

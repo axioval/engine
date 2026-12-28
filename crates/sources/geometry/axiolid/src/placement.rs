@@ -329,40 +329,17 @@ pub(crate) fn sliver_box(ring: &Ring, tolerance: Tolerance) -> Result<Ring, Free
     ))
 }
 
-/// The tolerances a union refused at the one asked for is tried at again, in
-/// metres: coarser ones, at most a tenth of the margin every shape placed keeps
-/// ([`KNIFE_EDGE_METRES`]). A finer one leaves corners nearer to each other
-/// than the steps after it take, which only moves the refusal there.
-const OTHER_TOLERANCES: [f64; 5] = [2.0e-9, 5.0e-9, 1.0e-8, 3.0e-8, 1.0e-7];
-
 /// The union of counter-clockwise rings, as a validated region.
-///
-/// Over the many strips of finely meshed bodies the overlay may unite the
-/// rings and then refuse what it built, its holes a rounding apart from
-/// overlapping, at one tolerance and not at another; which rooms that struck
-/// changed with every release of it. A refused union is therefore tried at
-/// [`OTHER_TOLERANCES`]: each covers the same rings but for its snapping.
 ///
 /// # Errors
 ///
-/// What the union was refused for at the tolerance asked for.
+/// What the overlay refused the rings, or what it built of them, for.
 pub(crate) fn union(rings: &[Ring], tolerance: Tolerance) -> Result<Region, FreeSpaceError> {
     if rings.is_empty() {
         return Ok(Region::empty());
     }
-    // Checked at the tolerance every later step takes it at, whatever built it.
-    let united = |snapping: Tolerance| Region::new(union_soup(rings, snapping)?, tolerance);
-    united(tolerance).or_else(|refusal| {
-        // One ring refused alone is no such case: it is a sliver.
-        if rings.len() == 1 {
-            return Err(refused("footprint", refusal));
-        }
-        OTHER_TOLERANCES
-            .into_iter()
-            .filter_map(|other| Tolerance::new(other, other).ok())
-            .find_map(|other| united(other).ok())
-            .ok_or_else(|| refused("footprint", refusal))
-    })
+    let polygons = union_soup(rings, tolerance).map_err(|e| refused("footprint", e))?;
+    Region::new(polygons, tolerance).map_err(|e| refused("footprint", e))
 }
 
 /// A search scene: where a centre may lie, and what it must avoid.
@@ -2567,8 +2544,6 @@ pub(crate) fn inscribed_disc(region: &Region, precision: f64) -> Option<Inscribe
 mod tests {
     use super::*;
 
-    /// #377: the overlay refuses a thin box whose edges are skew to its grid
-    /// at a width that depends on the skew, so the box over a sliver widens
     /// What the overlay refuses is told in words, its name beside them (#563).
     #[test]
     fn an_overlay_refusal_is_told_in_words() {
@@ -2579,6 +2554,33 @@ mod tests {
         );
     }
 
+    /// Two shadows sharing an edge some nanometres long are united: up to
+    /// axiolid-overlay 0.4.13 the overlay returned them as two polygons a
+    /// rounding into each other and refused those as a region (#619).
+    #[test]
+    fn a_footprint_of_shadows_sharing_a_tiny_edge_is_one_the_overlay_takes() {
+        let tolerance = crate::plan_area::tolerance().unwrap();
+        let ring = |points: [(f64, f64); 3]| Ring {
+            points: points.map(|(x, y)| Point2::new(x, y)).to_vec(),
+        };
+        let rings = [
+            ring([
+                (-14.535_751_391_516_905, 19.789_006_312_051_555),
+                (-14.625_429_180_958_408, 16.830_224_632_224_578),
+                (-14.625_429_180_034_615, 16.830_224_629_299_217),
+            ]),
+            ring([
+                (-14.625_429_180_034_615, 16.830_224_629_299_217),
+                (-12.537_822_429_274_687, 14.731_575_258_879_46),
+                (-14.625_429_180_958_408, 16.830_224_632_224_578),
+            ]),
+        ];
+        let region = union(&rings, tolerance).unwrap();
+        assert!(!region.is_empty());
+    }
+
+    /// #377: the overlay refuses a thin box whose edges are skew to its grid
+    /// at a width that depends on the skew, so the box over a sliver widens
     /// until it is taken, and every box holds the sliver it is over.
     #[test]
     fn a_box_over_a_tilted_sliver_is_one_the_overlay_takes() {

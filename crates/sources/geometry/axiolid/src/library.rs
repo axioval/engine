@@ -78,6 +78,7 @@ mod tests {
         "Undecidable",
         "Undecided",
         "Unreachable",
+        "Unsettled",
         "UnsupportedProjection",
         "ZeroArea",
         "ZeroDirection",
@@ -100,6 +101,7 @@ mod tests {
         use axiolid_route::RouteError;
         for (named, error) in [
             ("ZeroArea", format!("{:?}", OverlayError::ZeroArea)),
+            ("Unsettled", format!("{:?}", OverlayError::Unsettled)),
             ("RingTooShort", format!("{:?}", RouteError::RingTooShort)),
         ] {
             assert_eq!(named, error);

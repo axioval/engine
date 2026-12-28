@@ -63,6 +63,13 @@ All notable changes are documented here. This project follows Semantic Versionin
   states per list whether its members have such a key and what it is derived
   from (`lastingKey`). Without `corner` the edges are those there were (#621).
 
+### Fixed
+
+- The plan overlay returns only regions it accepts itself (axiolid-overlay
+  0.4.14), so a footprint is no longer refused for a rounding in its own result
+  and none is united at a coarser tolerance. A gap whose corners all lie within
+  the tolerance of the outline stays open where it was filled (#619).
+
 ## [0.12.0] - 2026-12-28
 
 Rule packages have a format of their own, which the

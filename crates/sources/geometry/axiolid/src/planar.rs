@@ -668,6 +668,10 @@ pub(crate) fn overlay_refusal(error: &OverlayError) -> &'static str {
             "the plan overlay refused footprints that overlap one another in one region \
              (PolygonsOverlap)"
         }
+        OverlayError::Unsettled => {
+            "the plan overlay could not separate the corners of its result at its tolerance \
+             (Unsettled)"
+        }
         _ => "the plan overlay refused the footprints",
     }
 }

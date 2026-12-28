@@ -192,6 +192,9 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   run. Never report one without the other, and never narrow the upper one by
   sampling: a square of places is only left out by a bound over all of it.
   A part without a surface or material is a `BarrierGap`, never skipped.
+- `src/local_height.rs` answers `measure_local_heights` (#623): the overlay of
+  the upper faces and those beneath, linear over each piece, so its bounds are
+  read at corners. Tessellated bodies are refused.
 - `src/free_space.rs` implements `FreeSpaceService` for clearance, placement (#423: `assess_clearance` and the placement scene set aside every unmeasured obstacle and refuse once with `UnmeasuredObstacles`, naming each with the host's reason; a clearance leaves one out only through `unmeasured_misses`, its bound or enclosure grown by the deviation strictly apart from the volume, and a measured blocker is reported first; never refuse on the first)
   and free area. `find_placement` builds the scene (scope footprint, and each
   obstacle's `walkable::band_footprint` in the open band from the scope's

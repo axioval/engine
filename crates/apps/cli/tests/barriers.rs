@@ -1,4 +1,4 @@
-//! `axioval check` of rules over railings (#628) end to end
+//! `axioval check` of rules over railings (#628, #623) and a trench end to end
 //! through the real binary: tessellated bodies of an IFC file, turned and far
 //! from the origin.
 #![allow(missing_docs)]
@@ -340,10 +340,15 @@ fn a_railing_with_no_floor_beneath_part_of_it_is_left_open() {
         PLACES[1].0,
         PLACES[1].1,
     );
-    for list in [OPENINGS, "footholds;over=IfcSlab;from=0.2;to=0.6"] {
+    for list in [
+        OPENINGS,
+        "footholds;over=IfcSlab;from=0.2;to=0.6",
+        "underside_gaps;over=IfcSlab;support_width=0.05;bridge=0.12",
+    ] {
         let field = match list {
             OPENINGS => "sphere",
-            _ => "depth",
+            _ if list.starts_with("footholds") => "depth",
+            _ => "greatest",
         };
         let open = outcome(
             "barrier-open",
@@ -377,5 +382,70 @@ fn a_ledge_to_climb_on_is_found_by_height_and_depth() {
         assert_eq!(ask(None), "held");
         assert_eq!(ask(Some(0.4)), "broken");
         assert_eq!(ask(Some(0.7)), "held");
+    }
+}
+
+/// #623: posts on the floor and the infill 0.25 m above it.
+#[test]
+fn the_gap_beneath_a_raised_infill_is_found_beside_its_posts() {
+    for (at, turn) in PLACES {
+        let ask = |above: f64| {
+            let mut blocks: Vec<Block> = [0.0, 1.0, 2.0]
+                .map(|x| block([x, x + 0.05], [-0.025, 0.025], [0.0, 1.0]))
+                .to_vec();
+            blocks.push(block([0.0, 2.05], [-0.01, 0.01], [above, 0.9]));
+            let model = model(
+                &[slab([-1.0, 4.0], [-2.0, 0.3]), rail(true, blocks)],
+                at,
+                turn,
+            );
+            outcome(
+                "barrier-underside",
+                &model,
+                "IfcRailing",
+                &at_most(
+                    "underside_gaps;over=IfcSlab;support_width=0.06",
+                    "greatest",
+                    0.12,
+                ),
+            )
+        };
+        assert_eq!(ask(0.25), "broken");
+        assert_eq!(ask(0.1), "held");
+    }
+}
+
+#[test]
+fn a_trench_under_falling_ground_is_measured_where_it_is_deepest() {
+    for (at, turn) in PLACES {
+        // The excavation as one body: ground and floor both fall, the depth
+        // growing from 1 m to 2 m.
+        let pit = Body {
+            kind: "IFCBUILDINGELEMENTPROXY",
+            one: true,
+            blocks: vec![Block {
+                rise: [0.05, 0.15],
+                ..block([0.0, 10.0], [0.0, 0.8], [9.0, 10.0])
+            }],
+        };
+        let model = model(&[pit], at, turn);
+        for (metres, expected) in [(1.75, "broken"), (2.01, "held")] {
+            assert_eq!(
+                outcome(
+                    "barrier-trench",
+                    &model,
+                    "IfcBuildingElementProxy",
+                    &at_most("surface_distances", "greatest", metres),
+                ),
+                expected
+            );
+        }
+        let open = outcome(
+            "barrier-trench",
+            &model,
+            "IfcBuildingElementProxy",
+            &at_most("surface_distances;surface=IfcSlab", "greatest", 9.0),
+        );
+        assert!(open != "held" && open != "broken", "{open}");
     }
 }

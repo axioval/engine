@@ -124833,6 +124833,314 @@
       "available": true
     },
     {
+      "name": "surface_distances",
+      "parameters": [
+        {
+          "key": "surface",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The objects whose tops lie beneath, such as the floor of a trench: source kinds, or `@` a selector parameter of the rule. Without it the distance is that from the object's top to its own underside."
+            },
+            {
+              "language": "de",
+              "text": "Die Objekte, deren Oberseiten darunter liegen, etwa die Sohle eines Grabens: Quellarten oder mit `@` ein Selektorparameter der Regel. Ohne Angabe gilt der Abstand von der Oberseite des Objekts zu seiner eigenen Unterseite."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "edge",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "top",
+              "bottom"
+            ]
+          },
+          "required": false,
+          "default": "top",
+          "help": [
+            {
+              "language": "en",
+              "text": "The side of the object measured from: its `top` or its underside (`bottom`)."
+            },
+            {
+              "language": "de",
+              "text": "Die Seite des Objekts, von der gemessen wird: seine Oberseite (`top`) oder seine Unterseite (`bottom`)."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "from",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0",
+          "help": [
+            {
+              "language": "en",
+              "text": "The lower end of the band the distance is held against, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Das untere Ende des Bereichs, an dem der Abstand gemessen wird, in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "to",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The upper end of that band, in metres; without it the band is open upwards."
+            },
+            {
+              "language": "de",
+              "text": "Das obere Ende dieses Bereichs in Metern; ohne Angabe ist er nach oben offen."
+            }
+          ],
+          "references": "length"
+        }
+      ],
+      "services": [
+        "proximity",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "no selected surface lies beneath any part of the object",
+        "a body is tessellated, or measured to its own underside without being closed",
+        "an object the selection cannot decide may lie beneath"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Distances between surfaces"
+        },
+        {
+          "language": "de",
+          "text": "Abstände zwischen Flächen"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The vertical distance from the object's surface down to the nearest surface beneath, at every place both lie at, as one member: the least, the greatest and the plan area where it lies in the band from `from` to `to`, such as the depth of a trench under falling ground."
+        },
+        {
+          "language": "de",
+          "text": "Der senkrechte Abstand von der Fläche des Objekts zur nächsten Fläche darunter, an jeder Stelle, an der beide liegen, als ein Element: der kleinste, der größte und die Grundrissfläche, auf der er zwischen `from` und `to` liegt, etwa die Tiefe eines Grabens unter geneigtem Gelände."
+        }
+      ],
+      "fields": [
+        {
+          "name": "least",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Least distance"
+            },
+            {
+              "language": "de",
+              "text": "Kleinster Abstand"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The least vertical distance."
+            },
+            {
+              "language": "de",
+              "text": "Der kleinste senkrechte Abstand."
+            }
+          ]
+        },
+        {
+          "name": "greatest",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Greatest distance"
+            },
+            {
+              "language": "de",
+              "text": "Größter Abstand"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The greatest vertical distance."
+            },
+            {
+              "language": "de",
+              "text": "Der größte senkrechte Abstand."
+            }
+          ]
+        },
+        {
+          "name": "area",
+          "kind": {
+            "type": "number",
+            "dimension": "area"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Area"
+            },
+            {
+              "language": "de",
+              "text": "Fläche"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The plan area over which both surfaces lie."
+            },
+            {
+              "language": "de",
+              "text": "Die Grundrissfläche, auf der beide Flächen liegen."
+            }
+          ]
+        },
+        {
+          "name": "band_area",
+          "kind": {
+            "type": "number",
+            "dimension": "area"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Area in the band"
+            },
+            {
+              "language": "de",
+              "text": "Fläche im Bereich"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The plan area where the distance lies within the band."
+            },
+            {
+              "language": "de",
+              "text": "Die Grundrissfläche, auf der der Abstand im Bereich liegt."
+            }
+          ]
+        },
+        {
+          "name": "uncovered_area",
+          "kind": {
+            "type": "number",
+            "dimension": "area"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Area with nothing beneath"
+            },
+            {
+              "language": "de",
+              "text": "Fläche ohne Gegenfläche"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The plan area of the object with no selected surface beneath, which is not measured."
+            },
+            {
+              "language": "de",
+              "text": "Die Grundrissfläche des Objekts, unter der keine gewählte Fläche liegt und die nicht gemessen wird."
+            }
+          ]
+        },
+        {
+          "name": "least_place",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Place of the least"
+            },
+            {
+              "language": "de",
+              "text": "Lage des kleinsten"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Where the distance is least: `least at (x, y, z)`, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Wo der Abstand am kleinsten ist: `least at (x, y, z)`, in Metern."
+            }
+          ]
+        },
+        {
+          "name": "greatest_place",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Place of the greatest"
+            },
+            {
+              "language": "de",
+              "text": "Lage des größten"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Where the distance is greatest: `greatest at (x, y, z)`, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Wo der Abstand am größten ist: `greatest at (x, y, z)`, in Metern."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "available": true
+    },
+    {
       "name": "swing_spaces",
       "parameters": [
         {
@@ -125663,6 +125971,346 @@
       ],
       "definedFor": [
         "any"
+      ],
+      "available": true
+    },
+    {
+      "name": "underside_gaps",
+      "parameters": [
+        {
+          "key": "over",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The surfaces the barrier stands on or beside, whose tops heights are taken from: source kinds, or `@` a selector parameter of the rule."
+            },
+            {
+              "language": "de",
+              "text": "Die Flächen, auf oder neben denen die Umwehrung steht und von deren Oberseiten aus Höhen zählen: Quellarten oder mit `@` ein Selektorparameter der Regel."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "from",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0",
+          "help": [
+            {
+              "language": "en",
+              "text": "The lower end of the height band above the surfaces, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Das untere Ende des Höhenbereichs über den Flächen in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "to",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The upper end of the height band, in metres; without it the band is open upwards."
+            },
+            {
+              "language": "de",
+              "text": "Das obere Ende des Höhenbereichs in Metern; ohne Angabe ist er nach oben offen."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "support_width",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0",
+          "help": [
+            {
+              "language": "en",
+              "text": "Parts standing on the surface over no more than this length, such as posts, are left out, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Teile, die auf höchstens dieser Länge auf der Fläche stehen, etwa Pfosten, bleiben außer Betracht, in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "bridge",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0",
+          "help": [
+            {
+              "language": "en",
+              "text": "Breaks in the underside up to this long, such as between bars, are passed over, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Lücken der Unterseite bis zu dieser Länge, etwa zwischen Stäben, werden übergangen, in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "reach",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0.3",
+          "help": [
+            {
+              "language": "en",
+              "text": "How far beside the barrier a surface may end, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit neben der Umwehrung eine Fläche enden darf, in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "overhang",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0.3",
+          "help": [
+            {
+              "language": "en",
+              "text": "How far a handrail may reach past the last upright without that end counting, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit ein Handlauf über den letzten Pfosten hinausreichen darf, ohne dass dieses Ende zählt, in Metern."
+            }
+          ],
+          "references": "length"
+        }
+      ],
+      "services": [
+        "guard",
+        "proximity",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "no selected surface lies beneath or beside part of the barrier",
+        "the barrier or a surface has no measured body",
+        "the barrier runs along no straight line",
+        "an object the selection cannot decide may lie beneath"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Gap beneath"
+        },
+        {
+          "language": "de",
+          "text": "Abstand darunter"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "For each straight run of a railing or parapet the vertical distance from its underside to the surface beneath, at every place along it: the least, the greatest and the length over which it lies in the band from `from` to `to`. A part that could not be measured is a possible member that says why."
+        },
+        {
+          "language": "de",
+          "text": "Für jeden geraden Abschnitt eines Geländers oder einer Brüstung der senkrechte Abstand seiner Unterseite zur Fläche darunter, an jeder Stelle entlang des Abschnitts: der kleinste, der größte und die Länge, auf der er zwischen `from` und `to` liegt. Ein Teil, der nicht gemessen werden konnte, ist ein mögliches Element und nennt den Grund."
+        }
+      ],
+      "fields": [
+        {
+          "name": "least",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Least distance"
+            },
+            {
+              "language": "de",
+              "text": "Kleinster Abstand"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The least vertical distance."
+            },
+            {
+              "language": "de",
+              "text": "Der kleinste senkrechte Abstand."
+            }
+          ]
+        },
+        {
+          "name": "greatest",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Greatest distance"
+            },
+            {
+              "language": "de",
+              "text": "Größter Abstand"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The greatest vertical distance."
+            },
+            {
+              "language": "de",
+              "text": "Der größte senkrechte Abstand."
+            }
+          ]
+        },
+        {
+          "name": "length",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Length"
+            },
+            {
+              "language": "de",
+              "text": "Länge"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The length measured, without the supports left out."
+            },
+            {
+              "language": "de",
+              "text": "Die gemessene Länge ohne die ausgelassenen Stützen."
+            }
+          ]
+        },
+        {
+          "name": "band_length",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Length in the band"
+            },
+            {
+              "language": "de",
+              "text": "Länge im Bereich"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The length over which the distance lies within the band."
+            },
+            {
+              "language": "de",
+              "text": "Die Länge, auf der der Abstand im Bereich liegt."
+            }
+          ]
+        },
+        {
+          "name": "least_place",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Place of the least"
+            },
+            {
+              "language": "de",
+              "text": "Lage des kleinsten"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Where the distance is least: `least at (x, y, z)`, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Wo der Abstand am kleinsten ist: `least at (x, y, z)`, in Metern."
+            }
+          ]
+        },
+        {
+          "name": "greatest_place",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Place of the greatest"
+            },
+            {
+              "language": "de",
+              "text": "Lage des größten"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Where the distance is greatest: `greatest at (x, y, z)`, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Wo der Abstand am größten ist: `greatest at (x, y, z)`, in Metern."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "body"
       ],
       "available": true
     },

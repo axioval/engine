@@ -49,6 +49,7 @@ pub mod leaf_glazing;
 #[cfg(test)]
 mod library;
 pub mod linear_quantity;
+mod local_height;
 pub mod metric_routing;
 mod placement;
 pub mod plan_area;

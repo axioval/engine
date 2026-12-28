@@ -6015,6 +6015,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             },
         ],
     },
+    barriers::SURFACE_DISTANCES,
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "swing_spaces",
@@ -6248,6 +6249,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             ),
         ],
     },
+    barriers::UNDERSIDE_GAPS,
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "wall_spacing",

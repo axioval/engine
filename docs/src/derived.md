@@ -1690,7 +1690,7 @@ sites that cite a value exact:
 | `flight_*`, `landing_*`, `stair_rise`, `end_width`, `walking_line_turns` | the flight's, run's or landing's evidence is exact | rounding of derived positions |
 | `steps`, `runs`, `handrails` (members) | the flight's, runs' and landings' evidence is (handrails never are) | rounding |
 | `guard_edges` (members) | every body that may stand at the stretch, and the surface, is known exactly | what may stand there beside what surely does; undecided where only that gives a value |
-| `barrier_openings`, `footholds` (members) | the bodies of the object and of every surface are known exactly | the bodies' deviations; for openings also what bars set off from one another leave open |
+| `barrier_openings`, `footholds`, `underside_gaps`, `surface_distances` (members) | the bodies of the object and of every surface are known exactly | the bodies' deviations; for openings also what bars set off from one another leave open |
 | `plan_diameter`, `well_*`, `centre_line_distance`, `edge_curves`, `recesses`, `end_walls`, `exit_pairs` | the plan-span, section or extent evidence (and for the centre line its rectangle and side distances) is exact | differences rounded outward; the centre line's walls that may lie nearer |
 | `travel_distance` | walked with exact evidence | the possible exits, as `escape-route` cites them (`Cited`) |
 | `free_placements` (members) | a placement is surely found (exact witness and support by contract) | nothing; an open search's placement is never exact |
@@ -1896,8 +1896,10 @@ and declare their parameters and typed fields:
 | `compositions` (every parameter of `group-composition` under its own name, `selection`), of the project | one item per part every maximum matching leaves short or with a surplus, group no row matches, row no group matches, object no group reaches, and group or object left open | `at`, `open`, `unmatched`, `absent`, `ungrouped`, `keys`, `name`, `subject`, `filled`, `places`, `missing`, `found`, `surplus`, `unfit`, `entries`, `verb`, `via`, `related`, `reason` |
 | `free_floor_fit` (`shape` and every parameter of `free-floor-circle` and `free-floor-rectangle` under its own name) | one item: whether the shape fits on the space's free floor, searched as the capabilities search it; a search refused for another reason than the selections refuses the list | `fits` (undecided where only what the selections cannot decide stands in its way), `related` (merged spaces and entrances), `unreached` (it fits where no path from an entrance reaches it) |
 | `guard_edges` (`barrier_gap`, `platform_gap`, `landing_gap`, `landing_width`, `climb_distance`, `climb_side`, `measure_from` or `from_curb`, `climb_height`, `barrier_opening`, `barriers`, `landings`, `climbables`, `surfaces`) | the exposed edges of a walking surface, as the guard service samples them; with `surfaces`, measured together with the others in one request | `guarded_height`, `tallest_barrier`, `tallest`, `tallest_top`, `partial_height`, `barrier_share`, `landing_fall`, `nearest_gap`, `nearest_fall`, `nearest_width`, `nearest`, `climbable_height`, `climbable` |
-| `barrier_openings` (`over`, `from`, `to`, `reach`, `overhang`) | the largest opening of each straight run of a railing or parapet ([Barriers](#barriers)) | `sphere`, `width`, `height`, `run_length`, `place` |
+| `barrier_openings` (`over`, `from`, `to`, `reach`, `overhang`) | the largest opening of each straight run of a railing or parapet ([Barriers and local distances](#barriers-and-local-distances)) | `sphere`, `width`, `height`, `run_length`, `place` |
 | `footholds` (`over`, `from`, `to`, `depth`, `clear`, `slope`, `reach`, `overhang`) | the parts of a railing or parapet to stand on | `height`, `height_highest`, `depth`, `length`, `slope`, `place` |
+| `underside_gaps` (`over`, `from`, `to`, `support_width`, `bridge`, `reach`, `overhang`) | the gap beneath each straight run of a railing or parapet | `least`, `greatest`, `length`, `band_length`, `least_place`, `greatest_place` |
+| `surface_distances` (`surface`, `edge`, `from`, `to`) | one item: the vertical distance between two surfaces at every place both lie at | `least`, `greatest`, `area`, `band_area`, `uncovered_area`, `least_place`, `greatest_place` |
 | `axes_within` (`of`, `reach`) | the objects of the kinds named within reach of the footprint in plan | `angle`, `centre_angle` |
 | `parking_bay` (every `parking-bay` parameter under its own name, `selection`) | what `parking-bay` judges of a bay, in its order | `counting`, `count`, `allowed`, `found_words`, `open_words`, `related`; `sized`, `size` (undecided for why it cannot be measured), `measured`, `low`, `high`, `suffix`, `doubtful`, `applies_why`, `later`; `judged`, `found`, `message` |
 | `parallel_pairs` (`members`, `member_path`, `angle_tolerance`, `reach`) | the parallel pairs of members the object reaches, as `wall-spacing` pairs them | `distance` |
@@ -2230,11 +2232,12 @@ evaluated; draw each turn as its own. Spaces are driven on their lower side with
 `on=floor`. The measurements come from `DrivingServiceHandle` (see
 [Typed host services](./services.md)).
 
-### Barriers
+### Barriers and local distances
 
 Railings are often modelled as one body, so the gap between two bars is no
-distance between two objects. `barrier_openings` and `footholds` read a railing
-or parapet by where its material lies, whether it is one body or many. Each tells it per straight run, from corner to corner, along
+distance between two objects. `barrier_openings`, `footholds` and
+`underside_gaps` read a railing or parapet by where its material lies, whether it
+is one body or many. Each tells it per straight run, from corner to corner, along
 its own lines, so nothing depends on how the building is turned. Heights are
 taken above the surfaces `over`, at the same place along the run: beneath it, or
 where they end up to `reach` beside it (0.3 m unless stated). On a stair they are
@@ -2267,11 +2270,35 @@ the greatest, `depth` that across the barrier where it is deepest. A round rail
 is as deep as it is thick, as far as its upper side is no steeper along the run.
 A ledge parted by bars is listed once per part.
 
+`underside_gaps` tells how far a run's underside lies above the surface: `least`,
+`greatest` and the `band_length` over which the distance lies between `from` and
+`to`. Parts standing on the surface over no more than `support_width`, the posts,
+are left out, and breaks of up to `bridge`, between bars, passed over. Neither is
+unless stated. "The infill ends at most 12 cm above the floor":
+
+```json
+{"kind": "aggregate", "function": "none",
+ "over": {"kind": "measured", "name": "underside_gaps;over=IfcSlab;support_width=0.1;bridge=0.12"},
+ "value": {"kind": "compare", "operator": "greaterThan",
+   "left": {"kind": "property", "propertySet": "axioval:member", "property": "greatest"},
+   "right": {"kind": "literal", "value": {"type": "quantity", "value": 0.12, "unit": "m"}}}}
+```
+
 A part of a barrier that was not measured, because no surface lies beneath it or
 nothing of it lies above the surface, is a possible member whose fields say why, so
 a rule over the list is not evaluated rather than passed. Curved railings are read
 as short straight runs, with wider bounds or left open. The gap sideways between
 a slab's edge and a railing in front of it is not measured.
+
+`surface_distances` measures from an object's top (or its underside with
+`edge=bottom`) down to the nearest top of the objects of `surface`, at every place
+of plan both lie at, or without `surface` to the object's own underside. Under
+falling ground and over a falling floor, the depth of a trench is `least` at one end
+and `greatest` at the other, and `band_area` the plan area where it lies between
+`from` and `to`. Where nothing lies beneath, nothing is measured: `uncovered_area`
+tells how much that is, so compare it too where all of the object must be covered.
+An open surface, such as a terrain, is read as well as a solid. Tessellated bodies
+are not evaluated, as for `height_above_surface`.
 
 ### Documents and approvals
 

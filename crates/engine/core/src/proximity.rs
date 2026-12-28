@@ -43,7 +43,10 @@ use std::sync::Arc;
 
 use axioval_ir::{Evidence, ObjectId, Witness, WitnessKind};
 
-use crate::{ConvexPlanRegion, LengthInterval, MetricDirection, PointBox, SignedDistanceInterval};
+use crate::{
+    ConvexPlanRegion, LengthInterval, LocalHeightRequest, LocalHeights, MetricDirection, PointBox,
+    SignedDistanceInterval,
+};
 
 /// How far a witness pair's distance may differ from the value it
 /// witnesses, beyond the two points' own deviations: a micrometre, above
@@ -2597,6 +2600,19 @@ pub trait ProximityService: Send + Sync + 'static {
         Err(ProximityError::Unavailable)
     }
 
+    /// How far the subject lies above the surfaces beneath it at every place
+    /// ([`LocalHeights`]).
+    ///
+    /// The default refuses with [`ProximityError::Unavailable`].
+    // gate: measures length, area
+    fn measure_local_heights(
+        &self,
+        request: &LocalHeightRequest,
+    ) -> Result<LocalHeights, ProximityError> {
+        let _ = request;
+        Err(ProximityError::Unavailable)
+    }
+
     /// Whether water on the surface's top runs to the outlets, and how far
     /// ([`DrainageEvidence`]).
     ///
@@ -2842,6 +2858,21 @@ impl ProximityServiceHandle {
         if measured.request() != request {
             return Err(ProximityError::InvalidMeasurement);
         }
+        Ok(measured)
+    }
+    /// How far one object lies above others at every place. Evidence
+    /// answering another request is refused.
+    pub fn measure_local_heights(
+        &self,
+        request: &LocalHeightRequest,
+    ) -> Result<LocalHeights, ProximityError> {
+        let measured = crate::revision::kept(
+            ("proximity", "local-heights"),
+            self.service.content(),
+            request,
+            || self.service.measure_local_heights(request),
+        )?;
+        measured.answers(request)?;
         Ok(measured)
     }
     /// How water runs off a surface to its outlets. Evidence answering

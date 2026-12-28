@@ -1,5 +1,6 @@
-//! `barrier_openings` and `footholds` (#628) over services that answer as told:
-//! what is asked of them, and how each answer reads.
+//! `barrier_openings`, `footholds`, `underside_gaps` (#628, #623) and
+//! `surface_distances` over services that answer as told: what is asked of
+//! them, and how each answer reads.
 #![allow(missing_docs)]
 
 mod common;
@@ -9,10 +10,10 @@ use std::sync::{Arc, Mutex};
 use axioval_engine::{
     BarrierError, BarrierEvidence, BarrierFindings, BarrierGap, BarrierOpening, BarrierQuestion,
     BarrierRequest, BarrierUnderside, Bounds3, CapabilityRegistry, Foothold, GeometryFidelity,
-    GuardError, GuardEvidence, GuardSearch, GuardService, GuardServiceHandle, MeasuredMember,
-    Measurement, MemberValue, ObjectBounds, PropertyResolutionError, ProximityError,
-    ProximityEvidence, ProximityRequest, ProximityService, ProximityServiceHandle,
-    measured_members,
+    GuardError, GuardEvidence, GuardSearch, GuardService, GuardServiceHandle, LocalHeightRequest,
+    LocalHeights, MeasuredMember, Measurement, MemberValue, ObjectBounds, PropertyResolutionError,
+    ProximityError, ProximityEvidence, ProximityRequest, ProximityService, ProximityServiceHandle,
+    SubjectSurface, measured_members,
 };
 use axioval_ir::{Evidence, ObjectId};
 use common::{Model, id, source};
@@ -30,6 +31,7 @@ fn cited(exact: bool) -> Evidence {
 struct Told {
     exact: bool,
     barriers: Mutex<Vec<BarrierRequest>>,
+    heights: Mutex<Vec<LocalHeightRequest>>,
 }
 
 impl GuardService for Told {
@@ -110,6 +112,24 @@ impl ProximityService for Told {
     fn measure_proximity(&self, _: &ProximityRequest) -> Result<ProximityEvidence, ProximityError> {
         panic!("not asked")
     }
+
+    fn measure_local_heights(
+        &self,
+        request: &LocalHeightRequest,
+    ) -> Result<LocalHeights, ProximityError> {
+        self.heights.lock().unwrap().push(request.clone());
+        Ok(LocalHeights {
+            request: request.clone(),
+            least: (1.0, 1.0),
+            greatest: (2.0, 2.0),
+            area: (8.0, 8.0),
+            band_area: (4.0, 4.0),
+            uncovered_area: (0.0, 0.0),
+            least_at: [0.0; 3],
+            greatest_at: [10.0, 0.0, 11.5],
+            evidence: cited(self.exact),
+        })
+    }
 }
 
 type Asked = Result<Vec<MeasuredMember>, PropertyResolutionError>;
@@ -124,6 +144,7 @@ fn asked(list: &str, exact: bool) -> (Asked, Arc<Told>) {
     let told = Arc::new(Told {
         exact,
         barriers: Mutex::default(),
+        heights: Mutex::default(),
     });
     services
         .register(GuardServiceHandle::new(told.clone()))
@@ -207,8 +228,65 @@ fn footholds_are_read_with_their_heights_and_doubt() {
 }
 
 #[test]
-fn a_band_upside_down_is_no_question() {
-    let (found, _) = asked("barrier_openings;over=slab;from=0.9;to=0.2", true);
-    let error = found.unwrap_err().to_string();
-    assert!(error.contains("not above"), "{error}");
+fn a_run_not_measured_is_a_possible_member_that_says_why() {
+    let (found, told) = asked("underside_gaps;over=slab;support_width=0.1;to=0.12", true);
+    let found = found.unwrap();
+    assert_eq!(found.len(), 2);
+    near(bounds(&found[0], "band_length"), (0.5, 0.5));
+    assert!(!found[1].certain && !found[1].exact);
+    assert!(matches!(
+        &found[1].fields["greatest"],
+        MemberValue::Undecided { why } if why == "no selected surface lies beneath"
+    ));
+    assert_eq!(
+        text(&found[1], "least_place"),
+        "not measured at (4.000, 5.000, 6.000)"
+    );
+    assert_eq!(
+        told.barriers.lock().unwrap()[0].question,
+        BarrierQuestion::Underside {
+            supports: 0.1,
+            bridged: 0.0
+        }
+    );
+}
+
+#[test]
+fn local_distances_are_one_member() {
+    let (found, told) = asked(
+        "surface_distances;surface=slab;edge=bottom;from=1.25",
+        false,
+    );
+    // The slab lies only beside it here.
+    assert!(
+        found
+            .unwrap_err()
+            .to_string()
+            .contains("no selected surface lies beneath it")
+    );
+    let (own, own_told) = asked("surface_distances;from=1.25;to=1.75", true);
+    let own = own.unwrap();
+    assert_eq!(own.len(), 1);
+    near(bounds(&own[0], "greatest"), (2.0, 2.0));
+    near(bounds(&own[0], "band_area"), (4.0, 4.0));
+    assert!(own[0].certain && own[0].exact);
+    let request = own_told.heights.lock().unwrap()[0].clone();
+    assert_eq!(
+        (request.edge, request.surfaces.len()),
+        (SubjectSurface::Top, 0)
+    );
+    assert_eq!(request.band, (1.25, 1.75));
+    assert!(told.heights.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_band_upside_down_or_an_underside_to_itself_is_no_question() {
+    for (list, why) in [
+        ("barrier_openings;over=slab;from=0.9;to=0.2", "not above"),
+        ("surface_distances;edge=bottom", "from the top"),
+    ] {
+        let (found, _) = asked(list, true);
+        let error = found.unwrap_err().to_string();
+        assert!(error.contains(why), "{error}");
+    }
 }

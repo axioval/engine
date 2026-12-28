@@ -37,6 +37,11 @@ All notable changes are documented here. This project follows Semantic Versionin
   the bars and its place, and the parts one can stand on, by height and depth.
   Panels and glass have no opening. Other adapters answer `measure_barrier` of
   the guard service, which refuses by default (#628).
+- The member list `underside_gaps` tells how far a railing's underside lies above
+  the surface beneath, without the posts, and `surface_distances` the vertical
+  distance between two surfaces at every place: least, greatest, and the length or
+  plan area where it lies in a band. Other adapters answer `measure_local_heights`
+  of the proximity service (#623).
 
 ## [0.12.0] - 2026-12-28
 

@@ -3413,6 +3413,13 @@ impl ProximityService for AxiolidProximityService {
         crate::height_above::measure(self, request)
     }
 
+    fn measure_local_heights(
+        &self,
+        request: &axioval_engine::LocalHeightRequest,
+    ) -> Result<axioval_engine::LocalHeights, ProximityError> {
+        crate::local_height::measure(self, request)
+    }
+
     fn measure_drainage(
         &self,
         request: &DrainageRequest,

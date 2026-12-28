@@ -3354,6 +3354,7 @@
   "within-m-of-the-eye-m-above-the": "innerhalb von {radius} m um den Augpunkt {eye_height} m über der Unterkante von {object}",
   "within-the-bay-past-none-of-its-edges": "{inside} im Stellplatz, ohne über eine seiner Kanten zu ragen",
   "without-a-code": "{system} ohne Code",
+  "without-surface-the-distance-is-that-from-the": "ohne `surface` gilt der Abstand von der Oberseite",
   "words": ", ",
   "words-2": "; ",
   "words-metres": "{words} {metres}",

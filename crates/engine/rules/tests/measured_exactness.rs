@@ -342,6 +342,16 @@ const COVERED: &[(&str, &str, &str)] = &[
         "tests/barrier.rs",
         "footholds_are_read_with_their_heights_and_doubt",
     ),
+    (
+        "underside_gaps",
+        "tests/barrier.rs",
+        "a_run_not_measured_is_a_possible_member_that_says_why",
+    ),
+    (
+        "surface_distances",
+        "tests/barrier.rs",
+        "local_distances_are_one_member",
+    ),
     // A way found is not the shortest: its length never is exact.
     (
         "drivable_targets",

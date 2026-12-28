@@ -1,5 +1,6 @@
-//! What a barrier leaves open along its length (#628): the member lists
-//! `barrier_openings` and `footholds`.
+//! What a barrier leaves open along its length (#628, #623): the member lists
+//! `barrier_openings`, `footholds` and `underside_gaps`; and the local
+//! distances between two surfaces, `surface_distances`.
 //!
 //! A run the guard service tells nothing of becomes a possible member whose
 //! fields state why: a rule over the list is then not evaluated rather than
@@ -7,22 +8,24 @@
 
 use axioval_engine::{
     BarrierEvidence, BarrierFindings, BarrierOpening, BarrierQuestion, BarrierRequest,
-    BarrierUnderside, Foothold, GuardServiceHandle, LocalOrigin, MeasuredMember, MeasuredProvider,
-    Measurement, MemberFields, MemberValue, NotEvaluatedReason, PropertyResolutionError,
-    ProximityServiceHandle, RuleContext,
+    BarrierUnderside, Foothold, GuardServiceHandle, LocalHeightRequest, LocalHeights, LocalOrigin,
+    MeasuredMember, MeasuredProvider, Measurement, MemberFields, MemberValue, NotEvaluatedReason,
+    PropertyResolutionError, ProximityServiceHandle, RuleContext, SubjectSurface,
 };
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall};
 use axioval_ir::{Evidence, ObjectId, QuantityDimension};
 
-use crate::height_above::beneath;
+use crate::height_above::{beneath, proximity_reason};
 use crate::measured_kinds::{interval, refused};
 use crate::support::{Unavailable, invalid, local_origin};
 
-/// Measures the lists of a barrier.
+/// Measures the lists of a barrier and between surfaces.
 pub(crate) struct BarrierMeasures;
 
 const OPENINGS: &str = "barrier_openings";
 const FOOTHOLDS: &str = "footholds";
+const DISTANCES: &str = "surface_distances";
+const UNDERSIDES: &str = "underside_gaps";
 
 fn number(call: &MeasuredCall, key: &str) -> Option<f64> {
     match call.argument(key) {
@@ -36,7 +39,7 @@ fn band(call: &MeasuredCall) -> Result<(f64, f64), Unavailable> {
         number(call, "from").unwrap_or(0.0),
         number(call, "to").unwrap_or(f64::INFINITY),
     );
-    if band.0 < band.1 {
+    if band.0 < band.1 || (band.0 <= band.1 && !matches!(call.name(), OPENINGS | FOOTHOLDS)) {
         Ok(band)
     } else {
         Err(invalid("`to` is not above `from`"))
@@ -152,6 +155,26 @@ impl Wording<'_> {
         )
     }
 
+    fn distances(&self, found: &LocalHeights) -> MeasuredMember {
+        let area =
+            |field: &str, bounds: (f64, f64)| self.of(field, bounds, QuantityDimension::Area);
+        self.member(
+            true,
+            MemberFields::from([
+                ("least", self.length("least", found.least)),
+                ("greatest", self.length("greatest", found.greatest)),
+                ("area", area("area", found.area)),
+                ("band_area", area("band_area", found.band_area)),
+                (
+                    "uncovered_area",
+                    area("uncovered_area", found.uncovered_area),
+                ),
+                ("least_place", self.place("least", found.least_at)),
+                ("greatest_place", self.place("greatest", found.greatest_at)),
+            ]),
+        )
+    }
+
     /// A part nothing is told of, as a member there may be.
     fn unknown(&self, why: &str, at: [f64; 3]) -> MeasuredMember {
         let fields = axioval_ir::measured::member_descriptor(self.list)
@@ -164,8 +187,10 @@ impl Wording<'_> {
                 (field.name, MemberValue::Undecided { why })
             })
             .collect();
-        if let Some(place) = stated.get_mut("place") {
-            *place = self.place("", at);
+        for name in ["place", "least_place"] {
+            if let Some(place) = stated.get_mut(name) {
+                *place = self.place("", at);
+            }
         }
         MeasuredMember {
             exact: false,
@@ -196,6 +221,38 @@ fn listed(
     let band = band(call)?;
     let metres = |key: &str| number(call, key).unwrap_or(0.0);
     let origin = local_origin(context, &object.source);
+    if call.name() == DISTANCES {
+        let service = proximity(context)?;
+        let surfaces = if call.argument("surface").is_some() {
+            beneath(service, (call, "surface"), object, 0.0, context)?
+        } else {
+            Vec::new()
+        };
+        let edge = match call.choice("edge") {
+            Some("bottom") if surfaces.is_empty() => {
+                return Err(invalid(
+                    "without `surface` the distance is that from the top",
+                ));
+            }
+            Some("bottom") => SubjectSurface::Bottom,
+            _ => SubjectSurface::Top,
+        };
+        let found = service
+            .measure_local_heights(&LocalHeightRequest {
+                subject: object.clone(),
+                edge,
+                surfaces,
+                band,
+            })
+            .map_err(|error| (proximity_reason(&error), error.to_string()))?;
+        let wording = Wording {
+            list: DISTANCES,
+            object,
+            evidence: &found.evidence,
+            origin,
+        };
+        return Ok(vec![wording.distances(&found)]);
+    }
     let service = context
         .services
         .get::<GuardServiceHandle>()
@@ -220,6 +277,10 @@ fn listed(
                     depth: metres("depth"),
                     steepest: metres("slope").to_radians(),
                 },
+                UNDERSIDES => BarrierQuestion::Underside {
+                    supports: metres("support_width"),
+                    bridged: metres("bridge"),
+                },
                 _ => BarrierQuestion::Openings,
             },
         })
@@ -239,7 +300,7 @@ impl MeasuredProvider for BarrierMeasures {
     }
 
     fn member_lists(&self) -> &'static [&'static str] {
-        &[OPENINGS, FOOTHOLDS]
+        &[OPENINGS, FOOTHOLDS, DISTANCES, UNDERSIDES]
     }
 
     fn measure(

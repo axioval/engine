@@ -4,6 +4,17 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
+### Selectors that do not pass over what is missing
+
+- A `certain` selector leaves an object undecided where a statement its source
+  does not make could change whether it is selected (#620). Selectors without it
+  answer as before.
+- `axioval_rules::explain_selector` states the facts a selector's verdict rests
+  on, and `decided_by_missing_statements` the objects a selector decides only
+  because a statement is missing (#620).
+- **Breaking.** `axioval_ir::causes::Cause` states its outcomes: `members` holds
+  their indices in `Report::not_evaluated` (#618).
+
 ## [0.12.0] - 2026-12-28
 
 Rule packages have a format of their own, which the

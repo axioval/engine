@@ -242,6 +242,7 @@ impl Bound<'_> {
             Selector::AnyOf { operands } => operands
                 .iter()
                 .any(|operand| self.may_select(operand, object)),
+            Selector::Certain { operand } => self.may_select(operand, object),
             Selector::Objects { objects } => objects.contains(&object.id),
             // Bounded by nothing a host can read before the run.
             _ => true,

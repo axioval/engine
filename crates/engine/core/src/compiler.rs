@@ -365,7 +365,7 @@ fn reads_relations(selector: &Selector) -> bool {
         Selector::AllOf { operands } | Selector::AnyOf { operands } => {
             operands.iter().any(reads_relations)
         }
-        Selector::Not { operand } => reads_relations(operand),
+        Selector::Not { operand } | Selector::Certain { operand } => reads_relations(operand),
         _ => false,
     }
 }
@@ -486,7 +486,7 @@ fn reads_groups(selector: &Selector) -> bool {
         Selector::AllOf { operands } | Selector::AnyOf { operands } => {
             operands.iter().any(reads_groups)
         }
-        Selector::Not { operand } => reads_groups(operand),
+        Selector::Not { operand } | Selector::Certain { operand } => reads_groups(operand),
         Selector::Related { path, selector, .. } => walks_groups(path) || reads_groups(selector),
         Selector::Expression { expression } => expression_reads_groups(expression),
         _ => false,
@@ -646,7 +646,9 @@ fn classifications_read<'a>(selector: &'a Selector, out: &mut BTreeSet<&'a str>)
                 classifications_read(operand, out);
             }
         }
-        Selector::Not { operand } => classifications_read(operand, out),
+        Selector::Not { operand } | Selector::Certain { operand } => {
+            classifications_read(operand, out);
+        }
         Selector::Related { selector, .. } => classifications_read(selector, out),
         _ => {}
     }
@@ -1682,7 +1684,9 @@ fn selector_concepts(
         Selector::AllOf { operands } | Selector::AnyOf { operands } => operands
             .iter()
             .try_for_each(|operand| validate_selector_concepts(concepts, rule, operand)),
-        Selector::Not { operand } => validate_selector_concepts(concepts, rule, operand),
+        Selector::Not { operand } | Selector::Certain { operand } => {
+            validate_selector_concepts(concepts, rule, operand)
+        }
         Selector::Related { selector, .. } => validate_selector_concepts(concepts, rule, selector),
     }
 }

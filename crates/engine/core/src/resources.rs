@@ -333,6 +333,7 @@ impl ResourceObjects {
                     self.reach(operand, outcomes, ids, unreadable);
                 }
             }
+            Selector::Certain { operand } => self.reach(operand, outcomes, ids, unreadable),
             Selector::RuleOutcome { rule, .. } => {
                 let Some(record) = outcomes.and_then(|outcomes| outcomes.get(rule)) else {
                     return;
@@ -374,6 +375,7 @@ fn named_classes<'s>(selector: &'s Selector, out: &mut BTreeSet<(&'s str, bool)>
                 named_classes(operand, out);
             }
         }
+        Selector::Certain { operand } => named_classes(operand, out),
         _ => {}
     }
 }

@@ -1714,7 +1714,7 @@ fn visit<'s>(selector: &'s Selector, f: &mut impl FnMut(&'s Selector)) {
                 visit(operand, f);
             }
         }
-        Selector::Not { operand } => visit(operand, f),
+        Selector::Not { operand } | Selector::Certain { operand } => visit(operand, f),
         Selector::Related { selector, .. } => visit(selector, f),
         _ => {}
     }

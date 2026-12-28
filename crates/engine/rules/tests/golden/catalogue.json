@@ -131451,6 +131451,38 @@
       ]
     },
     {
+      "kind": "certain",
+      "fields": [
+        {
+          "name": "operand",
+          "kind": {
+            "type": "selector"
+          },
+          "required": true
+        }
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Certain"
+        },
+        {
+          "language": "de",
+          "text": "Sicher"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "What the operand selects, left undecided where a statement the model lacks could change it."
+        },
+        {
+          "language": "de",
+          "text": "Was der Operand auswählt, offen gelassen, wo eine fehlende Angabe im Modell daran etwas ändern könnte."
+        }
+      ]
+    },
+    {
       "kind": "related",
       "fields": [
         {

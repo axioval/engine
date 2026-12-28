@@ -1025,6 +1025,9 @@ impl<'o> Writer<'o> {
             Selector::Not { operand } => Selector::Not {
                 operand: Box::new(self.bind_filter(operand, releases)),
             },
+            Selector::Certain { operand } => Selector::Certain {
+                operand: Box::new(self.bind_filter(operand, releases)),
+            },
             Selector::Related {
                 path,
                 quantifier,
@@ -2116,7 +2119,7 @@ fn rule_outcome(selector: &Selector) -> Option<&str> {
         Selector::AllOf { operands } | Selector::AnyOf { operands } => {
             operands.iter().find_map(rule_outcome)
         }
-        Selector::Not { operand } => rule_outcome(operand),
+        Selector::Not { operand } | Selector::Certain { operand } => rule_outcome(operand),
         Selector::Related { selector, .. } => rule_outcome(selector),
         _ => None,
     }

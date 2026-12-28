@@ -137,6 +137,21 @@ pub enum Selector {
     Not {
         operand: Box<Selector>,
     },
+    /// `operand`, decided only where no missing statement could change it.
+    ///
+    /// Elsewhere a property the source states no value for, or `null`,
+    /// answers a comparison with no. Within `certain` it leaves the
+    /// comparison undecided, and `allOf`, `anyOf`, `not` and `related` carry
+    /// that on: an object is selected, or not, only when that holds however
+    /// the missing statements were filled in, and is not evaluated
+    /// otherwise. An object without a classification in the system asked
+    /// for, a source field that holds nothing and an expression that is
+    /// `null` count as missing too. What asks for presence itself
+    /// (`exists`, `isEmpty`, `isNotEmpty`) and what the engine derives or
+    /// measures stay decided.
+    Certain {
+        operand: Box<Selector>,
+    },
     /// Objects by the objects a relationship `path` reaches from them.
     ///
     /// Each step is `Relationship` or `Relationship:direction` (`forward`,
@@ -315,7 +330,7 @@ impl Selector {
             Self::AllOf { operands } | Self::AnyOf { operands } => {
                 operands.iter().flat_map(Self::expressions).collect()
             }
-            Self::Not { operand } => operand.expressions(),
+            Self::Not { operand } | Self::Certain { operand } => operand.expressions(),
             Self::Related { selector, .. } => selector.expressions(),
             _ => Vec::new(),
         }
@@ -331,7 +346,7 @@ impl Selector {
             Self::AllOf { operands } | Self::AnyOf { operands } => {
                 operands.iter().flat_map(Self::rule_references).collect()
             }
-            Self::Not { operand } => operand.rule_references(),
+            Self::Not { operand } | Self::Certain { operand } => operand.rule_references(),
             Self::Related { selector, .. } => selector.rule_references(),
             _ => Vec::new(),
         }
@@ -347,7 +362,7 @@ impl Selector {
                     operand.rename_rules(rename);
                 }
             }
-            Self::Not { operand } => operand.rename_rules(rename),
+            Self::Not { operand } | Self::Certain { operand } => operand.rename_rules(rename),
             Self::Related { selector, .. } => selector.rename_rules(rename),
             _ => {}
         }

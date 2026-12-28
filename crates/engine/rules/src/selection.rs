@@ -23,7 +23,7 @@ use regex::Regex;
 
 pub(crate) use axioval_engine::comparison::TextOptions;
 
-use crate::support::{Origin, Traversal, exact_f64, si_quantity, undefined};
+use crate::support::{Origin, PropertyRef, Traversal, exact_f64, si_quantity, undefined};
 
 /// What a run's shared selections are kept by: the selector, as written.
 #[derive(Clone, Hash, PartialEq, Eq)]
@@ -95,7 +95,7 @@ fn fingerprint(selector: &Selector, hasher: &mut impl std::hash::Hasher) {
                 fingerprint(operand, hasher);
             }
         }
-        Selector::Not { operand } => fingerprint(operand, hasher),
+        Selector::Not { operand } | Selector::Certain { operand } => fingerprint(operand, hasher),
         _ => {}
     }
 }
@@ -401,13 +401,200 @@ pub(crate) enum Selection {
     NotEvaluated(NotEvaluatedReason, String),
 }
 
+/// One fact a selector's verdict rests on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SelectorFact {
+    /// Where in the selector it was read, such as `certain.allOf[1]`; empty
+    /// for the selector itself.
+    pub path: String,
+    /// The kind of selector that read it, such as `property`.
+    pub kind: &'static str,
+    /// The object it was read on: for a `related` selector the object
+    /// reached, not the one selected.
+    pub object: ObjectId,
+    /// What was read, such as `Pset_WallCommon.IsExternal`.
+    pub read: String,
+    /// The value as a reviewer reads it; `None` where the source states
+    /// none.
+    pub value: Option<String>,
+}
+
+/// How a selector is read: whether a missing statement leaves it undecided,
+/// and where what it consults goes.
+struct Reading<'e> {
+    certain: bool,
+    evidence: &'e mut Vec<Evidence>,
+    facts: Option<Facts<'e>>,
+}
+
+struct Facts<'e> {
+    at: Vec<String>,
+    found: &'e mut Vec<SelectorFact>,
+}
+
+impl<'e> Reading<'e> {
+    fn plain(evidence: &'e mut Vec<Evidence>) -> Self {
+        Self {
+            certain: false,
+            evidence,
+            facts: None,
+        }
+    }
+
+    /// Reads a nested selector, `step` below this one.
+    fn within<T>(&mut self, step: std::fmt::Arguments<'_>, read: impl FnOnce(&mut Self) -> T) -> T {
+        if let Some(facts) = &mut self.facts {
+            facts.at.push(step.to_string());
+        }
+        let result = read(self);
+        if let Some(facts) = &mut self.facts {
+            facts.at.pop();
+        }
+        result
+    }
+
+    fn note(&mut self, object: &Object, kind: &'static str, read: String, value: Option<String>) {
+        if let Some(facts) = &mut self.facts {
+            facts.found.push(SelectorFact {
+                path: facts.at.join("."),
+                kind,
+                object: object.id.clone(),
+                read,
+                value,
+            });
+        }
+    }
+
+    /// Notes a value the source states; `fact` is asked only where facts
+    /// are kept.
+    fn stated(
+        &mut self,
+        object: &Object,
+        kind: &'static str,
+        fact: impl FnOnce() -> (String, String),
+    ) {
+        if self.facts.is_some() {
+            let (read, value) = fact();
+            self.note(object, kind, read, Some(value));
+        }
+    }
+
+    /// The verdict of a comparison whose value the source does not state:
+    /// no, or undecided where the selector asks for certainty.
+    fn missing(
+        &mut self,
+        object: &Object,
+        kind: &'static str,
+        read: impl Fn() -> String,
+    ) -> Selection {
+        if self.facts.is_some() {
+            self.note(object, kind, read(), None);
+        }
+        if self.certain {
+            Selection::NotEvaluated(
+                NotEvaluatedReason::IncompleteEvidence,
+                message!(
+                    "whether it is selected depends on a statement the source does not make: {read} of {object}",
+                    read = read(),
+                    object = object.id
+                ),
+            )
+        } else {
+            Selection::NoMatch
+        }
+    }
+}
+
+/// How a selector judges one object, and what its verdict rests on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SelectorExplanation {
+    /// Whether the object is selected; the reason and message where that is
+    /// undecided.
+    pub selected: Result<bool, (NotEvaluatedReason, String)>,
+    /// Every fact read until the verdict was settled, in reading order.
+    pub facts: Vec<SelectorFact>,
+}
+
+/// Judges `object` by `selector` in `context`, as a rule would, and says
+/// what the verdict rests on.
+#[must_use]
+pub fn explain_selector(
+    context: &RuleContext<'_>,
+    selector: &Selector,
+    object: &Object,
+) -> SelectorExplanation {
+    let mut found = Vec::new();
+    let mut evidence = Vec::new();
+    let selection = read(
+        context,
+        selector,
+        object,
+        &mut Reading {
+            certain: false,
+            evidence: &mut evidence,
+            facts: Some(Facts {
+                at: Vec::new(),
+                found: &mut found,
+            }),
+        },
+    );
+    SelectorExplanation {
+        selected: match selection {
+            Selection::Match => Ok(true),
+            Selection::NoMatch => Ok(false),
+            Selection::NotEvaluated(reason, message) => Err((reason, message)),
+        },
+        facts: found,
+    }
+}
+
+/// The objects a rule selecting by `selector` decides only because the
+/// source leaves a statement out: selected or left out as written, and
+/// undecided under [`Selector::Certain`]. Each comes with whether it is
+/// selected as written and what was read of it. Objects undecided either
+/// way are not listed, since the rule reports them itself.
+#[must_use]
+pub fn decided_by_missing_statements<'a>(
+    context: &RuleContext<'a>,
+    selector: &Selector,
+) -> Vec<(&'a Object, bool, Vec<SelectorFact>)> {
+    let certain = Selector::Certain {
+        operand: Box::new(selector.clone()),
+    };
+    let (objects, _) = population(context, selector);
+    objects
+        .filter_map(|object| {
+            let selected = match selector_matches(context, selector, object, &mut Vec::new()) {
+                Selection::Match => true,
+                Selection::NoMatch => false,
+                Selection::NotEvaluated(..) => return None,
+            };
+            let explained = explain_selector(context, &certain, object);
+            explained
+                .selected
+                .is_err()
+                .then_some((object, selected, explained.facts))
+        })
+        .collect()
+}
+
 /// Whether `object` is selected; property facts consulted are added to `evidence`.
-#[allow(clippy::too_many_lines)] // one arm per selector kind
 pub(crate) fn selector_matches(
     context: &RuleContext<'_>,
     selector: &Selector,
     object: &Object,
     evidence: &mut Vec<Evidence>,
+) -> Selection {
+    read(context, selector, object, &mut Reading::plain(evidence))
+}
+
+/// [`selector_matches`] as `reading` asks: what it consults goes there.
+#[allow(clippy::too_many_lines)] // one arm per selector kind
+fn read(
+    context: &RuleContext<'_>,
+    selector: &Selector,
+    object: &Object,
+    reading: &mut Reading<'_>,
 ) -> Selection {
     match selector {
         Selector::All => Selection::Match,
@@ -429,22 +616,33 @@ pub(crate) fn selector_matches(
                 code_pattern.as_deref(),
                 *include_descendants,
             ),
+            reading,
         ),
         derived @ Selector::DerivedClass { .. } => {
-            derived_class(context, object, derived, evidence)
+            derived_class(context, object, derived, reading.evidence)
         }
         Selector::DerivedGroup { grouping } => derived_group(context, object, grouping),
-        Selector::AllOf { operands } => all_of(
-            operands
-                .iter()
-                .map(|item| selector_matches(context, item, object, evidence)),
-        ),
-        Selector::AnyOf { operands } => any_of(
-            operands
-                .iter()
-                .map(|item| selector_matches(context, item, object, evidence)),
-        ),
-        Selector::Not { operand } => match selector_matches(context, operand, object, evidence) {
+        Selector::AllOf { operands } => all_of(operands.iter().enumerate().map(|(index, item)| {
+            reading.within(format_args!("allOf[{index}]"), |reading| {
+                read(context, item, object, reading)
+            })
+        })),
+        Selector::AnyOf { operands } => any_of(operands.iter().enumerate().map(|(index, item)| {
+            reading.within(format_args!("anyOf[{index}]"), |reading| {
+                read(context, item, object, reading)
+            })
+        })),
+        Selector::Certain { operand } => {
+            let before = std::mem::replace(&mut reading.certain, true);
+            let selection = reading.within(format_args!("certain"), |reading| {
+                read(context, operand, object, reading)
+            });
+            reading.certain = before;
+            selection
+        }
+        Selector::Not { operand } => match reading.within(format_args!("not"), |reading| {
+            read(context, operand, object, reading)
+        }) {
             Selection::Match => Selection::NoMatch,
             Selection::NoMatch => Selection::Match,
             unavailable @ Selection::NotEvaluated(..) => unavailable,
@@ -473,7 +671,7 @@ pub(crate) fn selector_matches(
                 *quantifier,
                 *precision,
             ),
-            evidence,
+            reading,
         ),
         Selector::PropertyPattern {
             property_set_pattern,
@@ -499,20 +697,22 @@ pub(crate) fn selector_matches(
                 *quantifier,
                 *precision,
             ),
-            evidence,
+            reading,
         ),
         Selector::Related {
             path,
             quantifier,
             selector,
-        } => related_matches(context, object, path, *quantifier, selector, evidence),
-        Selector::Discipline { value } => discipline_matches(context, object, value, evidence),
-        source @ Selector::Source { .. } => source_matches(context, object, source),
+        } => related_matches(context, object, path, *quantifier, selector, reading),
+        Selector::Discipline { value } => {
+            discipline_matches(context, object, value, reading.evidence)
+        }
+        source @ Selector::Source { .. } => source_matches(context, object, source, reading),
         Selector::RuleOutcome { rule, outcome } => {
             rule_outcome_matches(context, object, rule, *outcome)
         }
         Selector::Expression { expression } => {
-            expression_matches(context, object, expression, evidence)
+            expression_matches(context, object, expression, reading)
         }
         Selector::Objects { objects } => verdict(objects.contains(&object.id)),
     }
@@ -525,20 +725,27 @@ fn expression_matches(
     context: &RuleContext<'_>,
     object: &Object,
     expression: &axioval_ir::contract::Expression,
-    evidence: &mut Vec<Evidence>,
+    reading: &mut Reading<'_>,
 ) -> Selection {
     use axioval_engine::expression::{Reason, Value, evaluate};
     let mut leaves = crate::expression_leaves::ObjectLeaves::new(context, object, None);
     let evaluation = evaluate(expression, "selector.expression", &mut leaves);
-    evidence.extend(
+    reading.evidence.extend(
         evaluation
             .reads
             .iter()
             .flat_map(|read| read.leaf.evidence.iter().cloned()),
     );
     match evaluation.outcome {
-        Ok(Value::Boolean(holds)) => verdict(holds),
-        Ok(Value::Null) => Selection::NoMatch,
+        Ok(Value::Boolean(holds)) => {
+            reading.stated(object, "expression", || {
+                (message!("the selector's expression"), holds.to_string())
+            });
+            verdict(holds)
+        }
+        Ok(Value::Null) => reading.missing(object, "expression", || {
+            message!("the selector's expression")
+        }),
         Ok(other) => Selection::NotEvaluated(
             NotEvaluatedReason::InvalidDeclaration,
             message!(
@@ -637,7 +844,12 @@ fn rule_outcome_matches(
 /// hold nothing as an absent property, which matches nothing. A field never
 /// read is `NotRecorded`, with a message naming the source only, so the
 /// runtime reports it once per rule and source.
-fn source_matches(context: &RuleContext<'_>, object: &Object, selector: &Selector) -> Selection {
+fn source_matches(
+    context: &RuleContext<'_>,
+    object: &Object,
+    selector: &Selector,
+    reading: &mut Reading<'_>,
+) -> Selection {
     let Selector::Source {
         field,
         operator,
@@ -685,7 +897,12 @@ fn source_matches(context: &RuleContext<'_>, object: &Object, selector: &Selecto
         );
     };
     let value = match values {
-        [] => return Selection::NoMatch,
+        [] if test.judges_presence() => return Selection::NoMatch,
+        [] => {
+            return reading.missing(object, "source", || {
+                message!("the {field} of the source", field = field.as_str())
+            });
+        }
         [one] => axioval_engine::source_field_value(field, one),
         several => PropertyValue::List(
             several
@@ -784,7 +1001,7 @@ fn related_matches(
     path: &[String],
     quantifier: RelatedQuantifier,
     selector: &Selector,
-    evidence: &mut Vec<Evidence>,
+    reading: &mut Reading<'_>,
 ) -> Selection {
     let traversal = match Traversal::path(path) {
         Ok(traversal) => traversal,
@@ -812,9 +1029,14 @@ fn related_matches(
             );
         }
     };
-    evidence.extend(cited);
+    reading.evidence.extend(cited);
+    reading.stated(object, "related", || {
+        (traversal.relationship.clone(), reached.len().to_string())
+    });
     let outcomes = reached.iter().map(|id| match context.project.object(id) {
-        Some(target) => selector_matches(context, selector, target, evidence),
+        Some(target) => reading.within(format_args!("related"), |reading| {
+            read(context, selector, target, reading)
+        }),
         None => Selection::NotEvaluated(
             NotEvaluatedReason::InvalidEvidence,
             message!(
@@ -972,6 +1194,7 @@ fn classification_matches(
     object: &Object,
     system: &str,
     (code, pattern, include_descendants): (Option<&str>, Option<&str>, bool),
+    reading: &mut Reading<'_>,
 ) -> Selection {
     let test = match CodeTest::parse(code, pattern, include_descendants) {
         Ok(test) => test,
@@ -1001,7 +1224,15 @@ fn classification_matches(
         }
     };
     let mut undecided = false;
+    let mut in_system = false;
     for assignment in &assignments {
+        if assignment.in_system(system) == Some(true) {
+            in_system = true;
+            reading.stated(object, "classification", || {
+                let code = assignment.codes.first().cloned().flatten();
+                (system.to_owned(), code.unwrap_or_default())
+            });
+        }
         match test.matches(assignment, system) {
             Some(true) => return Selection::Match,
             Some(false) => {}
@@ -1013,8 +1244,12 @@ fn classification_matches(
             NotEvaluatedReason::IncompleteEvidence,
             "a classification of this object is not linked to a system".into(),
         )
-    } else {
+    } else if in_system {
         Selection::NoMatch
+    } else {
+        reading.missing(object, "classification", || {
+            message!("a classification in `{system}`", system)
+        })
     }
 }
 
@@ -1066,6 +1301,29 @@ impl CodeTest {
     }
 }
 
+/// The verdict on a property the source does not state, or states as
+/// `null` where `null` is set. Presence itself is decided either way, and so
+/// is what the engine derives or measures: no statement would fill it in.
+fn missing_property(
+    context: &RuleContext<'_>,
+    object: &Object,
+    (set, name): (Option<&str>, &str),
+    test: &Test,
+    reading: &mut Reading<'_>,
+    null: bool,
+) -> Selection {
+    let label = || crate::support::bound_label(context, object, PropertyRef { set, name });
+    let settled = test.judges_presence() || set.is_some_and(axioval_ir::is_derived_set);
+    if settled {
+        if reading.facts.is_some() {
+            reading.note(object, "property", label(), None);
+        }
+        verdict(null && matches!(test, Test::Exists | Test::Empty))
+    } else {
+        reading.missing(object, "property", label)
+    }
+}
+
 fn property_selector_matches(
     context: &RuleContext<'_>,
     object: &Object,
@@ -1078,7 +1336,7 @@ fn property_selector_matches(
         Option<Quantifier>,
         Option<TemporalPrecision>,
     ),
-    evidence: &mut Vec<Evidence>,
+    reading: &mut Reading<'_>,
 ) -> Selection {
     let (operator, expected, options, quantifier, precision) = test;
     let test = match selector_test(operator, expected, options, quantifier, precision) {
@@ -1097,12 +1355,22 @@ fn property_selector_matches(
     };
     match service.resolve(&request) {
         Ok(PropertyResolution::Absent(proof)) => {
-            evidence.push(proof.evidence().clone());
-            Selection::NoMatch
+            reading.evidence.push(proof.evidence().clone());
+            missing_property(context, object, (set, name), &test, reading, false)
         }
         Ok(PropertyResolution::Present(resolved)) => {
             let property = resolved.property();
-            evidence.extend(property.evidence.iter().cloned());
+            reading.evidence.extend(property.evidence.iter().cloned());
+            if property.value == PropertyValue::Null && (reading.certain || reading.facts.is_some())
+            {
+                return missing_property(context, object, (set, name), &test, reading, true);
+            }
+            reading.stated(object, "property", || {
+                (
+                    crate::support::bound_label(context, object, PropertyRef { set, name }),
+                    crate::support::display(Some(&property.value)),
+                )
+            });
             let origin = Origin::of(set, name, property.rounding);
             match test.holds_quantified(&property.value, quantifier, options, origin) {
                 Ok(matches) => verdict(matches),
@@ -1153,7 +1421,7 @@ fn property_pattern_matches(
         Option<Quantifier>,
         Option<TemporalPrecision>,
     ),
-    evidence: &mut Vec<Evidence>,
+    reading: &mut Reading<'_>,
 ) -> Selection {
     let (set_pattern, name_pattern, matched) = patterns;
     let (operator, expected, options, quantifier, precision) = test;
@@ -1186,19 +1454,40 @@ fn property_pattern_matches(
         Ok(enumeration) => enumeration,
         Err((reason, message)) => return Selection::NotEvaluated(reason, message),
     };
-    evidence.push(enumeration.evidence().clone());
+    reading.evidence.push(enumeration.evidence().clone());
     if enumeration.properties().is_empty() {
-        return Selection::NoMatch;
+        return if test.judges_presence() {
+            Selection::NoMatch
+        } else {
+            reading.missing(object, "propertyPattern", || {
+                message!(
+                    "a property matching {pattern}",
+                    pattern = format!("{:?}", name_pattern)
+                )
+            })
+        };
     }
     let decisive = matches!(matched, Quantifier::Any);
     let mut undecided = None;
     for property in enumeration.properties() {
-        evidence.extend(property.evidence.iter().cloned());
+        reading.evidence.extend(property.evidence.iter().cloned());
         let origin = Origin::of(
             Some(&property.property_set),
             &property.name,
             property.rounding,
         );
+        let label = || format!("{}.{}", property.property_set, property.name);
+        if reading.certain && property.value == PropertyValue::Null && !test.judges_presence() {
+            if let Selection::NotEvaluated(_, message) =
+                reading.missing(object, "propertyPattern", label)
+            {
+                undecided.get_or_insert(message);
+            }
+            continue;
+        }
+        reading.stated(object, "propertyPattern", || {
+            (label(), crate::support::display(Some(&property.value)))
+        });
         match test.holds_quantified(&property.value, quantifier, options, origin) {
             Ok(held) if held == decisive => return verdict(decisive),
             Ok(_) => {}

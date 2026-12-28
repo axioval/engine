@@ -191,7 +191,8 @@ authored `number` parameters, which the rule reads with `parameter`.
 
 The two decks the selector leaves out are level and would fail were they
 checked; only the one whose flag cannot be read is reported, as not
-evaluated.
+evaluated. Wrapped in [`certain`](./capabilities.md#leaving-what-is-missing-undecided),
+the selector leaves `unstated` not evaluated as well.
 
 ## Example: a stair riser and going relation
 

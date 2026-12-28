@@ -950,7 +950,9 @@ fn consulted_properties<'a>(selector: &'a Selector, found: &mut Vec<PropertyRef<
                 consulted_properties(operand, found);
             }
         }
-        Selector::Not { operand } => consulted_properties(operand, found),
+        Selector::Not { operand } | Selector::Certain { operand } => {
+            consulted_properties(operand, found);
+        }
         Selector::Expression { expression } => {
             let mut pending: Vec<&'a Expression> = vec![expression];
             while let Some(node) = pending.pop() {

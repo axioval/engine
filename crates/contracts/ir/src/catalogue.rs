@@ -1936,6 +1936,19 @@ pub const SELECTOR_KINDS: &[SelectorKind] = &[
         ),
     },
     SelectorKind {
+        kind: "certain",
+        fields: &[Field {
+            name: "operand",
+            kind: FieldKind::Selector,
+            required: true,
+        }],
+        label: &en_de("Certain", "Sicher"),
+        help: &en_de(
+            "What the operand selects, left undecided where a statement the model lacks could change it.",
+            "Was der Operand auswählt, offen gelassen, wo eine fehlende Angabe im Modell daran etwas ändern könnte.",
+        ),
+    },
+    SelectorKind {
         kind: "related",
         fields: &[
             Field {
@@ -2124,7 +2137,8 @@ mod tests {
             S::Property { .. } => "property", S::PropertyPattern { .. } => "propertyPattern",
             S::Classification { .. } => "classification", S::DerivedClass { .. } => "derivedClass",
             S::DerivedGroup { .. } => "derivedGroup", S::AllOf { .. } => "allOf",
-            S::AnyOf { .. } => "anyOf", S::Not { .. } => "not", S::Related { .. } => "related",
+            S::AnyOf { .. } => "anyOf", S::Not { .. } => "not", S::Certain { .. } => "certain",
+            S::Related { .. } => "related",
             S::Discipline { .. } => "discipline", S::Source { .. } => "source",
             S::RuleOutcome { .. } => "ruleOutcome", S::Expression { .. } => "expression",
             // Engine-internal; never written in a package.

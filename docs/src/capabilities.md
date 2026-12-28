@@ -311,6 +311,29 @@ The selector fails closed:
 - a date-time compared with a `date` value without `precision: day` is not evaluated (`InvalidEvidence`), as is text compared with a date;
 - a selector whose `value` does not fit its operator, an unknown unit, an invalid pattern, a text option on a non-text comparison, a `precision` on anything but a date comparison, or a `quantifier` or text option on `exists`, `isEmpty` or `isNotEmpty` is an invalid declaration.
 
+### Leaving what is missing undecided
+
+An object whose source states no value simply drops out of a rule about that value, and `not` selects it as if the value were false. A rule that must not pass over such objects wraps its selector in `certain`:
+
+```json
+{ "kind": "certain", "operand": {
+    "kind": "property", "propertySet": "Pset_WallCommon", "property": "IsExternal",
+    "operator": "equals", "value": { "type": "boolean", "value": true } } }
+```
+
+Within `certain` a missing statement leaves the comparison undecided, and `allOf`, `anyOf`, `not` and `related` carry that on as they do any undecided operand: the object is selected, or not, only when that holds however the missing statements were filled in. Otherwise it is not evaluated (`IncompleteEvidence`), and the message names the statement and the object lacking it. So an internal wall that states no fire rating stays out of a rule about external walls with a rating, whatever its rating may be.
+
+Missing are:
+
+- a property that is exactly absent or `null`, and a `propertyPattern` that matches no property or whose match is `null`;
+- a classification in the system asked for, when the object has none in it. One with another code decides;
+- a field a `source` selector compares, when the source holds nothing there;
+- an `expression` that is `null`. Inside it the expression's own rules hold, so `isDefined` and `coalesce` still decide.
+
+Decided as before are `exists`, `isEmpty` and `isNotEmpty`, which ask whether a value is there; values the engine derives or measures, which no statement would fill in; a relationship that reaches nothing; and derived classes, groups and rule outcomes. A selector inside an expression or a rule parameter is read as written and states `certain` for itself.
+
+`axioval_rules::explain_selector` judges one object and lists what the verdict rests on: each property, classification or relationship read, its value or that none is stated, and the object it was read on. `axioval_rules::decided_by_missing_statements` lists, for a rule written without `certain`, the objects it selects or leaves out only because a statement is missing.
+
 ### Dates and date-times
 
 A date (`PropertyValue::Date`) is a calendar day, which may state the time zone it was stated in (`xs:date` allows `2022-01-01Z` and `2022-01-01+01:00`); a date-time (`PropertyValue::DateTime`) is an instant with the UTC offset it was stated in. Package literals are `{"type": "date", "value": "2026-09-27"}` and `{"type": "dateTime", "value": "2026-09-27T10:00:00+02:00"}`; one that is not a real day, or a date-time without an offset, is refused when the package is read. `property-predicate`, `property-value`, `property-comparison` and property selectors compare them the same way:

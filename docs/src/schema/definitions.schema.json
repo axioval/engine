@@ -3460,6 +3460,24 @@
         },
         {
           "additionalProperties": false,
+          "description": "`operand`, decided only where no missing statement could change it.\n\nElsewhere a property the source states no value for, or `null`,\nanswers a comparison with no. Within `certain` it leaves the\ncomparison undecided, and `allOf`, `anyOf`, `not` and `related` carry\nthat on: an object is selected, or not, only when that holds however\nthe missing statements were filled in, and is not evaluated\notherwise. An object without a classification in the system asked\nfor, a source field that holds nothing and an expression that is\n`null` count as missing too. What asks for presence itself\n(`exists`, `isEmpty`, `isNotEmpty`) and what the engine derives or\nmeasures stay decided.",
+          "properties": {
+            "kind": {
+              "const": "certain",
+              "type": "string"
+            },
+            "operand": {
+              "$ref": "#/$defs/Selector"
+            }
+          },
+          "required": [
+            "kind",
+            "operand"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "Objects by the objects a relationship `path` reaches from them.\n\nEach step is `Relationship` or `Relationship:direction` (`forward`,\nthe default, `backward` or `either`), walked one after another; a step\nending in `+` is taken one or more times, reaching every object along\nthe relationship's chain. A step may name several relationships\nseparated by `|`, with one direction after the last applying to all\n(`IfcRelFillsElement|IfcRelVoidsElement:backward+`); it takes any of\nthem, mixing them along a chain. The reached objects are tested\nagainst `selector` under `quantifier`.",
           "properties": {
             "kind": {

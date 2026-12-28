@@ -201,6 +201,9 @@ pub use refine::Refiner;
 pub use related_count::RelatedCount;
 pub use relative_count::RelativeCount;
 pub use same_container::SameContainer;
+pub use selection::{
+    SelectorExplanation, SelectorFact, decided_by_missing_statements, explain_selector,
+};
 pub use shelf_capacity::ShelfCapacity;
 pub use slab_contact::SlabContact;
 pub use slab_stack::SlabStackSpacing;

@@ -1,0 +1,48 @@
+{
+  "expression": {
+    "kind": "aggregate",
+    "function": "count",
+    "over": {
+      "kind": "selector",
+      "selector": {
+        "kind": "certain",
+        "operand": {
+          "kind": "entityType",
+          "objectType": "Wall",
+          "includeSubtypes": true
+        }
+      }
+    }
+  },
+  "blocks": {
+    "type": "expression.aggregate",
+    "fields": {
+      "function": "count"
+    },
+    "inputs": {
+      "over": {
+        "block": {
+          "type": "source.selector",
+          "inputs": {
+            "selector": {
+              "block": {
+                "type": "selector.certain",
+                "inputs": {
+                  "operand": {
+                    "block": {
+                      "type": "selector.entityType",
+                      "fields": {
+                        "includeSubtypes": true,
+                        "objectType": "Wall"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

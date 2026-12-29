@@ -913,14 +913,6 @@
       ]
     },
     {
-      "name": "clear_height",
-      "label": {"en": "Clear height", "de": "Lichte Höhe"},
-      "help": {"en": "A space's clear height, as the space service measures it for `space-validation`.", "de": "Die lichte Höhe eines Raums, wie der Raumdienst sie für `space-validation` misst."},
-      "unit": "m",
-      "dimension": "length",
-      "parameters": []
-    },
-    {
       "name": "centroid",
       "label": {"en": "Centroid", "de": "Schwerpunkt"},
       "help": {"en": "A coordinate of the centre of the object's footprint or body, which its placement's origin (`x`, `y`, `z`) need not be.", "de": "Eine Koordinate des Schwerpunkts von Grundriss oder Körper, der nicht der Ursprung der Platzierung (`x`, `y`, `z`) sein muss."},
@@ -950,6 +942,14 @@
         }
       ],
       "x-since": "0.3.0"
+    },
+    {
+      "name": "clear_height",
+      "label": {"en": "Clear height", "de": "Lichte Höhe"},
+      "help": {"en": "A space's clear height, as the space service measures it for `space-validation`.", "de": "Die lichte Höhe eines Raums, wie der Raumdienst sie für `space-validation` misst."},
+      "unit": "m",
+      "dimension": "length",
+      "parameters": []
     },
     {
       "name": "clear_width",
@@ -15065,6 +15065,167 @@
       ]
     },
     {
+      "name": "joined_outline",
+      "label": {"en": "Joined outline", "de": "Gemeinsamer Umriss"},
+      "help": {"en": "What several objects measure as one, as one member: those of `of`, those `path` reaches, or without either the members of a derived group and any other object alone. A row of houses has one length, a fire section of several rooms one width.", "de": "Was mehrere Objekte zusammen messen, als ein Element: die mit `of` genannten, die über `path` erreichten oder ohne beides die Glieder einer abgeleiteten Gruppe, sonst das Objekt allein. Eine Hausreihe hat eine Länge, ein Brandabschnitt aus mehreren Räumen eine Breite."},
+      "fields": [
+        {
+          "name": "length",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Length", "de": "Länge"},
+          "help": {"en": "The longer side of the enclosing rectangle of least area, at any angle.", "de": "Die längere Seite des kleinsten umschließenden Rechtecks, in beliebiger Lage."}
+        },
+        {
+          "name": "width",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Width", "de": "Breite"},
+          "help": {"en": "Its shorter side.", "de": "Seine kürzere Seite."}
+        },
+        {
+          "name": "diagonal",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Diagonal", "de": "Diagonale"},
+          "help": {"en": "The longest distance between two points of the outline.", "de": "Der größte Abstand zweier Punkte des Umrisses."}
+        },
+        {
+          "name": "perimeter",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Perimeter", "de": "Umfang"},
+          "help": {"en": "The length of the outline all round, courtyards left out.", "de": "Die Länge des Umrisses, ohne Innenhöfe."}
+        },
+        {
+          "name": "outer_area",
+          "kind": {"type": "number", "dimension": "area"},
+          "label": {"en": "Outer area", "de": "Umrissfläche"},
+          "help": {"en": "The area within the outline, courtyards and other holes filled.", "de": "Die Fläche innerhalb des Umrisses, Innenhöfe und andere Löcher gefüllt."}
+        },
+        {
+          "name": "convex_area",
+          "kind": {"type": "number", "dimension": "area"},
+          "label": {"en": "Convex area", "de": "Konvexe Fläche"},
+          "help": {"en": "The area of the convex outline, every pocket and the room between separate parts filled.", "de": "Die Fläche der konvexen Hülle, jeder Rücksprung und der Raum zwischen getrennten Teilen gefüllt."}
+        },
+        {
+          "name": "pieces",
+          "kind": {"type": "number"},
+          "label": {"en": "Pieces", "de": "Teile"},
+          "help": {"en": "How many parts do not touch; an interval where two may.", "de": "Wie viele Teile sich nicht berühren; ein Intervall, wo zwei es vielleicht tun."}
+        },
+        {
+          "name": "bottom",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Bottom", "de": "Unterkante"},
+          "help": {"en": "The least height of any.", "de": "Die geringste Höhenlage von allen."}
+        },
+        {
+          "name": "top",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Top", "de": "Oberkante"},
+          "help": {"en": "The greatest height of any.", "de": "Die größte Höhenlage von allen."}
+        },
+        {
+          "name": "height",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Height", "de": "Höhe"},
+          "help": {"en": "From `bottom` to `top`.", "de": "Von `bottom` bis `top`."}
+        }
+      ],
+      "parameters": [
+        {
+          "name": "of",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "What is taken together: source kinds, or `@` a selector parameter of the rule; with `path`, only those it reaches.", "de": "Was zusammengenommen wird: Quellarten oder mit `@` ein Selektorparameter der Regel; mit `path` nur, was davon erreicht wird."}
+        },
+        {
+          "name": "path",
+          "kind": {"type": "path"},
+          "required": false,
+          "references": "stringList",
+          "help": {"en": "The relationship steps from the object to what is taken together.", "de": "Die Beziehungsschritte vom Objekt zu dem, was zusammengenommen wird."}
+        }
+      ],
+      "x-since": "0.3.0"
+    },
+    {
+      "name": "ladder_rungs",
+      "label": {"en": "Rungs of a ladder", "de": "Sprossen einer Leiter"},
+      "help": {"en": "The rungs, steps or treads of a ladder from below, read from its body, however it stands.", "de": "Die Sprossen oder Stufen einer Leiter von unten, aus ihrem Körper gelesen, wie auch immer sie steht."},
+      "fields": [
+        {
+          "name": "rung",
+          "kind": {"type": "number"},
+          "label": {"en": "Rung", "de": "Sprosse"},
+          "help": {"en": "Its number from below, from 1.", "de": "Ihre Nummer von unten, ab 1."}
+        },
+        {
+          "name": "height",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Height", "de": "Höhe"},
+          "help": {"en": "How high its top lies above the foot of the ladder.", "de": "Wie hoch ihre Oberkante über dem Fuß der Leiter liegt."}
+        },
+        {
+          "name": "spacing",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Spacing", "de": "Abstand"},
+          "help": {"en": "How far its top lies above that of the rung below, or of the first above the foot.", "de": "Wie weit ihre Oberkante über der der Sprosse darunter liegt, bei der ersten über dem Fuß."}
+        },
+        {
+          "name": "clear_width",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Clear width", "de": "Lichte Breite"},
+          "help": {"en": "How far the stiles stand apart just above it; `null` without two.", "de": "Wie weit die Holme direkt darüber auseinanderstehen; `null` ohne zwei."}
+        },
+        {
+          "name": "depth",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Depth", "de": "Tiefe"},
+          "help": {"en": "Its extent in the direction one climbs from; of a round one its diameter.", "de": "Ihre Ausdehnung in der Richtung, aus der man steigt; bei einer runden ihr Durchmesser."}
+        },
+        {
+          "name": "above",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Ladder above", "de": "Leiter darüber"},
+          "help": {"en": "How far the ladder reaches above it: at the last one, the stiles to hold on to.", "de": "Wie weit die Leiter darüber hinausreicht: bei der letzten die Holme zum Festhalten."}
+        },
+        {
+          "name": "last",
+          "kind": {"type": "truth"},
+          "label": {"en": "Last", "de": "Letzte"},
+          "help": {"en": "Whether it is the highest.", "de": "Ob sie die oberste ist."}
+        },
+        {
+          "name": "x",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Position, x", "de": "Lage, x"},
+          "help": {"en": "Its x coordinate in the model.", "de": "Seine x-Koordinate im Modell."}
+        },
+        {
+          "name": "y",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Position, y", "de": "Lage, y"},
+          "help": {"en": "Its y coordinate in the model.", "de": "Seine y-Koordinate im Modell."}
+        },
+        {
+          "name": "z",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Position, z", "de": "Lage, z"},
+          "help": {"en": "Its height in the model.", "de": "Seine Höhe im Modell."}
+        }
+      ],
+      "parameters": [
+        {
+          "name": "pieces",
+          "kind": {"type": "path"},
+          "required": false,
+          "references": "stringList",
+          "help": {"en": "The relationship steps from the ladder to the parts it is made of, for one whose rungs and stiles are objects of their own.", "de": "Die Beziehungsschritte von der Leiter zu ihren Teilen, wenn Sprossen und Holme eigene Objekte sind."}
+        }
+      ],
+      "x-since": "0.3.0"
+    },
+    {
       "name": "landing_doors",
       "label": {"en": "Doors on landings", "de": "Türen auf Podesten"},
       "help": {"en": "Whether a selected door stands on the landing at each end of a flight or of each of a ramp's runs: one search per landing measured.", "de": "Ob eine ausgewählte Tür auf dem Podest an jedem Ende eines Laufs oder jedes Laufs einer Rampe steht: eine Suche je gemessenem Podest."},
@@ -15319,90 +15480,6 @@
           "help": {"en": "The objects that may carry a landing: their source kinds, `,`-separated, or `@` a selector parameter of the rule.", "de": "Die Objekte, die ein Podest tragen können: ihre Quellarten, durch `,` getrennt, oder mit `@` ein Selektorparameter der Regel."}
         }
       ]
-    },
-    {
-      "name": "joined_outline",
-      "label": {"en": "Joined outline", "de": "Gemeinsamer Umriss"},
-      "help": {"en": "What several objects measure as one, as one member: those of `of`, those `path` reaches, or without either the members of a derived group and any other object alone. A row of houses has one length, a fire section of several rooms one width.", "de": "Was mehrere Objekte zusammen messen, als ein Element: die mit `of` genannten, die über `path` erreichten oder ohne beides die Glieder einer abgeleiteten Gruppe, sonst das Objekt allein. Eine Hausreihe hat eine Länge, ein Brandabschnitt aus mehreren Räumen eine Breite."},
-      "fields": [
-        {
-          "name": "length",
-          "kind": {"type": "number", "dimension": "length"},
-          "label": {"en": "Length", "de": "Länge"},
-          "help": {"en": "The longer side of the enclosing rectangle of least area, at any angle.", "de": "Die längere Seite des kleinsten umschließenden Rechtecks, in beliebiger Lage."}
-        },
-        {
-          "name": "width",
-          "kind": {"type": "number", "dimension": "length"},
-          "label": {"en": "Width", "de": "Breite"},
-          "help": {"en": "Its shorter side.", "de": "Seine kürzere Seite."}
-        },
-        {
-          "name": "diagonal",
-          "kind": {"type": "number", "dimension": "length"},
-          "label": {"en": "Diagonal", "de": "Diagonale"},
-          "help": {"en": "The longest distance between two points of the outline.", "de": "Der größte Abstand zweier Punkte des Umrisses."}
-        },
-        {
-          "name": "perimeter",
-          "kind": {"type": "number", "dimension": "length"},
-          "label": {"en": "Perimeter", "de": "Umfang"},
-          "help": {"en": "The length of the outline all round, courtyards left out.", "de": "Die Länge des Umrisses, ohne Innenhöfe."}
-        },
-        {
-          "name": "outer_area",
-          "kind": {"type": "number", "dimension": "area"},
-          "label": {"en": "Outer area", "de": "Umrissfläche"},
-          "help": {"en": "The area within the outline, courtyards and other holes filled.", "de": "Die Fläche innerhalb des Umrisses, Innenhöfe und andere Löcher gefüllt."}
-        },
-        {
-          "name": "convex_area",
-          "kind": {"type": "number", "dimension": "area"},
-          "label": {"en": "Convex area", "de": "Konvexe Fläche"},
-          "help": {"en": "The area of the convex outline, every pocket and the room between separate parts filled.", "de": "Die Fläche der konvexen Hülle, jeder Rücksprung und der Raum zwischen getrennten Teilen gefüllt."}
-        },
-        {
-          "name": "pieces",
-          "kind": {"type": "number"},
-          "label": {"en": "Pieces", "de": "Teile"},
-          "help": {"en": "How many parts do not touch; an interval where two may.", "de": "Wie viele Teile sich nicht berühren; ein Intervall, wo zwei es vielleicht tun."}
-        },
-        {
-          "name": "bottom",
-          "kind": {"type": "number", "dimension": "length"},
-          "label": {"en": "Bottom", "de": "Unterkante"},
-          "help": {"en": "The least height of any.", "de": "Die geringste Höhenlage von allen."}
-        },
-        {
-          "name": "top",
-          "kind": {"type": "number", "dimension": "length"},
-          "label": {"en": "Top", "de": "Oberkante"},
-          "help": {"en": "The greatest height of any.", "de": "Die größte Höhenlage von allen."}
-        },
-        {
-          "name": "height",
-          "kind": {"type": "number", "dimension": "length"},
-          "label": {"en": "Height", "de": "Höhe"},
-          "help": {"en": "From `bottom` to `top`.", "de": "Von `bottom` bis `top`."}
-        }
-      ],
-      "parameters": [
-        {
-          "name": "of",
-          "kind": {"type": "objects"},
-          "required": false,
-          "references": "selector",
-          "help": {"en": "What is taken together: source kinds, or `@` a selector parameter of the rule; with `path`, only those it reaches.", "de": "Was zusammengenommen wird: Quellarten oder mit `@` ein Selektorparameter der Regel; mit `path` nur, was davon erreicht wird."}
-        },
-        {
-          "name": "path",
-          "kind": {"type": "path"},
-          "required": false,
-          "references": "stringList",
-          "help": {"en": "The relationship steps from the object to what is taken together.", "de": "Die Beziehungsschritte vom Objekt zu dem, was zusammengenommen wird."}
-        }
-      ],
-      "x-since": "0.3.0"
     },
     {
       "name": "layers",
@@ -16057,6 +16134,102 @@
           "help": {"en": "`centre` measures a gap between members' centres, `clear` between their faces; at an end, from the object's end to the member's centre or face.", "de": "`centre` misst einen Abstand zwischen den Mitten der Glieder, `clear` zwischen ihren Flächen; an einem Ende vom Ende des Objekts bis zur Mitte oder Fläche des Glieds."}
         }
       ]
+    },
+    {
+      "name": "member_ends",
+      "label": {"en": "Ends of a member", "de": "Enden eines Bauteils"},
+      "help": {"en": "Both ends of a wall, a beam, a barrier or a pipe: where each lies, which way it points and what it meets straight on and beside it.", "de": "Beide Enden einer Wand, eines Trägers, einer Schutzeinrichtung oder eines Rohrs: wo jedes liegt, wohin es weist und worauf es geradeaus und seitlich trifft."},
+      "fields": [
+        {
+          "name": "end",
+          "kind": {"type": "number"},
+          "label": {"en": "End", "de": "Ende"},
+          "help": {"en": "Which end, 1 or 2.", "de": "Welches Ende, 1 oder 2."}
+        },
+        {
+          "name": "ahead",
+          "kind": {"type": "objects"},
+          "label": {"en": "Ahead", "de": "Geradeaus"},
+          "help": {"en": "The nearest object beyond the end, the one it stands against or in; empty where none is within `reach`.", "de": "Das nächste Objekt jenseits des Endes, an oder in dem es steht; leer, wenn keines in `reach` liegt."}
+        },
+        {
+          "name": "ahead_gap",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Gap ahead", "de": "Lücke geradeaus"},
+          "help": {"en": "How far that is from the end's face; zero where it touches or stands in it.", "de": "Wie weit es von der Stirnfläche entfernt ist; null, wo es berührt oder darin steht."}
+        },
+        {
+          "name": "beside",
+          "kind": {"type": "objects"},
+          "label": {"en": "Beside", "de": "Seitlich"},
+          "help": {"en": "The nearest object beside the last stretch of the member, as long as it is thick: a wall ending on it, a bracket under it.", "de": "Das nächste Objekt neben dem letzten Abschnitt des Bauteils, so lang wie es dick ist: eine Wand, die dort endet, eine Konsole darunter."}
+        },
+        {
+          "name": "beside_gap",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Gap beside", "de": "Lücke seitlich"},
+          "help": {"en": "How far that is from the member's sides there.", "de": "Wie weit es dort von den Seiten des Bauteils entfernt ist."}
+        },
+        {
+          "name": "free",
+          "kind": {"type": "truth"},
+          "label": {"en": "Free", "de": "Frei"},
+          "help": {"en": "Whether nothing named lies within `reach` of the end.", "de": "Ob nichts Genanntes in `reach` um das Ende liegt."}
+        },
+        {
+          "name": "slope",
+          "kind": {"type": "number", "dimension": "plane_angle"},
+          "label": {"en": "Slope", "de": "Neigung"},
+          "help": {"en": "The angle the end points up by, negative down.", "de": "Der Winkel, um den das Ende nach oben weist, negativ nach unten."}
+        },
+        {
+          "name": "x",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Position, x", "de": "Lage, x"},
+          "help": {"en": "Its x coordinate in the model.", "de": "Seine x-Koordinate im Modell."}
+        },
+        {
+          "name": "y",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Position, y", "de": "Lage, y"},
+          "help": {"en": "Its y coordinate in the model.", "de": "Seine y-Koordinate im Modell."}
+        },
+        {
+          "name": "z",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Position, z", "de": "Lage, z"},
+          "help": {"en": "Its height in the model.", "de": "Seine Höhe im Modell."}
+        }
+      ],
+      "parameters": [
+        {
+          "name": "with",
+          "kind": {"type": "objects"},
+          "required": true,
+          "references": "selector",
+          "help": {"en": "What an end may meet: source kinds, or `@` a selector parameter of the rule. The member itself is none.", "de": "Worauf ein Ende treffen kann: Quellarten oder mit `@` ein Selektorparameter der Regel. Das Bauteil selbst zählt nicht."}
+        },
+        {
+          "name": "along",
+          "kind": {
+            "type": "choice",
+            "options": ["long", "axis"]
+          },
+          "required": false,
+          "default": "long",
+          "references": "string",
+          "help": {"en": "What the member runs along: `long`, the longer side of its footprint, as of a wall, or `axis`, the line its section is swept along, as of a column, a sloping beam or a bent rail.", "de": "Woran entlang das Bauteil verläuft: `long`, die längere Seite des Grundrisses, wie bei einer Wand, oder `axis`, die Linie, an der sein Querschnitt geführt ist, wie bei einer Stütze, einem geneigten Träger oder einem gebogenen Holm."}
+        },
+        {
+          "name": "reach",
+          "kind": {"type": "length", "minimum": 0.001},
+          "required": false,
+          "default": "0.5",
+          "references": "length",
+          "help": {"en": "How far from an end is looked for them, in metres.", "de": "Wie weit von einem Ende danach gesucht wird, in Metern."}
+        }
+      ],
+      "x-since": "0.3.0"
     },
     {
       "name": "name_sequence",
@@ -17169,6 +17342,120 @@
       ]
     },
     {
+      "name": "passing_routes",
+      "label": {"en": "Routes passing here", "de": "Hier verlaufende Wege"},
+      "help": {"en": "For a space, a door, an opening or a connector, each walk out of the spaces `from` names that leads over it or through it, with where it starts. A walk that is not known may be one of them. Two such lists on one object tell whether two kinds of ways meet there.", "de": "Für einen Raum, eine Tür, eine Öffnung oder eine Treppe jeder Weg aus den mit `from` genannten Räumen, der darüber oder hindurch führt, mit seinem Anfang. Ein nicht bekannter Weg ist vielleicht einer davon. Zwei solche Listen an einem Objekt sagen, ob sich dort zwei Arten von Wegen begegnen."},
+      "fields": [
+        {
+          "name": "start",
+          "kind": {"type": "objects"},
+          "label": {"en": "Start", "de": "Anfang"},
+          "help": {"en": "The space the walk leads out of.", "de": "Der Raum, aus dem der Weg führt."}
+        },
+        {
+          "name": "route",
+          "kind": {"type": "number"},
+          "label": {"en": "Route", "de": "Weg"},
+          "help": {"en": "Which walk of that space, from 1, as in `route_legs`.", "de": "Welcher Weg dieses Raums, ab 1, wie bei `route_legs`."}
+        },
+        {
+          "name": "leg",
+          "kind": {"type": "number"},
+          "label": {"en": "Leg", "de": "Abschnitt"},
+          "help": {"en": "The first of its legs that leads over the object or enters by it, from 1.", "de": "Der erste seiner Abschnitte, der über das Objekt führt oder durch es beginnt, ab 1."}
+        },
+        {
+          "name": "through",
+          "kind": {"type": "truth"},
+          "label": {"en": "Through", "de": "Hindurch"},
+          "help": {"en": "Whether that leg enters by it, a door or an opening, rather than leading over it.", "de": "Ob dieser Abschnitt durch das Objekt, eine Tür oder Öffnung, beginnt, statt darüber zu führen."}
+        },
+        {
+          "name": "walked",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Walked before", "de": "Davor gegangen"},
+          "help": {"en": "How far the walk is before that leg.", "de": "Wie lang der Weg vor diesem Abschnitt ist."}
+        }
+      ],
+      "parameters": [
+        {
+          "name": "from",
+          "kind": {"type": "objects"},
+          "required": true,
+          "references": "selector",
+          "help": {"en": "The spaces whose walks are followed: source kinds, or `@` a selector parameter of the rule. The other parameters say where each leads, as for `route_legs`.", "de": "Die Räume, deren Wege verfolgt werden: Quellarten oder mit `@` ein Selektorparameter der Regel. Die anderen Parameter sagen wie bei `route_legs`, wohin jeder führt."}
+        },
+        {
+          "name": "to",
+          "kind": {"type": "objects"},
+          "required": true,
+          "references": "selector",
+          "help": {"en": "Where the walk leads: source kinds, or `@` a selector parameter of the rule. It ends at the nearest of them.", "de": "Wohin der Weg führt: Quellarten oder mit `@` ein Selektorparameter der Regel. Er endet beim nächsten davon."}
+        },
+        {
+          "name": "doors",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "The doors a walk starts at, named the same way, of which `door_path` finds those of the space: one walk from each. Without them one walk starts at the point of the space farthest from where it leads.", "de": "Die Türen, an denen ein Weg beginnt, ebenso benannt; `door_path` findet davon die des Raums, und an jeder beginnt ein Weg. Ohne Angabe beginnt ein Weg an der Stelle des Raums, die am weitesten vom Ziel entfernt ist."}
+        },
+        {
+          "name": "door_path",
+          "kind": {"type": "path"},
+          "required": false,
+          "references": "stringList",
+          "help": {"en": "The relationship steps from the space to its doors, for `doors`.", "de": "Die Beziehungsschritte vom Raum zu seinen Türen, für `doors`."}
+        },
+        {
+          "name": "stairs",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "The stairs the walk may climb, named the same way. It climbs no other, and rides no lift.", "de": "Die Treppen, die der Weg steigen darf, ebenso benannt. Andere steigt er nicht, und Aufzüge benutzt er nicht."}
+        },
+        {
+          "name": "ramps",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "The ramps the walk may climb, named the same way.", "de": "Die Rampen, die der Weg nehmen darf, ebenso benannt."}
+        },
+        {
+          "name": "stair_length",
+          "kind": {
+            "type": "choice",
+            "options": ["slope", "horizontal-plus-vertical"]
+          },
+          "required": false,
+          "default": "slope",
+          "references": "string",
+          "help": {"en": "How long a climb counts: along its slope, or its length in plan and its rise added.", "de": "Wie lang ein Aufstieg zählt: entlang der Neigung oder Grundrisslänge und Höhe zusammengezählt."}
+        },
+        {
+          "name": "turn",
+          "kind": {"type": "angle", "below": 180.0},
+          "required": false,
+          "references": "angle",
+          "help": {"en": "By how many degrees the walk turns from the direction a leg set out in where the next begins; without it a turn ends no leg.", "de": "Um wie viel Grad der Weg von der Richtung abbiegt, in der ein Abschnitt begann, damit der nächste beginnt; ohne Angabe beendet ein Knick keinen Abschnitt."}
+        },
+        {
+          "name": "walking_height",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": true,
+          "references": "length",
+          "help": {"en": "The height a walker needs clear above the floor.", "de": "Die lichte Höhe, die ein Gehender über dem Boden braucht."}
+        },
+        {
+          "name": "walking_step",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": true,
+          "references": "length",
+          "help": {"en": "The highest step a walker takes.", "de": "Die höchste Stufe, die ein Gehender nimmt."}
+        }
+      ],
+      "x-since": "0.3.0"
+    },
+    {
       "name": "rail_continuity",
       "label": {"en": "Handrail breaks across landings", "de": "Handlaufunterbrechungen über Podeste"},
       "help": {"en": "Whether the handrail along each side of a ramp stops at a landing between consecutive runs: one search per side found broken or undecided.", "de": "Ob der Handlauf an einer Seite einer Rampe an einem Podest zwischen aufeinanderfolgenden Läufen endet: eine Suche je unterbrochen oder unentschieden gefundener Seite."},
@@ -17713,120 +18000,6 @@
           "help": {"en": "How far above the pitch line a rail may run.", "de": "Wie weit über der Steigungslinie ein Handlauf liegen darf."}
         }
       ]
-    },
-    {
-      "name": "passing_routes",
-      "label": {"en": "Routes passing here", "de": "Hier verlaufende Wege"},
-      "help": {"en": "For a space, a door, an opening or a connector, each walk out of the spaces `from` names that leads over it or through it, with where it starts. A walk that is not known may be one of them. Two such lists on one object tell whether two kinds of ways meet there.", "de": "Für einen Raum, eine Tür, eine Öffnung oder eine Treppe jeder Weg aus den mit `from` genannten Räumen, der darüber oder hindurch führt, mit seinem Anfang. Ein nicht bekannter Weg ist vielleicht einer davon. Zwei solche Listen an einem Objekt sagen, ob sich dort zwei Arten von Wegen begegnen."},
-      "fields": [
-        {
-          "name": "start",
-          "kind": {"type": "objects"},
-          "label": {"en": "Start", "de": "Anfang"},
-          "help": {"en": "The space the walk leads out of.", "de": "Der Raum, aus dem der Weg führt."}
-        },
-        {
-          "name": "route",
-          "kind": {"type": "number"},
-          "label": {"en": "Route", "de": "Weg"},
-          "help": {"en": "Which walk of that space, from 1, as in `route_legs`.", "de": "Welcher Weg dieses Raums, ab 1, wie bei `route_legs`."}
-        },
-        {
-          "name": "leg",
-          "kind": {"type": "number"},
-          "label": {"en": "Leg", "de": "Abschnitt"},
-          "help": {"en": "The first of its legs that leads over the object or enters by it, from 1.", "de": "Der erste seiner Abschnitte, der über das Objekt führt oder durch es beginnt, ab 1."}
-        },
-        {
-          "name": "through",
-          "kind": {"type": "truth"},
-          "label": {"en": "Through", "de": "Hindurch"},
-          "help": {"en": "Whether that leg enters by it, a door or an opening, rather than leading over it.", "de": "Ob dieser Abschnitt durch das Objekt, eine Tür oder Öffnung, beginnt, statt darüber zu führen."}
-        },
-        {
-          "name": "walked",
-          "kind": {"type": "number", "dimension": "length"},
-          "label": {"en": "Walked before", "de": "Davor gegangen"},
-          "help": {"en": "How far the walk is before that leg.", "de": "Wie lang der Weg vor diesem Abschnitt ist."}
-        }
-      ],
-      "parameters": [
-        {
-          "name": "from",
-          "kind": {"type": "objects"},
-          "required": true,
-          "references": "selector",
-          "help": {"en": "The spaces whose walks are followed: source kinds, or `@` a selector parameter of the rule. The other parameters say where each leads, as for `route_legs`.", "de": "Die Räume, deren Wege verfolgt werden: Quellarten oder mit `@` ein Selektorparameter der Regel. Die anderen Parameter sagen wie bei `route_legs`, wohin jeder führt."}
-        },
-        {
-          "name": "to",
-          "kind": {"type": "objects"},
-          "required": true,
-          "references": "selector",
-          "help": {"en": "Where the walk leads: source kinds, or `@` a selector parameter of the rule. It ends at the nearest of them.", "de": "Wohin der Weg führt: Quellarten oder mit `@` ein Selektorparameter der Regel. Er endet beim nächsten davon."}
-        },
-        {
-          "name": "doors",
-          "kind": {"type": "objects"},
-          "required": false,
-          "references": "selector",
-          "help": {"en": "The doors a walk starts at, named the same way, of which `door_path` finds those of the space: one walk from each. Without them one walk starts at the point of the space farthest from where it leads.", "de": "Die Türen, an denen ein Weg beginnt, ebenso benannt; `door_path` findet davon die des Raums, und an jeder beginnt ein Weg. Ohne Angabe beginnt ein Weg an der Stelle des Raums, die am weitesten vom Ziel entfernt ist."}
-        },
-        {
-          "name": "door_path",
-          "kind": {"type": "path"},
-          "required": false,
-          "references": "stringList",
-          "help": {"en": "The relationship steps from the space to its doors, for `doors`.", "de": "Die Beziehungsschritte vom Raum zu seinen Türen, für `doors`."}
-        },
-        {
-          "name": "stairs",
-          "kind": {"type": "objects"},
-          "required": false,
-          "references": "selector",
-          "help": {"en": "The stairs the walk may climb, named the same way. It climbs no other, and rides no lift.", "de": "Die Treppen, die der Weg steigen darf, ebenso benannt. Andere steigt er nicht, und Aufzüge benutzt er nicht."}
-        },
-        {
-          "name": "ramps",
-          "kind": {"type": "objects"},
-          "required": false,
-          "references": "selector",
-          "help": {"en": "The ramps the walk may climb, named the same way.", "de": "Die Rampen, die der Weg nehmen darf, ebenso benannt."}
-        },
-        {
-          "name": "stair_length",
-          "kind": {
-            "type": "choice",
-            "options": ["slope", "horizontal-plus-vertical"]
-          },
-          "required": false,
-          "default": "slope",
-          "references": "string",
-          "help": {"en": "How long a climb counts: along its slope, or its length in plan and its rise added.", "de": "Wie lang ein Aufstieg zählt: entlang der Neigung oder Grundrisslänge und Höhe zusammengezählt."}
-        },
-        {
-          "name": "turn",
-          "kind": {"type": "angle", "below": 180.0},
-          "required": false,
-          "references": "angle",
-          "help": {"en": "By how many degrees the walk turns from the direction a leg set out in where the next begins; without it a turn ends no leg.", "de": "Um wie viel Grad der Weg von der Richtung abbiegt, in der ein Abschnitt begann, damit der nächste beginnt; ohne Angabe beendet ein Knick keinen Abschnitt."}
-        },
-        {
-          "name": "walking_height",
-          "kind": {"type": "length", "minimum": 0.0},
-          "required": true,
-          "references": "length",
-          "help": {"en": "The height a walker needs clear above the floor.", "de": "Die lichte Höhe, die ein Gehender über dem Boden braucht."}
-        },
-        {
-          "name": "walking_step",
-          "kind": {"type": "length", "minimum": 0.0},
-          "required": true,
-          "references": "length",
-          "help": {"en": "The highest step a walker takes.", "de": "Die höchste Stufe, die ein Gehender nimmt."}
-        }
-      ],
-      "x-since": "0.3.0"
     },
     {
       "name": "reach_overlaps",

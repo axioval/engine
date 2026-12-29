@@ -1324,6 +1324,7 @@
   "this-backend-does-not-measure-nearest-targets": "dieser Dienst misst keine nächstgelegenen Ziele",
   "this-backend-does-not-measure-walks-forced-through": "dieser Dienst misst keine Wege, die zwingend durch Objekte führen",
   "this-backend-does-not-route-through-vertical-connectors": "dieser Dienst führt keine Wege durch Vertikalverbindungen",
+  "this-backend-does-not-take-a-walk-apart": "dieses Backend zerlegt einen Weg nicht in Abschnitte",
   "this-backend-does-not-trace-paths-over-objects": "dieser Dienst zeichnet keine Pfade über Objekte nach",
   "this-backend-does-not-walk-around-objects": "dieser Dienst führt keine Wege um Objekte herum",
   "this-backend-does-not-walk-up-to-objects": "dieser Dienst führt keine Wege bis an Objekte heran",

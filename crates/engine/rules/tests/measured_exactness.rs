@@ -359,6 +359,11 @@ const COVERED: &[(&str, &str, &str)] = &[
         "each_target_is_reached_not_reached_or_open_and_never_exact",
     ),
     (
+        "route_legs",
+        "tests/route_legs.rs",
+        "each_leg_states_what_it_passes_as_exactly_as_the_walk",
+    ),
+    (
         "narrowest_width",
         "tests/narrow_way.rs",
         "the_width_is_as_exact_as_the_measurement_and_asked_for_as_stated",

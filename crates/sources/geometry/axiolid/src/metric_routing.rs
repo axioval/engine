@@ -64,7 +64,9 @@
 
 mod climb;
 mod kept;
+mod legs;
 mod maps;
+mod sliver;
 mod weighted;
 mod within;
 
@@ -84,7 +86,7 @@ use axioval_engine::{
     LengthInterval, MetricPoint, MetricRouteEvidence, MetricRouteOutcome, MetricRouteRequest,
     MetricRoutingError, MetricRoutingService, MetricRoutingServiceHandle, MobilityProfile,
     NearestTargetEvidence, NearestTargetOutcome, NearestTargetRequest, PathTrace, PathTraceRequest,
-    Precision, UnreachableRegionEvidence, UnreachableTargetsEvidence,
+    Precision, RouteLegs, RouteLegsRequest, UnreachableRegionEvidence, UnreachableTargetsEvidence,
 };
 use axioval_ir::{Evidence, ObjectId, SourceId};
 
@@ -1731,22 +1733,27 @@ impl Routing {
             // twice it wide.
             Self::weighed_map(&domain, &[], &points, &regions, tolerance / 2.0)?
         };
+        let seeded: Vec<(Point2, f64)> = sorted
+            .placed
+            .iter()
+            .map(|index| (plan(&targets[*index]), 0.0))
+            .collect();
         let mut best: Option<(f64, f64, Point2)> = None;
         let mut upper = 0.0_f64;
         let mut cells = 0;
         for piece in floor.footprint.polygons() {
-            match map.farthest(piece, tolerance) {
+            match sliver::farthest(&map, (&domain, &[], &seeded), piece, tolerance) {
                 Ok(found) => {
                     cells += found.cells;
-                    upper = upper.max(found.distance.upper);
+                    upper = upper.max(found.upper);
                     let Some(witness) = found.witness else {
                         return Err(message!(
                             "the farthest point of {region_id} was bounded without sampling any point of it",
                             region_id
                         ));
                     };
-                    if best.is_none_or(|(lower, _, _)| found.distance.lower > lower) {
-                        best = Some((found.distance.lower, found.distance.upper, witness));
+                    if best.is_none_or(|(lower, _, _)| found.lower > lower) {
+                        best = Some((found.lower, found.upper, witness));
                     }
                 }
                 Err(FarthestError::Empty) => {}
@@ -1778,6 +1785,8 @@ impl Routing {
         let Some((bracket, _, witness)) = best else {
             return Err(message!("{region_id} has no free walkable area", region_id));
         };
+        let (witness, moved) = sliver::inward([&floor.footprint, &domain], witness);
+        let bracket = (bracket - moved).max(0.0);
         // Missing free space only lengthens map routes, so the upper bound
         // stands; the lower bound needs every shortcut and target known.
         let lower = if closed {
@@ -2064,6 +2073,11 @@ impl MetricRoutingService for AxiolidMetricRoutingService {
         self.routing
             .trace(request)
             .map_err(MetricRoutingError::Unavailable)
+    }
+
+    fn route_legs(&self, request: &RouteLegsRequest) -> Result<RouteLegs, MetricRoutingError> {
+        let walks = Walks::new(WALK_STEPS);
+        walks.outcome(self.routing.legs(request, &walks))
     }
 
     fn farthest_point(

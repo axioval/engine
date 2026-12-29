@@ -1696,6 +1696,7 @@ sites that cite a value exact:
 | `free_placements` (members) | a placement is surely found (exact witness and support by contract) | nothing; an open search's placement is never exact |
 | `distance_rows` (members) | every measurement the bounding destination's distance rests on is exact, and so is what qualified it (storeys, direct access) | the destinations that might qualify, down to zero for one unmeasured; up to infinity where no sure destination bounds it |
 | `route_verdicts` (members) | the snapshot and every width a block rests on are exact | nothing; a width known only as an interval decides only where it cannot change the verdict |
+| `route_legs` (members) | the walk is | nothing: a door's leaf nobody measured leaves its `entrance_width` an interval, and an undecided target `one_way` |
 | `escape_verdicts` (members) | every walk, area and width an answer rests on is exact (a walk over a tessellation decides nothing) | nothing |
 | `circulation_verdicts` (members) | the circulation map and every placement an answer rests on are exact (a map on inexact evidence decides nothing) | nothing |
 | `clearance_checks` (members) | the component's placement, extents and every service answer a finding rests on are exact | the volume's positions, from the union to the common part |
@@ -1891,6 +1892,7 @@ and declare their parameters and typed fields:
 | `allocations` (every parameter of `table-allocation` under its own name, `selection`), of the project | one item per extra object, object or group left open, and per row of a group its count and, apart, its summed area, each naming where its outcome goes (`at`) | `at`, `extra`, `keys`, `open`, `name`, `place`, `related`, `found`, `count`, `empty`, `open_count`, `sum`, `low`, `high`, `required`, `more`, `reason` |
 | `clearance_checks` (every parameter of `component-clearance` under its own name) | one item per side and question `component-clearance` asks, in its order, or one for every side under `quantifier` `any` | `label`, `met` (undecided with why where the positions or selections leave it open), `words`, `related`, `reason` |
 | `route_verdicts` (every parameter of `accessible-route` under its own name, `selection`) | one item per destination: whether some start reaches it, as `accessible-route` walks it | `reached` (undecided with why), `words`, `related`, `reason` |
+| `route_legs` (`to`, `doors`, `door_path`, `stairs`, `ramps`, `stair_length`, `turn`, `walking_height`, `walking_step`) | the legs of the shortest walk out of a space ([The legs of a walked route](#the-legs-of-a-walked-route)) | `route`, `leg`, `last`, `object`, `own`, `climbs`, `entrance`, `entrance_width`, `length`, `walked`, `one_way`, `width`, `step`, `rise`, `slope`, `turn`, `start_x` … `end_z` |
 | `escape_verdicts` (every parameter of `escape-route` under its own name, `selection`), of each selected space | one item per answer the escape search gives about the space, and with the first space's, about a passage, a door on a route or a source, placed on it (`at`); the search runs once over every selected space | `at`, `met` (undecided with why), `words`, `related`, `reason` |
 | `circulation_verdicts` (every parameter of `local-circulation` under its own name, `selection`), of each selected space | one item per answer the circulation search gives about the space or one of its components, placed on it (`at`); the search runs once over every selected space, and an answer about no one space comes with the first space's | `at`, `met` (undecided with why), `words`, `related`, `reason` |
 | `compositions` (every parameter of `group-composition` under its own name, `selection`), of the project | one item per part every maximum matching leaves short or with a surplus, group no row matches, row no group matches, object no group reaches, and group or object left open | `at`, `open`, `unmatched`, `absent`, `ungrouped`, `keys`, `name`, `subject`, `filled`, `places`, `missing`, `found`, `surplus`, `unfit`, `entries`, `verb`, `via`, `related`, `reason` |
@@ -2393,6 +2395,64 @@ leaves the way not evaluated unless its bounds lie apart from it. So does a door
 whose leaves cannot be read, where one of its size might reach the way. The
 measurements come from `DrivingServiceHandle`
 (see [Typed host services](./services.md)).
+
+### The legs of a walked route
+
+`route_legs` lists what the shortest walk out of a space passes, leg by leg in
+walking order. `to` names where it leads; it ends at the nearest of them. The walk
+starts at the point of the space farthest from there or, with `doors` and
+`door_path`, at each of the space's doors, one `route` per door. "A corridor
+leading one way only does so for 15 m at most", from every door of the corridor:
+
+```json
+{"kind": "aggregate", "function": "all",
+ "over": {"kind": "measured", "name": "route_legs;to=@exits;doors=IfcDoor;door_path=IfcRelSpaceBoundary:forward;walking_height=2;walking_step=0.02"},
+ "value": {"kind": "compare", "operator": "lessThanOrEquals",
+           "left": {"kind": "property", "propertySet": "axioval:member", "property": "one_way"},
+           "right": {"kind": "literal", "value": {"type": "quantity", "value": 15, "unit": "m"}}}}
+```
+
+A leg ends where the walk
+
+- passes a door or an opening, also a smoke door within a corridor modelled as one
+  space, whose two sides are then two legs;
+- steps onto another space, or onto a stair or ramp that `stairs` and `ramps` name.
+  It climbs no other connector and rides no lift: where a way out leads only over
+  one not named, there is none;
+- has turned by `turn` degrees from the direction the leg set out in, where that is
+  stated. The walk is a point's, so it hugs corners.
+
+| Field | Meaning |
+| --- | --- |
+| `route`, `leg`, `last` | which walk, which leg of it, and whether it is the last |
+| `object`, `own`, `climbs` | the space, stair or ramp it leads over, whether that is the checked space, whether it is a stair or ramp |
+| `entrance`, `entrance_width` | the door or opening it is entered by and how wide that is: as stated, or a bare opening's width; a door stating none is at most as wide as its opening, which decides only what is too narrow |
+| `length`, `walked` | how long the leg is, and how far the walk has led at its end |
+| `one_way` | how much of the leg leads one way only |
+| `width` | the clear width at the narrowest place the leg passes ([How narrow a way is](#how-narrow-a-way-is)) or of the stair or ramp; `null` where it passes none |
+| `step`, `rise`, `slope` | how much higher it starts than the leg before ended, how much higher it ends than it starts, and its slope |
+| `turn` | how much the walk turns into it from the leg before |
+| `start_x` … `end_z` | where it starts and ends |
+
+**One way.** From some point on there is another way to one of the targets. The walk
+leads one way up to the last line across it that every walk from its start to any
+target crosses: in a corridor's dead end, up to where it meets the corridor. Passing
+a column on either side is no second way, a ring round a core is one from the start.
+Two exits side by side at the end of a corridor count as one way until just before
+them. A line counts only where it runs across the way, no more than twice as long as
+the way is wide there. With one target, all of the walk leads one way.
+
+So a route through other rooms counts the legs that are neither `own` nor `climbs`,
+a single step is a leg with a `step`, and a way growing narrower towards the exit is
+a comparison of neighbouring legs with [`pairs`](#members-side-by-side) in the order
+of `leg`.
+
+Of several walks as short, one is told. Nothing is evaluated where no walk leads to
+a target, where a shorter one than the walk found is not ruled out by more than a
+centimetre, and where whether a nearer target, a door or a stair is selected is
+undecided. An undecided target farther away leaves only `one_way` open, between its
+length with it and without. The legs come from `MetricRoutingServiceHandle::route_legs`
+(see [Metric routing](./metric-routing.md#the-legs-of-a-walk)).
 
 ### Barriers and local distances
 

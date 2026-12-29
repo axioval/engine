@@ -162,4 +162,6 @@ Every method of a `pub trait …Service` carries a `// gate: measures <kinds>` o
 
 `narrow_way.rs` (#633) owns how narrow a way is (`NarrowWayRequest`, `NarrowWays`), answered by `DrivingService::narrow_ways`, which refuses by default. The handle tidies the request (nothing the way runs over is an obstacle to it) and refuses an answer to another. Bounds hold every reading of what may stand in the way; a place only some readings have is not `certain`, and `bypassed` is `None` where they differ. Never answer a way nobody measured with a width.
 
+`route_legs.rs` (#634) owns the legs of a walk (`RouteLegsRequest`, `RouteLegs`), answered by `MetricRoutingService::route_legs`, which refuses by default. No target means proven unreachable, and only then are there no legs.
+
 `supplied.rs` (#627, ADR 0009) owns the measurements whoever checks supplies: `MeasurementResults::read` is the only reader of a results file, and `SuppliedReads::resolve` the only answer in `axioval:supplied`. Every way a result may be missing is named and leaves the object not evaluated; never default one, never mark one exact, and never let a built-in value read one in place of its own measurement. The engine starts no program. Revisions are the catalogues' (`Catalogues::revision`), so both kinds of outside results go stale alike.

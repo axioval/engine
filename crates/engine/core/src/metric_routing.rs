@@ -6,6 +6,7 @@
 
 use std::sync::Arc;
 
+use crate::route_legs::{RouteLegs, RouteLegsRequest};
 use crate::services::reviewable_exact_evidence;
 use crate::walkability::VerticalConnector;
 use axioval_ir::{Evidence, ObjectId};
@@ -1439,6 +1440,15 @@ pub trait MetricRoutingService: Send + Sync + 'static {
             "this backend does not trace paths over objects".into(),
         ))
     }
+
+    /// The walk to the nearest target, leg by leg (#634). The default
+    /// refuses.
+    // gate: measures length
+    fn route_legs(&self, _: &RouteLegsRequest) -> Result<RouteLegs, MetricRoutingError> {
+        Err(MetricRoutingError::Unavailable(message!(
+            "this backend does not take a walk apart into its legs"
+        )))
+    }
 }
 
 /// Concrete type-indexable wrapper around a metric routing service.
@@ -1650,6 +1660,17 @@ impl MetricRoutingServiceHandle {
             ));
         }
         Ok(())
+    }
+
+    /// The walk to the nearest target, leg by leg; an answer to another
+    /// request is refused.
+    pub fn route_legs(&self, request: &RouteLegsRequest) -> Result<RouteLegs, MetricRoutingError> {
+        request.sound()?;
+        self.climbing(Some(&request.connectors))?;
+        self.bounding(request.targets.iter().chain([&request.origin]))?;
+        let found = self.0.route_legs(request)?;
+        found.answers(request)?;
+        Ok(found)
     }
 
     /// Traces a polyline over objects and checks the answer is bound to it:

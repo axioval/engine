@@ -512,6 +512,7 @@ const DOMAINS: &[(MeasuredDomain, &[&str])] = &[
             "recesses",
             "rectangle_side",
             "roof_features",
+            "route_legs",
             "route_verdicts",
             "scan_coverage",
             "scan_deviation",

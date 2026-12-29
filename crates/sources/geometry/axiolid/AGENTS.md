@@ -877,6 +877,13 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   a plain map (a level no cost lies on is plain by definition). Forced
   walks need a closed level with every target placed; their upper bound
   only a point and an exact footprint.
+  `src/metric_routing/legs.rs` takes the walk `climb.rs` finds apart into legs
+  (#634): every cut and every line across the way is exact, never sampled. A line
+  is one only where both ends lie on one ring of the free region and it is at most
+  `ACROSS` times as long as the way is wide; "one way" ends at the last one that
+  cuts the start off from every target. `src/metric_routing/sliver.rs` asks a
+  farthest point again where the route crate calls a triangle without width out
+  of reach (axiolid/kernel#588); drop it once that is fixed.
   A request with a `ConnectorRouting` goes to `src/metric_routing/climb.rs`:
   only its own connectors are climbed (host `with_connector`s are ignored),
   each measured by `src/connector.rs`; the levels reached through them are

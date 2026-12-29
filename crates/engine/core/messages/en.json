@@ -1324,6 +1324,7 @@
   "this-backend-does-not-measure-nearest-targets": "this backend does not measure nearest targets",
   "this-backend-does-not-measure-walks-forced-through": "this backend does not measure walks forced through objects",
   "this-backend-does-not-route-through-vertical-connectors": "this backend does not route through vertical connectors",
+  "this-backend-does-not-take-a-walk-apart": "this backend does not take a walk apart into its legs",
   "this-backend-does-not-trace-paths-over-objects": "this backend does not trace paths over objects",
   "this-backend-does-not-walk-around-objects": "this backend does not walk around objects",
   "this-backend-does-not-walk-up-to-objects": "this backend does not walk up to objects",

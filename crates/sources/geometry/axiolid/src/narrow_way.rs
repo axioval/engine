@@ -14,7 +14,7 @@
 //! places is never narrower in a greater plan, so where both plans have a
 //! place, its true width lies between theirs.
 
-mod shape;
+pub(crate) mod shape;
 
 use std::sync::Arc;
 

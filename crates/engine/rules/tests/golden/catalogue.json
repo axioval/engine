@@ -119440,6 +119440,807 @@
       "available": true
     },
     {
+      "name": "route_legs",
+      "parameters": [
+        {
+          "key": "to",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where the walk leads: source kinds, or `@` a selector parameter of the rule. It ends at the nearest of them."
+            },
+            {
+              "language": "de",
+              "text": "Wohin der Weg führt: Quellarten oder mit `@` ein Selektorparameter der Regel. Er endet beim nächsten davon."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "doors",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The doors a walk starts at, named the same way, of which `door_path` finds those of the space: one walk from each. Without them one walk starts at the point of the space farthest from where it leads."
+            },
+            {
+              "language": "de",
+              "text": "Die Türen, an denen ein Weg beginnt, ebenso benannt; `door_path` findet davon die des Raums, und an jeder beginnt ein Weg. Ohne Angabe beginnt ein Weg an der Stelle des Raums, die am weitesten vom Ziel entfernt ist."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "door_path",
+          "kind": {
+            "type": "path"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The relationship steps from the space to its doors, for `doors`."
+            },
+            {
+              "language": "de",
+              "text": "Die Beziehungsschritte vom Raum zu seinen Türen, für `doors`."
+            }
+          ],
+          "references": "stringList"
+        },
+        {
+          "key": "stairs",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The stairs the walk may climb, named the same way. It climbs no other, and rides no lift."
+            },
+            {
+              "language": "de",
+              "text": "Die Treppen, die der Weg steigen darf, ebenso benannt. Andere steigt er nicht, und Aufzüge benutzt er nicht."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "ramps",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The ramps the walk may climb, named the same way."
+            },
+            {
+              "language": "de",
+              "text": "Die Rampen, die der Weg nehmen darf, ebenso benannt."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "stair_length",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "slope",
+              "horizontal-plus-vertical"
+            ]
+          },
+          "required": false,
+          "default": "slope",
+          "help": [
+            {
+              "language": "en",
+              "text": "How long a climb counts: along its slope, or its length in plan and its rise added."
+            },
+            {
+              "language": "de",
+              "text": "Wie lang ein Aufstieg zählt: entlang der Neigung oder Grundrisslänge und Höhe zusammengezählt."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "turn",
+          "kind": {
+            "type": "angle",
+            "below": 180.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "By how many degrees the walk turns from the direction a leg set out in where the next begins; without it a turn ends no leg."
+            },
+            {
+              "language": "de",
+              "text": "Um wie viel Grad der Weg von der Richtung abbiegt, in der ein Abschnitt begann, damit der nächste beginnt; ohne Angabe beendet ein Knick keinen Abschnitt."
+            }
+          ],
+          "references": "angle"
+        },
+        {
+          "key": "walking_height",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The height a walker needs clear above the floor."
+            },
+            {
+              "language": "de",
+              "text": "Die lichte Höhe, die ein Gehender über dem Boden braucht."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "walking_step",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The highest step a walker takes."
+            },
+            {
+              "language": "de",
+              "text": "Die höchste Stufe, die ein Gehender nimmt."
+            }
+          ],
+          "references": "length"
+        }
+      ],
+      "services": [
+        "metric-routing",
+        "plan-span",
+        "vertical-extent",
+        "relationship-selection"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "no walk leads to a target",
+        "the walk cannot be measured, or a shorter one is not ruled out",
+        "a target or a door has no representative point",
+        "whether an object the walk would reach or climb is selected is undecided"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Legs of a route"
+        },
+        {
+          "language": "de",
+          "text": "Abschnitte eines Wegs"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The shortest walk from the space to the nearest target, leg by leg in walking order: a leg ends where the walk passes a door or an opening, steps onto another space or connector or, with `turn`, changes direction. Of several walks as short, one is told."
+        },
+        {
+          "language": "de",
+          "text": "Der kürzeste Weg vom Raum zum nächsten Ziel, Abschnitt für Abschnitt in Gehrichtung: Ein Abschnitt endet, wo der Weg eine Tür oder Öffnung passiert, einen anderen Raum oder eine Treppe betritt oder mit `turn` die Richtung ändert. Von mehreren gleich kurzen Wegen wird einer genannt."
+        }
+      ],
+      "fields": [
+        {
+          "name": "route",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Route"
+            },
+            {
+              "language": "de",
+              "text": "Weg"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Which walk it belongs to, counted from 1: more than one only with `doors`."
+            },
+            {
+              "language": "de",
+              "text": "Zu welchem Weg er gehört, ab 1 gezählt: mehrere nur mit `doors`."
+            }
+          ]
+        },
+        {
+          "name": "leg",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Leg"
+            },
+            {
+              "language": "de",
+              "text": "Abschnitt"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its place in the walk, counted from 1."
+            },
+            {
+              "language": "de",
+              "text": "Seine Stelle im Weg, ab 1 gezählt."
+            }
+          ]
+        },
+        {
+          "name": "last",
+          "kind": {
+            "type": "truth"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Last leg"
+            },
+            {
+              "language": "de",
+              "text": "Letzter Abschnitt"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether it ends at the target."
+            },
+            {
+              "language": "de",
+              "text": "Ob er am Ziel endet."
+            }
+          ]
+        },
+        {
+          "name": "object",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Leads over"
+            },
+            {
+              "language": "de",
+              "text": "Führt über"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The space, stair or ramp it leads over."
+            },
+            {
+              "language": "de",
+              "text": "Der Raum, die Treppe oder die Rampe, über die er führt."
+            }
+          ]
+        },
+        {
+          "name": "own",
+          "kind": {
+            "type": "truth"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Within the space"
+            },
+            {
+              "language": "de",
+              "text": "Im Raum selbst"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether it leads over the checked space itself."
+            },
+            {
+              "language": "de",
+              "text": "Ob er über den geprüften Raum selbst führt."
+            }
+          ]
+        },
+        {
+          "name": "climbs",
+          "kind": {
+            "type": "truth"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Climbs"
+            },
+            {
+              "language": "de",
+              "text": "Steigt"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether it leads over a stair or a ramp."
+            },
+            {
+              "language": "de",
+              "text": "Ob er über eine Treppe oder Rampe führt."
+            }
+          ]
+        },
+        {
+          "name": "entrance",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Entered by"
+            },
+            {
+              "language": "de",
+              "text": "Betreten durch"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The door or opening it is entered by, none where there is none."
+            },
+            {
+              "language": "de",
+              "text": "Die Tür oder Öffnung, durch die er betreten wird; leer, wo es keine gibt."
+            }
+          ]
+        },
+        {
+          "name": "entrance_width",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Width of the entrance"
+            },
+            {
+              "language": "de",
+              "text": "Breite des Zugangs"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The clear width of that door as stated, or of a bare opening; at most the opening's for a door stating none. `null` without an entrance."
+            },
+            {
+              "language": "de",
+              "text": "Die angegebene lichte Breite dieser Tür oder die einer Öffnung ohne Tür; bei einer Tür ohne Angabe höchstens die der Öffnung. `null` ohne Zugang."
+            }
+          ]
+        },
+        {
+          "name": "length",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Length"
+            },
+            {
+              "language": "de",
+              "text": "Länge"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How long the leg is."
+            },
+            {
+              "language": "de",
+              "text": "Wie lang der Abschnitt ist."
+            }
+          ]
+        },
+        {
+          "name": "walked",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Walked so far"
+            },
+            {
+              "language": "de",
+              "text": "Bis dahin gegangen"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How far the walk has led at the end of the leg."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit der Weg am Ende des Abschnitts geführt hat."
+            }
+          ]
+        },
+        {
+          "name": "one_way",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "One direction only"
+            },
+            {
+              "language": "de",
+              "text": "Nur eine Richtung"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How much of the leg lies before there is another way to a target: up to the last line across the way that every walk from the start to any target crosses."
+            },
+            {
+              "language": "de",
+              "text": "Wie viel des Abschnitts vor der Stelle liegt, ab der es einen anderen Weg zu einem Ziel gibt: bis zur letzten Linie quer über den Weg, die jeder Weg vom Anfang zu irgendeinem Ziel überschreitet."
+            }
+          ]
+        },
+        {
+          "name": "width",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Clear width"
+            },
+            {
+              "language": "de",
+              "text": "Lichte Breite"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The clear width at the narrowest place it passes, or of the stair or ramp; `null` where it passes none. The entrance is told apart."
+            },
+            {
+              "language": "de",
+              "text": "Die lichte Breite an der schmalsten Stelle, die er passiert, oder die der Treppe oder Rampe; `null`, wo er keine passiert. Der Zugang wird getrennt genannt."
+            }
+          ]
+        },
+        {
+          "name": "step",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Step"
+            },
+            {
+              "language": "de",
+              "text": "Stufe"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How much higher it starts than the leg before ended; negative downwards."
+            },
+            {
+              "language": "de",
+              "text": "Um wie viel höher er beginnt, als der vorige endete; negativ abwärts."
+            }
+          ]
+        },
+        {
+          "name": "rise",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Rise"
+            },
+            {
+              "language": "de",
+              "text": "Anstieg"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How much higher it ends than it starts; negative downwards."
+            },
+            {
+              "language": "de",
+              "text": "Um wie viel höher er endet, als er beginnt; negativ abwärts."
+            }
+          ]
+        },
+        {
+          "name": "slope",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Slope"
+            },
+            {
+              "language": "de",
+              "text": "Neigung"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its rise over its length in plan, without sign."
+            },
+            {
+              "language": "de",
+              "text": "Anstieg durch Grundrisslänge, ohne Vorzeichen."
+            }
+          ]
+        },
+        {
+          "name": "turn",
+          "kind": {
+            "type": "number",
+            "dimension": "plane_angle"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Turn"
+            },
+            {
+              "language": "de",
+              "text": "Richtungsänderung"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "By how much the walk turns into it from the leg before."
+            },
+            {
+              "language": "de",
+              "text": "Um wie viel der Weg vom vorigen Abschnitt in ihn abbiegt."
+            }
+          ]
+        },
+        {
+          "name": "start_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, x"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "start_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, y"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "start_z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, z"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The height of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die Höhe des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, x"
+            },
+            {
+              "language": "de",
+              "text": "Ende, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate des Endes im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, y"
+            },
+            {
+              "language": "de",
+              "text": "Ende, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate des Endes im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, z"
+            },
+            {
+              "language": "de",
+              "text": "Ende, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The height of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die Höhe des Endes im Modell."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "lastingKey": null,
+      "available": true
+    },
+    {
       "name": "numbering",
       "parameters": [
         {

@@ -116,6 +116,7 @@ mod relative_count;
 mod roof_distance;
 mod roof_features;
 use axioval_engine::rounding;
+mod route_legs;
 mod same_container;
 mod selection;
 mod setback;
@@ -425,6 +426,7 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
         })
         .and_then(|registry| registry.register_measured(drivable_targets::DrivingMeasures))
         .and_then(|registry| registry.register_measured(narrow_way::NarrowWayMeasures))
+        .and_then(|registry| registry.register_measured(route_legs::RouteLegMeasures))
         .and_then(|registry| registry.register_measured(barrier::BarrierMeasures))
         .and_then(|registry| registry.register_measured(cover::CoverMeasures))
         .and_then(|registry| registry.register_measured(height_above::HeightMeasures))

@@ -600,3 +600,49 @@ fn a_cost_whose_level_cannot_be_resolved_is_refused() {
         "{outcome:?}"
     );
 }
+
+/// The legs of a walk down a stair (#634): each floor and the stair between,
+/// one way as far as the other way down, or all of it without one.
+#[test]
+fn a_walk_down_has_a_leg_for_the_stair() {
+    let legs = |targets: Vec<MetricPoint>| {
+        service(building())
+            .route_legs(&axioval_engine::RouteLegsRequest {
+                origin: upstairs(),
+                targets,
+                profile: walking(0.0),
+                connectors: stairs(ClimbLength::slope()),
+                turn: None,
+            })
+            .unwrap()
+            .legs
+    };
+    let down = legs(vec![exit()]);
+    let [above, stair, below] = &down[..] else {
+        panic!("{down:?}")
+    };
+    assert_eq!(
+        [&above.object, &stair.object, &below.object].map(|id| id.local_id.as_str()),
+        ["upper", "stair", "ground"]
+    );
+    assert!(stair.climbs && !above.climbs);
+    holds(stair.rise, stair.rise, -3.0);
+    holds(stair.plan_length, stair.plan_length, 3.602);
+    holds(
+        stair.length.lower_metres(),
+        stair.length.upper_metres(),
+        3.602_f64.hypot(3.0),
+    );
+    let (low, high) = stair.width.clone().unwrap().unwrap();
+    holds(low, high, 1.2);
+    for leg in &down {
+        assert_eq!(leg.one_way, leg.length);
+        assert!(leg.step.abs() < 1e-9);
+    }
+    // Another exit upstairs, farther than the one the walk takes.
+    let near = MetricPoint::try_new(id("upper"), [0.5, 3.5, 3.0]).unwrap();
+    let far = MetricPoint::try_new(id("upper"), [9.5, 0.5, 3.0]).unwrap();
+    let both = legs(vec![near, far]);
+    assert_eq!(both.len(), 1);
+    assert!(both[0].one_way.upper_metres() < 1e-6);
+}

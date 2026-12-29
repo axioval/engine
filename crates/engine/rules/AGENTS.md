@@ -135,3 +135,5 @@ Severity bands are the runtime's (`axioval_engine::Deviation`); a capability onl
 `stepped_lookup.rs` reads a `lookup` whose `steps` name numeric key columns (#632): the other keys choose the rows as `expression_leaves::lookup` does (`row_test`), then the nearest step counts; an interval key is tried at its ends, at every cell within and between them, and the result holds what the rows found state. Hold a key against a step only through `comparison::Tolerance::measured`, so a measured key lies on a step wherever a comparison would call them equal.
 
 `narrow_way.rs` measures `narrowest_width` and `narrow_places` (#633) through `DrivingServiceHandle::narrow_ways`: undecided obstacles and doors go into the request as possible, an undecided surface to go on over is refused, and a door whose leaves cannot be read is handed on with why; none is left out.
+
+`route_legs.rs` measures `route_legs` (#634): a space no walk leads out of is refused, never an empty list, on which every rule would hold; an undecided target ends no walk and widens `one_way`; an undecided door or connector refuses.

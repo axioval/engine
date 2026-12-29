@@ -201,6 +201,20 @@ such a request only if `approaches_objects()` says so; the default is
 than let a backend walk onto a point inside the body. A walk up to an
 object stays on the origin's level and carries no connectors.
 
+## The legs of a walk
+
+`MetricRoutingService::route_legs` takes the walk from a point to the nearest of
+several targets apart: a `RouteLegsRequest` names the origin, the targets, the
+profile, the connectors it may climb and the turn that ends a leg, and `RouteLegs`
+answers the target reached and one `RouteLeg` per surface or connector walked, with
+its entrance, length, width, how much of it leads one way, step, rise and ends. No
+target means that complete evidence shows none reached, and then there are no legs.
+The handle refuses an answer to another request, one without exact evidence and one
+whose bounds are none; the default refuses. A backend may answer only where the
+walk is a shortest one: `AxiolidMetricRoutingService` refuses where a walk more than
+1 cm shorter is not ruled out. The member list `route_legs` reads it (see
+[The legs of a walked route](./derived.md#the-legs-of-a-walked-route)).
+
 The engine contract contains no mesh, B-rep, IFC entity, Axiolid kernel, OpenCascade, or vendor type.
 
 ## The Axiolid backend
@@ -321,6 +335,13 @@ does not depend on what was kept
 These need `axiolid-route` 0.3.2 or later (`distance_map`, `farthest_point`);
 the workspace requires 0.3.5, whose weighted maps keep their lower bound
 below the distance on cost edges at an angle (0.3.4's could exceed it).
+
+In a building turned against the axes, corners of one wall line lie a rounding
+beside it, and `farthest_point` may call a triangle without any width out of reach
+([axiolid/kernel#588](https://github.com/axiolid/kernel/issues/588)). The backend
+then asks again over the free region turned along its longest wall and brought to a
+grid of 1 nm, and widens the bounds by what that may move. A witness rounded off its
+region is moved inwards by 1 µm, and the lower bound with it.
 
 ### Across levels in the Axiolid backend
 

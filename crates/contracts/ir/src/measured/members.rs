@@ -26,6 +26,7 @@ mod curves;
 mod documents;
 mod driving;
 pub(super) mod grids;
+mod legs;
 mod materials;
 pub(super) mod network;
 mod places;
@@ -4212,6 +4213,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
     },
     ways::NARROW_PLACES,
     network::ROUTES,
+    legs::ROUTE_LEGS,
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "numbering",

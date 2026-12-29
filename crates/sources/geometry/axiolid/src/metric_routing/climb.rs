@@ -63,7 +63,7 @@ use super::kept::{Against, Free};
 use super::weighted::{Costed, Map, climb_factor, costs_text, describe};
 use super::{
     LENGTH_ROUNDING, Level, Narrow, Prepared, Routing, Walks, holder, inner_point, length, plan,
-    rounded_up, within,
+    rounded_up, sliver, within,
 };
 use crate::connector::{self, Climb, Passable};
 use crate::walkable::{
@@ -75,35 +75,38 @@ use crate::walkable::{
 /// walk beyond them bounded from below and from above.
 type Source = (Vec<Point2>, f64, f64);
 
+/// A map, and the points it starts from, each at its weight.
+type Seeded = (Map, Vec<(Point2, f64)>);
+
 /// A connector a walk may climb: measured, its landings placed.
-struct Link {
-    climb: Climb,
-    landings: [Point2; 2],
-    floors: [usize; 2],
-    length: LengthInterval,
+pub(super) struct Link {
+    pub(super) climb: Climb,
+    pub(super) landings: [Point2; 2],
+    pub(super) floors: [usize; 2],
+    pub(super) length: LengthInterval,
     /// Whether the body fits through it; never `Refused` here.
-    passable: Passable,
+    pub(super) passable: Passable,
     /// The largest factor its climb may count, one when unweighted.
-    factor: f64,
+    pub(super) factor: f64,
 }
 
 /// One level a walk may reach, with its free region and the cost regions
 /// weighing its walks.
-struct Stage {
-    level: Level,
-    domain: Free,
-    narrow: Narrow,
-    regions: Vec<CostRegion>,
+pub(super) struct Stage {
+    pub(super) level: Level,
+    pub(super) domain: Free,
+    pub(super) narrow: Narrow,
+    pub(super) regions: Vec<CostRegion>,
 }
 
 /// The levels a walk may reach through the request's connectors.
-struct Tour {
-    stages: Vec<Stage>,
-    links: Vec<Link>,
+pub(super) struct Tour {
+    pub(super) stages: Vec<Stage>,
+    pub(super) links: Vec<Link>,
     /// The stage of each link's landings.
-    at: Vec<[usize; 2]>,
+    pub(super) at: Vec<[usize; 2]>,
     /// Requested connectors that are not climbed, with why.
-    undecided: Vec<String>,
+    pub(super) undecided: Vec<String>,
 }
 
 impl Tour {
@@ -165,35 +168,35 @@ impl Tour {
 
 /// A node of the level graph: the start, or a connector's landing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Node {
+pub(super) enum Node {
     Start,
     Landing(usize, usize),
 }
 
 /// A walk on one level between two nodes, or a climb between a link's
 /// landings.
-struct Edge {
-    a: usize,
-    b: usize,
-    lower: f64,
-    upper: f64,
+pub(super) struct Edge {
+    pub(super) a: usize,
+    pub(super) b: usize,
+    pub(super) lower: f64,
+    pub(super) upper: f64,
     /// The walk from `a` to `b` in plan, for a level walk with an upper
     /// bound.
-    path: Option<Vec<Point2>>,
+    pub(super) path: Option<Vec<Point2>>,
     /// The stage of a level walk; `None` for a climb.
-    stage: Option<usize>,
+    pub(super) stage: Option<usize>,
     /// The target a walk into the sink reaches.
-    target: Option<usize>,
+    pub(super) target: Option<usize>,
 }
 
 /// How the targets stand against the reached levels.
-struct Placed {
+pub(super) struct Placed {
     /// Per stage, the indices of the targets placed on it.
-    on: Vec<Vec<usize>>,
+    pub(super) on: Vec<Vec<usize>>,
     /// Targets bounded only by a straight line, with why.
-    straight: Vec<(usize, String)>,
+    pub(super) straight: Vec<(usize, String)>,
     /// Targets placed off every reached level.
-    off: Vec<usize>,
+    pub(super) off: Vec<usize>,
 }
 
 /// A walk on one level: its lower and upper bounds, its path when proven,
@@ -209,6 +212,28 @@ pub(super) enum Walked {
         traversed: Vec<ObjectId>,
         locator: String,
     },
+    Unreachable(String),
+}
+
+/// A walk across levels as found, before it is told.
+pub(super) struct Across {
+    pub(super) tour: Tour,
+    pub(super) nodes: Vec<(Node, usize, Point2)>,
+    pub(super) edges: Vec<Edge>,
+    /// Its edges in walking order, each with the nodes it runs from and to;
+    /// the last leads to the sink, one past the nodes.
+    pub(super) hops: Vec<(usize, usize, usize)>,
+    pub(super) target: usize,
+    pub(super) bounds: (f64, f64),
+    /// Whether every level and target is known.
+    pub(super) closed: bool,
+    pub(super) placed: Placed,
+    pub(super) text: String,
+}
+
+/// What [`Routing::found_across`] found.
+pub(super) enum Found {
+    Reached(Box<Across>),
     Unreachable(String),
 }
 
@@ -623,9 +648,9 @@ impl Routing {
     }
 
     /// The walk from `origin` to the nearest of `targets` through the
-    /// request's connectors.
+    /// request's connectors, hop by hop.
     #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
-    pub(super) fn walk_across(
+    pub(super) fn found_across(
         self: &Arc<Self>,
         origin: &MetricPoint,
         targets: &[MetricPoint],
@@ -634,7 +659,7 @@ impl Routing {
         routing: &ConnectorRouting,
         costs: &[TravelCost],
         walks: &Walks,
-    ) -> Result<Walked, String> {
+    ) -> Result<Found, String> {
         let (radius, step, height) = (
             profile.radius_metres(),
             profile.maximum_step_metres(),
@@ -693,7 +718,7 @@ impl Routing {
         let text = tour.text(routing, radius, costs);
         if lower.is_infinite() {
             // Only a closed tour lets a lower bound be infinite.
-            return Ok(Walked::Unreachable(locator!(
+            return Ok(Found::Unreachable(locator!(
                 "separated-across-levels:{text}",
                 text
             )));
@@ -731,6 +756,53 @@ impl Routing {
             .last()
             .and_then(|(edge, _, _)| edges[*edge].target)
             .ok_or_else(|| "the walk across levels reaches no target".to_owned())?;
+        Ok(Found::Reached(Box::new(Across {
+            tour,
+            nodes,
+            edges,
+            hops,
+            target,
+            bounds: (lower, upper),
+            closed,
+            placed,
+            text,
+        })))
+    }
+
+    /// The walk from `origin` to the nearest of `targets` through the
+    /// request's connectors.
+    #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+    pub(super) fn walk_across(
+        self: &Arc<Self>,
+        origin: &MetricPoint,
+        targets: &[MetricPoint],
+        profile: MobilityProfile,
+        avoided: &[ObjectId],
+        routing: &ConnectorRouting,
+        costs: &[TravelCost],
+        walks: &Walks,
+    ) -> Result<Walked, String> {
+        let (radius, step, height) = (
+            profile.radius_metres(),
+            profile.maximum_step_metres(),
+            profile.height_metres(),
+        );
+        let Across {
+            tour,
+            nodes,
+            edges,
+            hops,
+            target,
+            bounds: (lower, upper),
+            closed,
+            placed,
+            text,
+        } = match self.found_across(origin, targets, profile, avoided, routing, costs, walks)? {
+            Found::Reached(across) => *across,
+            Found::Unreachable(reason) => return Ok(Walked::Unreachable(reason)),
+        };
+        let prepared = &self.prepared();
+        let sink = nodes.len();
         let mut waypoints = vec![origin.clone()];
         let mut traversed: Vec<ObjectId> = Vec::new();
         let push = |id: &ObjectId, traversed: &mut Vec<ObjectId>| {
@@ -1061,7 +1133,7 @@ impl Routing {
         // where that bound is not already the upper one, from above (a
         // source with no upper bound left out, which only lengthens the
         // walks).
-        let weighted = |weight: &dyn Fn(&Source) -> f64| -> Result<Option<Map>, String> {
+        let weighted = |weight: &dyn Fn(&Source) -> f64| -> Result<Option<Seeded>, String> {
             let seeded: Vec<(Point2, f64)> = sources
                 .iter()
                 .zip(&maps)
@@ -1071,7 +1143,7 @@ impl Routing {
             if seeded.is_empty() {
                 return Ok(None);
             }
-            Self::stage_map(stage, &seeded, wanted)
+            Ok(Self::stage_map(stage, &seeded, wanted)?.map(|map| (map, seeded)))
         };
         #[allow(clippy::float_cmp)]
         let settled = sources.iter().all(|(_, low, high)| low == high);
@@ -1081,21 +1153,24 @@ impl Routing {
         } else {
             weighted(&|(_, _, high)| *high)?
         };
-        let search = |map: &Map| -> Result<Result<(f64, f64, Point2), Point2>, String> {
+        let search = |map: &Map,
+                      seeded: &[(Point2, f64)]|
+         -> Result<Result<(f64, f64, Point2), Point2>, String> {
             let mut best: Option<(f64, Point2)> = None;
             let mut upper = 0.0_f64;
             for piece in floor.footprint.polygons() {
-                match map.farthest(piece, tolerance) {
+                let over = (&*stage.domain, &stage.narrow.barriers[..], seeded);
+                match sliver::farthest(map, over, piece, tolerance) {
                     Ok(found) => {
-                        upper = upper.max(found.distance.upper);
+                        upper = upper.max(found.upper);
                         let Some(witness) = found.witness else {
                             return Err(message!(
                                 "the farthest point of {region_id} was bounded without sampling any point of it",
                                 region_id
                             ));
                         };
-                        if best.is_none_or(|(lower, _)| found.distance.lower > lower) {
-                            best = Some((found.distance.lower, witness));
+                        if best.is_none_or(|(lower, _)| found.lower > lower) {
+                            best = Some((found.lower, witness));
                         }
                     }
                     Err(FarthestError::Empty) => {}
@@ -1123,8 +1198,8 @@ impl Routing {
         let mut upper = f64::INFINITY;
         let mut candidates: Vec<Point2> = Vec::new();
         let mut floor_bound: Option<(f64, Point2)> = None;
-        if let Some(map) = &least {
-            match search(map)? {
+        if let Some((map, seeded)) = &least {
+            match search(map, seeded)? {
                 Ok((lower, high, witness)) => {
                     candidates.push(witness);
                     if settled {
@@ -1144,8 +1219,8 @@ impl Routing {
                 }
             }
         }
-        if let Some(map) = &most
-            && let Ok((_, far, witness)) = search(map)?
+        if let Some((map, seeded)) = &most
+            && let Ok((_, far, witness)) = search(map, seeded)?
         {
             upper = upper.min(far);
             candidates.push(witness);
@@ -1153,9 +1228,10 @@ impl Routing {
         if least.is_none() || (!settled && most.is_none()) {
             // No weighted map: each source's own farthest distance plus
             // its weight still bounds the largest from above.
-            for ((_, _, high), map) in sources.iter().zip(&maps) {
+            for ((points, _, high), map) in sources.iter().zip(&maps) {
                 let Some(map) = map else { continue };
-                if let Ok((_, far, witness)) = search(map)? {
+                let seeded: Vec<_> = points.iter().map(|point| (*point, 0.0)).collect();
+                if let Ok((_, far, witness)) = search(map, &seeded)? {
                     upper = upper.min(far + high);
                     candidates.push(witness);
                 }
@@ -1205,6 +1281,8 @@ impl Routing {
                 .fold(f64::INFINITY, f64::min);
             (straight, witness)
         };
+        let (witness, moved) = sliver::inward([&floor.footprint, &stage.domain], witness);
+        let lower = (lower - moved).max(0.0);
         let upper = rounded_up(upper);
         let distance =
             LengthInterval::try_new(lower.min(upper), upper).map_err(|e| e.to_string())?;

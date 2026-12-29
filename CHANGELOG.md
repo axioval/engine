@@ -38,6 +38,11 @@ All notable changes are documented here. This project follows Semantic Versionin
   long it stays so, where it lies and whether another way as wide leads round it.
   Until now a corridor with a narrow stretch was not evaluated. Hosts answer
   `DrivingService::narrow_ways`, which refuses by default (#633).
+- `route_legs` lists what the shortest walk out of a space passes: the rooms, stairs
+  and ramps in walking order, the door each is entered by, its length, clear width,
+  step, slope and turn, and how much of it leads one way only. Rules on dead ends, on
+  routes through other rooms and on single steps compose from it. Hosts answer
+  `MetricRoutingService::route_legs`, which refuses by default (#634).
 - A `lookup` reads tables stated in steps: `steps` says of a numeric key column
   that its rows apply `upTo`, `below`, `from` or `above` the number in the cell.
   The nearest step counts, together with the exact keys of other columns, and a

@@ -185,6 +185,68 @@ impl Family {
     }
 }
 
+impl Family {
+    /// Where the straight piece between `ends` crosses the narrowest of the
+    /// cuts between `from` and `to` that it crosses: how far along the family,
+    /// and how far along the piece as a share.
+    fn met(&self, (from, to): (f64, f64), ends: [Point; 2]) -> Option<(f64, f64)> {
+        // How far `p` lies beyond the cut at `t`, times the cut's length.
+        let beyond = |p: Point, t: f64| {
+            let (a, b) = self.cut(t);
+            let along = minus(b, a);
+            let across = [-along[1], along[0]];
+            let sign = if dot(across, self.axis) < 0.0 {
+                -1.0
+            } else {
+                1.0
+            };
+            sign * dot(minus(p, a), across)
+        };
+        // The cut an end lies on, or the last one on its side.
+        let lies = |p: Point| {
+            if beyond(p, from) <= 0.0 {
+                return from;
+            }
+            if beyond(p, to) >= 0.0 {
+                return to;
+            }
+            let (mut before, mut after) = (from, to);
+            for _ in 0..60 {
+                let half = f64::midpoint(before, after);
+                if beyond(p, half) > 0.0 {
+                    before = half;
+                } else {
+                    after = half;
+                }
+            }
+            f64::midpoint(before, after)
+        };
+        let at = ends.map(lies);
+        // As wide throughout, the middle one stands for the stretch.
+        let wider = self.width(at[1]) - self.width(at[0]);
+        let t = if wider.abs() <= ROUNDING {
+            f64::midpoint(at[0], at[1])
+        } else if wider < 0.0 {
+            at[1]
+        } else {
+            at[0]
+        };
+        let off = ends.map(|p| beyond(p, t));
+        let (a, b) = self.cut(t);
+        let within = SAME * distance(a, b).max(SAME);
+        if off[0].min(off[1]) > within || off[0].max(off[1]) < -within {
+            return None;
+        }
+        let share = if (off[0] - off[1]).abs() > 0.0 {
+            (off[0] / (off[0] - off[1])).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let p = plus(ends[0], minus(ends[1], ends[0]), share);
+        (segment_distance(p, a, b) <= 10.0 * SAME).then_some((t, share))
+    }
+}
+
 /// A narrow place of a way.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Place {
@@ -209,6 +271,9 @@ pub(crate) struct Asked {
     /// place to get to.
     pub(crate) user: f64,
 }
+
+/// The corners and the pieces of all that lies on one side of a way.
+type Beyond = (Vec<Point>, Vec<usize>);
 
 /// The ways of one region.
 #[derive(Clone, Debug)]
@@ -748,53 +813,12 @@ impl Shape {
                 }
                 continue;
             }
-            let [(before, room_before), (after, room_after)] = pieces.sides(&reached, ends, family);
-            let mut fits = |pieces: &[usize]| {
-                pieces.iter().any(|&piece| {
-                    *rooms[piece].get_or_insert_with(|| self.holds_in(&beyond[piece], user / 2.0))
-                })
-            };
-            if !fits(&room_before) || !fits(&room_after) {
-                continue;
-            }
-            let deep = |side: &[Point], t: f64| {
-                let (a, b) = family.cut(t);
-                let need = recess.unwrap_or_else(|| family.width(t));
-                side.iter()
-                    .any(|&corner| segment_distance(corner, a, b) >= need - SAME)
-            };
-            // Beyond the start it is the deeper the farther along the cut
-            // lies, and beyond the end the other way round.
-            let turning = |holds_late: bool, holds: &dyn Fn(f64) -> bool| -> Option<f64> {
-                let (mut without, mut with) = if holds_late {
-                    (0.0, family.length)
-                } else {
-                    (family.length, 0.0)
-                };
-                if !holds(with) {
-                    return None;
-                }
-                if holds(without) {
-                    return Some(without);
-                }
-                for _ in 0..60 {
-                    let half = f64::midpoint(without, with);
-                    if holds(half) {
-                        with = half;
-                    } else {
-                        without = half;
-                    }
-                }
-                Some(with)
-            };
-            let from = turning(true, &|t| deep(&before, t));
-            let to = turning(false, &|t| deep(&after, t));
-            let (Some(from), Some(to)) = (from, to) else {
+            let sides = pieces.sides(&reached, ends, family);
+            let Some((from, to)) =
+                self.goes_on_beyond(family, &sides, (recess, user), beyond, &mut rooms)
+            else {
                 continue;
             };
-            if from > to + SAME {
-                continue;
-            }
             let Some(t) = family.narrowest_within((from, to), within) else {
                 continue;
             };
@@ -829,6 +853,106 @@ impl Shape {
         }
         places.sort_by(|a, b| a.width.total_cmp(&b.width));
         Ok(Ways { narrowest, places })
+    }
+
+    /// From where to where along `family` the way goes on beyond its cuts, on
+    /// both `sides`, far enough to where whoever is `user` wide fits.
+    fn goes_on_beyond(
+        &self,
+        family: &Family,
+        [(before, room_before), (after, room_after)]: &[Beyond; 2],
+        (recess, user): (Option<f64>, f64),
+        beyond: &[Vec<Point>],
+        rooms: &mut [Option<bool>],
+    ) -> Option<(f64, f64)> {
+        let mut fits = |pieces: &[usize]| {
+            pieces.iter().any(|&piece| {
+                *rooms[piece].get_or_insert_with(|| self.holds_in(&beyond[piece], user / 2.0))
+            })
+        };
+        if !fits(room_before) || !fits(room_after) {
+            return None;
+        }
+        let deep = |side: &[Point], t: f64| {
+            let (a, b) = family.cut(t);
+            let need = recess.unwrap_or_else(|| family.width(t));
+            side.iter()
+                .any(|&corner| segment_distance(corner, a, b) >= need - SAME)
+        };
+        // Beyond the start it is the deeper the farther along the cut
+        // lies, and beyond the end the other way round.
+        let turning = |holds_late: bool, holds: &dyn Fn(f64) -> bool| -> Option<f64> {
+            let (mut without, mut with) = if holds_late {
+                (0.0, family.length)
+            } else {
+                (family.length, 0.0)
+            };
+            if !holds(with) {
+                return None;
+            }
+            if holds(without) {
+                return Some(without);
+            }
+            for _ in 0..60 {
+                let half = f64::midpoint(without, with);
+                if holds(half) {
+                    with = half;
+                } else {
+                    without = half;
+                }
+            }
+            Some(with)
+        };
+        let from = turning(true, &|t| deep(before, t))?;
+        let to = turning(false, &|t| deep(after, t))?;
+        (from <= to + SAME).then_some((from, to))
+    }
+
+    /// The narrow places each piece of `walk`, a polyline through the region,
+    /// passes: the piece, how far along it as a share, and the width there.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::ways`].
+    pub(crate) fn passed(&self, walk: &[Point]) -> Result<Vec<(usize, f64, f64)>, String> {
+        let Apart {
+            families,
+            pieces,
+            links,
+            reached,
+            ..
+        } = self.taken_apart()?;
+        let mut rooms: Vec<Option<bool>> = vec![None; pieces.corners.len()];
+        let mut passed = Vec::new();
+        for family in &families {
+            let met: Vec<(usize, f64, f64)> = walk
+                .windows(2)
+                .enumerate()
+                .filter_map(|(piece, ends)| {
+                    let (t, share) = family.met((0.0, family.length), [ends[0], ends[1]])?;
+                    Some((piece, share, family.width(t)))
+                })
+                .collect();
+            if met.is_empty() {
+                continue;
+            }
+            // A way beside another as wide is one the walk took all the same.
+            if family.cuts.iter().any(|&cut| !links[cut]) {
+                passed.extend(met);
+                continue;
+            }
+            let sides = pieces.sides(&reached, family.cuts, family);
+            let Some(range) =
+                self.goes_on_beyond(family, &sides, (None, 0.0), &pieces.corners, &mut rooms)
+            else {
+                continue;
+            };
+            passed.extend(walk.windows(2).enumerate().filter_map(|(piece, ends)| {
+                let (t, share) = family.met(range, [ends[0], ends[1]])?;
+                Some((piece, share, family.width(t)))
+            }));
+        }
+        Ok(passed)
     }
 
     /// Whether a circle of radius `radius` that fits the region has its middle
@@ -1343,7 +1467,7 @@ impl Pieces {
         links: &[Vec<(usize, usize)>],
         cuts: [usize; 2],
         family: &Family,
-    ) -> [(Vec<Point>, Vec<usize>); 2] {
+    ) -> [Beyond; 2] {
         let beyond = |start: usize| {
             let mut seen = vec![false; self.corners.len()];
             let mut pending = vec![start];

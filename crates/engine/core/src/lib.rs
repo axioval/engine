@@ -1350,6 +1350,7 @@ mod release_gaps;
 mod renamed;
 mod resources;
 pub mod revision;
+mod route_legs;
 mod rule_outcomes;
 mod section;
 mod selector_check;
@@ -1588,6 +1589,7 @@ pub use revision::{
     Apart, Asked, Boxed, ContentDigest, ContentHasher, DEFAULT_KEPT, KeptMeasurements,
     KeptStatistics, MeasuredContent,
 };
+pub use route_legs::{LegEntrance, RouteLeg, RouteLegs, RouteLegsRequest};
 pub use rule_outcomes::{ObjectVerdict, RuleOutcomes, RuleRecord, RuleVerdict, SelectorVerdict};
 pub use section::{
     BodySection, EnvelopeRequest, EnvelopeSweep, Intrusion, Section, SectionAxis, SectionPolygon,

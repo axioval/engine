@@ -43,6 +43,14 @@ All notable changes are documented here. This project follows Semantic Versionin
   step, slope and turn, and how much of it leads one way only. Rules on dead ends, on
   routes through other rooms and on single steps compose from it. Hosts answer
   `MetricRoutingService::route_legs`, which refuses by default (#634).
+- `alignment_pieces` cuts an alignment wherever one of its laws changes and states
+  curvature, gradient, vertical curvature, cant and height of the same place
+  together, so a formula on several of them is judged along the whole line.
+  `sight_distances` states the least sight distance over every stretch of a road, and
+  `available_sight_distance` takes `over`, how far on the eye may stand; both hold for
+  every place, not only where one looked. `max_along` and `min_along` read `height`.
+  Hosts say by `AlignmentService::sights_over_stretches` that they measure over a
+  stretch, which none does by default (#635).
 - A `lookup` reads tables stated in steps: `steps` says of a numeric key column
   that its rows apply `upTo`, `below`, `from` or `above` the number in the cell.
   The nearest step counts, together with the exact keys of other columns, and a

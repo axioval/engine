@@ -246,6 +246,9 @@ pub enum AlignmentParameter {
     /// sag (concave upwards), negative on a crest, zero on a constant
     /// gradient.
     VerticalCurvature,
+    /// The height of the gradient line in the model's coordinates, in
+    /// metres.
+    Height,
 }
 
 /// `parameter` of `alignment` over the plan distances `distance`.
@@ -465,6 +468,15 @@ pub trait AlignmentService: Send + Sync + 'static {
             "this alignment service measures no sight distance".into(),
         ))
     }
+
+    /// Whether [`Self::measure_sight_distance`] honours
+    /// [`SightDistanceRequest::over`]. The default is `false`, and the handle
+    /// then refuses a request over a stretch rather than let the service
+    /// answer for its start alone.
+    // gate: reads
+    fn sights_over_stretches(&self) -> bool {
+        false
+    }
 }
 
 /// Registry handle for an [`AlignmentService`].
@@ -577,6 +589,11 @@ impl AlignmentServiceHandle {
         &self,
         request: &SightDistanceRequest,
     ) -> Result<SightDistance, AlignmentError> {
+        if request.stretch() > 0.0 && !self.0.sights_over_stretches() {
+            return Err(AlignmentError::Unavailable(message!(
+                "this alignment service measures a sight distance from one station only"
+            )));
+        }
         let sight = crate::timing::host("alignment", || self.0.measure_sight_distance(request))?;
         if sight.request() != request {
             return Err(AlignmentError::InvalidMeasurement);

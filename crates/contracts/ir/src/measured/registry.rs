@@ -2835,6 +2835,42 @@ const SIGHT_DISTANCE_PARAMETERS: &[MeasuredParameter] = &[
              Hindernis verfeinert.",
         ),
     },
+    MeasuredParameter {
+        key: "over",
+        kind: MeasuredParameterKind::Length { minimum: 0.0 },
+        required: false,
+        default: None,
+        help: &en_de(
+            "How far on from the station the eye may stand, in metres of plan distance: the \
+             value is then the least of every place up to there, proven for all of them.",
+            "Bis wie weit hinter der Station der Augpunkt liegen darf, in Metern der Lagelänge: \
+             Der Wert ist dann der kleinste aller Stellen bis dorthin, für alle bewiesen.",
+        ),
+    },
+];
+
+/// The parameters of `sight_distances`: those of `available_sight_distance`
+/// with a range of stations for the one, cut into stretches.
+pub(super) const SIGHTS: [MeasuredParameter; 10] = [
+    STATIONS[0],
+    STATIONS[1],
+    MeasuredParameter {
+        key: "every",
+        kind: MeasuredParameterKind::Length { minimum: 0.1 },
+        required: true,
+        default: None,
+        help: &en_de(
+            "The greatest length of a stretch, in metres.",
+            "Die größte Länge eines Abschnitts in Metern.",
+        ),
+    },
+    SIGHT_DISTANCE_PARAMETERS[0],
+    SIGHT_DISTANCE_PARAMETERS[2],
+    SIGHT_DISTANCE_PARAMETERS[3],
+    SIGHT_DISTANCE_PARAMETERS[4],
+    SIGHT_DISTANCE_PARAMETERS[5],
+    SIGHT_DISTANCE_PARAMETERS[6],
+    SIGHT_DISTANCE_PARAMETERS[7],
 ];
 
 /// The parameter a station profile reads.
@@ -2847,6 +2883,7 @@ const PROFILE_OF: MeasuredParameter = MeasuredParameter {
             "cant",
             "cant_ratio",
             "vertical_curvature",
+            "height",
         ],
     },
     required: true,
@@ -2854,13 +2891,14 @@ const PROFILE_OF: MeasuredParameter = MeasuredParameter {
     help: &en_de(
         "The value along the alignment: `gradient` (rise over plan run), `curvature` (plan \
          curvature per metre, positive turning left), `cant` (metres, unsigned), \
-         `cant_ratio` (the cant over the rail head distance, unsigned) or \
-         `vertical_curvature` (the gradient line's curvature per metre, positive in a sag).",
+         `cant_ratio` (the cant over the rail head distance, unsigned), \
+         `vertical_curvature` (the gradient line's curvature per metre, positive in a sag) or \
+         `height` (the gradient line's height in the model, in metres).",
         "Der Wert entlang der Achse: `gradient` (Steigung über der Lagelänge), `curvature` \
          (Krümmung im Lageplan je Meter, positiv nach links), `cant` (Meter, ohne \
          Vorzeichen), `cant_ratio` (die Überhöhung über dem Schienenkopfabstand, ohne \
-         Vorzeichen) oder `vertical_curvature` (die Krümmung der Gradiente je Meter, positiv \
-         in einer Wanne).",
+         Vorzeichen), `vertical_curvature` (die Krümmung der Gradiente je Meter, positiv \
+         in einer Wanne) oder `height` (die Höhe der Gradiente im Modell, in Metern).",
     ),
 };
 
@@ -2880,9 +2918,8 @@ const PROFILE_STEP: MeasuredParameter = MeasuredParameter {
     ),
 };
 
-/// A station range along an alignment, the whole alignment where open.
-const PROFILE_RANGE: &[MeasuredParameter] = &[
-    PROFILE_OF,
+/// The stations a stretch of an alignment runs from and to.
+pub(super) const STATIONS: [MeasuredParameter; 2] = [
     MeasuredParameter {
         key: "from",
         kind: MeasuredParameterKind::Length { minimum: -1.0e6 },
@@ -2905,6 +2942,13 @@ const PROFILE_RANGE: &[MeasuredParameter] = &[
              Ende der Achse.",
         ),
     },
+];
+
+/// A station range along an alignment, the whole alignment where open.
+const PROFILE_RANGE: &[MeasuredParameter] = &[
+    PROFILE_OF,
+    STATIONS[0],
+    STATIONS[1],
     PROFILE_STEP,
     MeasuredParameter {
         key: "rate",

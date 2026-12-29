@@ -1,0 +1,219 @@
+//! `alignment_pieces` and `sight_distances` (#635) over a service that answers
+//! as told: where the pieces are cut, what each states, and what a law or a
+//! sight the service refuses leaves open.
+#![allow(missing_docs)]
+
+mod common;
+
+use std::sync::{Arc, Mutex};
+
+use axioval_engine::{
+    AlignmentError, AlignmentInterval, AlignmentParameter, AlignmentPosition, AlignmentProfile,
+    AlignmentProfileRequest, AlignmentRequest, AlignmentService, AlignmentServiceHandle,
+    CapabilityRegistry, MeasuredMember, Measurement, MemberValue, ProfilePiece, SightDistance,
+    SightDistanceRequest, measured_members,
+};
+use axioval_ir::Evidence;
+use common::{Model, id, source};
+
+/// A road 200 m long, stationed from 1000 to 1100 and then from 2000: its
+/// gradient falls evenly from 4 % to -4 %, its curvature begins at 50 m, a
+/// rounding off where the plan states it, it has no cant, and its vertical
+/// curvature is refused.
+#[derive(Default)]
+struct Road {
+    exact: bool,
+    sights: Mutex<Vec<(f64, f64)>>,
+}
+
+fn point(value: f64) -> AlignmentInterval {
+    AlignmentInterval::exact(value).unwrap()
+}
+
+fn evidence(exact: bool, locator: &str) -> Evidence {
+    let mut evidence = Evidence::exact(source(), locator);
+    evidence.exact = exact;
+    evidence
+}
+
+impl AlignmentService for Road {
+    fn measure_alignment_position(
+        &self,
+        request: &AlignmentRequest,
+    ) -> Result<AlignmentPosition, AlignmentError> {
+        Err(AlignmentError::UnknownObject(request.object().clone()))
+    }
+
+    fn measure_alignment_profile(
+        &self,
+        request: &AlignmentProfileRequest,
+    ) -> Result<AlignmentProfile, AlignmentError> {
+        let slack = if self.exact { 0.0 } else { 1.0e-9 };
+        let around = |value: f64| AlignmentInterval::try_new(value - slack, value + slack).unwrap();
+        let piece = |from: f64, to: f64, station: f64, start: f64, end: f64| {
+            ProfilePiece::try_new(
+                AlignmentInterval::try_new(from, to).unwrap(),
+                station,
+                around(start),
+                around(end),
+                around((end - start) / (to - from)),
+            )
+            .unwrap()
+        };
+        let pieces = match request.parameter() {
+            AlignmentParameter::Gradient => vec![
+                piece(0.0, 100.0, 1000.0, 0.04, 0.0),
+                piece(100.0, 200.0, 2000.0, 0.0, -0.04),
+            ],
+            AlignmentParameter::Curvature => vec![
+                piece(0.0, 50.0, 1000.0, 0.0, 0.0),
+                piece(50.0, 100.0 + 1.0e-9, 1050.0, 0.01, 0.01),
+                piece(100.0 + 1.0e-9, 200.0, 2000.0, 0.01, 0.01),
+            ],
+            AlignmentParameter::Height => vec![
+                piece(0.0, 100.0, 1000.0, 10.0, 12.0),
+                piece(100.0, 200.0, 2000.0, 12.0, 10.0),
+            ],
+            AlignmentParameter::VerticalCurvature => {
+                return Err(AlignmentError::Unavailable("a vertical clothoid".into()));
+            }
+            AlignmentParameter::Cant | AlignmentParameter::CantRatio => {
+                return AlignmentProfile::try_new(request.clone(), None, evidence(true, "none"));
+            }
+        };
+        AlignmentProfile::try_new(
+            request.clone(),
+            Some(pieces),
+            evidence(self.exact, "profile"),
+        )
+    }
+
+    fn sights_over_stretches(&self) -> bool {
+        true
+    }
+
+    /// 90 m from every place, but none from the second kilometre.
+    fn measure_sight_distance(
+        &self,
+        request: &SightDistanceRequest,
+    ) -> Result<SightDistance, AlignmentError> {
+        self.sights
+            .lock()
+            .unwrap()
+            .push((request.station(), request.stretch()));
+        if request.station() >= 2000.0 {
+            return Err(AlignmentError::Unavailable("a post is unmeasured".into()));
+        }
+        SightDistance::try_new(
+            request.clone(),
+            point(request.range()),
+            Vec::new(),
+            evidence(self.exact, "sight"),
+        )
+    }
+}
+
+fn ask(exact: bool, list: &str) -> (Vec<MeasuredMember>, Arc<Road>) {
+    let (project, mut services) = Model::default().object("axis", "alignment").services();
+    let road = Arc::new(Road {
+        exact,
+        ..Road::default()
+    });
+    services
+        .register(AlignmentServiceHandle::new(road.clone()))
+        .unwrap();
+    axioval_rules::register_builtins(CapabilityRegistry::new())
+        .unwrap()
+        .install_measured(&mut services, &project);
+    let found = measured_members(&services, &id("axis"), list).unwrap();
+    (found, road)
+}
+
+fn bounds(member: &MeasuredMember, field: &str) -> (f64, f64) {
+    match &member.fields[field] {
+        MemberValue::Measured(
+            Measurement::Rounded { lower, upper, .. }
+            | Measurement::Cited { lower, upper, .. }
+            | Measurement::Value { lower, upper, .. },
+        ) => (*lower, *upper),
+        other => panic!("{field}: {other:?}"),
+    }
+}
+
+fn near(found: (f64, f64), (low, high): (f64, f64)) {
+    assert!(
+        (found.0 - low).abs() < 1.0e-6 && (found.1 - high).abs() < 1.0e-6,
+        "{found:?} is not {low} to {high}"
+    );
+}
+
+/// Cut where the plan and the gradient change and at the station equation, a
+/// rounding between two laws making no piece of its own.
+#[test]
+fn pieces_are_cut_where_a_law_changes_and_as_exact_as_the_laws() {
+    for exact in [true, false] {
+        let (found, _) = ask(exact, "alignment_pieces");
+        assert_eq!(found.len(), 3);
+        for (piece, (from, to)) in
+            found
+                .iter()
+                .zip([(1000.0, 1050.0), (1050.0, 1100.0), (2000.0, 2100.0)])
+        {
+            assert_eq!(piece.exact, exact);
+            near(bounds(piece, "from"), (from, from));
+            near(bounds(piece, "to"), (to, to));
+        }
+        // Over the piece every value, at its ends the law's own.
+        near(bounds(&found[1], "gradient"), (0.0, 0.02));
+        near(bounds(&found[1], "gradient_start"), (0.02, 0.02));
+        near(bounds(&found[1], "gradient_end"), (0.0, 0.0));
+        near(bounds(&found[0], "curvature_end"), (0.0, 0.0));
+        near(bounds(&found[1], "curvature"), (0.01, 0.01));
+        near(bounds(&found[2], "height"), (10.0, 12.0));
+        // The hull of what changes over a piece is a bound, never rounding.
+        assert!(matches!(
+            &found[1].fields["gradient"],
+            MemberValue::Measured(Measurement::Cited { exact: cited, .. }) if *cited == exact
+        ));
+        // No cant is a statement, a law that cannot be bounded none.
+        assert!(matches!(
+            &found[0].fields["cant"],
+            MemberValue::Measured(Measurement::Absent { .. })
+        ));
+        assert!(matches!(
+            &found[0].fields["vertical_curvature"],
+            MemberValue::Undecided { why } if why.contains("vertical clothoid")
+        ));
+    }
+    let (found, _) = ask(true, "alignment_pieces;step=20");
+    assert_eq!(found.len(), 3 + 3 + 5);
+}
+
+#[test]
+fn every_place_of_the_road_is_looked_from_and_a_refused_sight_stays_open() {
+    for exact in [true, false] {
+        let (found, road) = ask(
+            exact,
+            "sight_distances;every=60;eye_height=1;target_height=0.5;range=90",
+        );
+        // Neither a change of the gradient nor of the plan cuts it, the
+        // station equation does.
+        assert_eq!(
+            *road.sights.lock().unwrap(),
+            [
+                (1000.0, 50.0),
+                (1050.0, 50.0),
+                (2000.0, 50.0),
+                (2050.0, 50.0)
+            ]
+        );
+        assert_eq!(found.len(), 4);
+        assert_eq!(found[0].exact, exact);
+        near(bounds(&found[0], "distance"), (90.0, 90.0));
+        near(bounds(&found[1], "ahead"), (100.0, 100.0));
+        assert!(matches!(
+            &found[2].fields["distance"],
+            MemberValue::Undecided { why } if why.contains("unmeasured")
+        ));
+    }
+}

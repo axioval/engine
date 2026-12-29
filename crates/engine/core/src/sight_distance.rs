@@ -30,6 +30,9 @@
 //! body states no terrain, and the measurement then says nothing about
 //! it. Its evidence names what it was measured against.
 //!
+//! Asked over a stretch ([`SightDistanceRequest::over`]), it is the least
+//! available sight distance of every eye standing in it.
+//!
 //! # An interval
 //!
 //! The value is an interval sure to hold the available sight distance:
@@ -55,6 +58,9 @@ pub struct SightDistanceRequest {
     range: f64,
     step: f64,
     obstacles: Vec<ObjectId>,
+    /// How far on from `station` the eye may stand, in metres of plan
+    /// distance.
+    over: f64,
 }
 
 impl SightDistanceRequest {
@@ -97,7 +103,33 @@ impl SightDistanceRequest {
             range,
             step,
             obstacles,
+            over: 0.0,
         })
+    }
+
+    /// The same question for every eye from the station to `over` metres of
+    /// plan distance on: the answer is the least of their sight distances,
+    /// held to the same proof for every one of them. Only a service that
+    /// [looks from every place of a
+    /// stretch](crate::alignment::AlignmentService::sights_over_stretches) is
+    /// asked.
+    ///
+    /// # Errors
+    ///
+    /// [`AlignmentError::InvalidMeasurement`] for a stretch that is no length.
+    pub fn over(mut self, over: f64) -> Result<Self, AlignmentError> {
+        if !over.is_finite() || over < 0.0 {
+            return Err(AlignmentError::InvalidMeasurement);
+        }
+        self.over = over;
+        Ok(self)
+    }
+
+    /// How far on from the station the eye may stand, in metres of plan
+    /// distance; zero where it stands at the station alone.
+    #[must_use]
+    pub fn stretch(&self) -> f64 {
+        self.over
     }
 
     /// The alignment looked along.

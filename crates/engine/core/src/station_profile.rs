@@ -258,6 +258,55 @@ impl ProfilePiece {
         Ok(pieces)
     }
 
+    /// The value `at` metres of plan distance along the alignment, which the
+    /// piece spans: every value the rate allows from either end, and the value
+    /// itself at an end.
+    #[must_use]
+    pub fn value_at(&self, at: f64) -> AlignmentInterval {
+        let width = self.width();
+        let into = (at - self.distance.lower()).clamp(0.0, width);
+        if into <= 0.0 {
+            return self.start;
+        }
+        if into >= width {
+            return self.end;
+        }
+        let still = self.rate.lower().abs() + self.rate.upper().abs() <= 0.0;
+        if still && self.start.is_exact() && self.start == self.end {
+            return self.start;
+        }
+        let rest = width - into;
+        let from_start = (
+            down(self.start.lower() + down(self.rate.lower() * into)),
+            up(self.start.upper() + up(self.rate.upper() * into)),
+        );
+        let from_end = (
+            down(self.end.lower() - up(self.rate.upper() * rest)),
+            up(self.end.upper() - down(self.rate.lower() * rest)),
+        );
+        // The two can miss each other by rounding alone.
+        let (lower, upper) = (from_start.0.max(from_end.0), from_start.1.min(from_end.1));
+        AlignmentInterval::try_new(lower.min(upper), upper.max(lower)).unwrap_or(self.start)
+    }
+
+    /// Every value the piece takes from `from` to `to` metres of plan distance
+    /// along the alignment.
+    #[must_use]
+    pub fn values_over(&self, from: f64, to: f64) -> AlignmentInterval {
+        let (low, high) = (self.distance.lower(), self.distance.upper());
+        let from = from.clamp(low, high);
+        let to = to.clamp(from, high);
+        let part = Self {
+            distance: AlignmentInterval::try_new(from, to).unwrap_or(self.distance),
+            station: self.station + (from - low),
+            start: self.value_at(from),
+            end: self.value_at(to),
+            rate: self.rate,
+        };
+        let (least, greatest) = (part.least_bound(), part.greatest_bound());
+        AlignmentInterval::try_new(least.min(greatest), greatest.max(least)).unwrap_or(part.start)
+    }
+
     /// An upper bound of the value over the piece (module documentation).
     fn greatest_bound(&self) -> f64 {
         let width = self.width();

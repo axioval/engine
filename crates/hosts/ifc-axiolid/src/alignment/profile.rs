@@ -29,6 +29,8 @@
 //!   gradient is exactly zero and a parabola's is bounded by its grades; of
 //!   a vertical circular arc, the constant `1 / R`.
 //!
+//! - the height of the gradient line: the elevation, its rate the gradient.
+//!
 //! A law whose rate has no such bound (a sinusoidal spiral, a parametric
 //! plan piece, a vertical clothoid) is refused by name, never sampled.
 //! Leaves are split at station equations, so a piece's stations are its
@@ -40,14 +42,17 @@ use crate::library::Worded as _;
 use std::f64::consts::PI;
 
 use axiolid_curve::{ChainPiece2, CurvatureLaw, Curve2, ElevationLaw};
-use axiolid_evaluate::elevation_grade;
+use axiolid_evaluate::{elevation_grade, elevation_height};
 use axioval_engine::{
     AlignmentError, AlignmentInterval, AlignmentParameter, AlignmentProfile,
     AlignmentProfileRequest, ProfilePiece,
 };
 use ifc_alignment::{CantLayout, CantSegment, CantSegmentType};
 
-use super::{Centreline, IfcAlignmentService, RESOLUTION, RIGID, evidence, polynomial, widen};
+use super::{
+    Centreline, IfcAlignmentService, RESOLUTION, RIGID, evidence, gradient, polynomial, slack,
+    widen,
+};
 
 /// Pieces one profile may hold before it is refused.
 const PIECES: usize = 100_000;
@@ -76,6 +81,12 @@ enum Law<'l> {
     /// The vertical curvature of the elevation `p(d - origin)`, ascending
     /// powers.
     Vertical { elevation: Vec<f64>, origin: f64 },
+    /// The height `base` above the elevation `law` starting at `origin`.
+    Height {
+        law: &'l ElevationLaw,
+        origin: f64,
+        base: f64,
+    },
     /// A value constant along the leaf (a vertical arc's curvature).
     Fixed(Bounds),
 }
@@ -162,6 +173,17 @@ impl Law<'_> {
                 let bend = polynomial(&derivative(&derivative(elevation)), local);
                 Ok(times(bend, steepness(grade, 1.5)))
             }
+            Law::Height { law, origin, base } => {
+                let height = elevation_height(law, at - origin).map_err(|error| {
+                    message!(
+                        "the gradient line cannot be evaluated at {at} m ({error})",
+                        at,
+                        error = error.worded()
+                    )
+                })?;
+                let off = slack(at.abs().max(height.abs()).max(base.abs()));
+                Ok(widen((height + base - off, height + base + off)))
+            }
             Law::Fixed(value) => Ok(*value),
         }
     }
@@ -228,6 +250,7 @@ impl Law<'_> {
                 );
                 Ok(minus(first, other))
             }
+            Law::Height { law, origin, .. } => gradient(law, (a - origin, b - origin)),
             Law::Fixed(_) => Ok((0.0, 0.0)),
         }
     }
@@ -553,6 +576,61 @@ fn gradient_leaves<'l>(
     Ok(())
 }
 
+/// The leaves of the height `base` above `law` over
+/// `[start, start + length]`.
+fn height_leaves<'l>(
+    law: &'l ElevationLaw,
+    start: f64,
+    length: f64,
+    base: f64,
+    out: &mut Vec<Leaf<'l>>,
+) -> Result<(), String> {
+    let end = start + length;
+    match law {
+        ElevationLaw::Polynomial { coefficients } if base == 0.0 => out.push(Leaf {
+            start,
+            end,
+            law: Law::Polynomial {
+                coefficients: coefficients.clone(),
+                origin: start,
+                sign: 1.0,
+            },
+        }),
+        ElevationLaw::Piecewise { breaks, laws } => {
+            if laws.len() != breaks.len() + 1 {
+                return Err("a piecewise law whose pieces and seams do not match".into());
+            }
+            for (index, law) in laws.iter().enumerate() {
+                let from = if index == 0 { 0.0 } else { breaks[index - 1] };
+                let to = breaks.get(index).copied().unwrap_or(length);
+                height_leaves(law, start + from, to - from, base, out)?;
+            }
+        }
+        _ => out.push(Leaf {
+            start,
+            end,
+            law: Law::Height {
+                law,
+                origin: start,
+                base,
+            },
+        }),
+    }
+    Ok(())
+}
+
+/// The heights of the gradient line `law`, `base` above it, laid along
+/// `[0, length]`, over the plan distances `stretch`.
+pub(super) fn heights(
+    law: &ElevationLaw,
+    (length, base): (f64, f64),
+    stretch: (f64, f64),
+) -> Result<Bounds, String> {
+    let mut leaves = Vec::new();
+    height_leaves(law, 0.0, length, base, &mut leaves)?;
+    hull_over(&leaves, stretch)
+}
+
 /// The leaves of the vertical curvature of `law` over
 /// `[start, start + length]`.
 fn vertical_leaves<'l>(
@@ -610,8 +688,13 @@ pub(super) fn vertical_curvature(
 ) -> Result<(f64, f64), String> {
     let mut leaves = Vec::new();
     vertical_leaves(law, 0.0, length, &mut leaves)?;
+    hull_over(&leaves, (a, b))
+}
+
+/// Every value of `leaves` over the plan distances `[a, b]`.
+fn hull_over(leaves: &[Leaf<'_>], (a, b): Bounds) -> Result<Bounds, String> {
     let mut out: Option<Bounds> = None;
-    for leaf in &leaves {
+    for leaf in leaves {
         let (first, last) = (a.max(leaf.start), b.min(leaf.end));
         if first <= last {
             let value = leaf.law.over((first, last))?;
@@ -643,6 +726,11 @@ fn interval((low, high): (f64, f64)) -> Result<AlignmentInterval, AlignmentError
 }
 
 impl Centreline {
+    /// The height of the gradient line's zero in the model.
+    pub(super) fn height_base(&self) -> f64 {
+        self.frame.as_ref().map_or(0.0, |frame| frame.origin[2])
+    }
+
     /// The station labelling the plan distance `at`.
     fn station_at(&self, at: f64) -> Result<f64, AlignmentError> {
         match self
@@ -766,6 +854,7 @@ impl Centreline {
 
 impl IfcAlignmentService {
     /// A parameter's profile over a station range (module documentation).
+    #[allow(clippy::too_many_lines)] // One arm per parameter.
     pub(super) fn profile(
         &self,
         request: &AlignmentProfileRequest,
@@ -809,6 +898,19 @@ impl IfcAlignmentService {
                 vertical_leaves(&elevated.elevation, 0.0, centreline.length, &mut leaves)
                     .map_err(unavailable)?;
                 (leaves, "vertical curvature", None)
+            }
+            AlignmentParameter::Height => {
+                let mut leaves = Vec::new();
+                let base = centreline.height_base();
+                height_leaves(
+                    &elevated.elevation,
+                    0.0,
+                    centreline.length,
+                    base,
+                    &mut leaves,
+                )
+                .map_err(unavailable)?;
+                (leaves, "height", None)
             }
             parameter @ (AlignmentParameter::Cant | AlignmentParameter::CantRatio) => {
                 let layout = centreline

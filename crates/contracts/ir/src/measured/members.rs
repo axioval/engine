@@ -29,6 +29,7 @@ pub(super) mod grids;
 mod legs;
 mod materials;
 pub(super) mod network;
+mod pieces;
 mod places;
 mod runs;
 mod searches;
@@ -753,6 +754,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             ),
         ],
     },
+    pieces::PIECES,
     searches::ALLOCATIONS,
     documents::APPROVALS,
     MemberDescriptor {
@@ -4213,7 +4215,6 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
     },
     ways::NARROW_PLACES,
     network::ROUTES,
-    legs::ROUTE_LEGS,
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "numbering",
@@ -5359,6 +5360,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             ),
         ],
     },
+    legs::ROUTE_LEGS,
     searches::ROUTE_VERDICTS,
     MemberDescriptor {
         list: MeasuredDescriptor {
@@ -5526,6 +5528,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             END_Z,
         ],
     },
+    pieces::SIGHT_DISTANCES,
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "sight_view",

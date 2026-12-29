@@ -637,11 +637,11 @@ ignoring ASCII case):
 | `station`, `offset[;side=left\|right]`, `height_above_gradient` `;alignment=<kinds>[;path=<steps>]` | the reference point's station along an alignment, its signed plan offset from it and its height above the gradient line, each a length | `AlignmentService::measure_alignment_position`, `TypeHierarchyService`, `RelationshipSelectionService` for a path |
 | `body_station;alignment=<kinds>[;path=<steps>];end=low\|high` | the least or the greatest station any point of the object's body stands at along an alignment, a length | `AlignmentService::measure_alignment_span`, `TypeHierarchyService`, `RelationshipSelectionService` for a path |
 | `alignment_curvature`, `alignment_radius`, `alignment_gradient`, `alignment_cant`, `alignment_cant_ratio`, `alignment_vertical_curvature`, `alignment_vertical_radius` `;alignment=<kinds>[;path=<steps>]` | the alignment's plan curvature (per metre) and radius, gradient, cant, cant over the rail head distance, and the gradient line's curvature and radius in its vertical plane at the reference point's station | `AlignmentService::measure_alignment_parameter` |
-| `max_along`, `min_along` `;of=gradient\|curvature\|cant\|cant_ratio\|vertical_curvature[;from=<m>][;to=<m>][;step=<m>][;rate=true]` | of an alignment: the greatest or least value of `of` (with `rate=true` its rate of change per metre) from station `from` to `to`, the stations where it may be attained in the evidence | `AlignmentService::measure_alignment_profile` |
+| `max_along`, `min_along` `;of=gradient\|curvature\|cant\|cant_ratio\|vertical_curvature\|height[;from=<m>][;to=<m>][;step=<m>][;rate=true]` | of an alignment: the greatest or least value of `of` (with `rate=true` its rate of change per metre) from station `from` to `to`, the stations where it may be attained in the evidence | `AlignmentService::measure_alignment_profile` |
 | `rate_along;of=…;station=<m>[;over=<m>]` | of an alignment: how fast `of` changes per metre at a station, or over `over` metres from it | `AlignmentService::measure_alignment_profile` |
 | `station_section_area`, `station_section_thickness[;direction=lateral\|up]` `;alignment=<kinds>[;path=<steps>];station=<m>` | the area and the vertical or horizontal reach of the object's own body in the section normal to the alignment at a station | `AlignmentService::measure_section` |
 | `envelope_intrusions;bodies=<kinds>;envelope=<lateral:up,…>;from=<m>;to=<m>;step=<m>` | of an alignment: how many bodies of the kinds reach into a clearance envelope swept along it, a count from the sure to the possible intrusions | `AlignmentService::measure_envelope`, `TypeHierarchyService` |
-| `available_sight_distance;station=<m>;eye_height=<m>;target_height=<m>[;eye_offset=<m>][;target_offset=<m>];range=<m>[;step=<m>][;obstacles=<kinds>]` | of an alignment: how far ahead, in plan distance up to `range`, a target stays in view from the eye at a station, past the gradient line and the bodies of the kinds, a length | `AlignmentService::measure_sight_distance`, `TypeHierarchyService` |
+| `available_sight_distance;station=<m>;eye_height=<m>;target_height=<m>[;eye_offset=<m>][;target_offset=<m>];range=<m>[;step=<m>][;over=<m>][;obstacles=<kinds>]` | of an alignment: how far ahead, in plan distance up to `range`, a target stays in view from the eye at a station, past the gradient line and the bodies of the kinds, a length | `AlignmentService::measure_sight_distance`, `TypeHierarchyService` |
 
 ### Names with parameters
 
@@ -787,7 +787,7 @@ objects it is defined for (`MeasuredDescriptor::defined_for`, a
 | stairs, their flights and slabs | `flight_rise`, `flight_width`, `end_width`, `stair_rise`, `walking_line_turns`, `landing_clear_width`, `missing_tactile_strips` |
 | ramps, their flights and slabs | `run_count`, `rails_over_surfaces` |
 | all of these | `clear_width`, `landing_*`, `handrail_breaks`, `obstructed_end_spaces` |
-| alignments | `max_along`, `min_along`, `rate_along`, `available_sight_distance`, `envelope_intrusions` |
+| alignments | `max_along`, `min_along`, `rate_along`, `available_sight_distance`, `envelope_intrusions`, `alignment_elements`, `alignment_pieces`, `sight_distances` |
 
 A slab counts among flights and ramps because either is often modelled as
 one; the walking-surface service still refuses a slab that has neither
@@ -1707,6 +1707,8 @@ sites that cite a value exact:
 | `reach_overlaps` (members) | the radii, the placements and the elevations compared are exact | rounding |
 | `line_spacing` (members) | the object's and the members' directional extents are exact | rounding |
 | `alignment_elements` (members) | every station is a point (the service reads stated parameters exactly) | rounding |
+| `alignment_pieces` (members) | every law read is | what a law's certified rate bounds between the ends of a piece |
+| `sight_distances` (members) | the sight distance is a point, the range | the search for the least distance |
 | `body_station`, `alignment_distances` (members) | every end of the bodies is a point, which a search for a foot practically never finds | the deviation of a tessellated body and the search |
 | `roof_features` (members) | the body's edges (and a level's placement) are exact | rounding |
 | `level_rise`, `prevailing_rise`, `prevailing_elevation` | the heights' or extent's evidence is exact (points decide the prevailing value, as `level-spacing` decides it) | rounding |
@@ -1907,6 +1909,8 @@ and declare their parameters and typed fields:
 | `parking_bay` (every `parking-bay` parameter under its own name, `selection`) | what `parking-bay` judges of a bay, in its order | `counting`, `count`, `allowed`, `found_words`, `open_words`, `related`; `sized`, `size` (undecided for why it cannot be measured), `measured`, `low`, `high`, `suffix`, `doubtful`, `applies_why`, `later`; `judged`, `found`, `message` |
 | `parallel_pairs` (`members`, `member_path`, `angle_tolerance`, `reach`) | the parallel pairs of members the object reaches, as `wall-spacing` pairs them | `distance` |
 | `alignment_elements` (`layout`) | of an alignment: the elements of its plan or gradient line, in order ([Alignment elements](#alignment-elements)) | `index`, `kind`, `type`, `element`, `from`, `to`, `length`, `start_curvature`, `end_curvature`, `start_radius`, `end_radius` (not evaluated where straight), `radius` (`null` for a transition), `clothoid_parameter` (`null` but for a clothoid), `start_gradient`, `end_gradient` (`null` in plan) |
+| `alignment_pieces` (`from`, `to`, `step`) | of an alignment: the stretches over which none of its laws changes ([An alignment piece by piece](#an-alignment-piece-by-piece)) | `index`, `from`, `to`, `length`; `curvature`, `gradient`, `vertical_curvature`, `cant`, `cant_ratio`, `height`, each with `_start` and `_end` |
+| `sight_distances` (`every`, `from`, `to` and the parameters of `available_sight_distance` but `station`) | of an alignment: the least sight distance over each stretch ([Sight distances along alignments](#sight-distances-along-alignments)) | `index`, `from`, `to`, `length`, `distance`, `ahead` |
 | `alignment_distances` (`alignment`, `path`, `to`) | each other object, with the clear distance along the alignment between its body and the object's ([Alignments](#alignments)) | `distance` (positive ahead, negative behind, zero side by side), `beside`, `other` |
 | `layers` (`spaces`) | an element's material layers as its source states them, inside first where the inside is decided ([Material layers](#material-layers)) | `layer`, `index`, `position` (not evaluated where the inside is not decided), `material` (`null` for none), `layer_name`, `layer_category`, `thickness`, `from_inside` (not evaluated where the inside is not decided), `ventilated`, `priority` |
 | `zone_neighbours` (`zone` or `stands_in`, `kinds`) | the supplied areas beside a [context zone](./context-zones.md#neighbouring-zones), in the order supplied: sure where their stated boundaries share a stretch, uncertain where they only come within their accuracies | `zone`, `kind`, `area` |
@@ -3106,7 +3110,8 @@ Limits often apply to the worst point of a stretch: the steepest gradient
 of a ramp, the greatest cant of a curve. `max_along` and `min_along` are
 measured on an alignment and read a **station profile** of the parameter
 `of` names (`gradient`, `curvature`, `cant`, `cant_ratio` or
-`vertical_curvature`, as the values above define them) from station `from` to station `to`, the alignment's
+`vertical_curvature`, as the values above define them, or `height`, the gradient
+line's height in the model) from station `from` to station `to`, the alignment's
 start and end where either is not stated. A route is an alignment: without
 `from` and `to` the value is read along all of it.
 
@@ -3163,6 +3168,33 @@ A linear cant transition from 2.5 % to 6 % over 50 m changes by 0.07 % per
 metre, within the rounding of its values. The vertical curvature at a
 station is `max_along;of=vertical_curvature;from=<m>;to=<m>` with both
 stations the same; `min_along` over a range is its tightest crest.
+
+#### An alignment piece by piece
+
+A limit on several values together, such as speed, radius and cant, has to hold at
+every station, with the values of the same place. The member list
+`alignment_pieces` cuts the alignment (from station `from` to station `to`, all of it
+without them) wherever the law of its curvature, gradient, vertical curvature or
+cant changes, where a cant turns over, and at station equations. Each piece states,
+for `curvature`, `gradient`, `vertical_curvature`, `cant`, `cant_ratio` and `height`
+
+- under that name every value it takes over the piece, as an interval;
+- under `…_start` and `…_end` the value at either end, on this side of it: where an
+  arc begins without a transition, the piece before ends straight and the arc's
+  begins curved;
+
+with `index`, the stations `from` and `to` and its `length`. "Where the
+superelevation turns, water still runs off, at 0.5 % at least": the gradient and the
+cant ratio, squared and added, are at least 0.005² over every piece and at its ends.
+
+A formula on the intervals holds at every place of the piece where it holds at all;
+where it fails at an end, it surely fails. Between, it stays open while the interval
+is too wide to tell: `step` then cuts the pieces shorter, and each value is bounded
+by how fast its law changes over the short piece, never interpolated. The interval is
+therefore no rounding: its evidence is as exact as the law, its width is what is not
+decided. An alignment stating no cant has `null` there; a law the service cannot
+bound (a sinusoidal spiral, a vertical clothoid) leaves its own fields not evaluated
+and the others as they are.
 
 #### Alignment elements
 
@@ -3349,6 +3381,31 @@ the proofs allow. On a synthetic parabolic crest of radius 3000 m, an eye
 1 m and a target 0.15 m high measure 107.46 m, the closed form; a wall on
 the inside of a level curve of radius 100 m ends the view where the chord
 to the target passes its nearest corner.
+
+**Along a whole road.** With `over=<m>` the eye may stand anywhere from the station to
+that far on, and the value is the least of all their sight distances: a sight line
+is called clear only where every one of them is, bounded by how far the eye and the
+target move and how much the gradient varies between, and the stretch is halved
+where that is not enough. The member list
+`sight_distances;every=<m>[;from=<m>][;to=<m>];…`, with the other parameters as
+above, cuts the road into stretches no longer than `every` and states each one's
+`distance` so, with `index`, `from`, `to`, `length` and `ahead`, how far the road goes on
+beyond it. No sight is measured past the road's end, so a rule asks for the lesser of
+the stopping distance and `ahead`:
+
+```json
+{"kind": "aggregate", "function": "all",
+ "over": {"kind": "measured", "name": "sight_distances;every=25;eye_height=1;target_height=0.5;range=200"},
+ "value": {"kind": "compare", "operator": "greaterThanOrEquals",
+           "left": {"kind": "property", "propertySet": "axioval:member", "property": "distance"},
+           "right": {"kind": "min", "operands": [
+             {"kind": "literal", "value": {"type": "quantity", "value": 120, "unit": "m"}},
+             {"kind": "property", "propertySet": "axioval:member", "property": "ahead"}]}}}
+```
+
+The view is measured in the direction of the alignment. A service states by
+`sights_over_stretches` that it honours a stretch; the handle refuses the request to
+one that does not.
 
 ### What exact evidence means
 

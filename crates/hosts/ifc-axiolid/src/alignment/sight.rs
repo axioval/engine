@@ -49,6 +49,17 @@
 //! unmeasured obstacle refuses the measurement. The target is handed over
 //! with the frame's error as its accuracy; the eye is taken as evaluated.
 //!
+//! # Every eye of a stretch
+//!
+//! Asked over a stretch, the eye may stand up to `w` from the middle one. At a
+//! fixed share `t` of the sight line, moving the eye by `δ` and the target with
+//! it changes `f` by at most `|δ| Δg`, so the eye's end of the line is lowered
+//! by `w Δg` and the target's by `(w + h) Δg`, `Δg` taken over all that the
+//! lines pass. In space every sight line lies within the farther of the reach
+//! of the eyes and of the targets from the middle one. A stretch whose clear
+//! distance stays short of the least one proven blocked is halved, at most
+//! [`HALVED`] times, until the two are within [`SETTLED`].
+//!
 //! Terrain is a body like any other here: it is read only where it is
 //! selected among the obstacles.
 
@@ -74,6 +85,13 @@ pub(super) const NARROWEST: f64 = 1e-6;
 
 /// Steps one measurement may test before it stops proving.
 pub(super) const SIGHT_BUDGET: usize = 20_000;
+
+/// How many times a stretch the eye may stand in is halved.
+const HALVED: u32 = 8;
+
+/// How close, in metres, the least sight distance over a stretch is brought to
+/// one proven blocked, or its share of the range where that is more.
+const SETTLED: (f64, f64) = (0.1, 0.002);
 
 /// How many times a piece of the gradient line may be halved.
 pub(super) const PROFILE_DEPTH: u32 = 24;
@@ -103,8 +121,12 @@ struct Search {
 struct Look<'a> {
     centreline: &'a Centreline,
     law: &'a ElevationLaw,
-    /// The eye's plan distance.
+    /// The eye's plan distance, the middle of the stretch it may stand in.
     start: f64,
+    /// How far from there it may stand.
+    aside: f64,
+    /// The eye in the section, `(lateral, up)`.
+    eye_section: [f64; 2],
     /// The gradient line's height there.
     ground: f64,
     eye: [f64; 3],
@@ -113,7 +135,7 @@ struct Look<'a> {
     /// The farther of the eye and the target from the centreline in the
     /// section, which scales the frame's error.
     section: f64,
-    obstacles: SightObstacles<'a>,
+    obstacles: &'a SightObstacles<'a>,
 }
 
 /// The least value over a piece of width `width` of a function whose ends
@@ -157,16 +179,17 @@ impl Look<'_> {
         Ok(self.centreline.frame_at(at)?.place(section))
     }
 
-    /// How the sight lines to the targets within `shift / Δg` of the one at
-    /// `middle` ahead stand to the gradient line: `shift` is `h Δg`.
-    fn gap(&self, middle: f64, shift: f64) -> Result<Gap, String> {
+    /// How the sight lines from the eyes within `lowered / Δg` of the middle
+    /// one to the targets within `shift / Δg` of the one at `middle` ahead
+    /// stand to the gradient line: `shift` is `h Δg`, `lowered` is `w Δg`.
+    fn gap(&self, middle: f64, shift: f64, lowered: f64) -> Result<Gap, String> {
         let end = self.start + middle;
         let (far, far_error) = self.height(end)?;
         let rise = far + self.target_height() - (self.ground + self.eye_height);
         let slope = (rise - shift) / middle;
         let error = 4.0 * far_error;
         let value = |at: f64, height: f64| {
-            self.ground + self.eye_height + slope * (at - self.start) - height
+            self.ground + self.eye_height - lowered + slope * (at - self.start) - height
         };
         let mut open = false;
         let pieces = (middle / self.centreline.length.max(1.0) * 64.0)
@@ -175,7 +198,7 @@ impl Look<'_> {
         let width = middle / pieces;
         let mut stack: Vec<(f64, f64, f64, f64, u32)> = Vec::new();
         let mut from = self.start;
-        let mut from_value = self.eye_height;
+        let mut from_value = self.eye_height - lowered;
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         for index in 1..=(pieces as usize) {
             #[allow(clippy::cast_precision_loss)]
@@ -185,7 +208,7 @@ impl Look<'_> {
                 self.start + width * index as f64
             };
             let to_value = if index == pieces as usize {
-                self.target_height() - shift
+                self.target_height() - shift - lowered
             } else {
                 value(to, self.height(to)?.0)
             };
@@ -323,16 +346,27 @@ impl Look<'_> {
     /// reason where not.
     fn clear(&self, a: f64, b: f64) -> Result<Result<(), String>, String> {
         let (middle, half) = (f64::midpoint(a, b), 0.5 * (b - a));
-        let (low, high) = self.grades(self.start, self.start + b)?;
+        let first = self.start - self.aside;
+        let (low, high) = self.grades(first, self.start + self.aside + b)?;
         let shift = half * (high - low);
-        if middle <= 0.0 || self.gap(middle, shift)? != Gap::Clear {
+        let lowered = self.aside * (high - low);
+        if middle <= 0.0 || self.gap(middle, shift, lowered)? != Gap::Clear {
             return Ok(Err(message!(
                 "the sight lines to the targets from {a} to {b} m ahead come near the gradient line",
                 a,
                 b
             )));
         }
-        let Some(reach) = self.reach(a, b)? else {
+        let targets = (first + a, self.start + self.aside + b);
+        let reach = match self.reach(targets, self.target)? {
+            Some(reach) if self.aside > 0.0 => {
+                let eyes = (first, self.start + self.aside);
+                self.reach(eyes, self.eye_section)?
+                    .map(|eye| eye.max(reach))
+            }
+            reach => reach,
+        };
+        let Some(reach) = reach else {
             return Ok(Err(message!(
                 "between {a} and {b} m ahead the turn of the section cannot be bounded",
                 a,
@@ -353,11 +387,10 @@ impl Look<'_> {
         )))
     }
 
-    /// How far every target from `a` to `b` ahead lies at most from the one
-    /// at its middle, with the frame's error; `None` where the turn of the
-    /// section over the step is unbounded.
-    fn reach(&self, a: f64, b: f64) -> Result<Option<f64>, String> {
-        let (from, to) = (self.start + a, self.start + b);
+    /// How far a place of the section lies at most from the one at the middle
+    /// over the plan distances `from` to `to`, with the frame's error; `None`
+    /// where the turn of the section over them is unbounded.
+    fn reach(&self, (from, to): (f64, f64), section: [f64; 2]) -> Result<Option<f64>, String> {
         let half = 0.5 * (to - from);
         let frame = self.centreline.frame_at(f64::midpoint(from, to))?;
         let bounds = self.centreline.derivative_bounds(from, to)?;
@@ -365,7 +398,7 @@ impl Look<'_> {
         if speed < 0.5 {
             return Ok(None);
         }
-        let moved = half * (bounds.0 + self.target[0].abs() * bounds.1 / speed);
+        let moved = half * (bounds.0 + section[0].abs() * bounds.1 / speed);
         let error = self.centreline.frame_error(self.section, bounds);
         Ok(Some((moved + error) * (1.0 + 1e-9)))
     }
@@ -376,7 +409,7 @@ impl Look<'_> {
         if d <= 0.0 {
             return Ok(found);
         }
-        if self.gap(d, 0.0)? == Gap::Below {
+        if self.gap(d, 0.0, 0.0)? == Gap::Below {
             found.push(SightObstruction::GradientLine);
         }
         let at = self.start + d;
@@ -403,6 +436,61 @@ fn named(objects: &[&ObjectId]) -> String {
     listed.listed(", ")
 }
 
+/// What is proven of the least sight distance over the eyes `from` to `to`,
+/// `looked` telling what is of those between two of them.
+fn least_over(
+    (from, to): (f64, f64),
+    range: f64,
+    looked: &dyn Fn(f64, f64) -> Result<Search, String>,
+) -> Result<Search, String> {
+    let settled = SETTLED.0.max(SETTLED.1 * range);
+    let mut blocked: Option<(f64, Vec<SightObstruction>)> = None;
+    let mut found: Vec<(f64, f64, f64, Option<String>)> = Vec::new();
+    let mut pending = vec![(from, to)];
+    for depth in 0..=HALVED {
+        for (from, to) in pending.drain(..) {
+            let search = looked(from, to)?;
+            if let Some((at, by)) = search.blocked
+                && blocked.as_ref().is_none_or(|(least, _)| at < *least)
+            {
+                blocked = Some((at, by));
+            }
+            found.push((from, to, search.clear, search.stalled));
+        }
+        // Only where nothing is proven blocked as near does it help to look
+        // closer.
+        let least = blocked.as_ref().map_or(range, |(least, _)| *least);
+        let mut kept = Vec::with_capacity(found.len());
+        for stretch in found.drain(..) {
+            let (from, to, clear, stalled) = &stretch;
+            if depth < HALVED && stalled.is_some() && clear + settled < least {
+                let middle = f64::midpoint(*from, *to);
+                pending.extend([(*from, middle), (middle, *to)]);
+            }
+            kept.push(stretch);
+        }
+        found = kept;
+        if pending.is_empty() {
+            break;
+        }
+        // The halves take their stretch's place.
+        found.retain(|(from, to, _, _)| {
+            !pending
+                .iter()
+                .any(|(a, b)| a.to_bits() == from.to_bits() || b.to_bits() == to.to_bits())
+        });
+    }
+    let (_, _, clear, stalled) = found
+        .into_iter()
+        .min_by(|a, b| a.2.total_cmp(&b.2))
+        .ok_or_else(|| message!("no place of the stretch was looked from"))?;
+    Ok(Search {
+        clear,
+        blocked,
+        stalled,
+    })
+}
+
 impl IfcAlignmentService {
     pub(super) fn sight_distance(
         &self,
@@ -413,47 +501,69 @@ impl IfcAlignmentService {
         let start = centreline.distance_of(request.station())?;
         let obstacles = SightObstacles::new(&self.geometry, request.obstacles())
             .map_err(|error| AlignmentError::Unavailable(error.to_string()))?;
-        let unavailable = AlignmentError::Unavailable;
         let law = &centreline.elevated().elevation;
-        let ground = elevation_height(law, start).map_err(|error| {
-            unavailable(message!(
-                "the gradient line cannot be evaluated at {start} m ({error})",
-                start,
-                error = error.worded()
-            ))
-        })?;
-        let eye = centreline
-            .frame_at(start)
-            .map_err(unavailable)?
-            .place(request.eye());
-        let look = Look {
-            centreline,
-            law,
-            start,
-            ground,
-            eye,
-            eye_height: request.eye()[1],
-            target: request.target(),
-            section: request.eye()[0]
-                .hypot(request.eye()[1])
-                .max(request.target()[0].hypot(request.target()[1])),
-            obstacles,
-        };
         let range = request.range();
-        let limit = (centreline.length - start).min(range);
+        let over = request.stretch();
+        if start + over > centreline.length + super::RESOLUTION {
+            return Err(AlignmentError::OffRange(message!(
+                "{stretch} m lies beyond the end of {alignment} at {length} m",
+                stretch = start + over,
+                alignment,
+                length = centreline.length
+            )));
+        }
+        let limit = (centreline.length - start - over).clamp(0.0, range);
         let step = request.step();
+        // What is proven of the eyes from `from` to `to`.
+        let looked = |from: f64, to: f64| -> Result<Search, String> {
+            let middle = f64::midpoint(from, to);
+            let ground = elevation_height(law, middle).map_err(|error| {
+                message!(
+                    "the gradient line cannot be evaluated at {start} m ({error})",
+                    start = middle,
+                    error = error.worded()
+                )
+            })?;
+            let look = Look {
+                centreline,
+                law,
+                start: middle,
+                aside: 0.5 * (to - from),
+                eye_section: request.eye(),
+                ground,
+                eye: centreline.frame_at(middle)?.place(request.eye()),
+                eye_height: request.eye()[1],
+                target: request.target(),
+                section: request.eye()[0]
+                    .hypot(request.eye()[1])
+                    .max(request.target()[0].hypot(request.target()[1])),
+                obstacles: &obstacles,
+            };
+            let ahead = (centreline.length - to).clamp(0.0, range);
+            look.search(ahead, step)
+        };
         let Search {
             clear,
             blocked,
             stalled,
-        } = look.search(limit, step).map_err(unavailable)?;
+        } = if over > 0.0 {
+            least_over((start, start + over), range, &looked)
+        } else {
+            looked(start, start)
+        }
+        .map_err(AlignmentError::Unavailable)?;
         let (upper, blocked_by) = blocked.unwrap_or((range, Vec::new()));
         let lower = clear.min(upper);
         let distance = AlignmentInterval::try_new(lower, upper)?;
         let mut locator = format!(
-            "sight along {locator} from station {station} ({start} m along it), eye at ({eye}, {eye_2}) and target at ({target}, {target_2}) in the section, against the gradient line and {obstacles} obstacles (terrain only as a selected body): clear to {lower} m ahead",
+            "sight along {locator} from station {station} ({start} m along it){onwards}, eye at ({eye}, {eye_2}) and target at ({target}, {target_2}) in the section, against the gradient line and {obstacles} obstacles (terrain only as a selected body): clear to {lower} m ahead",
             locator = centreline.locator,
             station = request.station(),
+            onwards = if over > 0.0 {
+                format!(" and every place up to {over} m on")
+            } else {
+                String::new()
+            },
             eye = request.eye()[0],
             eye_2 = request.eye()[1],
             target = request.target()[0],
@@ -694,5 +804,109 @@ mod tests {
             panic!("an unmeasured obstacle must refuse");
         };
         assert!(reason.contains("not measured"), "{reason}");
+    }
+
+    /// Over a stretch the answer is the least of every place in it: none of
+    /// the eyes looked from one by one sees less than is proven, and some sees
+    /// no more, before a crest and beside a wall alike.
+    #[test]
+    fn over_a_stretch_it_is_the_least_from_any_place_in_it() {
+        let radius = 100.0;
+        let arc = centreline(1.0 / radius, 300.0, vec![0.0]);
+        // A post 4 m inside the curve, 40 m round it.
+        let wall = hexahedron(|i| {
+            let across = if i & 1 == 0 { 96.0 } else { 95.0 };
+            let along = if i & 2 == 0 { -0.5 } else { 0.5 };
+            let up = if i & 4 == 0 { -1.0 } else { 5.0 };
+            let (sin, cos) = 0.4_f64.sin_cos();
+            [
+                across * sin + along * cos,
+                radius - across * cos + along * sin,
+                up,
+            ]
+        });
+        // Level to 100 m, then over a crest of radius 2000 m.
+        let crest = Centreline {
+            curve: Curve3::Elevated(Elevated3::new(
+                Curve2::Intrinsic(Intrinsic2::new(
+                    Frame2 {
+                        origin: Point2::new(0.0, 0.0),
+                        x: Vec2::new(1.0, 0.0),
+                        y: Vec2::new(0.0, 1.0),
+                    },
+                    CurvatureLaw::Constant { curvature: 0.0 },
+                    400.0,
+                )),
+                ElevationLaw::Piecewise {
+                    breaks: vec![100.0],
+                    laws: vec![
+                        ElevationLaw::Polynomial {
+                            coefficients: vec![0.0],
+                        },
+                        ElevationLaw::Polynomial {
+                            coefficients: vec![0.0, 0.0, -0.5 / 2000.0],
+                        },
+                    ],
+                },
+            )),
+            breaks: vec![100.0],
+            ..centreline(0.0, 400.0, vec![0.0])
+        };
+        for (service, obstacles) in [
+            (service(arc, vec![("wall", wall)]), &["wall"][..]),
+            (service(crest, Vec::new()), &[][..]),
+        ] {
+            let request = SightDistanceRequest::try_new(
+                id("axis"),
+                0.0,
+                [0.0, 1.0],
+                [0.0, 0.5],
+                (150.0, 10.0),
+                obstacles.iter().map(|local| id(local)).collect(),
+            )
+            .unwrap()
+            .over(60.0)
+            .unwrap();
+            let least = service.measure_sight_distance(&request).unwrap().distance();
+            let seen: Vec<AlignmentInterval> = (0..=120)
+                .map(|half| {
+                    let (station, eye, target) = (f64::from(half) / 2.0, [0.0, 1.0], [0.0, 0.5]);
+                    look(&service, station, eye, target, 150.0, obstacles)
+                        .unwrap()
+                        .distance()
+                })
+                .collect();
+            let least_of = |bound: fn(&AlignmentInterval) -> f64| {
+                seen.iter().map(bound).fold(f64::INFINITY, f64::min)
+            };
+            let (proven, blocked) = (
+                least_of(AlignmentInterval::lower),
+                least_of(AlignmentInterval::upper),
+            );
+            assert!(
+                blocked < 150.0 && least.lower() <= blocked && least.upper() <= blocked + 0.5,
+                "{least:?} {proven} {blocked}"
+            );
+            assert!(
+                least.lower() >= proven - 1.0 && least.lower() <= proven + 0.5,
+                "{least:?} {proven} {blocked}"
+            );
+        }
+        let beyond = SightDistanceRequest::try_new(
+            id("axis"),
+            280.0,
+            [0.0, 1.0],
+            [0.0, 1.0],
+            (50.0, 10.0),
+            Vec::new(),
+        )
+        .unwrap()
+        .over(30.0)
+        .unwrap();
+        let level = service(centreline(0.0, 300.0, vec![0.0]), Vec::new());
+        assert!(matches!(
+            level.measure_sight_distance(&beyond),
+            Err(AlignmentError::OffRange(_))
+        ));
     }
 }

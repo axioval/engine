@@ -359,6 +359,16 @@ const COVERED: &[(&str, &str, &str)] = &[
         "each_target_is_reached_not_reached_or_open_and_never_exact",
     ),
     (
+        "alignment_pieces",
+        "tests/alignment_pieces.rs",
+        "pieces_are_cut_where_a_law_changes_and_as_exact_as_the_laws",
+    ),
+    (
+        "sight_distances",
+        "tests/alignment_pieces.rs",
+        "every_place_of_the_road_is_looked_from_and_a_refused_sight_stays_open",
+    ),
+    (
         "route_legs",
         "tests/route_legs.rs",
         "each_leg_states_what_it_passes_as_exactly_as_the_walk",

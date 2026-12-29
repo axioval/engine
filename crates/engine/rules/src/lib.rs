@@ -17,6 +17,7 @@ use axioval_engine::{CapabilityRegistry, EngineError};
 
 mod accessible_route;
 mod alignment_distances;
+mod alignment_pieces;
 mod allowed_profile;
 mod area_ratio;
 mod barrier;
@@ -427,6 +428,7 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
         .and_then(|registry| registry.register_measured(drivable_targets::DrivingMeasures))
         .and_then(|registry| registry.register_measured(narrow_way::NarrowWayMeasures))
         .and_then(|registry| registry.register_measured(route_legs::RouteLegMeasures))
+        .and_then(|registry| registry.register_measured(alignment_pieces::AlignmentPieceMeasures))
         .and_then(|registry| registry.register_measured(barrier::BarrierMeasures))
         .and_then(|registry| registry.register_measured(cover::CoverMeasures))
         .and_then(|registry| registry.register_measured(height_above::HeightMeasures))

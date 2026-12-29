@@ -137,3 +137,5 @@ Severity bands are the runtime's (`axioval_engine::Deviation`); a capability onl
 `narrow_way.rs` measures `narrowest_width` and `narrow_places` (#633) through `DrivingServiceHandle::narrow_ways`: undecided obstacles and doors go into the request as possible, an undecided surface to go on over is refused, and a door whose leaves cannot be read is handed on with why; none is left out.
 
 `route_legs.rs` measures `route_legs` (#634): a space no walk leads out of is refused, never an empty list, on which every rule would hold; an undecided target ends no walk and widens `one_way`; an undecided door or connector refuses.
+
+`alignment_pieces.rs` measures `alignment_pieces` and `sight_distances` (#635): pieces are the profiles of every parameter laid over one another, a rounding between two laws' cuts making no piece. What a law takes over a piece is told as `Cited`, never `Rounded`: its width is undecided, not rounding.

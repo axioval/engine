@@ -40,6 +40,7 @@ fn parameter(call: &MeasuredCall) -> Result<AlignmentParameter, PropertyResoluti
         Some("cant") => AlignmentParameter::Cant,
         Some("cant_ratio") => AlignmentParameter::CantRatio,
         Some("vertical_curvature") => AlignmentParameter::VerticalCurvature,
+        Some("height") => AlignmentParameter::Height,
         _ => return Err(PropertyResolutionError::InvalidRequest),
     })
 }

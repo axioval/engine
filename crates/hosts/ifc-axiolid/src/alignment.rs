@@ -1108,6 +1108,17 @@ impl AlignmentService for IfcAlignmentService {
                 ),
                 "vertical curvature",
             ),
+            AlignmentParameter::Height => (
+                Some(
+                    profile::heights(
+                        &elevated.elevation,
+                        (centreline.length, centreline.height_base()),
+                        stretch,
+                    )
+                    .map_err(AlignmentError::Unavailable)?,
+                ),
+                "height",
+            ),
             parameter @ (AlignmentParameter::Cant | AlignmentParameter::CantRatio) => {
                 let layout = centreline
                     .cant
@@ -1185,6 +1196,10 @@ impl AlignmentService for IfcAlignmentService {
         request: &axioval_engine::SightDistanceRequest,
     ) -> Result<axioval_engine::SightDistance, AlignmentError> {
         self.sight_distance(request)
+    }
+
+    fn sights_over_stretches(&self) -> bool {
+        true
     }
 }
 

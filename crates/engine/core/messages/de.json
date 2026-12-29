@@ -1314,6 +1314,7 @@
   "the-zone-has-no-polygon": "die Zone hat kein Polygon",
   "thickness": "Dicke",
   "this-alignment-service-cuts-no-sections": "dieser Trassendienst erzeugt keine Querschnitte",
+  "this-alignment-service-measures-a-sight-distance-from": "dieser Achsdienst misst eine Sichtweite nur von einer einzelnen Station aus",
   "this-alignment-service-measures-no-bodies-along-an": "dieser Trassendienst misst keine Körper entlang einer Trasse",
   "this-alignment-service-measures-no-sight-distance": "dieser Trassendienst misst keine Sichtweite",
   "this-alignment-service-reads-no-alignment-elements": "dieser Trassendienst liest keine Trassenelemente",

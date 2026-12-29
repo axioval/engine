@@ -697,11 +697,13 @@ const DOMAINS: &[(MeasuredDomain, &[&str])] = &[
         ALIGNMENT,
         &[
             "alignment_elements",
+            "alignment_pieces",
             "available_sight_distance",
             "envelope_intrusions",
             "max_along",
             "min_along",
             "rate_along",
+            "sight_distances",
         ],
     ),
 ];

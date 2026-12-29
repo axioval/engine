@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 use std::process::Command;
 
-use axioval::ifc::IFC4_TYPE_SYSTEM;
+use axioval::ifc::{IFC2X3_TYPE_SYSTEM, IFC4_TYPE_SYSTEM, IFC4X3_TYPE_SYSTEM};
 use serde_json::{Value, json};
 
 const FIXTURES: &str = concat!(
@@ -18,11 +18,17 @@ fn read(file: &str) -> Value {
     serde_json::from_str(&std::fs::read_to_string(format!("{FIXTURES}/{file}")).unwrap()).unwrap()
 }
 
+fn in_every_release(name: &str) -> Value {
+    [IFC2X3_TYPE_SYSTEM, IFC4_TYPE_SYSTEM, IFC4X3_TYPE_SYSTEM]
+        .map(|system| json!({"typeSystem": system, "name": name}))
+        .into()
+}
+
 fn text(value: &str) -> Value {
     json!({"default": value, "translations": {}})
 }
 
-/// A model in metres, turned and far from the origin.
+/// A model in metres, turned and far from the origin, or one given whole.
 pub struct Drawing {
     step: String,
     next: usize,
@@ -49,6 +55,18 @@ impl Drawing {
                  #13=IFCLOCALPLACEMENT($,#12);\n",
             ),
             next: 100,
+        }
+    }
+
+    /// A model given as its `data`, in the release `schema`.
+    pub fn given(schema: &str, data: &str) -> Self {
+        Self {
+            step: format!(
+                "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\n\
+                 FILE_NAME('n','t',(''),(''),'p','o','a');\nFILE_SCHEMA(('{schema}'));\n\
+                 ENDSEC;\nDATA;\n{data}"
+            ),
+            next: 100_000,
         }
     }
 
@@ -191,12 +209,12 @@ pub fn outcomes(
     for class in classes {
         let id = format!("axioval:drawn.{}", class.to_lowercase());
         definitions["objectTypes"][&id] = json!({"id": id, "name": text(&class),
-            "externalNames": [{"typeSystem": IFC4_TYPE_SYSTEM, "name": class}],
+            "externalNames": in_every_release(&class),
             "citations": []});
     }
     definitions["properties"]["axioval:drawn.name"] = json!({
         "id": "axioval:drawn.name", "name": text("Name"), "valueKind": "string",
-        "externalNames": [{"typeSystem": IFC4_TYPE_SYSTEM, "name": "Name"}], "citations": []});
+        "externalNames": in_every_release("Name"), "citations": []});
     let mut parameters = json!({"requirement": {"id": "requirement", "name": text("requirement"),
         "kind": "expression", "required": true}});
     let mut stated = json!({"requirement": {"type": "expression", "value": requirement}});

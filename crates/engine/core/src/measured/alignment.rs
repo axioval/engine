@@ -307,6 +307,7 @@ mod tests {
                 AlignmentParameter::Curvature => Some(interval(0.002, 0.002)),
                 AlignmentParameter::Gradient => Some(interval(0.0199, 0.0201)),
                 AlignmentParameter::VerticalCurvature => Some(interval(-0.000_200_1, -0.000_2)),
+                AlignmentParameter::Height => Some(interval(100.0, 100.0)),
                 AlignmentParameter::Cant | AlignmentParameter::CantRatio => None,
             };
             let mut evidence = evidence("parameters of #175");

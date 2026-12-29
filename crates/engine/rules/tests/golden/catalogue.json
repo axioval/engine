@@ -71033,6 +71033,25 @@
             }
           ],
           "references": "length"
+        },
+        {
+          "key": "over",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "How far on from the station the eye may stand, in metres of plan distance: the value is then the least of every place up to there, proven for all of them."
+            },
+            {
+              "language": "de",
+              "text": "Bis wie weit hinter der Station der Augpunkt liegen darf, in Metern der Lagelänge: Der Wert ist dann der kleinste aller Stellen bis dorthin, für alle bewiesen."
+            }
+          ],
+          "references": "length"
         }
       ],
       "dimension": "length",
@@ -83125,18 +83144,19 @@
               "curvature",
               "cant",
               "cant_ratio",
-              "vertical_curvature"
+              "vertical_curvature",
+              "height"
             ]
           },
           "required": true,
           "help": [
             {
               "language": "en",
-              "text": "The value along the alignment: `gradient` (rise over plan run), `curvature` (plan curvature per metre, positive turning left), `cant` (metres, unsigned), `cant_ratio` (the cant over the rail head distance, unsigned) or `vertical_curvature` (the gradient line's curvature per metre, positive in a sag)."
+              "text": "The value along the alignment: `gradient` (rise over plan run), `curvature` (plan curvature per metre, positive turning left), `cant` (metres, unsigned), `cant_ratio` (the cant over the rail head distance, unsigned), `vertical_curvature` (the gradient line's curvature per metre, positive in a sag) or `height` (the gradient line's height in the model, in metres)."
             },
             {
               "language": "de",
-              "text": "Der Wert entlang der Achse: `gradient` (Steigung über der Lagelänge), `curvature` (Krümmung im Lageplan je Meter, positiv nach links), `cant` (Meter, ohne Vorzeichen), `cant_ratio` (die Überhöhung über dem Schienenkopfabstand, ohne Vorzeichen) oder `vertical_curvature` (die Krümmung der Gradiente je Meter, positiv in einer Wanne)."
+              "text": "Der Wert entlang der Achse: `gradient` (Steigung über der Lagelänge), `curvature` (Krümmung im Lageplan je Meter, positiv nach links), `cant` (Meter, ohne Vorzeichen), `cant_ratio` (die Überhöhung über dem Schienenkopfabstand, ohne Vorzeichen), `vertical_curvature` (die Krümmung der Gradiente je Meter, positiv in einer Wanne) oder `height` (die Höhe der Gradiente im Modell, in Metern)."
             }
           ],
           "references": "string"
@@ -84103,18 +84123,19 @@
               "curvature",
               "cant",
               "cant_ratio",
-              "vertical_curvature"
+              "vertical_curvature",
+              "height"
             ]
           },
           "required": true,
           "help": [
             {
               "language": "en",
-              "text": "The value along the alignment: `gradient` (rise over plan run), `curvature` (plan curvature per metre, positive turning left), `cant` (metres, unsigned), `cant_ratio` (the cant over the rail head distance, unsigned) or `vertical_curvature` (the gradient line's curvature per metre, positive in a sag)."
+              "text": "The value along the alignment: `gradient` (rise over plan run), `curvature` (plan curvature per metre, positive turning left), `cant` (metres, unsigned), `cant_ratio` (the cant over the rail head distance, unsigned), `vertical_curvature` (the gradient line's curvature per metre, positive in a sag) or `height` (the gradient line's height in the model, in metres)."
             },
             {
               "language": "de",
-              "text": "Der Wert entlang der Achse: `gradient` (Steigung über der Lagelänge), `curvature` (Krümmung im Lageplan je Meter, positiv nach links), `cant` (Meter, ohne Vorzeichen), `cant_ratio` (die Überhöhung über dem Schienenkopfabstand, ohne Vorzeichen) oder `vertical_curvature` (die Krümmung der Gradiente je Meter, positiv in einer Wanne)."
+              "text": "Der Wert entlang der Achse: `gradient` (Steigung über der Lagelänge), `curvature` (Krümmung im Lageplan je Meter, positiv nach links), `cant` (Meter, ohne Vorzeichen), `cant_ratio` (die Überhöhung über dem Schienenkopfabstand, ohne Vorzeichen), `vertical_curvature` (die Krümmung der Gradiente je Meter, positiv in einer Wanne) oder `height` (die Höhe der Gradiente im Modell, in Metern)."
             }
           ],
           "references": "string"
@@ -87559,18 +87580,19 @@
               "curvature",
               "cant",
               "cant_ratio",
-              "vertical_curvature"
+              "vertical_curvature",
+              "height"
             ]
           },
           "required": true,
           "help": [
             {
               "language": "en",
-              "text": "The value along the alignment: `gradient` (rise over plan run), `curvature` (plan curvature per metre, positive turning left), `cant` (metres, unsigned), `cant_ratio` (the cant over the rail head distance, unsigned) or `vertical_curvature` (the gradient line's curvature per metre, positive in a sag)."
+              "text": "The value along the alignment: `gradient` (rise over plan run), `curvature` (plan curvature per metre, positive turning left), `cant` (metres, unsigned), `cant_ratio` (the cant over the rail head distance, unsigned), `vertical_curvature` (the gradient line's curvature per metre, positive in a sag) or `height` (the gradient line's height in the model, in metres)."
             },
             {
               "language": "de",
-              "text": "Der Wert entlang der Achse: `gradient` (Steigung über der Lagelänge), `curvature` (Krümmung im Lageplan je Meter, positiv nach links), `cant` (Meter, ohne Vorzeichen), `cant_ratio` (die Überhöhung über dem Schienenkopfabstand, ohne Vorzeichen) oder `vertical_curvature` (die Krümmung der Gradiente je Meter, positiv in einer Wanne)."
+              "text": "Der Wert entlang der Achse: `gradient` (Steigung über der Lagelänge), `curvature` (Krümmung im Lageplan je Meter, positiv nach links), `cant` (Meter, ohne Vorzeichen), `cant_ratio` (die Überhöhung über dem Schienenkopfabstand, ohne Vorzeichen), `vertical_curvature` (die Krümmung der Gradiente je Meter, positiv in einer Wanne) oder `height` (die Höhe der Gradiente im Modell, in Metern)."
             }
           ],
           "references": "string"
@@ -94330,6 +94352,685 @@
             {
               "language": "de",
               "text": "Die Längsneigung eines Höhenelements an seinem Ende; `null` im Lageplan."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "alignment"
+      ],
+      "lastingKey": null,
+      "available": true
+    },
+    {
+      "name": "alignment_pieces",
+      "parameters": [
+        {
+          "key": "from",
+          "kind": {
+            "type": "length",
+            "minimum": -1000000.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The station the range starts at, in metres; the alignment's start without it."
+            },
+            {
+              "language": "de",
+              "text": "Die Station, an der der Bereich beginnt, in Metern; ohne sie der Anfang der Achse."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "to",
+          "kind": {
+            "type": "length",
+            "minimum": -1000000.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The station the range ends at, in metres, not before `from`; the alignment's end without it."
+            },
+            {
+              "language": "de",
+              "text": "Die Station, an der der Bereich endet, in Metern, nicht vor `from`; ohne sie das Ende der Achse."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "step",
+          "kind": {
+            "type": "length",
+            "minimum": 0.001
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The greatest length of a piece, in metres; a law changing over a longer one is cut, so that each value lies within closer bounds."
+            },
+            {
+              "language": "de",
+              "text": "Die größte Länge eines Stücks in Metern; ein Gesetz, das sich über ein längeres ändert, wird geteilt, sodass jeder Wert in engeren Grenzen liegt."
+            }
+          ],
+          "references": "length"
+        }
+      ],
+      "services": [
+        "alignment"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the object is no alignment the service can read as a centreline",
+        "the range runs backwards or beyond the alignment",
+        "a law is one whose rate the service cannot bound (its fields)"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Pieces of an alignment"
+        },
+        {
+          "language": "de",
+          "text": "Stücke einer Achse"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The alignment cut wherever the law of its curvature, gradient, vertical curvature or cant changes and at station equations, in order along it: at both ends of each piece and over all of it, what each of them and the height are there. A formula on several of them holds along the whole alignment where it holds for every piece."
+        },
+        {
+          "language": "de",
+          "text": "Die Achse, geteilt, wo sich das Gesetz von Krümmung, Längsneigung, Krümmung der Gradiente oder Überhöhung ändert, und an Fehlstationen, der Reihe nach: an beiden Enden jedes Stücks und über das ganze Stück, wie groß jede davon und die Höhe dort sind. Eine Formel über mehrere davon gilt entlang der ganzen Achse, wo sie für jedes Stück gilt."
+        }
+      ],
+      "fields": [
+        {
+          "name": "index",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Index"
+            },
+            {
+              "language": "de",
+              "text": "Nummer"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its place along the alignment, from 1."
+            },
+            {
+              "language": "de",
+              "text": "Sein Platz entlang der Achse, ab 1."
+            }
+          ]
+        },
+        {
+          "name": "from",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "From station"
+            },
+            {
+              "language": "de",
+              "text": "Von Station"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The station it starts at."
+            },
+            {
+              "language": "de",
+              "text": "Die Station, an der es beginnt."
+            }
+          ]
+        },
+        {
+          "name": "to",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "To station"
+            },
+            {
+              "language": "de",
+              "text": "Bis Station"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The station it ends at, counted on from its start."
+            },
+            {
+              "language": "de",
+              "text": "Die Station, an der es endet, vom Anfang aus weitergezählt."
+            }
+          ]
+        },
+        {
+          "name": "length",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Length"
+            },
+            {
+              "language": "de",
+              "text": "Länge"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its plan length."
+            },
+            {
+              "language": "de",
+              "text": "Seine Länge im Lageplan."
+            }
+          ]
+        },
+        {
+          "name": "curvature",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Curvature"
+            },
+            {
+              "language": "de",
+              "text": "Krümmung"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The plan's curvature per metre, positive turning left: every value it takes over the piece."
+            },
+            {
+              "language": "de",
+              "text": "Die Krümmung im Lageplan je Meter, positiv nach links: jeder Wert, den sie über das Stück annimmt."
+            }
+          ]
+        },
+        {
+          "name": "curvature_start",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Curvature at the start"
+            },
+            {
+              "language": "de",
+              "text": "Krümmung am Anfang"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The same where the piece starts."
+            },
+            {
+              "language": "de",
+              "text": "Dieselbe am Anfang des Stücks."
+            }
+          ]
+        },
+        {
+          "name": "curvature_end",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Curvature at the end"
+            },
+            {
+              "language": "de",
+              "text": "Krümmung am Ende"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The same where the piece ends."
+            },
+            {
+              "language": "de",
+              "text": "Dieselbe am Ende des Stücks."
+            }
+          ]
+        },
+        {
+          "name": "gradient",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Gradient"
+            },
+            {
+              "language": "de",
+              "text": "Längsneigung"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The gradient line's rise over plan run: every value it takes over the piece."
+            },
+            {
+              "language": "de",
+              "text": "Die Steigung der Gradiente über der Lagelänge: jeder Wert, den sie über das Stück annimmt."
+            }
+          ]
+        },
+        {
+          "name": "gradient_start",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Gradient at the start"
+            },
+            {
+              "language": "de",
+              "text": "Längsneigung am Anfang"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The same where the piece starts."
+            },
+            {
+              "language": "de",
+              "text": "Dieselbe am Anfang des Stücks."
+            }
+          ]
+        },
+        {
+          "name": "gradient_end",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Gradient at the end"
+            },
+            {
+              "language": "de",
+              "text": "Längsneigung am Ende"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The same where the piece ends."
+            },
+            {
+              "language": "de",
+              "text": "Dieselbe am Ende des Stücks."
+            }
+          ]
+        },
+        {
+          "name": "vertical_curvature",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Vertical curvature"
+            },
+            {
+              "language": "de",
+              "text": "Krümmung der Gradiente"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The gradient line's curvature per metre, positive in a sag: every value it takes over the piece."
+            },
+            {
+              "language": "de",
+              "text": "Die Krümmung der Gradiente je Meter, positiv in einer Wanne: jeder Wert, den sie über das Stück annimmt."
+            }
+          ]
+        },
+        {
+          "name": "vertical_curvature_start",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Vertical curvature at the start"
+            },
+            {
+              "language": "de",
+              "text": "Krümmung der Gradiente am Anfang"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The same where the piece starts."
+            },
+            {
+              "language": "de",
+              "text": "Dieselbe am Anfang des Stücks."
+            }
+          ]
+        },
+        {
+          "name": "vertical_curvature_end",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Vertical curvature at the end"
+            },
+            {
+              "language": "de",
+              "text": "Krümmung der Gradiente am Ende"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The same where the piece ends."
+            },
+            {
+              "language": "de",
+              "text": "Dieselbe am Ende des Stücks."
+            }
+          ]
+        },
+        {
+          "name": "cant",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Cant"
+            },
+            {
+              "language": "de",
+              "text": "Überhöhung"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The cant, unsigned, `null` where the alignment states none: every value it takes over the piece."
+            },
+            {
+              "language": "de",
+              "text": "Die Überhöhung ohne Vorzeichen, `null`, wo die Achse keine angibt: jeder Wert, den sie über das Stück annimmt."
+            }
+          ]
+        },
+        {
+          "name": "cant_start",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Cant at the start"
+            },
+            {
+              "language": "de",
+              "text": "Überhöhung am Anfang"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The same where the piece starts."
+            },
+            {
+              "language": "de",
+              "text": "Dieselbe am Anfang des Stücks."
+            }
+          ]
+        },
+        {
+          "name": "cant_end",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Cant at the end"
+            },
+            {
+              "language": "de",
+              "text": "Überhöhung am Ende"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The same where the piece ends."
+            },
+            {
+              "language": "de",
+              "text": "Dieselbe am Ende des Stücks."
+            }
+          ]
+        },
+        {
+          "name": "cant_ratio",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Cant ratio"
+            },
+            {
+              "language": "de",
+              "text": "Bezogene Überhöhung"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The cant over the rail head distance, unsigned, `null` where the alignment states none: every value it takes over the piece."
+            },
+            {
+              "language": "de",
+              "text": "Die Überhöhung über dem Schienenkopfabstand ohne Vorzeichen, `null`, wo die Achse keine angibt: jeder Wert, den sie über das Stück annimmt."
+            }
+          ]
+        },
+        {
+          "name": "cant_ratio_start",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Cant ratio at the start"
+            },
+            {
+              "language": "de",
+              "text": "Bezogene Überhöhung am Anfang"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The same where the piece starts."
+            },
+            {
+              "language": "de",
+              "text": "Dieselbe am Anfang des Stücks."
+            }
+          ]
+        },
+        {
+          "name": "cant_ratio_end",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Cant ratio at the end"
+            },
+            {
+              "language": "de",
+              "text": "Bezogene Überhöhung am Ende"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The same where the piece ends."
+            },
+            {
+              "language": "de",
+              "text": "Dieselbe am Ende des Stücks."
+            }
+          ]
+        },
+        {
+          "name": "height",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Height"
+            },
+            {
+              "language": "de",
+              "text": "Höhe"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The height of the gradient line in the model: every value it takes over the piece."
+            },
+            {
+              "language": "de",
+              "text": "Die Höhe der Gradiente im Modell: jeder Wert, den sie über das Stück annimmt."
+            }
+          ]
+        },
+        {
+          "name": "height_start",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Height at the start"
+            },
+            {
+              "language": "de",
+              "text": "Höhe am Anfang"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The same where the piece starts."
+            },
+            {
+              "language": "de",
+              "text": "Dieselbe am Anfang des Stücks."
+            }
+          ]
+        },
+        {
+          "name": "height_end",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Height at the end"
+            },
+            {
+              "language": "de",
+              "text": "Höhe am Ende"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The same where the piece ends."
+            },
+            {
+              "language": "de",
+              "text": "Dieselbe am Ende des Stücks."
             }
           ]
         }
@@ -119440,807 +120141,6 @@
       "available": true
     },
     {
-      "name": "route_legs",
-      "parameters": [
-        {
-          "key": "to",
-          "kind": {
-            "type": "objects"
-          },
-          "required": true,
-          "help": [
-            {
-              "language": "en",
-              "text": "Where the walk leads: source kinds, or `@` a selector parameter of the rule. It ends at the nearest of them."
-            },
-            {
-              "language": "de",
-              "text": "Wohin der Weg führt: Quellarten oder mit `@` ein Selektorparameter der Regel. Er endet beim nächsten davon."
-            }
-          ],
-          "references": "selector"
-        },
-        {
-          "key": "doors",
-          "kind": {
-            "type": "objects"
-          },
-          "required": false,
-          "help": [
-            {
-              "language": "en",
-              "text": "The doors a walk starts at, named the same way, of which `door_path` finds those of the space: one walk from each. Without them one walk starts at the point of the space farthest from where it leads."
-            },
-            {
-              "language": "de",
-              "text": "Die Türen, an denen ein Weg beginnt, ebenso benannt; `door_path` findet davon die des Raums, und an jeder beginnt ein Weg. Ohne Angabe beginnt ein Weg an der Stelle des Raums, die am weitesten vom Ziel entfernt ist."
-            }
-          ],
-          "references": "selector"
-        },
-        {
-          "key": "door_path",
-          "kind": {
-            "type": "path"
-          },
-          "required": false,
-          "help": [
-            {
-              "language": "en",
-              "text": "The relationship steps from the space to its doors, for `doors`."
-            },
-            {
-              "language": "de",
-              "text": "Die Beziehungsschritte vom Raum zu seinen Türen, für `doors`."
-            }
-          ],
-          "references": "stringList"
-        },
-        {
-          "key": "stairs",
-          "kind": {
-            "type": "objects"
-          },
-          "required": false,
-          "help": [
-            {
-              "language": "en",
-              "text": "The stairs the walk may climb, named the same way. It climbs no other, and rides no lift."
-            },
-            {
-              "language": "de",
-              "text": "Die Treppen, die der Weg steigen darf, ebenso benannt. Andere steigt er nicht, und Aufzüge benutzt er nicht."
-            }
-          ],
-          "references": "selector"
-        },
-        {
-          "key": "ramps",
-          "kind": {
-            "type": "objects"
-          },
-          "required": false,
-          "help": [
-            {
-              "language": "en",
-              "text": "The ramps the walk may climb, named the same way."
-            },
-            {
-              "language": "de",
-              "text": "Die Rampen, die der Weg nehmen darf, ebenso benannt."
-            }
-          ],
-          "references": "selector"
-        },
-        {
-          "key": "stair_length",
-          "kind": {
-            "type": "choice",
-            "options": [
-              "slope",
-              "horizontal-plus-vertical"
-            ]
-          },
-          "required": false,
-          "default": "slope",
-          "help": [
-            {
-              "language": "en",
-              "text": "How long a climb counts: along its slope, or its length in plan and its rise added."
-            },
-            {
-              "language": "de",
-              "text": "Wie lang ein Aufstieg zählt: entlang der Neigung oder Grundrisslänge und Höhe zusammengezählt."
-            }
-          ],
-          "references": "string"
-        },
-        {
-          "key": "turn",
-          "kind": {
-            "type": "angle",
-            "below": 180.0
-          },
-          "required": false,
-          "help": [
-            {
-              "language": "en",
-              "text": "By how many degrees the walk turns from the direction a leg set out in where the next begins; without it a turn ends no leg."
-            },
-            {
-              "language": "de",
-              "text": "Um wie viel Grad der Weg von der Richtung abbiegt, in der ein Abschnitt begann, damit der nächste beginnt; ohne Angabe beendet ein Knick keinen Abschnitt."
-            }
-          ],
-          "references": "angle"
-        },
-        {
-          "key": "walking_height",
-          "kind": {
-            "type": "length",
-            "minimum": 0.0
-          },
-          "required": true,
-          "help": [
-            {
-              "language": "en",
-              "text": "The height a walker needs clear above the floor."
-            },
-            {
-              "language": "de",
-              "text": "Die lichte Höhe, die ein Gehender über dem Boden braucht."
-            }
-          ],
-          "references": "length"
-        },
-        {
-          "key": "walking_step",
-          "kind": {
-            "type": "length",
-            "minimum": 0.0
-          },
-          "required": true,
-          "help": [
-            {
-              "language": "en",
-              "text": "The highest step a walker takes."
-            },
-            {
-              "language": "de",
-              "text": "Die höchste Stufe, die ein Gehender nimmt."
-            }
-          ],
-          "references": "length"
-        }
-      ],
-      "services": [
-        "metric-routing",
-        "plan-span",
-        "vertical-extent",
-        "relationship-selection"
-      ],
-      "exactness": "measured",
-      "notEvaluated": [
-        "no walk leads to a target",
-        "the walk cannot be measured, or a shorter one is not ruled out",
-        "a target or a door has no representative point",
-        "whether an object the walk would reach or climb is selected is undecided"
-      ],
-      "label": [
-        {
-          "language": "en",
-          "text": "Legs of a route"
-        },
-        {
-          "language": "de",
-          "text": "Abschnitte eines Wegs"
-        }
-      ],
-      "help": [
-        {
-          "language": "en",
-          "text": "The shortest walk from the space to the nearest target, leg by leg in walking order: a leg ends where the walk passes a door or an opening, steps onto another space or connector or, with `turn`, changes direction. Of several walks as short, one is told."
-        },
-        {
-          "language": "de",
-          "text": "Der kürzeste Weg vom Raum zum nächsten Ziel, Abschnitt für Abschnitt in Gehrichtung: Ein Abschnitt endet, wo der Weg eine Tür oder Öffnung passiert, einen anderen Raum oder eine Treppe betritt oder mit `turn` die Richtung ändert. Von mehreren gleich kurzen Wegen wird einer genannt."
-        }
-      ],
-      "fields": [
-        {
-          "name": "route",
-          "kind": {
-            "type": "number"
-          },
-          "label": [
-            {
-              "language": "en",
-              "text": "Route"
-            },
-            {
-              "language": "de",
-              "text": "Weg"
-            }
-          ],
-          "help": [
-            {
-              "language": "en",
-              "text": "Which walk it belongs to, counted from 1: more than one only with `doors`."
-            },
-            {
-              "language": "de",
-              "text": "Zu welchem Weg er gehört, ab 1 gezählt: mehrere nur mit `doors`."
-            }
-          ]
-        },
-        {
-          "name": "leg",
-          "kind": {
-            "type": "number"
-          },
-          "label": [
-            {
-              "language": "en",
-              "text": "Leg"
-            },
-            {
-              "language": "de",
-              "text": "Abschnitt"
-            }
-          ],
-          "help": [
-            {
-              "language": "en",
-              "text": "Its place in the walk, counted from 1."
-            },
-            {
-              "language": "de",
-              "text": "Seine Stelle im Weg, ab 1 gezählt."
-            }
-          ]
-        },
-        {
-          "name": "last",
-          "kind": {
-            "type": "truth"
-          },
-          "label": [
-            {
-              "language": "en",
-              "text": "Last leg"
-            },
-            {
-              "language": "de",
-              "text": "Letzter Abschnitt"
-            }
-          ],
-          "help": [
-            {
-              "language": "en",
-              "text": "Whether it ends at the target."
-            },
-            {
-              "language": "de",
-              "text": "Ob er am Ziel endet."
-            }
-          ]
-        },
-        {
-          "name": "object",
-          "kind": {
-            "type": "objects"
-          },
-          "label": [
-            {
-              "language": "en",
-              "text": "Leads over"
-            },
-            {
-              "language": "de",
-              "text": "Führt über"
-            }
-          ],
-          "help": [
-            {
-              "language": "en",
-              "text": "The space, stair or ramp it leads over."
-            },
-            {
-              "language": "de",
-              "text": "Der Raum, die Treppe oder die Rampe, über die er führt."
-            }
-          ]
-        },
-        {
-          "name": "own",
-          "kind": {
-            "type": "truth"
-          },
-          "label": [
-            {
-              "language": "en",
-              "text": "Within the space"
-            },
-            {
-              "language": "de",
-              "text": "Im Raum selbst"
-            }
-          ],
-          "help": [
-            {
-              "language": "en",
-              "text": "Whether it leads over the checked space itself."
-            },
-            {
-              "language": "de",
-              "text": "Ob er über den geprüften Raum selbst führt."
-            }
-          ]
-        },
-        {
-          "name": "climbs",
-          "kind": {
-            "type": "truth"
-          },
-          "label": [
-            {
-              "language": "en",
-              "text": "Climbs"
-            },
-            {
-              "language": "de",
-              "text": "Steigt"
-            }
-          ],
-          "help": [
-            {
-              "language": "en",
-              "text": "Whether it leads over a stair or a ramp."
-            },
-            {
-              "language": "de",
-              "text": "Ob er über eine Treppe oder Rampe führt."
-            }
-          ]
-        },
-        {
-          "name": "entrance",
-          "kind": {
-            "type": "objects"
-          },
-          "label": [
-            {
-              "language": "en",
-              "text": "Entered by"
-            },
-            {
-              "language": "de",
-              "text": "Betreten durch"
-            }
-          ],
-          "help": [
-            {
-              "language": "en",
-              "text": "The door or opening it is entered by, none where there is none."
-            },
-            {
-              "language": "de",
-              "text": "Die Tür oder Öffnung, durch die er betreten wird; leer, wo es keine gibt."
-            }
-          ]
-        },
-        {
-          "name": "entrance_width",
-          "kind": {
-            "type": "number",
-            "dimension": "length"
-          },
-          "label": [
-            {
-              "language": "en",
-              "text": "Width of the entrance"
-            },
-            {
-              "language": "de",
-              "text": "Breite des Zugangs"
-            }
-          ],
-          "help": [
-            {
-              "language": "en",
-              "text": "The clear width of that door as stated, or of a bare opening; at most the opening's for a door stating none. `null` without an entrance."
-            },
-            {
-              "language": "de",
-              "text": "Die angegebene lichte Breite dieser Tür oder die einer Öffnung ohne Tür; bei einer Tür ohne Angabe höchstens die der Öffnung. `null` ohne Zugang."
-            }
-          ]
-        },
-        {
-          "name": "length",
-          "kind": {
-            "type": "number",
-            "dimension": "length"
-          },
-          "label": [
-            {
-              "language": "en",
-              "text": "Length"
-            },
-            {
-              "language": "de",
-              "text": "Länge"
-            }
-          ],
-          "help": [
-            {
-              "language": "en",
-              "text": "How long the leg is."
-            },
-            {
-              "language": "de",
-              "text": "Wie lang der Abschnitt ist."
-            }
-          ]
-        },
-        {
-          "name": "walked",
-          "kind": {
-            "type": "number",
-            "dimension": "length"
-          },
-          "label": [
-            {
-              "language": "en",
-              "text": "Walked so far"
-            },
-            {
-              "language": "de",
-              "text": "Bis dahin gegangen"
-            }
-          ],
-          "help": [
-            {
-              "language": "en",
-              "text": "How far the walk has led at the end of the leg."
-            },
-            {
-              "language": "de",
-              "text": "Wie weit der Weg am Ende des Abschnitts geführt hat."
-            }
-          ]
-        },
-        {
-          "name": "one_way",
-          "kind": {
-            "type": "number",
-            "dimension": "length"
-          },
-          "label": [
-            {
-              "language": "en",
-              "text": "One direction only"
-            },
-            {
-              "language": "de",
-              "text": "Nur eine Richtung"
-            }
-          ],
-          "help": [
-            {
-              "language": "en",
-              "text": "How much of the leg lies before there is another way to a target: up to the last line across the way that every walk from the start to any target crosses."
-            },
-            {
-              "language": "de",
-              "text": "Wie viel des Abschnitts vor der Stelle liegt, ab der es einen anderen Weg zu einem Ziel gibt: bis zur letzten Linie quer über den Weg, die jeder Weg vom Anfang zu irgendeinem Ziel überschreitet."
-            }
-          ]
-        },
-        {
-          "name": "width",
-          "kind": {
-            "type": "number",
-            "dimension": "length"
-          },
-          "label": [
-            {
-              "language": "en",
-              "text": "Clear width"
-            },
-            {
-              "language": "de",
-              "text": "Lichte Breite"
-            }
-          ],
-          "help": [
-            {
-              "language": "en",
-              "text": "The clear width at the narrowest place it passes, or of the stair or ramp; `null` where it passes none. The entrance is told apart."
-            },
-            {
-              "language": "de",
-              "text": "Die lichte Breite an der schmalsten Stelle, die er passiert, oder die der Treppe oder Rampe; `null`, wo er keine passiert. Der Zugang wird getrennt genannt."
-            }
-          ]
-        },
-        {
-          "name": "step",
-          "kind": {
-            "type": "number",
-            "dimension": "length"
-          },
-          "label": [
-            {
-              "language": "en",
-              "text": "Step"
-            },
-            {
-              "language": "de",
-              "text": "Stufe"
-            }
-          ],
-          "help": [
-            {
-              "language": "en",
-              "text": "How much higher it starts than the leg before ended; negative downwards."
-            },
-            {
-              "language": "de",
-              "text": "Um wie viel höher er beginnt, als der vorige endete; negativ abwärts."
-            }
-          ]
-        },
-        {
-          "name": "rise",
-          "kind": {
-            "type": "number",
-            "dimension": "length"
-          },
-          "label": [
-            {
-              "language": "en",
-              "text": "Rise"
-            },
-            {
-              "language": "de",
-              "text": "Anstieg"
-            }
-          ],
-          "help": [
-            {
-              "language": "en",
-              "text": "How much higher it ends than it starts; negative downwards."
-            },
-            {
-              "language": "de",
-              "text": "Um wie viel höher er endet, als er beginnt; negativ abwärts."
-            }
-          ]
-        },
-        {
-          "name": "slope",
-          "kind": {
-            "type": "number"
-          },
-          "label": [
-            {
-              "language": "en",
-              "text": "Slope"
-            },
-            {
-              "language": "de",
-              "text": "Neigung"
-            }
-          ],
-          "help": [
-            {
-              "language": "en",
-              "text": "Its rise over its length in plan, without sign."
-            },
-            {
-              "language": "de",
-              "text": "Anstieg durch Grundrisslänge, ohne Vorzeichen."
-            }
-          ]
-        },
-        {
-          "name": "turn",
-          "kind": {
-            "type": "number",
-            "dimension": "plane_angle"
-          },
-          "label": [
-            {
-              "language": "en",
-              "text": "Turn"
-            },
-            {
-              "language": "de",
-              "text": "Richtungsänderung"
-            }
-          ],
-          "help": [
-            {
-              "language": "en",
-              "text": "By how much the walk turns into it from the leg before."
-            },
-            {
-              "language": "de",
-              "text": "Um wie viel der Weg vom vorigen Abschnitt in ihn abbiegt."
-            }
-          ]
-        },
-        {
-          "name": "start_x",
-          "kind": {
-            "type": "number",
-            "dimension": "length"
-          },
-          "label": [
-            {
-              "language": "en",
-              "text": "Start, x"
-            },
-            {
-              "language": "de",
-              "text": "Anfang, x"
-            }
-          ],
-          "help": [
-            {
-              "language": "en",
-              "text": "The x coordinate of its start in the model."
-            },
-            {
-              "language": "de",
-              "text": "Die x-Koordinate des Anfangs im Modell."
-            }
-          ]
-        },
-        {
-          "name": "start_y",
-          "kind": {
-            "type": "number",
-            "dimension": "length"
-          },
-          "label": [
-            {
-              "language": "en",
-              "text": "Start, y"
-            },
-            {
-              "language": "de",
-              "text": "Anfang, y"
-            }
-          ],
-          "help": [
-            {
-              "language": "en",
-              "text": "The y coordinate of its start in the model."
-            },
-            {
-              "language": "de",
-              "text": "Die y-Koordinate des Anfangs im Modell."
-            }
-          ]
-        },
-        {
-          "name": "start_z",
-          "kind": {
-            "type": "number",
-            "dimension": "length"
-          },
-          "label": [
-            {
-              "language": "en",
-              "text": "Start, z"
-            },
-            {
-              "language": "de",
-              "text": "Anfang, z"
-            }
-          ],
-          "help": [
-            {
-              "language": "en",
-              "text": "The height of its start in the model."
-            },
-            {
-              "language": "de",
-              "text": "Die Höhe des Anfangs im Modell."
-            }
-          ]
-        },
-        {
-          "name": "end_x",
-          "kind": {
-            "type": "number",
-            "dimension": "length"
-          },
-          "label": [
-            {
-              "language": "en",
-              "text": "End, x"
-            },
-            {
-              "language": "de",
-              "text": "Ende, x"
-            }
-          ],
-          "help": [
-            {
-              "language": "en",
-              "text": "The x coordinate of its end in the model."
-            },
-            {
-              "language": "de",
-              "text": "Die x-Koordinate des Endes im Modell."
-            }
-          ]
-        },
-        {
-          "name": "end_y",
-          "kind": {
-            "type": "number",
-            "dimension": "length"
-          },
-          "label": [
-            {
-              "language": "en",
-              "text": "End, y"
-            },
-            {
-              "language": "de",
-              "text": "Ende, y"
-            }
-          ],
-          "help": [
-            {
-              "language": "en",
-              "text": "The y coordinate of its end in the model."
-            },
-            {
-              "language": "de",
-              "text": "Die y-Koordinate des Endes im Modell."
-            }
-          ]
-        },
-        {
-          "name": "end_z",
-          "kind": {
-            "type": "number",
-            "dimension": "length"
-          },
-          "label": [
-            {
-              "language": "en",
-              "text": "End, z"
-            },
-            {
-              "language": "de",
-              "text": "Ende, z"
-            }
-          ],
-          "help": [
-            {
-              "language": "en",
-              "text": "The height of its end in the model."
-            },
-            {
-              "language": "de",
-              "text": "Die Höhe des Endes im Modell."
-            }
-          ]
-        }
-      ],
-      "definedFor": [
-        "body"
-      ],
-      "lastingKey": null,
-      "available": true
-    },
-    {
       "name": "numbering",
       "parameters": [
         {
@@ -125140,6 +125040,807 @@
       "available": true
     },
     {
+      "name": "route_legs",
+      "parameters": [
+        {
+          "key": "to",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where the walk leads: source kinds, or `@` a selector parameter of the rule. It ends at the nearest of them."
+            },
+            {
+              "language": "de",
+              "text": "Wohin der Weg führt: Quellarten oder mit `@` ein Selektorparameter der Regel. Er endet beim nächsten davon."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "doors",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The doors a walk starts at, named the same way, of which `door_path` finds those of the space: one walk from each. Without them one walk starts at the point of the space farthest from where it leads."
+            },
+            {
+              "language": "de",
+              "text": "Die Türen, an denen ein Weg beginnt, ebenso benannt; `door_path` findet davon die des Raums, und an jeder beginnt ein Weg. Ohne Angabe beginnt ein Weg an der Stelle des Raums, die am weitesten vom Ziel entfernt ist."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "door_path",
+          "kind": {
+            "type": "path"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The relationship steps from the space to its doors, for `doors`."
+            },
+            {
+              "language": "de",
+              "text": "Die Beziehungsschritte vom Raum zu seinen Türen, für `doors`."
+            }
+          ],
+          "references": "stringList"
+        },
+        {
+          "key": "stairs",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The stairs the walk may climb, named the same way. It climbs no other, and rides no lift."
+            },
+            {
+              "language": "de",
+              "text": "Die Treppen, die der Weg steigen darf, ebenso benannt. Andere steigt er nicht, und Aufzüge benutzt er nicht."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "ramps",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The ramps the walk may climb, named the same way."
+            },
+            {
+              "language": "de",
+              "text": "Die Rampen, die der Weg nehmen darf, ebenso benannt."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "stair_length",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "slope",
+              "horizontal-plus-vertical"
+            ]
+          },
+          "required": false,
+          "default": "slope",
+          "help": [
+            {
+              "language": "en",
+              "text": "How long a climb counts: along its slope, or its length in plan and its rise added."
+            },
+            {
+              "language": "de",
+              "text": "Wie lang ein Aufstieg zählt: entlang der Neigung oder Grundrisslänge und Höhe zusammengezählt."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "turn",
+          "kind": {
+            "type": "angle",
+            "below": 180.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "By how many degrees the walk turns from the direction a leg set out in where the next begins; without it a turn ends no leg."
+            },
+            {
+              "language": "de",
+              "text": "Um wie viel Grad der Weg von der Richtung abbiegt, in der ein Abschnitt begann, damit der nächste beginnt; ohne Angabe beendet ein Knick keinen Abschnitt."
+            }
+          ],
+          "references": "angle"
+        },
+        {
+          "key": "walking_height",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The height a walker needs clear above the floor."
+            },
+            {
+              "language": "de",
+              "text": "Die lichte Höhe, die ein Gehender über dem Boden braucht."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "walking_step",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The highest step a walker takes."
+            },
+            {
+              "language": "de",
+              "text": "Die höchste Stufe, die ein Gehender nimmt."
+            }
+          ],
+          "references": "length"
+        }
+      ],
+      "services": [
+        "metric-routing",
+        "plan-span",
+        "vertical-extent",
+        "relationship-selection"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "no walk leads to a target",
+        "the walk cannot be measured, or a shorter one is not ruled out",
+        "a target or a door has no representative point",
+        "whether an object the walk would reach or climb is selected is undecided"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Legs of a route"
+        },
+        {
+          "language": "de",
+          "text": "Abschnitte eines Wegs"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The shortest walk from the space to the nearest target, leg by leg in walking order: a leg ends where the walk passes a door or an opening, steps onto another space or connector or, with `turn`, changes direction. Of several walks as short, one is told."
+        },
+        {
+          "language": "de",
+          "text": "Der kürzeste Weg vom Raum zum nächsten Ziel, Abschnitt für Abschnitt in Gehrichtung: Ein Abschnitt endet, wo der Weg eine Tür oder Öffnung passiert, einen anderen Raum oder eine Treppe betritt oder mit `turn` die Richtung ändert. Von mehreren gleich kurzen Wegen wird einer genannt."
+        }
+      ],
+      "fields": [
+        {
+          "name": "route",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Route"
+            },
+            {
+              "language": "de",
+              "text": "Weg"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Which walk it belongs to, counted from 1: more than one only with `doors`."
+            },
+            {
+              "language": "de",
+              "text": "Zu welchem Weg er gehört, ab 1 gezählt: mehrere nur mit `doors`."
+            }
+          ]
+        },
+        {
+          "name": "leg",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Leg"
+            },
+            {
+              "language": "de",
+              "text": "Abschnitt"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its place in the walk, counted from 1."
+            },
+            {
+              "language": "de",
+              "text": "Seine Stelle im Weg, ab 1 gezählt."
+            }
+          ]
+        },
+        {
+          "name": "last",
+          "kind": {
+            "type": "truth"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Last leg"
+            },
+            {
+              "language": "de",
+              "text": "Letzter Abschnitt"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether it ends at the target."
+            },
+            {
+              "language": "de",
+              "text": "Ob er am Ziel endet."
+            }
+          ]
+        },
+        {
+          "name": "object",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Leads over"
+            },
+            {
+              "language": "de",
+              "text": "Führt über"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The space, stair or ramp it leads over."
+            },
+            {
+              "language": "de",
+              "text": "Der Raum, die Treppe oder die Rampe, über die er führt."
+            }
+          ]
+        },
+        {
+          "name": "own",
+          "kind": {
+            "type": "truth"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Within the space"
+            },
+            {
+              "language": "de",
+              "text": "Im Raum selbst"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether it leads over the checked space itself."
+            },
+            {
+              "language": "de",
+              "text": "Ob er über den geprüften Raum selbst führt."
+            }
+          ]
+        },
+        {
+          "name": "climbs",
+          "kind": {
+            "type": "truth"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Climbs"
+            },
+            {
+              "language": "de",
+              "text": "Steigt"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether it leads over a stair or a ramp."
+            },
+            {
+              "language": "de",
+              "text": "Ob er über eine Treppe oder Rampe führt."
+            }
+          ]
+        },
+        {
+          "name": "entrance",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Entered by"
+            },
+            {
+              "language": "de",
+              "text": "Betreten durch"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The door or opening it is entered by, none where there is none."
+            },
+            {
+              "language": "de",
+              "text": "Die Tür oder Öffnung, durch die er betreten wird; leer, wo es keine gibt."
+            }
+          ]
+        },
+        {
+          "name": "entrance_width",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Width of the entrance"
+            },
+            {
+              "language": "de",
+              "text": "Breite des Zugangs"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The clear width of that door as stated, or of a bare opening; at most the opening's for a door stating none. `null` without an entrance."
+            },
+            {
+              "language": "de",
+              "text": "Die angegebene lichte Breite dieser Tür oder die einer Öffnung ohne Tür; bei einer Tür ohne Angabe höchstens die der Öffnung. `null` ohne Zugang."
+            }
+          ]
+        },
+        {
+          "name": "length",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Length"
+            },
+            {
+              "language": "de",
+              "text": "Länge"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How long the leg is."
+            },
+            {
+              "language": "de",
+              "text": "Wie lang der Abschnitt ist."
+            }
+          ]
+        },
+        {
+          "name": "walked",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Walked so far"
+            },
+            {
+              "language": "de",
+              "text": "Bis dahin gegangen"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How far the walk has led at the end of the leg."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit der Weg am Ende des Abschnitts geführt hat."
+            }
+          ]
+        },
+        {
+          "name": "one_way",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "One direction only"
+            },
+            {
+              "language": "de",
+              "text": "Nur eine Richtung"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How much of the leg lies before there is another way to a target: up to the last line across the way that every walk from the start to any target crosses."
+            },
+            {
+              "language": "de",
+              "text": "Wie viel des Abschnitts vor der Stelle liegt, ab der es einen anderen Weg zu einem Ziel gibt: bis zur letzten Linie quer über den Weg, die jeder Weg vom Anfang zu irgendeinem Ziel überschreitet."
+            }
+          ]
+        },
+        {
+          "name": "width",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Clear width"
+            },
+            {
+              "language": "de",
+              "text": "Lichte Breite"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The clear width at the narrowest place it passes, or of the stair or ramp; `null` where it passes none. The entrance is told apart."
+            },
+            {
+              "language": "de",
+              "text": "Die lichte Breite an der schmalsten Stelle, die er passiert, oder die der Treppe oder Rampe; `null`, wo er keine passiert. Der Zugang wird getrennt genannt."
+            }
+          ]
+        },
+        {
+          "name": "step",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Step"
+            },
+            {
+              "language": "de",
+              "text": "Stufe"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How much higher it starts than the leg before ended; negative downwards."
+            },
+            {
+              "language": "de",
+              "text": "Um wie viel höher er beginnt, als der vorige endete; negativ abwärts."
+            }
+          ]
+        },
+        {
+          "name": "rise",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Rise"
+            },
+            {
+              "language": "de",
+              "text": "Anstieg"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How much higher it ends than it starts; negative downwards."
+            },
+            {
+              "language": "de",
+              "text": "Um wie viel höher er endet, als er beginnt; negativ abwärts."
+            }
+          ]
+        },
+        {
+          "name": "slope",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Slope"
+            },
+            {
+              "language": "de",
+              "text": "Neigung"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its rise over its length in plan, without sign."
+            },
+            {
+              "language": "de",
+              "text": "Anstieg durch Grundrisslänge, ohne Vorzeichen."
+            }
+          ]
+        },
+        {
+          "name": "turn",
+          "kind": {
+            "type": "number",
+            "dimension": "plane_angle"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Turn"
+            },
+            {
+              "language": "de",
+              "text": "Richtungsänderung"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "By how much the walk turns into it from the leg before."
+            },
+            {
+              "language": "de",
+              "text": "Um wie viel der Weg vom vorigen Abschnitt in ihn abbiegt."
+            }
+          ]
+        },
+        {
+          "name": "start_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, x"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "start_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, y"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "start_z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, z"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The height of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die Höhe des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, x"
+            },
+            {
+              "language": "de",
+              "text": "Ende, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate des Endes im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, y"
+            },
+            {
+              "language": "de",
+              "text": "Ende, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate des Endes im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, z"
+            },
+            {
+              "language": "de",
+              "text": "Ende, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The height of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die Höhe des Endes im Modell."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "lastingKey": null,
+      "available": true
+    },
+    {
       "name": "route_verdicts",
       "parameters": [
         {
@@ -126301,6 +127002,401 @@
         "ramp",
         "rampFlight",
         "slab"
+      ],
+      "lastingKey": null,
+      "available": true
+    },
+    {
+      "name": "sight_distances",
+      "parameters": [
+        {
+          "key": "from",
+          "kind": {
+            "type": "length",
+            "minimum": -1000000.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The station the range starts at, in metres; the alignment's start without it."
+            },
+            {
+              "language": "de",
+              "text": "Die Station, an der der Bereich beginnt, in Metern; ohne sie der Anfang der Achse."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "to",
+          "kind": {
+            "type": "length",
+            "minimum": -1000000.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The station the range ends at, in metres, not before `from`; the alignment's end without it."
+            },
+            {
+              "language": "de",
+              "text": "Die Station, an der der Bereich endet, in Metern, nicht vor `from`; ohne sie das Ende der Achse."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "every",
+          "kind": {
+            "type": "length",
+            "minimum": 0.1
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The greatest length of a stretch, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Die größte Länge eines Abschnitts in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "obstacles",
+          "kind": {
+            "type": "sourceKind"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The source kinds of the bodies the sight line must clear, `,`-separated; subtypes match. Every object of these kinds in the alignment's source; without it only the gradient line."
+            },
+            {
+              "language": "de",
+              "text": "Die Quellarten der Körper, die die Sichtlinie meiden muss, durch `,` getrennt; Untertypen zählen mit. Jedes Objekt dieser Arten in der Quelle der Achse; ohne sie nur die Gradiente."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "eye_height",
+          "kind": {
+            "type": "length",
+            "minimum": 0.001
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "How high the eye stands above the gradient line, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Wie hoch der Augpunkt über der Gradiente liegt, in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "eye_offset",
+          "kind": {
+            "type": "length",
+            "minimum": -1000.0
+          },
+          "required": false,
+          "default": "0",
+          "help": [
+            {
+              "language": "en",
+              "text": "How far the eye stands to the left of the centreline, in metres; negative to the right."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit der Augpunkt links der Achse liegt, in Metern; negativ rechts."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "target_height",
+          "kind": {
+            "type": "length",
+            "minimum": 0.001
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "How high the target stands above the gradient line, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Wie hoch der Zielpunkt über der Gradiente liegt, in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "target_offset",
+          "kind": {
+            "type": "length",
+            "minimum": -1000.0
+          },
+          "required": false,
+          "default": "0",
+          "help": [
+            {
+              "language": "en",
+              "text": "How far the target stands to the left of the centreline, in metres; negative to the right."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit der Zielpunkt links der Achse liegt, in Metern; negativ rechts."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "range",
+          "kind": {
+            "type": "length",
+            "minimum": 0.001
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "How far ahead the target is looked for, in metres of plan distance; the value is capped there."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit voraus das Ziel gesucht wird, in Metern der Lagelänge; der Wert endet dort."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "step",
+          "kind": {
+            "type": "length",
+            "minimum": 0.001
+          },
+          "required": false,
+          "default": "10",
+          "help": [
+            {
+              "language": "en",
+              "text": "The greatest plan distance between two targets looked at, in metres. Between them the sight line is bounded, never interpolated, and refined where it comes near an obstruction."
+            },
+            {
+              "language": "de",
+              "text": "Der größte Abstand zweier betrachteter Zielpunkte im Lageplan, in Metern. Dazwischen wird die Sichtlinie abgeschätzt, nie interpoliert, und nahe einem Hindernis verfeinert."
+            }
+          ],
+          "references": "length"
+        }
+      ],
+      "services": [
+        "alignment",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the object is no alignment the service can read as a centreline",
+        "a selected obstacle is unmeasured (the fields)",
+        "a law is one whose gradient the service cannot bound (the fields)"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Sight distances along a road"
+        },
+        {
+          "language": "de",
+          "text": "Sichtweiten entlang einer Straße"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The road cut into stretches no longer than `every`, in order along it, with the least sight distance of every eye standing in each, as `available_sight_distance` measures it: proven for every place of the stretch, not only at its ends."
+        },
+        {
+          "language": "de",
+          "text": "Die Straße, in Abschnitte von höchstens `every` geteilt, der Reihe nach, mit der kleinsten Sichtweite aller Augpunkte darin, wie `available_sight_distance` sie misst: für jede Stelle des Abschnitts bewiesen, nicht nur an seinen Enden."
+        }
+      ],
+      "fields": [
+        {
+          "name": "index",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Index"
+            },
+            {
+              "language": "de",
+              "text": "Nummer"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its place along the alignment, from 1."
+            },
+            {
+              "language": "de",
+              "text": "Sein Platz entlang der Achse, ab 1."
+            }
+          ]
+        },
+        {
+          "name": "from",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "From station"
+            },
+            {
+              "language": "de",
+              "text": "Von Station"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The station it starts at."
+            },
+            {
+              "language": "de",
+              "text": "Die Station, an der es beginnt."
+            }
+          ]
+        },
+        {
+          "name": "to",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "To station"
+            },
+            {
+              "language": "de",
+              "text": "Bis Station"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The station it ends at, counted on from its start."
+            },
+            {
+              "language": "de",
+              "text": "Die Station, an der es endet, vom Anfang aus weitergezählt."
+            }
+          ]
+        },
+        {
+          "name": "length",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Length"
+            },
+            {
+              "language": "de",
+              "text": "Länge"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its plan length."
+            },
+            {
+              "language": "de",
+              "text": "Seine Länge im Lageplan."
+            }
+          ]
+        },
+        {
+          "name": "distance",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Least sight distance"
+            },
+            {
+              "language": "de",
+              "text": "Kleinste Sichtweite"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The least sight distance from any place of the stretch, `range` at most."
+            },
+            {
+              "language": "de",
+              "text": "Die kleinste Sichtweite von irgendeiner Stelle des Abschnitts, höchstens `range`."
+            }
+          ]
+        },
+        {
+          "name": "ahead",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Road ahead"
+            },
+            {
+              "language": "de",
+              "text": "Straße voraus"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How far the alignment goes on beyond the stretch. No sight is measured past its end, so near it a rule asks for no more than this."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit die Achse hinter dem Abschnitt weiterführt. Über ihr Ende hinaus wird keine Sicht gemessen; kurz davor verlangt eine Regel daher nicht mehr als das."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "alignment"
       ],
       "lastingKey": null,
       "available": true

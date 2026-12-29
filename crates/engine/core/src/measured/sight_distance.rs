@@ -57,6 +57,10 @@ impl Measures {
             (length("range")?, length("step")?),
             obstacles,
         )
+        .and_then(|request| match call.argument("over") {
+            Some(MeasuredArgument::Length(over)) => request.over(*over),
+            _ => Ok(request),
+        })
         .map_err(|_| PropertyResolutionError::InvalidRequest)?;
         let sight = service
             .measure_sight_distance(&request)

@@ -44,6 +44,31 @@ of them only with the blocks added in #587 to #593 and #597 to #602. The first
 pass left 15 open, and those six issues closed them. That says the sample
 finds no further gap, not that there is none.
 
+## A second sample
+
+A second sample of 230 requirements, from freely available German building and
+safety rules, was mapped to version 0.11.0. Eight had no composition then. That
+first mapping was read from the catalogue; the rules for these eight were
+written and run, each on models that keep the requirement and on models that do
+not (`crates/apps/cli/tests/requirement_sample.rs` and `body_stations.rs`). Two
+of the eight say the same in different documents, so there are seven rows here.
+
+| Document | Requirement | Status | Blocks |
+|---|---|---|---|
+| ASR A2.1 | The gap between a guard and the floor is at most 0.18 m, also where the railing is one object with its posts | covered since [#623](https://github.com/axioval/engine/issues/623) | `underside_gaps` |
+| DGUV Vorschrift 38, DGUV Regel 101-038 | A trench with upright, unsecured walls is at most 1.25 m deep, and nothing impairs their stability | covered since [#623](https://github.com/axioval/engine/issues/623); the stability is a stated value | `surface_distances` |
+| ASR A5.2 | A protecting vehicle stands at least 3 m, 10 m or 75 m ahead of a work area, by the kind of road | covered since [#624](https://github.com/axioval/engine/issues/624) | `alignment_distances` |
+| DGUV Vorschrift 38 | Where people work above one another at the same time, the lower workplace is protected where the two overlap | covered since [#625](https://github.com/axioval/engine/issues/625); the time is a stated value | `counterpart_uncovered_share`, `counterpart_whole` |
+| MHolzBauRL | Where a wall of lower fire resistance joins, the cladding of the better one runs on behind it | covered since [#625](https://github.com/axioval/engine/issues/625) | `counterpart_uncovered_share`, `counterpart_whole` |
+| MVKVO | Stairs for customers have handrails on both sides without loose ends | covered since [#626](https://github.com/axioval/engine/issues/626) | `handrail_stretches`, `handrail_ends` |
+| MLAR | Combustible insulation of a pipe begins at least 500 mm from a penetration on either side | covered since [#592](https://github.com/axioval/engine/issues/592) | `network_length`, `@related`, in two rules |
+
+What the last one needs of the model: pipes joined at ports, a segment of its own
+wherever the insulation changes, and each segment's length as a stated value. The
+part of the penetrating segment outside the wall is not counted, so a pipe may
+be reported whose insulation just keeps the distance, but none that does not.
+The sheet-steel sleeve the document allows instead is a stated value.
+
 ## Requirements
 
 A name with `@` is an expression operator or a selector, any other a measured

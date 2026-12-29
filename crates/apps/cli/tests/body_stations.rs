@@ -316,6 +316,26 @@ fn a_protecting_vehicle_stands_far_enough_ahead_of_a_work_area() {
     }
 }
 
+/// The other distances of the requirement, one per kind of road, as tightly.
+#[test]
+fn a_shorter_distance_on_slower_roads_is_kept_as_tightly() {
+    let (start, turn) = LAID[1];
+    for limit in [3.0, 10.0] {
+        for (clear, findings) in [(limit + 0.1, 0), (limit - 0.1, 1)] {
+            let road = model(true, &guarded(true, clear, true), start, turn);
+            assert_eq!(
+                outcome(
+                    "body-stations-shorter",
+                    &road,
+                    &ahead("greaterThanOrEquals", limit)
+                ),
+                (findings, 0),
+                "{clear}"
+            );
+        }
+    }
+}
+
 /// On the curve the straight distance between the two is short of 75 m,
 /// where the road between them is not.
 #[test]

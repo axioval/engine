@@ -1368,6 +1368,7 @@
   "this-service-measures-vertical-extents-only": "this service measures vertical extents only",
   "this-terrain-service-does-not-measure-along-outlines": "this terrain service does not measure along outlines",
   "this-terrain-service-does-not-measure-bodies-against": "this terrain service does not measure bodies against it",
+  "this-triangle-count-service-does-not-inspect-the": "this triangle-count service does not inspect the body of {object}",
   "tonumber-takes-a-text-and-an-optional-decimal": "`toNumber` takes a text and an optional decimal separator",
   "tonumber-takes-or-as-its-decimal-separator": "`toNumber` takes \".\" or \",\" as its decimal separator",
   "top": "top",

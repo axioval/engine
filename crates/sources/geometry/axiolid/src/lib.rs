@@ -20,6 +20,7 @@ pub const MESSAGES: axioval_ir::wording::CatalogueFiles = axioval_ir::wording::C
 };
 
 mod barrier;
+mod body_quality;
 pub mod boundary_coverage;
 pub mod certified_extent;
 mod circulation;

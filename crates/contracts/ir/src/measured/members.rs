@@ -35,6 +35,7 @@ mod materials;
 pub(super) mod network;
 mod pieces;
 mod places;
+mod quality;
 mod runs;
 mod searches;
 mod walking;
@@ -848,6 +849,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
     },
     barriers::BARRIER_OPENINGS,
     courses::BENDS,
+    quality::BODY_QUALITY,
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "centre_line_sides",

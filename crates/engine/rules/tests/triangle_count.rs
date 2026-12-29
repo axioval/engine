@@ -7,8 +7,9 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use axioval_engine::{
-    CapabilityEvaluation, ServiceRegistry, TriangleCount, TriangleCountError, TriangleCountService,
-    TriangleCountServiceHandle,
+    BodyQuality, CapabilityEvaluation, CapabilityRegistry, Measurement, MemberValue,
+    ServiceRegistry, TriangleCount, TriangleCountError, TriangleCountService,
+    TriangleCountServiceHandle, measured_members,
 };
 use axioval_ir::contract::ParameterValue;
 use axioval_ir::{Evidence, NotEvaluatedReason, ObjectId};
@@ -39,6 +40,19 @@ impl TriangleCountService for Counts {
         let mut evidence = Evidence::exact(source(), format!("triangles:{}", object.local_id));
         evidence.exact = exact;
         TriangleCount::try_new(object.clone(), triangles, evidence)
+    }
+
+    fn inspect_body(&self, object: &ObjectId) -> Result<Option<BodyQuality>, TriangleCountError> {
+        let count = self.count_triangles(object)?;
+        Ok((count.triangles() > 0).then(|| BodyQuality {
+            object: object.clone(),
+            closed: true,
+            open_edges: 0,
+            pieces: (1, if count.is_exact() { 1 } else { 2 }),
+            crossings: (0, 0),
+            flat_faces: 0,
+            evidence: count.evidence().clone(),
+        }))
     }
 }
 
@@ -150,6 +164,59 @@ fn a_tessellated_count_is_measured_inexactly() {
     };
     assert_eq!(read("round"), Some(((480.0, 480.0), false)));
     assert_eq!(read("box"), Some(((12.0, 12.0), true)));
+}
+
+/// Parts of curved bodies may touch or not, and an object without a body has
+/// no member.
+#[test]
+fn a_body_s_quality_is_as_exact_as_its_mesh() {
+    let (project, mut services) = model().services();
+    services
+        .register(TriangleCountServiceHandle::new(Arc::new(
+            Counts::default()
+                .with("box", 12, true)
+                .with("round", 480, false)
+                .with("broken", 0, true),
+        )))
+        .unwrap();
+    axioval_rules::register_builtins(CapabilityRegistry::new())
+        .unwrap()
+        .install_measured(&mut services, &project);
+    let of = |local: &str| measured_members(&services, &id(local), "body_quality").unwrap();
+    assert!(of("broken").is_empty());
+    for (local, bounds) in [("box", (1.0, 1.0)), ("round", (1.0, 2.0))] {
+        let [found] = &of(local)[..] else {
+            panic!("one member")
+        };
+        assert_eq!(found.exact, local == "box");
+        let MemberValue::Measured(pieces) = &found.fields["pieces"] else {
+            panic!("{found:?}")
+        };
+        let expected = interval(bounds, found.exact, &format!("triangles:{local}:pieces"));
+        assert_eq!(pieces, &expected);
+    }
+    let missing = measured_members(&services, &id("dense"), "body_quality");
+    assert!(missing.is_err());
+}
+
+fn interval((lower, upper): (f64, f64), exact: bool, locator: &str) -> Measurement {
+    let locator = locator.to_owned();
+    if exact {
+        Measurement::Rounded {
+            lower,
+            upper,
+            dimension: None,
+            locator,
+        }
+    } else {
+        Measurement::Cited {
+            lower,
+            upper,
+            dimension: None,
+            locator,
+            exact,
+        }
+    }
 }
 
 /// A tessellation's count follows the host's chord budget, and says so.

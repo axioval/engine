@@ -97401,6 +97401,174 @@
       "available": true
     },
     {
+      "name": "body_quality",
+      "parameters": [],
+      "services": [
+        "triangle-count"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the object has a body that could not be meshed, or whose mesh cannot be read"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Body quality"
+        },
+        {
+          "language": "de",
+          "text": "Körperqualität"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "Whether the object's body is closed and in one piece, as one member; none without a body. Edges and faces are those of the mesh made of the body, so their number depends on it; that there are none does not."
+        },
+        {
+          "language": "de",
+          "text": "Ob der Körper geschlossen ist und aus einem Stück besteht, als ein Element; keines ohne Körper. Kanten und Flächen sind die des aus dem Körper erzeugten Netzes, ihre Anzahl hängt also davon ab, nicht aber, dass es keine gibt."
+        }
+      ],
+      "fields": [
+        {
+          "name": "closed",
+          "kind": {
+            "type": "truth"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Closed"
+            },
+            {
+              "language": "de",
+              "text": "Geschlossen"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether every part encloses a volume."
+            },
+            {
+              "language": "de",
+              "text": "Ob jeder Teil ein Volumen umschließt."
+            }
+          ]
+        },
+        {
+          "name": "open_edges",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Open edges"
+            },
+            {
+              "language": "de",
+              "text": "Offene Kanten"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How many edges no other face carries on from, or only one the wrong way round."
+            },
+            {
+              "language": "de",
+              "text": "Wie viele Kanten keine andere Fläche fortsetzt oder nur eine verkehrt herum liegende."
+            }
+          ]
+        },
+        {
+          "name": "pieces",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Pieces"
+            },
+            {
+              "language": "de",
+              "text": "Teile"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How many parts do not touch; a hollow within one is none of its own."
+            },
+            {
+              "language": "de",
+              "text": "Wie viele Teile sich nicht berühren; ein Hohlraum in einem zählt nicht eigens."
+            }
+          ]
+        },
+        {
+          "name": "crossings",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Crossings"
+            },
+            {
+              "language": "de",
+              "text": "Durchdringungen"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How many pairs of faces cross, or lie on one another facing the same way. Of a curved body, whose faces are drawn in chords, up to so many."
+            },
+            {
+              "language": "de",
+              "text": "Wie viele Flächenpaare sich durchdringen oder gleich gerichtet aufeinander liegen. Bei gekrümmten Körpern, deren Flächen aus Sehnen bestehen, bis zu so viele."
+            }
+          ]
+        },
+        {
+          "name": "flat_faces",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Faces without area"
+            },
+            {
+              "language": "de",
+              "text": "Flächen ohne Inhalt"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How many faces have no area."
+            },
+            {
+              "language": "de",
+              "text": "Wie viele Flächen keinen Inhalt haben."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "lastingKey": null,
+      "available": true
+    },
+    {
       "name": "centre_line_sides",
       "parameters": [
         {

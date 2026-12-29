@@ -619,6 +619,7 @@
   "the-mesh-of-encloses-no-volume-so-its": "das Netz von {object} umschließt kein Volumen, seine Flächen haben daher keine Außenseite",
   "the-mesh-of-faces-inward-so-which-faces": "das Netz von {object} ist nach innen orientiert; welche Flächen nach oben weisen, ist daher unbekannt",
   "the-mesh-of-has-no-face-with-area": "das Netz von {object} hat keine Fläche mit einem Flächeninhalt",
+  "the-mesh-of-has-too-many-faces-to": "das Netz von {object} hat zu viele Flächen, um sie zu vergleichen",
   "the-mesh-of-is-empty": "das Netz von {object} ist leer",
   "the-mesh-of-is-no-readable-surface-triangles": "das Netz von {object} ist keine lesbare Oberfläche: {triangles} Dreiecke, {indices} ungültige Indizes und {positions} nicht endliche Positionen",
   "the-mesh-of-is-not-a-closed-surface": "das Netz von {object} ist keine geschlossene Oberfläche; welche Flächen nach oben weisen, ist daher unbekannt",

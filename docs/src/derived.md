@@ -1749,6 +1749,7 @@ sites that cite a value exact:
 | `route_verdicts` (members) | the snapshot and every width a block rests on are exact | nothing; a width known only as an interval decides only where it cannot change the verdict |
 | `route_legs` (members) | the walk is | nothing: a door's leaf nobody measured leaves its `entrance_width` an interval, and an undecided target `one_way` |
 | `bends` (members) | always: an axis that is not exact is refused | nothing |
+| `body_quality` (members) | the mesh is the body's exact shape | what faces drawn in chords leave open |
 | `embedded_stretches` (members) | the other object's body is | its deviation, more where the axis meets it at a flat angle |
 | `farthest_distance`, `farthest_place` (members) | every footprint read is | twice the greatest deviation; round `blockers` also half the spacing of the places a way may end at |
 | `joined_outline` (members), `centroid`, `centre_distance` | every footprint or body read is | what the greatest deviation can move each measure by |
@@ -1974,6 +1975,7 @@ and declare their parameters and typed fields:
 | `reach_overlaps` (`counterparts`, `reach`, `elevation`, `elevation_property`) | each counterpart whose reach, the disc of the radius it states about its placement point, may overlap the object's in plan ([Overlapping reaches](./capabilities.md#overlapping-reaches)) | `counterpart`, `overlaps` (undecided where the radii, the selection or an unreadable value leave it open), `doubt` (why), `depth`, `difference` (of the two elevations; `null` where none is asked for), `rounding`, `reason` |
 | `line_spacing` (`members`, `member_path`, `direction` or `along`, `together`, `gap`) | the members the object reaches along a straight line through it, its outline or its axis, ordered by station ([Spacing along a line](#spacing-along-a-line)) | `member`, `what`, `station`, `from`, `to`, `gap` (`null` on the first), `start_gap`, `end_gap` (`null` but on the first and the last), `first`, `last`, `x`, `y` |
 | `bends` | the bends of a swept body ([Bends of a swept body](#bends-of-a-swept-body)) | `index`, `axis`, `radius`, `inside_radius`, `section_radius`, `angle`, `length`, `station`, `before`, `after`, `x`, `y`, `z` |
+| `body_quality` | whether the body is closed and in one piece ([Stacks, shelving, extents and meshes](#stacks-shelving-extents-and-meshes)) | `closed`, `open_edges`, `pieces`, `crossings`, `flat_faces` |
 | `embedded_stretches` (`in`) | the stretches of a member's axis inside other objects and outside them ([A member inside and beside others](#a-member-inside-and-beside-others)) | `other`, `inside`, `axis`, `length`, `before`, `after`, `reach`, `first`, `last`, `start_x` … `end_z` |
 | `farthest_place` (`from`, `blockers`) | the place of the object's footprint farthest from the nearest of others ([The farthest place of a room](#the-farthest-place-of-a-room)) | `distance`, `x`, `y` |
 | `joined_outline` (`of`, `path`) | what several objects measure as one ([Several objects as one](#several-objects-as-one)) | `length`, `width`, `diagonal`, `perimeter`, `outer_area`, `convex_area`, `pieces`, `bottom`, `top`, `height` |
@@ -3063,6 +3065,28 @@ scales with, which the `body-extent` template's rounding allowance reads
 tessellation is a point whose evidence is not exact
 (`Measurement::Cited` with `exact: false`), as the capability cites it, so at most the
 maximum reaches `triangle-count`'s verdicts and evidence.
+
+`body_quality` has one member telling whether the object's body is closed and in one
+piece, and none without a body. A body that is no closed solid leaves its volume,
+contacts and thickness not evaluated; this makes it a finding of its own:
+
+```json
+{"kind": "aggregate", "function": "all",
+ "over": {"kind": "measured", "name": "body_quality"},
+ "value": {"kind": "and", "operands": [
+   {"kind": "property", "propertySet": "axioval:member", "property": "closed"},
+   {"kind": "compare", "operator": "equals",
+    "left": {"kind": "property", "propertySet": "axioval:member", "property": "pieces"},
+    "right": {"kind": "literal", "value": {"type": "number", "value": 1}}}]}}
+```
+
+`open_edges`, `crossings` and `flat_faces` count edges, pairs of faces and faces of
+the mesh the host made: how many there are depends on it, that there are none does
+not. An edge is open where no other face carries on from it, or only one the wrong
+way round. Faces of two items that touch do not cross, and the items are one piece; a
+hollow within one is none of its own. Two faces on one another facing the same way,
+as of an item drawn twice, count as crossing. Of a curved body, whose faces are drawn
+in chords, `crossings` and `pieces` hold what the chords leave open.
 
 ### Subjects
 

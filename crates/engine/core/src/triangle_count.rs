@@ -18,6 +18,8 @@ use std::sync::Arc;
 use axioval_ir::{Evidence, ObjectId};
 use thiserror::Error;
 
+use crate::BodyQuality;
+
 /// Failure to count an object's triangles.
 #[derive(Clone, Debug, Error, PartialEq, Eq)]
 pub enum TriangleCountError {
@@ -92,6 +94,17 @@ pub trait TriangleCountService: Send + Sync + 'static {
     /// The number of triangles in `object`'s mesh.
     // gate: measures number
     fn count_triangles(&self, object: &ObjectId) -> Result<TriangleCount, TriangleCountError>;
+
+    /// Whether `object`'s body is closed and in one piece; `None` for an
+    /// object the host declared bodiless. Refused unless the service states
+    /// how.
+    // gate: measures number
+    fn inspect_body(&self, object: &ObjectId) -> Result<Option<BodyQuality>, TriangleCountError> {
+        Err(TriangleCountError::Unavailable(message!(
+            "this triangle-count service does not inspect the body of {object}",
+            object
+        )))
+    }
 }
 
 /// Registry handle for a [`TriangleCountService`].
@@ -113,6 +126,29 @@ impl TriangleCountServiceHandle {
             return Err(TriangleCountError::InvalidMeasurement);
         }
         Ok(count)
+    }
+
+    /// Whether `object`'s body is closed and in one piece, `None` without a
+    /// body. An answer about another object, or whose least is more than its
+    /// most, is refused.
+    ///
+    /// # Errors
+    ///
+    /// As the service refuses it.
+    pub fn inspect_body(
+        &self,
+        object: &ObjectId,
+    ) -> Result<Option<BodyQuality>, TriangleCountError> {
+        let found = crate::timing::host("triangle-count", || self.0.inspect_body(object))?;
+        if found.as_ref().is_some_and(|found| {
+            &found.object != object
+                || found.pieces.0 > found.pieces.1
+                || found.crossings.0 > found.crossings.1
+                || found.evidence.locator.trim().is_empty()
+        }) {
+            return Err(TriangleCountError::InvalidMeasurement);
+        }
+        Ok(found)
     }
 }
 

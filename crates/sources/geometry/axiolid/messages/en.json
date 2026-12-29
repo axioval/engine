@@ -619,6 +619,7 @@
   "the-mesh-of-encloses-no-volume-so-its": "the mesh of {object} encloses no volume, so its faces have no outside",
   "the-mesh-of-faces-inward-so-which-faces": "the mesh of {object} faces inward, so which faces look up is unknown",
   "the-mesh-of-has-no-face-with-area": "the mesh of {object} has no face with area",
+  "the-mesh-of-has-too-many-faces-to": "the mesh of {object} has too many faces to compare",
   "the-mesh-of-is-empty": "the mesh of {object} is empty",
   "the-mesh-of-is-no-readable-surface-triangles": "the mesh of {object} is no readable surface: {triangles} triangles, {indices} invalid indices and {positions} positions that are not finite",
   "the-mesh-of-is-not-a-closed-surface": "the mesh of {object} is not a closed surface, so which faces look up is unknown",

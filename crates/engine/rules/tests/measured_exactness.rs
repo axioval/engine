@@ -410,6 +410,11 @@ const COVERED: &[(&str, &str, &str)] = &[
         "a_joined_outline_is_as_exact_as_what_it_joins",
     ),
     (
+        "body_quality",
+        "tests/triangle_count.rs",
+        "a_body_s_quality_is_as_exact_as_its_mesh",
+    ),
+    (
         "route_legs",
         "tests/route_legs.rs",
         "each_leg_states_what_it_passes_as_exactly_as_the_walk",

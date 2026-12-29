@@ -43,6 +43,10 @@ All notable changes are documented here. This project follows Semantic Versionin
   Hosts answer `TerrainService::measure_gap`, which refuses by default (#637).
 - `bends` lists the bends and corners of a pipe, a cable or a bar with their radius,
   angle and the straight lengths beside them (#657).
+- `body_quality` tells whether a body is closed and in one piece: its open edges, the
+  parts that do not touch, faces that cross and faces without area. Until now such a
+  body only left other values not evaluated. Hosts answer
+  `TriangleCountService::inspect_body`, which refuses by default (#660).
 - `joined_outline` measures several objects as one: a row of houses, the rooms of a
   fire section or the members of a derived group have one length, width, diagonal,
   perimeter, area, convex area and height. A rule could only measure each alone (#647).

@@ -11,7 +11,7 @@
 
 use axiolid_core::Tolerance;
 use axiolid_mesh::audit_mesh;
-use axioval_engine::{TriangleCount, TriangleCountError, TriangleCountService};
+use axioval_engine::{BodyQuality, TriangleCount, TriangleCountError, TriangleCountService};
 use axioval_ir::{Evidence, ObjectId};
 
 use crate::geometry::AxiolidGeometry;
@@ -79,5 +79,26 @@ impl TriangleCountService for AxiolidTriangleCountService {
         let triangles = u64::try_from(mesh.triangle_count())
             .map_err(|_| TriangleCountError::InvalidMeasurement)?;
         TriangleCount::try_new(object.clone(), triangles, evidence(fidelity.is_exact()))
+    }
+
+    fn inspect_body(&self, object: &ObjectId) -> Result<Option<BodyQuality>, TriangleCountError> {
+        if self.geometry.has_no_body(object) {
+            return Ok(None);
+        }
+        let deviation = self
+            .geometry
+            .fidelity(object)
+            .map_err(|_| TriangleCountError::InvalidMeasurement)?
+            .deviation_metres();
+        let evidence = Evidence {
+            source: object.source.clone(),
+            locator: format!(
+                "body-quality:{object}{}",
+                self.geometry.body_note(&[object])
+            ),
+            exact: deviation <= 0.0,
+            witness: None,
+        };
+        crate::body_quality::measure(&self.geometry, object, evidence, deviation).map(Some)
     }
 }

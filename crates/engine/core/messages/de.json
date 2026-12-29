@@ -1368,6 +1368,7 @@
   "this-service-measures-vertical-extents-only": "dieser Dienst misst nur Höhenausdehnungen",
   "this-terrain-service-does-not-measure-along-outlines": "dieser Geländedienst misst nicht entlang von Umrissen",
   "this-terrain-service-does-not-measure-bodies-against": "dieser Geländedienst misst keine Körper gegen das Gelände",
+  "this-triangle-count-service-does-not-inspect-the": "dieser Dreiecksdienst untersucht den Körper von {object} nicht",
   "tonumber-takes-a-text-and-an-optional-decimal": "`toNumber` nimmt einen Text und wahlweise ein Dezimaltrennzeichen",
   "tonumber-takes-or-as-its-decimal-separator": "`toNumber` nimmt \".\" oder \",\" als Dezimaltrennzeichen",
   "top": "oben",

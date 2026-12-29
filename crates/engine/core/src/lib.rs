@@ -1331,7 +1331,7 @@ pub use alignment_element::{
 pub use alignment_span::AlignmentSpan;
 pub use barrier::{
     BarrierError, BarrierEvidence, BarrierFindings, BarrierGap, BarrierOpening, BarrierQuestion,
-    BarrierRequest, BarrierUnderside, Foothold,
+    BarrierRequest, BarrierRun, BarrierUnderside, Foothold,
 };
 pub use boundary_coverage::{
     BoundaryCoverage, BoundaryCoverageError, BoundaryCoverageRequest, BoundaryCoverageService,
@@ -1596,10 +1596,10 @@ pub use walking_surface::{
     Arrival, ClearWidthEvidence, ClearWidthRequest, ClearanceBelow, ClearanceBelowRequest,
     HIGHEST_RISER, HandrailEvidence, HandrailRequest, Headroom, HeadroomRequest, Landing,
     LandingClearWidth, LandingClearWidthEvidence, LandingClearWidthRequest, LandingEvidence,
-    LandingExtent, LandingRequest, MeasuredInterval, PlanSegment, RailMeasurement, RailSide,
-    RiserClosure, SlopedRun, SlopedSurface, StretchPart, Tread, TreadFlight, TreadFlightRequest,
-    WalkingEnd, WalkingLine, WalkingLinePlacement, WalkingStretch, WalkingSurfaceError,
-    WalkingSurfaceService, WalkingSurfaceServiceHandle, across,
+    LandingExtent, LandingRequest, MeasuredInterval, NarrowestPlace, PlanSegment, RailMeasurement,
+    RailSide, RiserClosure, SlopedRun, SlopedSurface, StretchPart, Tread, TreadFlight,
+    TreadFlightRequest, WalkingEnd, WalkingLine, WalkingLinePlacement, WalkingStretch,
+    WalkingSurfaceError, WalkingSurfaceService, WalkingSurfaceServiceHandle, across,
 };
 pub use zone_area::{PlanPolygon, ZoneArea, ZoneAreaRequest};
 

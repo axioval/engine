@@ -486,6 +486,21 @@ fn the_steps_of_a_flight_say_where_their_nosings_lie() {
                     ("length", 1.2),
                 ])
             };
+            let mut nosing = ends
+                .map(|[x, y]| [x, y, height].map(|metres| (metres * 1000.0 + 0.63).floor() + 0.0));
+            nosing.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+            let [a, b] = nosing.map(|end| end.map(|at| format!("{at:.0}")).join(","));
+            let key = is_key(&format!("step:{a}/{b}"));
+            assert_eq!(
+                of_kind(
+                    "IfcStairFlight",
+                    "member-places-steps",
+                    &model,
+                    &count_is("steps", &key, 1)
+                ),
+                (0, 0),
+                "{step} at {place:?}: {a}/{b}"
+            );
             let either = json!({"kind": "or",
                                 "operands": [lying(ends), lying([ends[1], ends[0]])]});
             assert_eq!(

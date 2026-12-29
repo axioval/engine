@@ -31,6 +31,17 @@ pub struct MemberKey {
 /// none: its members are told apart only by their place in the list.
 const KEYS: &[(&str, MemberKey)] = &[
     (
+        "barrier_openings",
+        MemberKey {
+            field: "key",
+            with: None,
+            derived_from: &en_de(
+                "Where the straight run of the barrier begins and ends in plan, each coordinate of the model to the millimetre; not which of its openings is the largest.",
+                "Anfang und Ende des geraden Abschnitts der Umwehrung im Grundriss, jede Koordinate im Modell auf den Millimeter; nicht, welche seiner Öffnungen die größte ist.",
+            ),
+        },
+    ),
+    (
         "edge_curves",
         MemberKey {
             field: "key",
@@ -40,6 +51,17 @@ const KEYS: &[(&str, MemberKey)] = &[
                  coordinate of the model to the millimetre.",
                 "Die Seite, nach der sich der Rand wölbt, und Anfang und Ende des Rands, jede \
                  Koordinate im Modell auf den Millimeter.",
+            ),
+        },
+    ),
+    (
+        "footholds",
+        MemberKey {
+            field: "key",
+            with: None,
+            derived_from: &en_de(
+                "Where the foothold begins and ends, each coordinate of the model to the millimetre; not how deep it is.",
+                "Anfang und Ende des Auftritts, jede Koordinate im Modell auf den Millimeter; nicht, wie tief er ist.",
             ),
         },
     ),
@@ -66,6 +88,17 @@ const KEYS: &[(&str, MemberKey)] = &[
                  what it meets.",
                 "Die Mitte des Endes, jede Koordinate im Modell auf den Millimeter; nicht, \
                  worauf es trifft.",
+            ),
+        },
+    ),
+    (
+        "steps",
+        MemberKey {
+            field: "key",
+            with: None,
+            derived_from: &en_de(
+                "The two ends of the step's nosing, each coordinate of the model to the millimetre; not its number in the flight.",
+                "Die beiden Enden der Stufenvorderkante, jede Koordinate im Modell auf den Millimeter; nicht ihre Nummer im Lauf.",
             ),
         },
     ),

@@ -95634,12 +95634,239 @@
               "text": "Die Mitte der Öffnung: `opening at (x, y, z)`, in Metern."
             }
           ]
+        },
+        {
+          "name": "x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, x"
+            },
+            {
+              "language": "de",
+              "text": "Lage, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its x coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine x-Koordinate im Modell."
+            }
+          ]
+        },
+        {
+          "name": "y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, y"
+            },
+            {
+              "language": "de",
+              "text": "Lage, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its y coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine y-Koordinate im Modell."
+            }
+          ]
+        },
+        {
+          "name": "z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, z"
+            },
+            {
+              "language": "de",
+              "text": "Lage, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its height in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine Höhe im Modell."
+            }
+          ]
+        },
+        {
+          "name": "start_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, x"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "start_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, y"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, x"
+            },
+            {
+              "language": "de",
+              "text": "Ende, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate des Endes im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, y"
+            },
+            {
+              "language": "de",
+              "text": "Ende, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate des Endes im Modell."
+            }
+          ]
+        },
+        {
+          "name": "key",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Lasting key"
+            },
+            {
+              "language": "de",
+              "text": "Bleibender Schlüssel"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "A key it keeps when the model is delivered again, unique among the members of the object; not evaluated where a coordinate lies too close to a rounding step to tell."
+            },
+            {
+              "language": "de",
+              "text": "Ein Schlüssel, den es bei einer erneuten Lieferung des Modells behält, eindeutig unter den Elementen des Objekts; nicht auswertbar, wo eine Koordinate zu nah an einer Rundungsgrenze liegt."
+            }
+          ]
         }
       ],
       "definedFor": [
         "body"
       ],
-      "lastingKey": null,
+      "lastingKey": {
+        "field": "key",
+        "derivedFrom": [
+          {
+            "language": "en",
+            "text": "Where the straight run of the barrier begins and ends in plan, each coordinate of the model to the millimetre; not which of its openings is the largest."
+          },
+          {
+            "language": "de",
+            "text": "Anfang und Ende des geraden Abschnitts der Umwehrung im Grundriss, jede Koordinate im Modell auf den Millimeter; nicht, welche seiner Öffnungen die größte ist."
+          }
+        ]
+      },
       "available": true
     },
     {
@@ -100039,6 +100266,87 @@
             {
               "language": "de",
               "text": "`stretch` für einen Lauf, `landing` für ein Podest."
+            }
+          ]
+        },
+        {
+          "name": "x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, x"
+            },
+            {
+              "language": "de",
+              "text": "Lage, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its x coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine x-Koordinate im Modell."
+            }
+          ]
+        },
+        {
+          "name": "y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, y"
+            },
+            {
+              "language": "de",
+              "text": "Lage, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its y coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine y-Koordinate im Modell."
+            }
+          ]
+        },
+        {
+          "name": "z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, z"
+            },
+            {
+              "language": "de",
+              "text": "Lage, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its height in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine Höhe im Modell."
             }
           ]
         }
@@ -110425,12 +110733,293 @@
               "text": "Wo er am tiefsten ist: `foothold at (x, y, z)`, in Metern."
             }
           ]
+        },
+        {
+          "name": "x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, x"
+            },
+            {
+              "language": "de",
+              "text": "Lage, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its x coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine x-Koordinate im Modell."
+            }
+          ]
+        },
+        {
+          "name": "y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, y"
+            },
+            {
+              "language": "de",
+              "text": "Lage, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its y coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine y-Koordinate im Modell."
+            }
+          ]
+        },
+        {
+          "name": "z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, z"
+            },
+            {
+              "language": "de",
+              "text": "Lage, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its height in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine Höhe im Modell."
+            }
+          ]
+        },
+        {
+          "name": "start_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, x"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "start_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, y"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "start_z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, z"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The height of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die Höhe des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, x"
+            },
+            {
+              "language": "de",
+              "text": "Ende, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate des Endes im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, y"
+            },
+            {
+              "language": "de",
+              "text": "Ende, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate des Endes im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, z"
+            },
+            {
+              "language": "de",
+              "text": "Ende, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The height of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die Höhe des Endes im Modell."
+            }
+          ]
+        },
+        {
+          "name": "key",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Lasting key"
+            },
+            {
+              "language": "de",
+              "text": "Bleibender Schlüssel"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "A key it keeps when the model is delivered again, unique among the members of the object; not evaluated where a coordinate lies too close to a rounding step to tell."
+            },
+            {
+              "language": "de",
+              "text": "Ein Schlüssel, den es bei einer erneuten Lieferung des Modells behält, eindeutig unter den Elementen des Objekts; nicht auswertbar, wo eine Koordinate zu nah an einer Rundungsgrenze liegt."
+            }
+          ]
         }
       ],
       "definedFor": [
         "body"
       ],
-      "lastingKey": null,
+      "lastingKey": {
+        "field": "key",
+        "derivedFrom": [
+          {
+            "language": "en",
+            "text": "Where the foothold begins and ends, each coordinate of the model to the millimetre; not how deep it is."
+          },
+          {
+            "language": "de",
+            "text": "Anfang und Ende des Auftritts, jede Koordinate im Modell auf den Millimeter; nicht, wie tief er ist."
+          }
+        ]
+      },
       "available": true
     },
     {
@@ -115226,6 +115815,87 @@
             {
               "language": "de",
               "text": "Der größte Betrag unter den gemessenen Lagen, in Metern: die binäre Rundung dezimaler Koordinaten wächst mit ihm."
+            }
+          ]
+        },
+        {
+          "name": "x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, x"
+            },
+            {
+              "language": "de",
+              "text": "Lage, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its x coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine x-Koordinate im Modell."
+            }
+          ]
+        },
+        {
+          "name": "y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, y"
+            },
+            {
+              "language": "de",
+              "text": "Lage, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its y coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine y-Koordinate im Modell."
+            }
+          ]
+        },
+        {
+          "name": "z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, z"
+            },
+            {
+              "language": "de",
+              "text": "Lage, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its height in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine Höhe im Modell."
             }
           ]
         }
@@ -126489,6 +127159,32 @@
               "text": "Wie lang es ist, an ihm entlang gemessen."
             }
           ]
+        },
+        {
+          "name": "key",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Lasting key"
+            },
+            {
+              "language": "de",
+              "text": "Bleibender Schlüssel"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "A key it keeps when the model is delivered again, unique among the members of the object; not evaluated where a coordinate lies too close to a rounding step to tell."
+            },
+            {
+              "language": "de",
+              "text": "Ein Schlüssel, den es bei einer erneuten Lieferung des Modells behält, eindeutig unter den Elementen des Objekts; nicht auswertbar, wo eine Koordinate zu nah an einer Rundungsgrenze liegt."
+            }
+          ]
         }
       ],
       "definedFor": [
@@ -126496,7 +127192,19 @@
         "stairFlight",
         "slab"
       ],
-      "lastingKey": null,
+      "lastingKey": {
+        "field": "key",
+        "derivedFrom": [
+          {
+            "language": "en",
+            "text": "The two ends of the step's nosing, each coordinate of the model to the millimetre; not its number in the flight."
+          },
+          {
+            "language": "de",
+            "text": "Die beiden Enden der Stufenvorderkante, jede Koordinate im Modell auf den Millimeter; nicht ihre Nummer im Lauf."
+          }
+        ]
+      },
       "available": true
     },
     {
@@ -126798,6 +127506,168 @@
             {
               "language": "de",
               "text": "Wo der Abstand am größten ist: `greatest at (x, y, z)`, in Metern."
+            }
+          ]
+        },
+        {
+          "name": "least_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Place of the least, x"
+            },
+            {
+              "language": "de",
+              "text": "Lage des kleinsten, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate in the model where the distance is least."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate im Modell, wo der Abstand am kleinsten ist."
+            }
+          ]
+        },
+        {
+          "name": "least_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Place of the least, y"
+            },
+            {
+              "language": "de",
+              "text": "Lage des kleinsten, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate in the model where the distance is least."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate im Modell, wo der Abstand am kleinsten ist."
+            }
+          ]
+        },
+        {
+          "name": "least_z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Place of the least, z"
+            },
+            {
+              "language": "de",
+              "text": "Lage des kleinsten, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The height in the model where the distance is least."
+            },
+            {
+              "language": "de",
+              "text": "Die Höhe im Modell, wo der Abstand am kleinsten ist."
+            }
+          ]
+        },
+        {
+          "name": "greatest_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Place of the greatest, x"
+            },
+            {
+              "language": "de",
+              "text": "Lage des größten, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate in the model where the distance is greatest."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate im Modell, wo der Abstand am größten ist."
+            }
+          ]
+        },
+        {
+          "name": "greatest_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Place of the greatest, y"
+            },
+            {
+              "language": "de",
+              "text": "Lage des größten, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate in the model where the distance is greatest."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate im Modell, wo der Abstand am größten ist."
+            }
+          ]
+        },
+        {
+          "name": "greatest_z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Place of the greatest, z"
+            },
+            {
+              "language": "de",
+              "text": "Lage des größten, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The height in the model where the distance is greatest."
+            },
+            {
+              "language": "de",
+              "text": "Die Höhe im Modell, wo der Abstand am größten ist."
             }
           ]
         }
@@ -127977,6 +128847,276 @@
             {
               "language": "de",
               "text": "Wo der Abstand am größten ist: `greatest at (x, y, z)`, in Metern."
+            }
+          ]
+        },
+        {
+          "name": "least_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Place of the least, x"
+            },
+            {
+              "language": "de",
+              "text": "Lage des kleinsten, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate in the model where the distance is least."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate im Modell, wo der Abstand am kleinsten ist."
+            }
+          ]
+        },
+        {
+          "name": "least_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Place of the least, y"
+            },
+            {
+              "language": "de",
+              "text": "Lage des kleinsten, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate in the model where the distance is least."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate im Modell, wo der Abstand am kleinsten ist."
+            }
+          ]
+        },
+        {
+          "name": "least_z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Place of the least, z"
+            },
+            {
+              "language": "de",
+              "text": "Lage des kleinsten, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The height in the model where the distance is least."
+            },
+            {
+              "language": "de",
+              "text": "Die Höhe im Modell, wo der Abstand am kleinsten ist."
+            }
+          ]
+        },
+        {
+          "name": "greatest_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Place of the greatest, x"
+            },
+            {
+              "language": "de",
+              "text": "Lage des größten, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate in the model where the distance is greatest."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate im Modell, wo der Abstand am größten ist."
+            }
+          ]
+        },
+        {
+          "name": "greatest_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Place of the greatest, y"
+            },
+            {
+              "language": "de",
+              "text": "Lage des größten, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate in the model where the distance is greatest."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate im Modell, wo der Abstand am größten ist."
+            }
+          ]
+        },
+        {
+          "name": "greatest_z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Place of the greatest, z"
+            },
+            {
+              "language": "de",
+              "text": "Lage des größten, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The height in the model where the distance is greatest."
+            },
+            {
+              "language": "de",
+              "text": "Die Höhe im Modell, wo der Abstand am größten ist."
+            }
+          ]
+        },
+        {
+          "name": "start_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, x"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "start_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, y"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, x"
+            },
+            {
+              "language": "de",
+              "text": "Ende, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate des Endes im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, y"
+            },
+            {
+              "language": "de",
+              "text": "Ende, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate des Endes im Modell."
             }
           ]
         }

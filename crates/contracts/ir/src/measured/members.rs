@@ -6039,6 +6039,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             END_Y,
             END_Z,
             PLACE_LENGTH,
+            KEY,
         ],
     },
     barriers::SURFACE_DISTANCES,

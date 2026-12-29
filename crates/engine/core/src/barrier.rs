@@ -52,6 +52,16 @@ pub struct BarrierRequest {
     pub question: BarrierQuestion,
 }
 
+/// The middle line of a run in plan: where it begins and ends, in no order,
+/// and how long it is, in metres.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BarrierRun {
+    pub ends: [[f64; 2]; 2],
+    pub length: f64,
+    /// How far either end may lie from where it is told.
+    pub within: f64,
+}
+
 /// The largest opening of one run that reaches into the band.
 ///
 /// Lengths are bounds in metres. A run without any has a sphere of zero.
@@ -64,9 +74,9 @@ pub struct BarrierOpening {
     pub width: (f64, f64),
     /// The clear height between what lies below and above it.
     pub height: (f64, f64),
-    /// The length of the run.
-    pub run: f64,
-    /// The middle of the sphere in the plane of the barrier.
+    pub run: BarrierRun,
+    /// The middle of the sphere in the plane of the barrier; of one of them
+    /// where several are as large.
     pub at: [f64; 3],
 }
 
@@ -84,12 +94,16 @@ pub struct Foothold {
     pub slope: f64,
     /// Whether it surely is as deep, and within the band, as asked.
     pub certain: bool,
+    /// Where it is deepest, and where it begins and ends along the run, in no
+    /// order; each on the middle line of the run.
     pub at: [f64; 3],
+    pub ends: [[f64; 3]; 2],
 }
 
 /// The gap beneath one run. Lengths are bounds in metres.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BarrierUnderside {
+    pub run: BarrierRun,
     pub least: (f64, f64),
     pub greatest: (f64, f64),
     /// How much of the run was measured, and how much of that lies in the
@@ -122,6 +136,9 @@ pub struct BarrierEvidence {
     pub request: BarrierRequest,
     pub found: BarrierFindings,
     pub gaps: Vec<BarrierGap>,
+    /// How far a place told may lie from the true one, in metres: as far as
+    /// the bodies may lie off.
+    pub within: f64,
     pub evidence: Evidence,
 }
 
@@ -182,8 +199,14 @@ impl BarrierEvidence {
 crate::renamed::named! {
     struct BarrierRequest { barrier, surfaces, band, reach, overhang, question }
     struct BarrierGap { why, at }
-    struct BarrierEvidence { request, found, gaps, evidence }
+    struct BarrierEvidence { request, found, gaps, within, evidence }
     enum BarrierFindings { Openings(found), Footholds(found), Underside(found) }
     enum BarrierError { Unavailable(why), ResponseRequestMismatch }
 }
-crate::renamed::nameless!(BarrierQuestion, BarrierOpening, Foothold, BarrierUnderside);
+crate::renamed::nameless!(
+    BarrierQuestion,
+    BarrierRun,
+    BarrierOpening,
+    Foothold,
+    BarrierUnderside
+);

@@ -7,7 +7,11 @@ use super::super::{
     LocalizedText, MeasuredDescriptor, MeasuredExactness, MeasuredParameter, MeasuredParameterKind,
     MeasuredSubject,
 };
-use super::{ANGLE, AREA, LENGTH, MemberDescriptor, MemberFieldKind, field, guard_kinds};
+use super::places::{X, Y, Z};
+use super::{
+    ANGLE, AREA, END_X, END_Y, END_Z, KEY, LENGTH, MemberDescriptor, MemberFieldKind, START_X,
+    START_Y, START_Z, field, guard_kinds,
+};
 
 const fn metres(
     key: &'static str,
@@ -146,6 +150,14 @@ pub(super) const BARRIER_OPENINGS: MemberDescriptor = MemberDescriptor {
                 "Die Mitte der Öffnung: `opening at (x, y, z)`, in Metern.",
             ),
         ),
+        X,
+        Y,
+        Z,
+        START_X,
+        START_Y,
+        END_X,
+        END_Y,
+        KEY,
     ],
 };
 
@@ -257,6 +269,16 @@ pub(super) const FOOTHOLDS: MemberDescriptor = MemberDescriptor {
                 "Wo er am tiefsten ist: `foothold at (x, y, z)`, in Metern.",
             ),
         ),
+        X,
+        Y,
+        Z,
+        START_X,
+        START_Y,
+        START_Z,
+        END_X,
+        END_Y,
+        END_Z,
+        KEY,
     ],
 };
 
@@ -331,6 +353,16 @@ pub(super) const UNDERSIDE_GAPS: MemberDescriptor = MemberDescriptor {
         ),
         LEAST_PLACE,
         GREATEST_PLACE,
+        LEAST_X,
+        LEAST_Y,
+        LEAST_Z,
+        GREATEST_X,
+        GREATEST_Y,
+        GREATEST_Z,
+        START_X,
+        START_Y,
+        END_X,
+        END_Y,
     ],
 };
 
@@ -368,6 +400,61 @@ const GREATEST_PLACE: super::MemberField = field(
     &en_de(
         "Where the distance is greatest: `greatest at (x, y, z)`, in metres.",
         "Wo der Abstand am größten ist: `greatest at (x, y, z)`, in Metern.",
+    ),
+);
+
+const LEAST_X: super::MemberField = field(
+    "least_x",
+    LENGTH,
+    &en_de("Place of the least, x", "Lage des kleinsten, x"),
+    &en_de(
+        "The x coordinate in the model where the distance is least.",
+        "Die x-Koordinate im Modell, wo der Abstand am kleinsten ist.",
+    ),
+);
+const LEAST_Y: super::MemberField = field(
+    "least_y",
+    LENGTH,
+    &en_de("Place of the least, y", "Lage des kleinsten, y"),
+    &en_de(
+        "The y coordinate in the model where the distance is least.",
+        "Die y-Koordinate im Modell, wo der Abstand am kleinsten ist.",
+    ),
+);
+const LEAST_Z: super::MemberField = field(
+    "least_z",
+    LENGTH,
+    &en_de("Place of the least, z", "Lage des kleinsten, z"),
+    &en_de(
+        "The height in the model where the distance is least.",
+        "Die Höhe im Modell, wo der Abstand am kleinsten ist.",
+    ),
+);
+const GREATEST_X: super::MemberField = field(
+    "greatest_x",
+    LENGTH,
+    &en_de("Place of the greatest, x", "Lage des größten, x"),
+    &en_de(
+        "The x coordinate in the model where the distance is greatest.",
+        "Die x-Koordinate im Modell, wo der Abstand am größten ist.",
+    ),
+);
+const GREATEST_Y: super::MemberField = field(
+    "greatest_y",
+    LENGTH,
+    &en_de("Place of the greatest, y", "Lage des größten, y"),
+    &en_de(
+        "The y coordinate in the model where the distance is greatest.",
+        "Die y-Koordinate im Modell, wo der Abstand am größten ist.",
+    ),
+);
+const GREATEST_Z: super::MemberField = field(
+    "greatest_z",
+    LENGTH,
+    &en_de("Place of the greatest, z", "Lage des größten, z"),
+    &en_de(
+        "The height in the model where the distance is greatest.",
+        "Die Höhe im Modell, wo der Abstand am größten ist.",
     ),
 );
 
@@ -473,5 +560,11 @@ pub(super) const SURFACE_DISTANCES: MemberDescriptor = MemberDescriptor {
         ),
         LEAST_PLACE,
         GREATEST_PLACE,
+        LEAST_X,
+        LEAST_Y,
+        LEAST_Z,
+        GREATEST_X,
+        GREATEST_Y,
+        GREATEST_Z,
     ],
 };

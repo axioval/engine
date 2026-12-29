@@ -280,10 +280,12 @@ pub(super) fn footholds(
                         low: crest - floor,
                         high: crest - floor,
                         at: [s, crest],
+                        ends: [[s, crest]; 2],
                         to: b,
                     })
                 })
                 .reduce(Held::and)
+                .map(|held| held.reaching(a, b))
                 .filter(|held| held.depth >= depth - 2.0 * off - 1.0e-9);
             match (held, &mut current) {
                 (Some(held), Some((_, last))) if a - last.to <= super::profile::ROUNDING => {
@@ -318,6 +320,9 @@ pub(super) fn footholds(
                     && held.high - high_off > band.0
                     && held.low + high_off < band.1,
                 at: scene.place(&stretch.run, [held.at[0], 0.0, held.at[1]]),
+                ends: held
+                    .ends
+                    .map(|[s, z]| scene.place(&stretch.run, [s, 0.0, z])),
             }
         })
         .collect()
@@ -331,6 +336,8 @@ struct Held {
     low: f64,
     high: f64,
     at: [f64; 2],
+    /// The first and the last place of it.
+    ends: [[f64; 2]; 2],
     to: f64,
 }
 
@@ -345,7 +352,20 @@ impl Held {
             } else {
                 self.at
             },
+            ends: [self.ends[0], other.ends[1]],
             to: other.to,
         }
+    }
+
+    /// Its ends carried on from the places just inside `from` and `to`, between
+    /// which it goes straight.
+    fn reaching(mut self, from: f64, to: f64) -> Self {
+        let [[p, low], [q, high]] = self.ends;
+        let steep = if q > p { (high - low) / (q - p) } else { 0.0 };
+        self.ends = [
+            [from, low + steep * (from - p)],
+            [to, high + steep * (to - q)],
+        ];
+        self
     }
 }

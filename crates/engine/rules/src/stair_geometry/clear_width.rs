@@ -14,7 +14,7 @@
 #[cfg(feature = "parity-reference")]
 use axioval_engine::Deviation;
 use axioval_engine::{
-    ClearWidthRequest, LandingClearWidthRequest, LandingRequest, MeasuredInterval,
+    ClearWidthRequest, LandingClearWidthRequest, LandingRequest, MeasuredInterval, NarrowestPlace,
     ParameterDescriptor, ParameterType, WalkingEnd, WalkingStretch, WalkingSurfaceServiceHandle,
 };
 use axioval_ir::contract::Selector;
@@ -170,6 +170,7 @@ pub(super) struct Width {
 struct Measured {
     width: MeasuredInterval,
     governing: Vec<ObjectId>,
+    narrowest: Option<NarrowestPlace>,
     evidence: Evidence,
 }
 
@@ -192,6 +193,11 @@ impl Width {
     /// Whether it is a landing's.
     pub(super) fn is_landing(&self) -> bool {
         matches!(self.place, Place::Landing(_))
+    }
+
+    /// Where it is narrowest, where the service tells.
+    pub(super) fn narrowest(&self) -> Option<NarrowestPlace> {
+        self.measured.as_ref().ok()?.narrowest
     }
 
     /// The obstacles bounding its narrowest place, where measured.
@@ -244,6 +250,7 @@ pub(super) fn stretch_width(
     .map(|measured| Measured {
         width: measured.width(),
         governing: measured.governing().to_vec(),
+        narrowest: measured.narrowest(),
         evidence: measured.evidence().clone(),
     })
     .map_err(|error| {
@@ -328,6 +335,7 @@ pub(super) fn landing_width(
     Some(width(Ok(Measured {
         width: landing.width(),
         governing: landing.governing().to_vec(),
+        narrowest: landing.narrowest(),
         evidence: measured.evidence().clone(),
     })))
 }

@@ -104,7 +104,7 @@ and are told apart only by their place in the list:
 
 ```json
 {"name": "guard_edges", "lastingKey": {"field": "key", "with": "corner", "derivedFrom": "…"}}
-{"name": "steps", "lastingKey": null}
+{"name": "landings", "lastingKey": null}
 ```
 
 A decision about one member may be kept by such a key and the object's stable

@@ -7,7 +7,7 @@
 //! passed on the parts that were measured.
 
 use axioval_engine::{
-    BarrierEvidence, BarrierFindings, BarrierOpening, BarrierQuestion, BarrierRequest,
+    BarrierEvidence, BarrierFindings, BarrierOpening, BarrierQuestion, BarrierRequest, BarrierRun,
     BarrierUnderside, Foothold, GuardServiceHandle, LocalHeightRequest, LocalHeights, LocalOrigin,
     MeasuredMember, MeasuredProvider, Measurement, MemberFields, MemberValue, NotEvaluatedReason,
     PropertyResolutionError, ProximityServiceHandle, RuleContext, SubjectSurface,
@@ -17,6 +17,7 @@ use axioval_ir::{Evidence, ObjectId, QuantityDimension};
 
 use crate::height_above::{beneath, proximity_reason};
 use crate::measured_kinds::{interval, refused};
+use crate::places::{END, KEY, POINT, Place, START, keep_unique, key, ordered};
 use crate::support::{Unavailable, invalid, local_origin};
 
 /// Measures the lists of a barrier and between surfaces.
@@ -61,7 +62,11 @@ struct Wording<'a> {
     object: &'a ObjectId,
     evidence: &'a Evidence,
     origin: LocalOrigin,
+    /// How far a place told may lie off, in metres.
+    within: f64,
 }
+
+type Field = (&'static str, MemberValue);
 
 impl Wording<'_> {
     fn of(&self, field: &str, bounds: (f64, f64), dimension: QuantityDimension) -> MemberValue {
@@ -69,11 +74,15 @@ impl Wording<'_> {
             bounds,
             Some(dimension),
             self.evidence.exact,
-            format!(
-                "{}:{}:{field};{}",
-                self.list, self.object, self.evidence.locator
-            ),
+            self.locator(field),
         ))
+    }
+
+    fn locator(&self, field: &str) -> String {
+        format!(
+            "{}:{}:{field};{}",
+            self.list, self.object, self.evidence.locator
+        )
     }
 
     fn length(&self, field: &str, bounds: (f64, f64)) -> MemberValue {
@@ -92,6 +101,34 @@ impl Wording<'_> {
         MemberValue::Text { text }
     }
 
+    /// The coordinates of `at` under `names`.
+    fn point(&self, names: [&'static str; 3], at: [f64; 3]) -> Vec<Field> {
+        self.placed(at, self.within)
+            .fields(names, &|field| self.locator(field))
+    }
+
+    fn placed(&self, [x, y, z]: [f64; 3], within: f64) -> Place {
+        let height = Some((z - within, z + within));
+        Place::new(self.origin, [x, y], within, height)
+    }
+
+    /// Where a run begins and ends in plan, and its key.
+    fn run(&self, run: &BarrierRun) -> (Vec<Field>, MemberValue) {
+        self.between(
+            "run",
+            run.ends
+                .map(|end| Place::new(self.origin, end, run.within, None)),
+        )
+    }
+
+    /// Where a part along the barrier begins and ends, and its key.
+    fn between(&self, kind: &str, ends: [Place; 2]) -> (Vec<Field>, MemberValue) {
+        let ends = ordered(ends);
+        let mut fields = ends[0].fields(START, &|field| self.locator(field));
+        fields.extend(ends[1].fields(END, &|field| self.locator(field)));
+        (fields, key(kind, &ends))
+    }
+
     fn member(&self, certain: bool, fields: MemberFields) -> MeasuredMember {
         MeasuredMember {
             certain,
@@ -101,26 +138,52 @@ impl Wording<'_> {
         }
     }
 
+    fn stated<const N: usize>(
+        &self,
+        certain: bool,
+        placed: Vec<Field>,
+        measured: [Field; N],
+    ) -> MeasuredMember {
+        self.member(certain, placed.into_iter().chain(measured).collect())
+    }
+
+    /// Where a distance is least and where greatest.
+    fn extremes(&self, least: [f64; 3], greatest: [f64; 3]) -> Vec<Field> {
+        let mut fields = self.point(["least_x", "least_y", "least_z"], least);
+        fields.extend(self.point(["greatest_x", "greatest_y", "greatest_z"], greatest));
+        fields
+    }
+
     fn opening(&self, opening: &BarrierOpening) -> MeasuredMember {
-        self.member(
+        let (placed, key) = self.run(&opening.run);
+        let mut fields = vec![(KEY, key)];
+        fields.extend(placed);
+        fields.extend(self.point(POINT, opening.at));
+        self.stated(
             true,
-            MemberFields::from([
+            fields,
+            [
                 ("sphere", self.length("sphere", opening.sphere)),
                 ("width", self.length("width", opening.width)),
                 ("height", self.length("height", opening.height)),
                 (
                     "run_length",
-                    self.length("run_length", (opening.run, opening.run)),
+                    self.length("run_length", (opening.run.length, opening.run.length)),
                 ),
                 ("place", self.place("opening", opening.at)),
-            ]),
+            ],
         )
     }
 
     fn foothold(&self, held: &Foothold) -> MeasuredMember {
-        self.member(
+        let ends = held.ends.map(|end| self.placed(end, self.within));
+        let (mut fields, key) = self.between("foothold", ends);
+        fields.push((KEY, key));
+        fields.extend(self.point(POINT, held.at));
+        self.stated(
             held.certain,
-            MemberFields::from([
+            fields,
+            [
                 ("height", self.length("height", held.lowest)),
                 (
                     "height_highest",
@@ -137,30 +200,34 @@ impl Wording<'_> {
                     ),
                 ),
                 ("place", self.place("foothold", held.at)),
-            ]),
+            ],
         )
     }
 
     fn underside(&self, gap: &BarrierUnderside) -> MeasuredMember {
-        self.member(
+        let (mut fields, _) = self.run(&gap.run);
+        fields.extend(self.extremes(gap.least_at, gap.greatest_at));
+        self.stated(
             true,
-            MemberFields::from([
+            fields,
+            [
                 ("least", self.length("least", gap.least)),
                 ("greatest", self.length("greatest", gap.greatest)),
                 ("length", self.length("length", gap.length)),
                 ("band_length", self.length("band_length", gap.band_length)),
                 ("least_place", self.place("least", gap.least_at)),
                 ("greatest_place", self.place("greatest", gap.greatest_at)),
-            ]),
+            ],
         )
     }
 
     fn distances(&self, found: &LocalHeights) -> MeasuredMember {
         let area =
             |field: &str, bounds: (f64, f64)| self.of(field, bounds, QuantityDimension::Area);
-        self.member(
+        self.stated(
             true,
-            MemberFields::from([
+            self.extremes(found.least_at, found.greatest_at),
+            [
                 ("least", self.length("least", found.least)),
                 ("greatest", self.length("greatest", found.greatest)),
                 ("area", area("area", found.area)),
@@ -171,7 +238,7 @@ impl Wording<'_> {
                 ),
                 ("least_place", self.place("least", found.least_at)),
                 ("greatest_place", self.place("greatest", found.greatest_at)),
-            ]),
+            ],
         )
     }
 
@@ -192,6 +259,11 @@ impl Wording<'_> {
                 *place = self.place("", at);
             }
         }
+        if stated.get("x").is_some() {
+            for (name, value) in self.point(POINT, at) {
+                stated.insert(name, value);
+            }
+        }
         MeasuredMember {
             exact: false,
             ..self.member(false, stated)
@@ -209,6 +281,7 @@ impl Wording<'_> {
             }
         };
         members.extend(found.gaps.iter().map(|gap| self.unknown(&gap.why, gap.at)));
+        keep_unique(&mut members);
         members
     }
 }
@@ -250,6 +323,7 @@ fn listed(
             object,
             evidence: &found.evidence,
             origin,
+            within: found.within,
         };
         return Ok(vec![wording.distances(&found)]);
     }
@@ -290,6 +364,7 @@ fn listed(
         object,
         evidence: &found.evidence,
         origin,
+        within: found.within,
     };
     Ok(wording.listed(&found))
 }

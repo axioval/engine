@@ -561,6 +561,7 @@ fn landings(
     (stairs, walked): (&WalkingSurfaceServiceHandle, &Walked),
 ) -> Result<Vec<MeasuredMember>, PropertyResolutionError> {
     let (candidates, _) = selected(context, call, "landing")?;
+    let origin = crate::support::local_origin(context, &object.source);
     let mut members = Vec::new();
     for end in ends(walked) {
         let label = end.label.clone();
@@ -571,7 +572,20 @@ fn landings(
             ("walking", number(end.walking, locator("walking"))),
             ("outermost", truth(end.outermost, locator("outermost"))),
         ]);
-        let exact = match landing(context, stairs, object, end.which, &candidates) {
+        let measured = landing(context, stairs, object, end.which, &candidates);
+        let begins = measured.as_ref().ok().and_then(|measured| {
+            Some(Place::framed(
+                origin,
+                measured.direction(),
+                (measured.edge(), measured.middle()?),
+                Some(end.level),
+            ))
+        });
+        fields.extend(begins.map_or_else(
+            || untold(POINT, "where the landing begins is not measured"),
+            |place| place.fields(POINT, &locator),
+        ));
+        let exact = match measured {
             Err(why) => {
                 let why = message!("landing at {label}: {why}", label, why);
                 fields.insert("present", undecided(why.clone()));
@@ -778,31 +792,40 @@ fn clear_widths(
             }
         }
     }
+    let origin = crate::support::local_origin(context, &object.source);
     Ok(widths
         .iter()
         .map(|width| {
             let locator = format!("clear_widths:{object}:{}", width.label());
+            let narrowest = width.narrowest().map_or_else(
+                || untold(POINT, "where it is narrowest is not measured"),
+                |place| {
+                    let ([x, y, z], within) = (place.at, place.within);
+                    let height = Some((z - within, z + within));
+                    Place::new(origin, [x, y], within, height)
+                        .fields(POINT, &|field| format!("{locator}:{field}"))
+                },
+            );
             let (value, exact) = match width.interval() {
                 Ok((interval, exact)) => (number(Some(interval), locator), exact),
                 Err(why) => (undecided(why), true),
             };
-            member(
-                exact,
-                BTreeMap::from([
-                    ("label", text(width.label())),
-                    ("above", text(width.above())),
-                    ("width", value),
-                    ("governing", objects(width.governing())),
-                    (
-                        "place",
-                        text(if width.is_landing() {
-                            "landing"
-                        } else {
-                            "stretch"
-                        }),
-                    ),
-                ]),
-            )
+            let mut fields = BTreeMap::from([
+                ("label", text(width.label())),
+                ("above", text(width.above())),
+                ("width", value),
+                ("governing", objects(width.governing())),
+                (
+                    "place",
+                    text(if width.is_landing() {
+                        "landing"
+                    } else {
+                        "stretch"
+                    }),
+                ),
+            ]);
+            fields.extend(narrowest);
+            member(exact, fields)
         })
         .collect())
 }

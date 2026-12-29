@@ -38,6 +38,8 @@ pub struct LocalHeights {
     pub uncovered_area: (f64, f64),
     pub least_at: [f64; 3],
     pub greatest_at: [f64; 3],
+    /// How far either place may lie from the true one, in metres.
+    pub within: f64,
     pub evidence: Evidence,
 }
 
@@ -65,5 +67,5 @@ impl LocalHeights {
 
 crate::renamed::named! {
     struct LocalHeightRequest { subject, edge, surfaces, band }
-    struct LocalHeights { request, least, greatest, area, band_area, uncovered_area, least_at, greatest_at, evidence }
+    struct LocalHeights { request, least, greatest, area, band_area, uncovered_area, least_at, greatest_at, within, evidence }
 }

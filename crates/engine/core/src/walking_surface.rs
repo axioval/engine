@@ -1318,6 +1318,7 @@ pub struct LandingEvidence {
     direction: MetricDirection,
     edge: ElevationInterval,
     landing: Option<Landing>,
+    middle: Option<ElevationInterval>,
     evidence: Evidence,
 }
 
@@ -1360,8 +1361,24 @@ impl LandingEvidence {
             direction,
             edge,
             landing,
+            middle: None,
             evidence,
         })
+    }
+
+    /// The end told with the position of its middle across the leaving
+    /// direction ([`across`]).
+    #[must_use]
+    pub fn with_middle(mut self, middle: ElevationInterval) -> Self {
+        self.middle = Some(middle);
+        self
+    }
+
+    /// Position of the middle of the end's arrival line across the leaving
+    /// direction, where the service tells.
+    #[must_use]
+    pub fn middle(&self) -> Option<ElevationInterval> {
+        self.middle
     }
 
     /// The request this answers.
@@ -1702,6 +1719,15 @@ impl ClearWidthRequest {
     }
 }
 
+/// Where a clear width is narrowest: a point of the pitch line or the
+/// landing's level, midway between what bounds the width there; of one place
+/// where several are as narrow. The true one lies `within` metres of it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NarrowestPlace {
+    pub at: [f64; 3],
+    pub within: f64,
+}
+
 /// The narrowest clear width along a flight or run.
 ///
 /// At each position along the stretch, between its ends, the free width is
@@ -1715,6 +1741,7 @@ pub struct ClearWidthEvidence {
     request: ClearWidthRequest,
     width: MeasuredInterval,
     governing: Vec<ObjectId>,
+    narrowest: Option<NarrowestPlace>,
     evidence: Evidence,
 }
 
@@ -1743,8 +1770,22 @@ impl ClearWidthEvidence {
             request,
             width,
             governing,
+            narrowest: None,
             evidence,
         })
+    }
+
+    /// The width told with where it is narrowest.
+    #[must_use]
+    pub fn at(mut self, narrowest: NarrowestPlace) -> Self {
+        self.narrowest = Some(narrowest);
+        self
+    }
+
+    /// Where it is narrowest, where the service tells.
+    #[must_use]
+    pub fn narrowest(&self) -> Option<NarrowestPlace> {
+        self.narrowest
     }
 
     /// The request this answers.
@@ -1858,6 +1899,7 @@ pub struct LandingClearWidth {
     width: MeasuredInterval,
     governing: Vec<ObjectId>,
     bounds: (Vec<ObjectId>, Vec<ObjectId>),
+    narrowest: Option<NarrowestPlace>,
 }
 
 impl LandingClearWidth {
@@ -1879,7 +1921,21 @@ impl LandingClearWidth {
             width,
             governing,
             bounds: (low, high),
+            narrowest: None,
         }
+    }
+
+    /// The width told with where it is narrowest.
+    #[must_use]
+    pub fn at(mut self, narrowest: NarrowestPlace) -> Self {
+        self.narrowest = Some(narrowest);
+        self
+    }
+
+    /// Where it is narrowest, where the service tells.
+    #[must_use]
+    pub fn narrowest(&self) -> Option<NarrowestPlace> {
+        self.narrowest
     }
 
     /// The object carrying the landing.
@@ -2727,7 +2783,7 @@ impl WalkingSurfaceServiceHandle {
 
 crate::renamed::named! {
     enum Arrival { Shown, Floor(value), Storey(value), Finish { floor, above }, Unmodelled, Open(value) }
-    struct ClearWidthEvidence { request, width, governing, evidence }
+    struct ClearWidthEvidence { request, width, governing, narrowest, evidence }
     struct ClearWidthRequest { subject, stretch, obstacles, band }
     struct ClearanceBelow { request, clearance, governing, evidence }
     struct ClearanceBelowRequest { subject, spaces }
@@ -2736,10 +2792,10 @@ crate::renamed::named! {
     struct Headroom { request, clearance, governing, evidence }
     struct HeadroomRequest { subject, obstacles }
     struct Landing { carrier, extent }
-    struct LandingClearWidth { carrier, width, governing, bounds }
+    struct LandingClearWidth { carrier, width, governing, bounds, narrowest }
     struct LandingClearWidthEvidence { request, landing, evidence }
     struct LandingClearWidthRequest { landing, obstacles, band }
-    struct LandingEvidence { request, direction, edge, landing, evidence }
+    struct LandingEvidence { request, direction, edge, landing, middle, evidence }
     struct LandingRequest { subject, end, candidates }
     struct SlopedSurface { object, runs, evidence }
     struct TreadFlight { request, walking_line, base, top, treads, ends_in_riser, final_riser, arrival, evidence }
@@ -2751,6 +2807,7 @@ crate::renamed::named! {
 crate::renamed::nameless!(
     LandingExtent,
     MeasuredInterval,
+    NarrowestPlace,
     RailMeasurement,
     RiserClosure,
     SlopedRun,

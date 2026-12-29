@@ -847,7 +847,18 @@ impl WalkingSurfaceService for AxiolidWalkingSurfaceService {
             exact,
             witness: None,
         };
-        LandingEvidence::try_new(request.clone(), end.direction, end.edge, landing, evidence)
+        let (low, high) = end.across;
+        let (middle, off) = (
+            f64::midpoint(low, high),
+            (end.edge.upper_metres() - end.edge.lower_metres()) / 2.0,
+        );
+        let middle = ElevationInterval::try_new(middle - off, middle + off);
+        let found =
+            LandingEvidence::try_new(request.clone(), end.direction, end.edge, landing, evidence)?;
+        Ok(match middle {
+            Ok(middle) => found.with_middle(middle),
+            Err(_) => found,
+        })
     }
 
     fn measure_clearance_below(

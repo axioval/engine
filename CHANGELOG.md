@@ -62,6 +62,11 @@ All notable changes are documented here. This project follows Semantic Versionin
   delivered again, as `edge_curves` does without a parameter. The catalogue
   states per list whether its members have such a key and what it is derived
   from (`lastingKey`). Without `corner` the edges are those there were (#621).
+- `barrier_openings`, `footholds`, `underside_gaps`, `surface_distances`,
+  `landings` and `clear_widths` also say where they lie: the middle of an
+  opening, where a foothold is deepest, where a distance is least and greatest,
+  where a landing begins and where a width is narrowest. `barrier_openings`,
+  `footholds` and `steps` give their members a lasting `key` (#621).
 
 ### Fixed
 

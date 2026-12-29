@@ -502,7 +502,7 @@ fn a_missing_panel_and_a_hand_rail_alone_are_open() {
         is(found[0].sphere, 0.9);
         is(found[0].width, 1.92);
         // The handrail's ends past the posts are no part of it.
-        assert!((found[0].run - 2.0).abs() < 1.0e-8, "{found:?}");
+        assert!((found[0].run.length - 2.0).abs() < 1.0e-8, "{found:?}");
     }
 }
 
@@ -744,5 +744,136 @@ fn the_gap_beneath_a_rail_on_a_stair_swings_with_the_steps() {
         is(found[0].least, 0.05);
         // Just before a riser it is a riser more.
         is(found[0].greatest, 0.225);
+    }
+}
+
+/// The same body as another export writes it: its triangles in another order,
+/// each begun from another corner.
+fn exported_again(body: &Drawn, seed: usize) -> Drawn {
+    let count = body.indices.len() / 3;
+    let mut order: Vec<usize> = (0..count).collect();
+    let mut state = seed.wrapping_mul(0x9e37_79b9).max(1);
+    for index in (1..count).rev() {
+        state ^= state << 13;
+        state ^= state >> 7;
+        state ^= state << 17;
+        order.swap(index, state % (index + 1));
+    }
+    Drawn {
+        points: body.points.clone(),
+        indices: order
+            .into_iter()
+            .enumerate()
+            .flat_map(|(at, triangle)| {
+                [0, 1, 2].map(|corner| body.indices[3 * triangle + (corner + at + seed) % 3])
+            })
+            .collect(),
+        map: Box::new(|p| p),
+    }
+}
+
+/// Places in an order of their own, along the drawing.
+fn sorted(mut ends: Vec<[[f64; 3]; 2]>, place: (f64, [f64; 3])) -> Vec<[[f64; 3]; 2]> {
+    let order = |a: &[f64; 3], b: &[f64; 3]| {
+        [0, 1, 2]
+            .into_iter()
+            .map(|axis| (a[axis] - b[axis], axis))
+            .find(|(off, _)| off.abs() > 1.0e-6)
+            .map_or(std::cmp::Ordering::Equal, |(off, _)| off.total_cmp(&0.0))
+    };
+    for pair in &mut ends {
+        *pair = pair.map(|end| drawn(end, place));
+        pair.sort_by(order);
+    }
+    ends.sort_by(|a, b| order(&a[0], &b[0]).then(order(&a[1], &b[1])));
+    ends
+}
+
+fn alike(found: &[[[f64; 3]; 2]], expected: &[[[f64; 3]; 2]]) {
+    assert_eq!(found.len(), expected.len(), "{found:?}\n{expected:?}");
+    for (one, other) in found.iter().flatten().zip(expected.iter().flatten()) {
+        for axis in 0..3 {
+            assert!(
+                (one[axis] - other[axis]).abs() < 1.0e-6,
+                "{found:?}\n{expected:?}"
+            );
+        }
+    }
+}
+
+/// Where the runs of a barrier begin and end, in plan.
+fn run_ends(barrier: &Drawn, ground: &Drawn, place: (f64, [f64; 3])) -> Vec<[[f64; 3]; 2]> {
+    let runs = openings(barrier, ground, place, (0.0, 0.9));
+    let ends = runs
+        .iter()
+        .map(|opening| opening.run.ends.map(|[x, y]| [x, y, place.1[2]]))
+        .collect();
+    sorted(ends, place)
+}
+
+fn foothold_ends(barrier: &Drawn, ground: &Drawn, place: (f64, [f64; 3])) -> Vec<[[f64; 3]; 2]> {
+    let held = footholds(barrier, ground, place, (0.0, 0.7), 0.02);
+    sorted(held.iter().map(|held| held.ends).collect(), place)
+}
+
+#[test]
+fn runs_and_footholds_begin_and_end_where_drawn() {
+    let mut straight = Drawn::new();
+    let end = railing(&mut straight, 12, 0.11, 0.11, 0.08);
+    let mut ground = Drawn::new();
+    ground.block((-4.0, 5.0), (-4.0, 4.0), (-0.2, 0.0));
+    for place in PLACES {
+        alike(
+            &run_ends(&straight, &ground, place),
+            &[[[0.0, 0.0, 0.0], [end, 0.0, 0.0]]],
+        );
+        // Between the posts and bars, on the bottom rail.
+        let expected: Vec<[[f64; 3]; 2]> = (0..12)
+            .map(|index| {
+                let x = 0.04 + 0.13 * f64::from(index);
+                [[x, 0.0, 0.11], [x + 0.11, 0.0, 0.11]]
+            })
+            .collect();
+        alike(&foothold_ends(&straight, &ground, place), &expected);
+    }
+}
+
+/// #621: a key made of these places lasts only if they do not depend on the
+/// order the body's faces are listed in.
+#[test]
+fn a_body_exported_again_has_its_runs_and_footholds_at_the_same_places() {
+    let mut ground = Drawn::new();
+    ground.block((-6.0, 6.0), (-6.0, 6.0), (-0.2, 0.0));
+    let mut straight = Drawn::new();
+    let end = railing(&mut straight, 12, 0.11, 0.11, 0.08);
+    straight.rail((0.0, end), (0.05, 0.4), 0.02);
+    let mut parapet = Drawn::new();
+    parapet.block((0.0, 3.0), (-0.1, 0.1), (0.0, 0.9));
+    parapet.leg([2.9, 0.1], FRAC_PI_2);
+    parapet.block((0.0, 2.0), (-0.1, 0.1), (0.0, 0.9));
+    let mut round = Drawn::new();
+    for index in 0..14 {
+        round.bar((0.05 + 0.12 * f64::from(index), 0.0), 0.008, (0.1, 1.0));
+    }
+    round.rail((0.0, 1.7), (0.0, 0.1), 0.02);
+    round.rail((-0.2, 1.9), (0.0, 1.0), 0.02);
+    for (name, body, ground) in [
+        ("straight", straight, &ground),
+        ("right angle", cornered(FRAC_PI_2), &ground),
+        ("angle", cornered(1.1), &ground),
+        ("parapet", parapet, &ground),
+        ("round bars", round, &ground),
+        ("rising", rising(0.11, 0.05), &stair()),
+    ] {
+        for place in [PLACES[1], PLACES[5]] {
+            let runs = run_ends(&body, ground, place);
+            let held = foothold_ends(&body, ground, place);
+            for seed in 1..3 {
+                println!("{name} at {place:?}, export {seed}");
+                let again = exported_again(&body, seed);
+                alike(&run_ends(&again, ground, place), &runs);
+                alike(&foothold_ends(&again, ground, place), &held);
+            }
+        }
     }
 }

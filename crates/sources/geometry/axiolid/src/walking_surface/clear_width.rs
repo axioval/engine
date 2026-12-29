@@ -23,12 +23,12 @@
 
 use axioval_engine::{
     ClearWidthEvidence, ClearWidthRequest, LandingClearWidth, LandingClearWidthEvidence,
-    LandingClearWidthRequest, MeasuredInterval, WalkingStretch, WalkingSurfaceError,
-    WalkingSurfaceService,
+    LandingClearWidthRequest, MeasuredInterval, NarrowestPlace, WalkingStretch,
+    WalkingSurfaceError, WalkingSurfaceService, across,
 };
 use axioval_ir::{Evidence, ObjectId};
 
-use super::handrail::{Pitch, flight_pitch};
+use super::handrail::{Pitch, flight_pitch, pitch_at};
 use super::{AxiolidWalkingSurfaceService, PlanFrame};
 use crate::geometry::{Triangle, triangles};
 
@@ -197,13 +197,14 @@ enum Side {
 }
 
 /// The narrowest free width between `sides` over `along` that the sections
-/// leave, grown on each side by `grow`, and the obstacles bounding it.
+/// leave, grown on each side by `grow`, the obstacles bounding it, and where:
+/// the position along and the middle of it across.
 fn narrowest(
     sections: &[(Side, &Sections)],
     sides: (f64, f64),
     along: (f64, f64),
     grow: f64,
-) -> (f64, Vec<ObjectId>) {
+) -> (f64, Vec<ObjectId>, [f64; 2]) {
     let mut positions = vec![along.0, along.1];
     for (_, sections) in sections {
         for point in sections.polygons.iter().flatten() {
@@ -212,7 +213,7 @@ fn narrowest(
             }
         }
     }
-    let mut least: Option<(f64, Vec<ObjectId>)> = None;
+    let mut least: Option<(f64, Vec<ObjectId>, [f64; 2])> = None;
     for position in positions {
         let (mut low, mut high) = (sides.0, sides.1);
         let (mut by_low, mut by_high) = (None, None);
@@ -237,11 +238,15 @@ fn narrowest(
             }
         }
         let width = (high - low).max(0.0);
-        if least.as_ref().is_none_or(|(least, _)| width < *least) {
-            least = Some((width, by_low.into_iter().chain(by_high).collect()));
+        if least.as_ref().is_none_or(|(least, ..)| width < *least) {
+            least = Some((
+                width,
+                by_low.into_iter().chain(by_high).collect(),
+                [position, f64::midpoint(low, high)],
+            ));
         }
     }
-    least.unwrap_or((0.0, Vec::new()))
+    least.unwrap_or((0.0, Vec::new(), [along.0, f64::midpoint(sides.0, sides.1)]))
 }
 
 impl AxiolidWalkingSurfaceService {
@@ -265,7 +270,7 @@ impl AxiolidWalkingSurfaceService {
             }
             WalkingStretch::Run(index) => self.run_pitch(subject, index)?,
         };
-        let (width, governing, _) = self.narrowest_over(
+        let (width, governing, _, narrowest) = self.narrowest_over(
             &subject.to_string(),
             &pitch,
             request.obstacles(),
@@ -282,6 +287,7 @@ impl AxiolidWalkingSurfaceService {
                 witness: None,
             },
         )
+        .map(|evidence| evidence.at(narrowest))
     }
 
     /// The clear width of the landing the request asks for, along the
@@ -325,23 +331,22 @@ impl AxiolidWalkingSurfaceService {
             carrier = found.carrier(),
             subject
         );
-        let (width, governing, bounds) =
+        let (width, governing, bounds, narrowest) =
             self.narrowest_over(&what, &pitch, request.obstacles(), request.band())?;
         LandingClearWidthEvidence::try_new(
             request.clone(),
-            Some(LandingClearWidth::new(
-                found.carrier().clone(),
-                width,
-                governing,
-                bounds,
-            )),
+            Some(
+                LandingClearWidth::new(found.carrier().clone(), width, governing, bounds)
+                    .at(narrowest),
+            ),
             evidence,
         )
     }
 
     /// The narrowest free width the `obstacles` leave within `band` above
     /// `pitch` over `what`, the obstacles bounding it there, and the
-    /// obstacles reaching the lower and the higher side anywhere.
+    /// obstacles reaching the lower and the higher side anywhere, and where
+    /// it is narrowest.
     #[allow(clippy::too_many_lines, clippy::type_complexity)]
     fn narrowest_over(
         &self,
@@ -354,6 +359,7 @@ impl AxiolidWalkingSurfaceService {
             MeasuredInterval,
             Vec<ObjectId>,
             (Vec<ObjectId>, Vec<ObjectId>),
+            NarrowestPlace,
         ),
         WalkingSurfaceError,
     > {
@@ -467,7 +473,7 @@ impl AxiolidWalkingSurfaceService {
             .iter()
             .map(|(side, sections, _)| (*side, sections))
             .collect();
-        let (lower, governing) = narrowest(
+        let (lower, governing, [along, beside]) = narrowest(
             &grown_sections,
             (left.upper_metres(), right.lower_metres()),
             (first.0 - along_error - grow, last.0 + along_error + grow),
@@ -496,10 +502,22 @@ impl AxiolidWalkingSurfaceService {
                 .map(|(_, sections, _)| sections.obstacle.clone())
                 .collect()
         };
+        let along = along.clamp(first.0, last.0);
+        let [dx, dy, _] = pitch.direction.components();
+        let [ax, ay, _] = across(pitch.direction).components();
+        let place = NarrowestPlace {
+            at: [
+                along.mul_add(dx, beside * ax),
+                along.mul_add(dy, beside * ay),
+                pitch_at(&line, along),
+            ],
+            within: along_error + grow + deviation + margin,
+        };
         Ok((
             width,
             governing,
             (reaching(Side::Low), reaching(Side::High)),
+            place,
         ))
     }
 

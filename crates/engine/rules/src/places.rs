@@ -98,23 +98,45 @@ impl Place {
         fields
     }
 
+    /// The least and the greatest whole millimetre each of its coordinates may
+    /// be brought to in another delivery.
+    fn millimetres(&self) -> impl Iterator<Item = (f64, f64)> {
+        let height = self.height.map(|(low, high)| f64::midpoint(low, high));
+        self.plan.into_iter().chain(height).map(|metres| {
+            let millimetres = metres.mul_add(1000.0, 1.0 - STEP_AT);
+            let slack = DELIVERED * 1000.0;
+            // `+ 0.0` keeps a negative zero from being a key of its own.
+            (
+                (millimetres - slack).floor() + 0.0,
+                (millimetres + slack).floor() + 0.0,
+            )
+        })
+    }
+
     /// Its coordinates to the millimetre, `None` where one lies too close to
     /// a step.
     fn shown(&self) -> Option<String> {
-        let height = self.height.map(|(low, high)| f64::midpoint(low, high));
         let steps: Option<Vec<String>> = self
-            .plan
-            .into_iter()
-            .chain(height)
-            .map(|metres| {
-                let millimetres = metres.mul_add(1000.0, 1.0 - STEP_AT);
-                let slack = DELIVERED * 1000.0;
-                let (low, high) = ((millimetres - slack).floor(), (millimetres + slack).floor());
-                // `+ 0.0` keeps a negative zero from being a key of its own.
-                (low.total_cmp(&high).is_eq()).then(|| format!("{:.0}", low + 0.0))
-            })
+            .millimetres()
+            .map(|(low, high)| low.total_cmp(&high).is_eq().then(|| format!("{low:.0}")))
             .collect();
         steps.map(|steps| steps.join(","))
+    }
+}
+
+/// The two ends of what has neither a first nor a last, in the order another
+/// delivery gives them too: the one with the lesser x first, to the millimetre,
+/// then y, then the height.
+pub(crate) fn ordered([a, b]: [Place; 2]) -> [Place; 2] {
+    let earlier = b
+        .millimetres()
+        .zip(a.millimetres())
+        .map(|((b, _), (a, _))| b.total_cmp(&a))
+        .find(|order| order.is_ne());
+    if earlier == Some(std::cmp::Ordering::Less) {
+        [b, a]
+    } else {
+        [a, b]
     }
 }
 
@@ -242,6 +264,18 @@ mod tests {
                 text: "edge:12000,0".to_owned()
             }
         );
+    }
+
+    /// Which end is told first, and a rounding between them, leave the order
+    /// of two ends as it is.
+    #[test]
+    fn two_ends_are_ordered_whichever_is_told_first() {
+        let (a, b) = (at([2.0, 1.0]), at([2.0 - 1e-9, 5.0]));
+        for ends in [[a, b], [b, a]] {
+            assert_eq!(ordered(ends), [a, b]);
+        }
+        let low = at([-3.0, 9.0]);
+        assert_eq!(ordered([a, low]), [low, a]);
     }
 
     #[test]

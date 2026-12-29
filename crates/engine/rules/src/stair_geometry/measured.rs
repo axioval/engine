@@ -16,7 +16,7 @@ use axioval_ir::{Evidence, ObjectId, QuantityDimension};
 
 use super::handrails::RiserOffsets;
 use super::service_error;
-use crate::places::{END, Place, START, midway, untold};
+use crate::places::{END, KEY, Place, START, keep_unique, key, midway, ordered, untold};
 
 /// Measures stair and ramp values.
 pub(crate) struct StairMeasures;
@@ -160,7 +160,7 @@ fn nosing_place(
     origin: LocalOrigin,
     at: &dyn Fn(&str) -> String,
 ) -> Vec<(&'static str, MemberValue)> {
-    let names = || START.into_iter().chain(END).chain(["length"]);
+    let names = || START.into_iter().chain(END).chain(["length", KEY]);
     let Some(tread) = flight.treads().get(index) else {
         return names()
             .map(|name| (name, number(None, None, at(name))))
@@ -183,6 +183,7 @@ fn nosing_place(
         "length",
         crate::places::length(((long - within).max(0.0), long + within), at("length")),
     ));
+    fields.push((KEY, key("step", &ordered(ends))));
     fields
 }
 
@@ -329,7 +330,7 @@ fn further_step(flight: &TreadFlight, object: &ObjectId, why: &str) -> MeasuredM
     .into_iter()
     .chain(START)
     .chain(END)
-    .chain(["length"])
+    .chain(["length", KEY])
     {
         fields.insert(field, number(None, None, at(field)));
     }
@@ -854,10 +855,9 @@ impl MeasuredProvider for StairMeasures {
         let origin = crate::support::local_origin(context, &object.source);
         if call.name() == "steps" {
             let flight = flight(call, object, context)?;
-            return Ok((
-                steps(&flight, object, origin),
-                vec![flight.evidence().clone()],
-            ));
+            let mut steps = steps(&flight, object, origin);
+            keep_unique(&mut steps);
+            return Ok((steps, vec![flight.evidence().clone()]));
         }
         let measured = stairs
             .measure_sloped_runs(object)

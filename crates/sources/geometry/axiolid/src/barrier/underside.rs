@@ -266,6 +266,7 @@ fn measure(
     let spread =
         |(low, high): (f64, f64)| ((low - slack).max(0.0), (high + slack).min(whole).max(low));
     Some(BarrierUnderside {
+        run: scene.run(stretch),
         least: (least.0.0.min(least.0.1), least.0.1),
         greatest: (greatest.0.0, greatest.0.1.max(greatest.0.0)),
         length: spread((length, length)),

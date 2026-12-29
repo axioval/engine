@@ -26,7 +26,7 @@
 use axiolid_core::Point3;
 use axioval_engine::{
     BarrierError, BarrierEvidence, BarrierFindings, BarrierGap, BarrierOpening, BarrierQuestion,
-    BarrierRequest,
+    BarrierRequest, BarrierRun,
 };
 use axioval_ir::{Evidence, ObjectId};
 
@@ -157,6 +157,7 @@ pub(crate) fn measure(
             BarrierQuestion::Underside { .. } => BarrierFindings::Underside(undersides),
         },
         gaps,
+        within: scene.off,
         evidence: Evidence {
             source: request.barrier.source.clone(),
             locator: locator!("axiolid:barrier:{barrier}", barrier = request.barrier),
@@ -302,6 +303,19 @@ impl Scene {
 
     fn place(&self, run: &Run, at: [f64; 3]) -> [f64; 3] {
         self.world(run.world(at))
+    }
+
+    /// The part of the run looked at, in plan.
+    fn run(&self, stretch: &Stretch) -> BarrierRun {
+        let run = &stretch.run;
+        BarrierRun {
+            ends: [stretch.from, stretch.to].map(|s| {
+                let [x, y, _] = self.place(run, [s, 0.0, 0.0]);
+                [x, y]
+            }),
+            length: stretch.to - stretch.from,
+            within: self.off * run.spread[0].max(run.spread[1]),
+        }
     }
 
     fn stretch(&self, run: Run, request: &BarrierRequest, gaps: &mut Vec<BarrierGap>) -> Stretch {
@@ -608,7 +622,7 @@ impl Scene {
             sphere: (low, high.max(low)),
             width,
             height,
-            run,
+            run: self.run(stretch),
             at: self.place(&stretch.run, [at[0], 0.0, at[1]]),
         }
     }

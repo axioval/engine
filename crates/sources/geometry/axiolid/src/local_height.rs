@@ -364,6 +364,7 @@ fn answer(
         },
         least_at: place(sum.least.1),
         greatest_at: place(sum.greatest.1),
+        within: 64.0 * f64::EPSILON * scale,
         evidence: Evidence {
             source: request.subject.source.clone(),
             locator: locator!(

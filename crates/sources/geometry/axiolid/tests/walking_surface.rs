@@ -647,6 +647,12 @@ fn a_flight_measures_the_landings_at_its_ends() {
     // Without candidates nothing carries a landing: the flight's own top
     // tread is no landing.
     let none = landing(&stairs, WalkingEnd::FlightTop, &[]).unwrap();
+    // Where one would begin is told all the same: the middle of 1.2 m, seen
+    // up the flight and down it.
+    for (end, beside) in [(&top, 0.6), (&none, 0.6), (&bottom, -0.6)] {
+        let middle = end.middle().unwrap();
+        assert!((middle.lower_metres() - beside).abs() < 1e-9, "{end:?}");
+    }
     assert!(none.landing().is_none());
     assert_eq!(none.depth(), None);
 }
@@ -1792,6 +1798,15 @@ fn rails_a_quarter_turn_cannot_place_are_refused() {
     );
 }
 
+/// `place` lies within a millimetre of `expected`, and tells it does.
+fn lies_at(place: Option<axioval_engine::NarrowestPlace>, expected: [f64; 3]) {
+    let place = place.unwrap();
+    assert!(place.within < 1e-6, "{place:?}");
+    for (told, expected) in place.at.into_iter().zip(expected) {
+        assert!((told - expected).abs() < 1e-3, "{place:?} {expected}");
+    }
+}
+
 fn clear_width(
     stairs: &AxiolidWalkingSurfaceService,
     obstacles: &[&str],
@@ -1865,6 +1880,28 @@ fn the_clear_width_along_a_ramp_follows_its_surface() {
         .unwrap();
     assert!(holds(measured.width(), 1.35), "{measured:?}");
     assert_eq!(measured.governing(), [id("rail")]);
+    // As narrow all along: told where the run begins, midway of 0 and 1.35.
+    lies_at(measured.narrowest(), [1.0, 0.675, 0.1]);
+    // A post 0.3 m deep into it 2 m up the run.
+    let ramp = prism(&ramp_profile(0.5, 5.0), 1.5, 0.0, [0.0; 3]);
+    let stairs = service(
+        AxiolidGeometry::new()
+            .with_mesh(id("ramp"), ramp)
+            .with_mesh(id("post"), cuboid([3.0, 1.2, 0.0], [3.01, 1.6, 3.0])),
+    );
+    let measured = stairs
+        .measure_clear_width(
+            &ClearWidthRequest::try_new(
+                id("ramp"),
+                WalkingStretch::Run(0),
+                [id("post")],
+                (0.5, 1.5),
+            )
+            .unwrap(),
+        )
+        .unwrap();
+    assert!(holds(measured.width(), 1.2), "{measured:?}");
+    lies_at(measured.narrowest(), [3.0, 0.6, 0.3]);
 }
 
 fn landing_clear_width(
@@ -1904,6 +1941,8 @@ fn a_landings_clear_width_lies_between_the_walls_bounding_it() {
     assert!(holds(landing.width(), 1.0), "{landing:?}");
     assert!(landing.width().upper() - landing.width().lower() < 1e-6);
     assert_eq!(landing.governing(), [id("left"), id("right")]);
+    // Where the walls begin, midway between them.
+    lies_at(landing.narrowest(), [1.12, 0.6, 0.72]);
     assert_eq!(landing.bounds(), (&[id("right")][..], &[id("left")][..]));
     // One wall bounds one side only; the slab's own edge bounds the other.
     let one = landing_clear_width(&stairs, &["landing"], &["right"]).unwrap();

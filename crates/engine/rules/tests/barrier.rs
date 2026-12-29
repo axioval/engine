@@ -9,11 +9,11 @@ use std::sync::{Arc, Mutex};
 
 use axioval_engine::{
     BarrierError, BarrierEvidence, BarrierFindings, BarrierGap, BarrierOpening, BarrierQuestion,
-    BarrierRequest, BarrierUnderside, Bounds3, CapabilityRegistry, Foothold, GeometryFidelity,
-    GuardError, GuardEvidence, GuardSearch, GuardService, GuardServiceHandle, LocalHeightRequest,
-    LocalHeights, MeasuredMember, Measurement, MemberValue, ObjectBounds, PropertyResolutionError,
-    ProximityError, ProximityEvidence, ProximityRequest, ProximityService, ProximityServiceHandle,
-    SubjectSurface, measured_members,
+    BarrierRequest, BarrierRun, BarrierUnderside, Bounds3, CapabilityRegistry, Foothold,
+    GeometryFidelity, GuardError, GuardEvidence, GuardSearch, GuardService, GuardServiceHandle,
+    LocalHeightRequest, LocalHeights, MeasuredMember, Measurement, MemberValue, ObjectBounds,
+    PropertyResolutionError, ProximityError, ProximityEvidence, ProximityRequest, ProximityService,
+    ProximityServiceHandle, SubjectSurface, measured_members,
 };
 use axioval_ir::{Evidence, ObjectId};
 use common::{Model, id, source};
@@ -26,6 +26,13 @@ fn cited(exact: bool) -> Evidence {
         witness: None,
     }
 }
+
+/// A run told from its far end.
+const RUN: BarrierRun = BarrierRun {
+    ends: [[3.0, 2.0], [0.5, 2.0]],
+    length: 2.5,
+    within: 0.004,
+};
 
 /// Answers for a railing, exactly or not, and keeps what it was asked.
 struct Told {
@@ -51,7 +58,7 @@ impl GuardService for Told {
                     sphere: (0.11, 0.115),
                     width: (0.11, 0.12),
                     height: (0.8, 0.8),
-                    run: 2.5,
+                    run: RUN,
                     at: [1.0, 2.0, 0.5],
                 }]),
                 vec![],
@@ -67,6 +74,8 @@ impl GuardService for Told {
                             slope: 0.5,
                             certain,
                             at: [1.0, 2.0, 0.1],
+                            // The two lie at one place.
+                            ends: [[2.0, 2.0, 0.2], [1.0, 2.0, 0.1]],
                         })
                         .to_vec(),
                 ),
@@ -74,6 +83,7 @@ impl GuardService for Told {
             ),
             BarrierQuestion::Underside { .. } => (
                 BarrierFindings::Underside(vec![BarrierUnderside {
+                    run: RUN,
                     least: (0.1, 0.1),
                     greatest: (0.2, 0.2),
                     length: (2.0, 2.0),
@@ -88,6 +98,7 @@ impl GuardService for Told {
             request: request.clone(),
             found,
             gaps,
+            within: if self.exact { 0.0 } else { 0.002 },
             evidence: cited(self.exact),
         })
     }
@@ -127,6 +138,7 @@ impl ProximityService for Told {
             uncovered_area: (0.0, 0.0),
             least_at: [0.0; 3],
             greatest_at: [10.0, 0.0, 11.5],
+            within: 0.0,
             evidence: cited(self.exact),
         })
     }
@@ -161,7 +173,9 @@ fn asked(list: &str, exact: bool) -> (Asked, Arc<Told>) {
 fn bounds(member: &MeasuredMember, field: &str) -> (f64, f64) {
     match &member.fields[field] {
         MemberValue::Measured(
-            Measurement::Rounded { lower, upper, .. } | Measurement::Cited { lower, upper, .. },
+            Measurement::Value { lower, upper, .. }
+            | Measurement::Rounded { lower, upper, .. }
+            | Measurement::Cited { lower, upper, .. },
         ) => (*lower, *upper),
         other => panic!("{field}: {other:?}"),
     }
@@ -194,6 +208,13 @@ fn openings_are_as_exact_as_the_bodies() {
         near(bounds(opening, "sphere"), (0.11, 0.115));
         near(bounds(opening, "run_length"), (2.5, 2.5));
         assert_eq!(text(opening, "place"), "opening at (1.000, 2.000, 0.500)");
+        let off = if exact { 0.0 } else { 0.002 };
+        near(bounds(opening, "x"), (1.0 - off, 1.0 + off));
+        near(bounds(opening, "z"), (0.5 - off, 0.5 + off));
+        near(bounds(opening, "start_x"), (0.496, 0.504));
+        near(bounds(opening, "end_x"), (2.996, 3.004));
+        // The run's, not the opening's.
+        assert_eq!(text(opening, "key"), "run:500,2000/3000,2000");
         let requests = told.barriers.lock().unwrap();
         // The slab beside it counts; the ceiling and the yard do not.
         assert_eq!(requests[0].surfaces, [id("slab")]);
@@ -213,6 +234,13 @@ fn footholds_are_read_with_their_heights_and_doubt() {
     assert!(found.iter().all(|one| !one.exact));
     near(bounds(&found[0], "height"), (0.1, 0.1));
     near(bounds(&found[0], "height_highest"), (0.2, 0.2));
+    near(bounds(&found[0], "start_x"), (0.998, 1.002));
+    near(bounds(&found[0], "end_z"), (0.198, 0.202));
+    // Two at one place: neither has a key.
+    for one in &found {
+        assert!(matches!(&one.fields["key"], MemberValue::Undecided { why }
+            if why.contains("another member")));
+    }
     let request = told.barriers.lock().unwrap()[0].clone();
     assert_eq!(request.band, (0.0, f64::INFINITY));
     let BarrierQuestion::Footholds {
@@ -233,6 +261,8 @@ fn a_run_not_measured_is_a_possible_member_that_says_why() {
     let found = found.unwrap();
     assert_eq!(found.len(), 2);
     near(bounds(&found[0], "band_length"), (0.5, 0.5));
+    near(bounds(&found[0], "greatest_x"), (2.0, 2.0));
+    near(bounds(&found[0], "end_y"), (1.996, 2.004));
     assert!(!found[1].certain && !found[1].exact);
     assert!(matches!(
         &found[1].fields["greatest"],
@@ -269,6 +299,7 @@ fn local_distances_are_one_member() {
     assert_eq!(own.len(), 1);
     near(bounds(&own[0], "greatest"), (2.0, 2.0));
     near(bounds(&own[0], "band_area"), (4.0, 4.0));
+    near(bounds(&own[0], "greatest_z"), (11.5, 11.5));
     assert!(own[0].certain && own[0].exact);
     let request = own_told.heights.lock().unwrap()[0].clone();
     assert_eq!(

@@ -338,6 +338,9 @@ pub(super) const CLEAR_WIDTHS: MemberDescriptor = MemberDescriptor {
                 "`stretch` für einen Lauf, `landing` für ein Podest.",
             ),
         ),
+        super::places::X,
+        super::places::Y,
+        super::places::Z,
     ],
 };
 
@@ -620,6 +623,9 @@ pub(super) const LANDINGS: MemberDescriptor = MemberDescriptor {
             ),
         ),
         SCALE,
+        super::places::X,
+        super::places::Y,
+        super::places::Z,
     ],
 };
 

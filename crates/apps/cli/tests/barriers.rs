@@ -449,3 +449,44 @@ fn a_trench_under_falling_ground_is_measured_where_it_is_deepest() {
         assert!(open != "held" && open != "broken", "{open}");
     }
 }
+
+/// #621: the run of a railing keeps its key, and says where it lies, when the
+/// next delivery writes its bars in another order or as one body.
+#[test]
+fn a_railing_delivered_again_keeps_the_key_of_its_run() {
+    let member =
+        |name: &str| json!({"kind": "property", "propertySet": "axioval:member", "property": name});
+    let (blocks, end) = railing(0.11);
+    for (at, turn) in PLACES {
+        let placed = |x: f64| {
+            [x * turn.cos() + at[0], x * turn.sin() + at[1]]
+                .map(|metres| (metres * 1000.0 + 0.63).floor() + 0.0)
+        };
+        let mut ends = [placed(0.0), placed(end)];
+        ends.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        let [a, b] = ends.map(|[x, y]| format!("{x:.0},{y:.0}"));
+        let kept = json!({"kind": "aggregate", "function": "all",
+            "over": {"kind": "measured", "name": OPENINGS},
+            "value": {"kind": "and", "operands": [
+                {"kind": "compare", "operator": "equals", "left": member("key"),
+                 "right": {"kind": "literal",
+                           "value": {"type": "string", "value": format!("run:{a}/{b}")}}},
+                {"kind": "compare", "operator": "greaterThan", "left": member("z"),
+                 "right": {"kind": "literal",
+                           "value": {"type": "quantity", "value": at[2] + 0.1, "unit": "m"}}}]}});
+        let mut reversed = blocks.clone();
+        reversed.reverse();
+        for (one, blocks) in [(false, blocks.clone()), (true, reversed)] {
+            let text = model(
+                &[rail(one, blocks), slab([-1.0, 3.0], [-1.0, 1.0])],
+                at,
+                turn,
+            );
+            assert_eq!(
+                outcome("barrier-keys", &text, "IfcRailing", &kept),
+                "held",
+                "{a}/{b}"
+            );
+        }
+    }
+}

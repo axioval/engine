@@ -44,6 +44,9 @@ pub(super) struct Run {
     pub(super) to: f64,
     /// Whether each end meets another run.
     pub(super) corner: [bool; 2],
+    /// How much farther than its body each end may lie off: where two runs
+    /// meet at a flat angle, far.
+    pub(super) spread: [f64; 2],
 }
 
 fn dot(a: Plan, b: Plan) -> f64 {
@@ -229,6 +232,7 @@ pub(super) fn runs(triangles: &[Triangle]) -> Runs {
                 from: 0.0,
                 to: 0.0,
                 corner: [false; 2],
+                spread: [1.0; 2],
             };
             let along = left
                 .iter()
@@ -387,10 +391,10 @@ fn centre(runs: &mut [Run], index: usize, every: &[Plan]) {
 
 /// Carries runs meeting at an angle on to where they meet.
 fn corners(runs: &mut [Run]) {
-    let mut ends: Vec<(usize, usize, f64)> = Vec::new();
+    let mut ends: Vec<(usize, usize, f64, f64)> = Vec::new();
     for (index, run) in runs.iter().enumerate() {
         for (end, at) in [run.from, run.to].into_iter().enumerate() {
-            let mut nearest: Option<(f64, f64)> = None;
+            let mut nearest: Option<(f64, f64, f64)> = None;
             for (_, held) in runs.iter().enumerate().filter(|(other, _)| *other != index) {
                 let turned = run.u[0] * held.u[1] - run.u[1] * held.u[0];
                 if turned.abs() < 0.05 {
@@ -400,18 +404,19 @@ fn corners(runs: &mut [Run]) {
                 let s = (off[0] * held.u[1] - off[1] * held.u[0]) / turned;
                 let [x, y, _] = run.world([s, 0.0, 0.0]);
                 let far = (s - at).abs().max(held.off([x, y]));
-                if far <= THICK && nearest.is_none_or(|(least, _)| far < least) {
-                    nearest = Some((far, s));
+                if far <= THICK && nearest.is_none_or(|(least, ..)| far < least) {
+                    nearest = Some((far, s, turned.abs()));
                 }
             }
-            if let Some((_, s)) = nearest {
-                ends.push((index, end, s));
+            if let Some((_, s, turned)) = nearest {
+                ends.push((index, end, s, turned));
             }
         }
     }
-    for (index, end, s) in ends {
+    for (index, end, s, turned) in ends {
         let run = &mut runs[index];
         run.corner[end] = true;
+        run.spread[end] = 2.0 / turned;
         if end == 0 {
             run.from = s;
         } else {

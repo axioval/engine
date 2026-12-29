@@ -1867,7 +1867,7 @@ and declare their parameters and typed fields:
 
 | List | Members | Fields |
 | --- | --- | --- |
-| `steps` (`walking_line_offset`) | one per riser of a flight, bottom to top | `riser`, `going`, `step_length` (`2r + g`), `nosing`, `winder_angle`, `winder_rounding`, `open_riser`; `start_x` … `end_z`, `length` of its nosing |
+| `steps` (`walking_line_offset`) | one per riser of a flight, bottom to top | `riser`, `going`, `step_length` (`2r + g`), `nosing`, `winder_angle`, `winder_rounding`, `open_riser`; `start_x` … `end_z`, `length` of its nosing, `key` |
 | `runs` (`landing`) | a ramp's sloped runs, lowest first | `run`, `slope`, `length`, `rise`, `width`, and with `landing` `bottom_landing`, `top_landing` and their `_depth` and `_width`; `start_x` … `end_z` of its middle |
 | `handrails` (`rails`, `reach_across`, `reach_above`, `level_over`, `from`, `of`) | each rail along a flight or each run of a ramp | `run`, `left`, `right`, `height_lowest`, `height_highest`, `extension_bottom`, `extension_top`, `bottom_rise`, `top_rise`, `first_on_side`, `last_on_side`, `gap_after` |
 | `face_pieces` (`face`, `direction`, `tolerance`) | the planar or smooth pieces of a face of the body, as the vertical-extent service lists them; with `face=facing`, a piece whose facing is undecided is a possible member | `slope`, `area`, `gradient_direction` |
@@ -1896,10 +1896,10 @@ and declare their parameters and typed fields:
 | `compositions` (every parameter of `group-composition` under its own name, `selection`), of the project | one item per part every maximum matching leaves short or with a surplus, group no row matches, row no group matches, object no group reaches, and group or object left open | `at`, `open`, `unmatched`, `absent`, `ungrouped`, `keys`, `name`, `subject`, `filled`, `places`, `missing`, `found`, `surplus`, `unfit`, `entries`, `verb`, `via`, `related`, `reason` |
 | `free_floor_fit` (`shape` and every parameter of `free-floor-circle` and `free-floor-rectangle` under its own name) | one item: whether the shape fits on the space's free floor, searched as the capabilities search it; a search refused for another reason than the selections refuses the list | `fits` (undecided where only what the selections cannot decide stands in its way), `related` (merged spaces and entrances), `unreached` (it fits where no path from an entrance reaches it) |
 | `guard_edges` (`barrier_gap`, `platform_gap`, `landing_gap`, `landing_width`, `climb_distance`, `climb_side`, `measure_from` or `from_curb`, `climb_height`, `barrier_opening`, `barriers`, `landings`, `climbables`, `surfaces`) | the exposed edges of a walking surface, as the guard service samples them; with `surfaces`, measured together with the others in one request | `guarded_height`, `tallest_barrier`, `tallest`, `tallest_top`, `partial_height`, `barrier_share`, `landing_fall`, `nearest_gap`, `nearest_fall`, `nearest_width`, `nearest`, `climbable_height`, `climbable` |
-| `barrier_openings` (`over`, `from`, `to`, `reach`, `overhang`) | the largest opening of each straight run of a railing or parapet ([Barriers and local distances](#barriers-and-local-distances)) | `sphere`, `width`, `height`, `run_length`, `place` |
-| `footholds` (`over`, `from`, `to`, `depth`, `clear`, `slope`, `reach`, `overhang`) | the parts of a railing or parapet to stand on | `height`, `height_highest`, `depth`, `length`, `slope`, `place` |
-| `underside_gaps` (`over`, `from`, `to`, `support_width`, `bridge`, `reach`, `overhang`) | the gap beneath each straight run of a railing or parapet | `least`, `greatest`, `length`, `band_length`, `least_place`, `greatest_place` |
-| `surface_distances` (`surface`, `edge`, `from`, `to`) | one item: the vertical distance between two surfaces at every place both lie at | `least`, `greatest`, `area`, `band_area`, `uncovered_area`, `least_place`, `greatest_place` |
+| `barrier_openings` (`over`, `from`, `to`, `reach`, `overhang`) | the largest opening of each straight run of a railing or parapet ([Barriers and local distances](#barriers-and-local-distances)) | `sphere`, `width`, `height`, `run_length`, `place`; `x`, `y`, `z` of the middle of the opening; `start_x`, `start_y`, `end_x`, `end_y`, `key` of the run |
+| `footholds` (`over`, `from`, `to`, `depth`, `clear`, `slope`, `reach`, `overhang`) | the parts of a railing or parapet to stand on | `height`, `height_highest`, `depth`, `length`, `slope`, `place`; `x`, `y`, `z` where it is deepest; `start_x` … `end_z`, `key` |
+| `underside_gaps` (`over`, `from`, `to`, `support_width`, `bridge`, `reach`, `overhang`) | the gap beneath each straight run of a railing or parapet | `least`, `greatest`, `length`, `band_length`, `least_place`, `greatest_place`; `least_x` … `least_z`, `greatest_x` … `greatest_z`; `start_x`, `start_y`, `end_x`, `end_y` of the run |
+| `surface_distances` (`surface`, `edge`, `from`, `to`) | one item: the vertical distance between two surfaces at every place both lie at | `least`, `greatest`, `area`, `band_area`, `uncovered_area`, `least_place`, `greatest_place`; `least_x` … `least_z`, `greatest_x` … `greatest_z` |
 | `guard_edges` (`barrier_gap`, `platform_gap`, `landing_gap`, `landing_width`, `climb_distance`, `climb_side`, `measure_from` or `from_curb`, `climb_height`, `barrier_opening`, `barriers`, `landings`, `climbables`, `surfaces`, `corner`) | the exposed edges of a walking surface, as the guard service samples them; with `surfaces`, measured together with the others in one request | `guarded_height`, `tallest_barrier`, `tallest`, `tallest_top`, `partial_height`, `barrier_share`, `landing_fall`, `nearest_gap`, `nearest_fall`, `nearest_width`, `nearest`, `climbable_height`, `climbable`; `start_x` … `end_z`, `length`, `key` |
 | `axes_within` (`of`, `reach`) | the objects of the kinds named within reach of the footprint in plan | `angle`, `centre_angle` |
 | `parking_bay` (every `parking-bay` parameter under its own name, `selection`) | what `parking-bay` judges of a bay, in its order | `counting`, `count`, `allowed`, `found_words`, `open_words`, `related`; `sized`, `size` (undecided for why it cannot be measured), `measured`, `low`, `high`, `suffix`, `doubtful`, `applies_why`, `later`; `judged`, `found`, `message` |
@@ -1920,8 +1920,8 @@ and declare their parameters and typed fields:
 | `space_connections` (`connections`, `access_path`, `door_selector`, `opening_selector`, `space_selector`) | each requirement of each row of `connections` whose `from` picks the space, its access then its exit, as `space-connection` reads them | `row`, `access`, `required`, `kind`, `via`, `links`, `linked`, `related` |
 | `opening_placements` (`host_path`, `hosts`, `length_axis`, `height_axis`, `zone`, `minimum`) | an opening's placement in each host its path reaches, as `opening-zone` places it, from its measured void, and its host from its measured body, where either is no straight extrusion | `inside`, `end_distance`, `edge_distance`, `bottom_distance`, `top_distance` |
 | `clearances` (`of`, `side`, `obstacles`) | the headroom above a flight or ramp, or the clearance below it over the floors of the spaces `obstacles` names: one item | `clearance` (`null` where nothing governs it), `governing`, `noun` |
-| `landings` (`of`, `walking_line_offset`, `landing`) | the landing at each end of a flight, or at both ends of each of a ramp's runs | `label`, `noun`, `present`, `depth`, `width`, `carrier`, `carriers`, `walking`, `outermost`, `scale` |
-| `clear_widths` (`of`, `walking_line_offset`, `obstacles`, `band_from`, `band_to`, `landing`, `ends`, `stretch`) | the clear width of a flight and the landings at its ends, or of each of a ramp's runs | `label`, `above`, `width`, `governing`, `place` |
+| `landings` (`of`, `walking_line_offset`, `landing`) | the landing at each end of a flight, or at both ends of each of a ramp's runs | `label`, `noun`, `present`, `depth`, `width`, `carrier`, `carriers`, `walking`, `outermost`, `scale`; `x`, `y`, `z` of the middle of the line it begins at, stated where no landing is found too |
+| `clear_widths` (`of`, `walking_line_offset`, `obstacles`, `band_from`, `band_to`, `landing`, `ends`, `stretch`) | the clear width of a flight and the landings at its ends, or of each of a ramp's runs | `label`, `above`, `width`, `governing`, `place`; `x`, `y`, `z` where it is narrowest, on the pitch line or at the landing's level |
 | `handrail_stretches`, `rail_heights`, `rail_extensions`, `rail_gaps` (`of`, `walking_line_offset`, `rails`, `reach_across`, `reach_above`, `level_over`, `from`) | each stretch (a flight, or a ramp's run) and the sides its rails run along; each rail's height; each end extension of the handrail along a side and of each rail over the middle; each gap between consecutive pieces | `stretch`, `label`; `measured`, `sides`, `side`, `on_sides`, `width`; `rail`, `rails`, `lowest`, `highest`; `end`, `other`, `from`, `place`, `reach`, `rise`, `over_middle`, `x`, `y`; `pair`, `gap`, `start_x`, `start_y`, `end_x`, `end_y`; `scale` |
 | `handrail_ends` (`walls`, `floors`, `posts`, `pieces`, `thickness`, `joint`, `reach`), of the rail itself | each end of the handrail ([Ends of a handrail](#ends-of-a-handrail)) | `x`, `y`, `z`, `direction_x` … `direction_z`; `ahead`, `ahead_kind`, `ahead_objects`; `nearest`, `nearest_kind`, `nearest_objects`; `wall`, `floor`, `post`, `piece`; `lower`, `doubt`, `key` |
 | `end_spaces` (`of`, `obstacles`, `depth`, `width`, `height`), `landing_doors`, `landing_swings` (`of`, `landing`, `doors`, `height`), `rail_continuity` (`rails`, reaches, `tolerance`, `gap`), `rail_obstructions` (`rails`, `surfaces`, reaches) | one search per end, per landing, per broken side or per rail over a surface | `found`, `finding`, `objects`, `label` |
@@ -1938,6 +1938,9 @@ point, and `length` where it has one. A list that knows a place in plan only
 leaves the height out. A coordinate of a body known within a deviation is the
 interval the true one lies in.
 
+Where a value is as great at several places, such as the width between two
+straight walls or the openings between equal bars, one of them is stated.
+
 A member's number in its list is no name for it: the next delivery of the
 model may list it elsewhere. `lastingKey` of the
 [catalogue](./catalogue.md#keys-that-last) says which lists give their members
@@ -1949,6 +1952,12 @@ lies that close to where one millimetre becomes the next (0.37 mm past a whole
 one, off what models are drawn to), the key is not evaluated. A place moved by a
 millimetre or more has another key, and so has a stretch that begins or ends
 elsewhere because something else stands there now.
+
+`barrier_openings` keeps the key of the run, not of the opening: which of many
+equal gaps is the largest may change with a rounding. `footholds` keeps where the
+foothold begins and ends, and `steps` the ends of the nosing. These three depend
+on the parameters of the list as its members do, so compare keys of the same
+request only.
 
 The key of `guard_edges` needs `corner`, the angle in degrees above which a bend
 of the outline ends an edge. Without it an edge runs on around corners, as it

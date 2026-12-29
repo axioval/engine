@@ -57,7 +57,7 @@ of the eight say the same in different documents, so there are seven rows here.
 |---|---|---|---|
 | ASR A2.1 | The gap between a guard and the floor is at most 0.18 m, also where the railing is one object with its posts | covered since [#623](https://github.com/axioval/engine/issues/623) | `underside_gaps` |
 | DGUV Vorschrift 38, DGUV Regel 101-038 | A trench with upright, unsecured walls is at most 1.25 m deep, and nothing impairs their stability | covered since [#623](https://github.com/axioval/engine/issues/623); the stability is a stated value | `surface_distances` |
-| ASR A5.2 | A protecting vehicle stands at least 3 m, 10 m or 75 m ahead of a work area, by the kind of road | covered since [#624](https://github.com/axioval/engine/issues/624) | `alignment_distances` |
+| ASR A5.2 | A protecting vehicle of at least 10 t stands at least 3 m, 10 m or 75 m ahead of a work area, by the kind of road (lighter vehicles need more) | covered since [#624](https://github.com/axioval/engine/issues/624) | `alignment_distances` |
 | DGUV Vorschrift 38 | Where people work above one another at the same time, the lower workplace is protected where the two overlap | covered since [#625](https://github.com/axioval/engine/issues/625); the time is a stated value | `counterpart_uncovered_share`, `counterpart_whole` |
 | MHolzBauRL | Where a wall of lower fire resistance joins, the cladding of the better one runs on behind it | covered since [#625](https://github.com/axioval/engine/issues/625) | `counterpart_uncovered_share`, `counterpart_whole` |
 | MVKVO | Stairs for customers have handrails on both sides without loose ends | covered since [#626](https://github.com/axioval/engine/issues/626) | `handrail_stretches`, `handrail_ends` |

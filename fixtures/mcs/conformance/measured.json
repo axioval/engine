@@ -3773,6 +3773,454 @@
         "sha256:3886308e549eac6af0e00b96f14666051451ed43572065714c81ddf5f76a07be",
         "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
       ]
+    },
+    {
+      "id": "measured-134",
+      "title": "`facing_gaps` hold everywhere within `reach`",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "facing_gaps;to=IfcWall;reach=0.1"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "greatest"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 0.02, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:c88c9d9648a07409fb18d36750727757a0e2e6d2914a048c15dc641bf4098a95",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-135",
+      "title": "`facing_gaps` need a `reach`",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "facing_gaps;to=IfcWall"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "greatest"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 0.02, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-136",
+      "title": "How flat a scan is by gauge length",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "lessThanOrEquals",
+            "left": {
+              "kind": "property",
+              "propertySet": "axioval:measured",
+              "property": "scan_flatness;direction=across;side=front;reach=0.05;spacing=0.05;edge=2"
+            },
+            "right": {"kind": "literal", "value": {"type": "quantity", "value": 0.005, "unit": "m"}}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:fbbf7935ac80bd9892f54b1c610a82e217ec853ad5c852b192dc88c49cc3b041",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-137",
+      "title": "The volume above the finished terrain",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "lessThanOrEquals",
+            "left": {
+              "kind": "property",
+              "propertySet": "axioval:measured",
+              "property": "volume_above_ground;terrain=finished"
+            },
+            "right": {"kind": "literal", "value": {"type": "quantity", "value": 500, "unit": "m3"}}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:fc36b83e01d63b7912a475e0de34bc0c5a957ae2a4a008c9992352be1d8bed08",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-138",
+      "title": "`earthwork_volume` names a side",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "lessThanOrEquals",
+            "left": {"kind": "property", "propertySet": "axioval:measured", "property": "earthwork_volume"},
+            "right": {"kind": "literal", "value": {"type": "quantity", "value": 500, "unit": "m3"}}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-139",
+      "title": "The water a basin holds",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "water_basins;with=IfcWall"},
+            "value": {
+              "kind": "compare",
+              "operator": "greaterThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "volume"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1, "unit": "m3"}}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:cfb4ff11f17f00444c3b3d2fa3c45f26a2f1e4b8df4dd87507348373a6863135",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-140",
+      "title": "A lane as wide as its narrowest place",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "sections_along;alignment=IfcAlignment"},
+            "value": {
+              "kind": "compare",
+              "operator": "greaterThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "least_width"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 3.25, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:87e8ba46cf9446db99fe52be6be9157919799684d6edbafe7abff1c26cccf963",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-141",
+      "title": "`sections_along` need an alignment",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "sections_along"},
+            "value": {
+              "kind": "compare",
+              "operator": "greaterThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "least_width"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 3.25, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-142",
+      "title": "The spaces a stair leads to, ending at doors",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "reached_spaces;through=IfcDoor;storey=axioval:derived.spans-level"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "doors"},
+              "right": {"kind": "literal", "value": {"type": "number", "value": 3}}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:45ed04cbd6374d1f041cca6fcf561ca4aaa924c1dd88b541f87e2d1df2954362",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-143",
+      "title": "Layers running on where elements meet",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "layer_junctions;with=IfcSlab;layer=.*nsulation.*"},
+            "value": {"kind": "property", "propertySet": "axioval:member", "property": "touches"}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:7a40f67562cfa606bcce73ca5b79687cf1f8403174d607d80cbfff3b224d8440",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-144",
+      "title": "`layer_junctions` say which `layer`",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "layer_junctions;with=IfcSlab"},
+            "value": {"kind": "property", "propertySet": "axioval:member", "property": "touches"}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-145",
+      "title": "What stands in the sight field of a crossing",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {
+              "kind": "measured",
+              "name": "sight_field_bodies;with=IfcAlignment;bodies=IfcWall;back=3;reach=70;low=0.8;high=2.5"
+            },
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "above"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 0.1, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:4dd58e137bb7a2caf9e0a37afd3c2545c6313efdb6e860a420f0f0ff7defda84",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-146",
+      "title": "The share of the floor that sees the sky",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "greaterThanOrEquals",
+            "left": {
+              "kind": "property",
+              "propertySet": "axioval:measured",
+              "property": "sky_share;windows=IfcWindow;obstacles=IfcBuilding"
+            },
+            "right": {"kind": "literal", "value": {"type": "number", "value": 0.5}}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:6ca8672f4fadba9e17b61f6370d5657e46c1ddaefbd06701a3d671a9cb842377",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-147",
+      "title": "The angle of view is an angle",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "greaterThanOrEquals",
+            "left": {"kind": "property", "propertySet": "axioval:measured", "property": "view_angle;windows=IfcWindow"},
+            "right": {"kind": "literal", "value": {"type": "quantity", "value": 1, "unit": "m"}}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-148",
+      "title": "What a rolling sphere touches",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "strike_places;radius=45;ground=0"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "z"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 20, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:d5f54d567ed0015bdfa7e0381e9f4fe9089f7026277cdc3890750baad3d11497",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-149",
+      "title": "`strike_places` take a radius or an angle",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "strike_places;radius=45;angle=30"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "z"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 20, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-150",
+      "title": "A clearance envelope that turns with the rails",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "equals",
+            "left": {
+              "kind": "property",
+              "propertySet": "axioval:measured",
+              "property": "envelope_intrusions;bodies=IfcWall;envelope=-2:0,2:0,2:4,-2:4;from=0;to=10;step=1;cant=true"
+            },
+            "right": {"kind": "literal", "value": {"type": "number", "value": 0}}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:6c51156459bf4a40ed7331775c11d49c36d0e3349da7aff577ba327e60835416",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
     }
   ]
 }

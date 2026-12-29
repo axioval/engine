@@ -2172,6 +2172,26 @@
       "parameters": []
     },
     {
+      "name": "earthwork_volume",
+      "label": {"en": "Cut and fill", "de": "Abtrag und Auftrag"},
+      "help": {"en": "How much is dug or filled between the original and the finished terrain, over the footprint of the object.", "de": "Wie viel zwischen dem ursprünglichen und dem fertigen Gelände über dem Grundriss des Objekts ab- oder aufgetragen wird."},
+      "unit": "m3",
+      "dimension": "volume",
+      "parameters": [
+        {
+          "name": "side",
+          "kind": {
+            "type": "choice",
+            "options": ["cut", "fill"]
+          },
+          "required": true,
+          "references": "string",
+          "help": {"en": "`cut`: what is dug where the finished terrain lies lower; `fill`: what is filled where it lies higher.", "de": "`cut`: der Abtrag, wo das fertige Gelände tiefer liegt; `fill`: der Auftrag, wo es höher liegt."}
+        }
+      ],
+      "x-since": "0.3.0"
+    },
+    {
       "name": "effect_covered_area",
       "label": {"en": "Effect-covered area", "de": "Wirkbedeckte Fläche"},
       "help": {"en": "The part of the footprint the sources' effect areas cover, as `effective-coverage` measures it.", "de": "Der Teil des Grundrisses, den die Wirkbereiche der Quellen bedecken, wie `effective-coverage` ihn misst."},
@@ -3333,6 +3353,23 @@
           "required": true,
           "references": "length",
           "help": {"en": "The plan distance between sampled sections, in metres. Between two samples the check is bounded, never interpolated; a step too coarse to decide leaves the value undecided.", "de": "Der Abstand der geprüften Schnitte im Lageplan, in Metern. Zwischen zwei Schnitten wird die Prüfung abgeschätzt, nie interpoliert; ein zu grober Schritt lässt den Wert unentschieden."}
+        },
+        {
+          "name": "widening",
+          "kind": {"type": "table"},
+          "required": false,
+          "references": "table",
+          "help": {"en": "How much the envelope widens in bends: rows of `radius`, `inner` and `outer`, each row from its radius up to the next. The greatest radius holds for a straight too, so both its sides widen alike, usually by nothing. Named only as a rule parameter.", "de": "Wie viel breiter die Umgrenzung in Bögen wird: Zeilen mit `radius`, `inner` und `outer`, jede ab ihrem Radius bis zum nächsten. Der größte Radius gilt auch für die Gerade, seine beiden Seiten sind also gleich, meist null. Nur als Regelparameter."},
+          "x-since": "0.3.0"
+        },
+        {
+          "name": "cant",
+          "kind": {"type": "truth"},
+          "required": false,
+          "default": "false",
+          "references": "boolean",
+          "help": {"en": "Whether the envelope turns and rises with the rails by the cant at each station; it stays upright where the alignment states no cant.", "de": "Ob sich die Umgrenzung an jeder Station mit den Schienen um die Überhöhung neigt und hebt; ohne angegebene Überhöhung bleibt sie aufrecht."},
+          "x-since": "0.3.0"
         }
       ]
     },
@@ -6494,6 +6531,117 @@
       ]
     },
     {
+      "name": "scan_flatness",
+      "label": {"en": "Flatness of the scan", "de": "Ebenheit des Scans"},
+      "help": {"en": "The greatest gap between what was scanned on the side and a straight edge `edge` long laid on it, along it, across it or diagonally: beneath the edge over a hollow, at its ends over a bulge. An interval including the scan's stated accuracy; how the side was modelled plays no part.", "de": "Der größte Abstand zwischen der gescannten Fläche der Seite und einer `edge` langen Richtlatte darauf, längs, quer oder diagonal: bei einer Mulde unter der Latte, bei einer Beule an ihren Enden. Ein Intervall einschließlich der angegebenen Genauigkeit des Scans; wie die Seite modelliert ist, spielt keine Rolle."},
+      "unit": "m",
+      "dimension": "length",
+      "parameters": [
+        {
+          "name": "direction",
+          "kind": {
+            "type": "choice",
+            "options": ["own_x", "own_y", "own_z", "x", "y", "z", "across", "along"]
+          },
+          "required": true,
+          "references": "string",
+          "help": {"en": "The axis whose sides are compared: `across` or `along` the body's footprint, an axis of its placement (`own_x`, `own_y`, `own_z`) or a world axis. A side is every surface of the body whose outward normal lies within 45 degrees of it.", "de": "Die Achse, deren Seiten verglichen werden: quer (`across`) oder längs (`along`) zum Grundriss des Körpers, eine Achse seiner Platzierung (`own_x`, `own_y`, `own_z`) oder eine Weltachse. Eine Seite ist jede Fläche des Körpers, deren äußere Normale höchstens 45 Grad von ihr abweicht."}
+        },
+        {
+          "name": "side",
+          "kind": {
+            "type": "choice",
+            "options": ["front", "back", "both", "seen"]
+          },
+          "required": true,
+          "references": "string",
+          "help": {"en": "Which sides are compared: the one facing along the axis (`front`), the one facing against it (`back`), each of the two (`both`), or those the scan has points of (`seen`), so a wall scanned from one room is judged by that side alone and nothing is said of the other.", "de": "Welche Seiten verglichen werden: die in Richtung der Achse (`front`), die ihr entgegen (`back`), beide (`both`) oder die, von denen der Scan Punkte hat (`seen`): Eine nur aus einem Raum gescannte Wand wird dann nach dieser Seite beurteilt, und über die andere wird nichts gesagt."}
+        },
+        {
+          "name": "reach",
+          "kind": {"type": "length", "minimum": 1e-06},
+          "required": true,
+          "references": "length",
+          "help": {"en": "How far in front of or behind the side, in metres, a point is still taken as a point of it; at most half the distance to an opposite side. A surface farther off leaves the side without points.", "de": "Wie weit vor oder hinter der Seite, in Metern, ein Punkt noch als Punkt von ihr gilt; höchstens der halbe Abstand zu einer gegenüberliegenden Seite. Eine weiter entfernte Fläche lässt die Seite ohne Punkte."}
+        },
+        {
+          "name": "spacing",
+          "kind": {"type": "length", "minimum": 0.0001},
+          "required": true,
+          "references": "length",
+          "help": {"en": "How near, in metres along the side, a point must lie to a place for the place to count as scanned: about twice the scan's own point spacing there. The smaller it is, the narrower the interval and the denser the scan needed.", "de": "Wie nah, in Metern entlang der Seite, ein Punkt an einer Stelle liegen muss, damit sie als gescannt gilt: etwa das Doppelte des dortigen Punktabstands. Je kleiner, desto enger das Intervall und desto dichter der nötige Scan."}
+        },
+        {
+          "name": "edge",
+          "kind": {"type": "length", "minimum": 0.01},
+          "required": true,
+          "references": "length",
+          "help": {"en": "The length of the straight edge laid on the surface, in metres.", "de": "Die Länge der auf die Fläche gelegten Richtlatte in Metern."}
+        },
+        {
+          "name": "coverage",
+          "kind": {"type": "number", "minimum": 0.0},
+          "required": false,
+          "default": "1",
+          "references": "number",
+          "help": {"en": "The share of each side, from 0 to 1, that must be scanned; the deviation is then of the scanned part. By default the whole side.", "de": "Der Anteil jeder Seite, von 0 bis 1, der gescannt sein muss; die Abweichung ist dann die des gescannten Teils. Ohne Angabe die ganze Seite."}
+        }
+      ],
+      "x-since": "0.3.0"
+    },
+    {
+      "name": "scan_lean",
+      "label": {"en": "Lean of the scan", "de": "Lotabweichung des Scans"},
+      "help": {"en": "How far what was scanned on the side leans out of plumb over the height of the side, forwards or backwards: the lean of the plane that fits it best, an interval including the scan's stated accuracy.", "de": "Wie weit die gescannte Fläche der Seite über deren Höhe aus dem Lot steht, nach vorn oder hinten: die Neigung der bestpassenden Ebene, ein Intervall einschließlich der angegebenen Genauigkeit des Scans."},
+      "unit": "m",
+      "dimension": "length",
+      "parameters": [
+        {
+          "name": "direction",
+          "kind": {
+            "type": "choice",
+            "options": ["own_x", "own_y", "own_z", "x", "y", "z", "across", "along"]
+          },
+          "required": true,
+          "references": "string",
+          "help": {"en": "The axis whose sides are compared: `across` or `along` the body's footprint, an axis of its placement (`own_x`, `own_y`, `own_z`) or a world axis. A side is every surface of the body whose outward normal lies within 45 degrees of it.", "de": "Die Achse, deren Seiten verglichen werden: quer (`across`) oder längs (`along`) zum Grundriss des Körpers, eine Achse seiner Platzierung (`own_x`, `own_y`, `own_z`) oder eine Weltachse. Eine Seite ist jede Fläche des Körpers, deren äußere Normale höchstens 45 Grad von ihr abweicht."}
+        },
+        {
+          "name": "side",
+          "kind": {
+            "type": "choice",
+            "options": ["front", "back", "both", "seen"]
+          },
+          "required": true,
+          "references": "string",
+          "help": {"en": "Which sides are compared: the one facing along the axis (`front`), the one facing against it (`back`), each of the two (`both`), or those the scan has points of (`seen`), so a wall scanned from one room is judged by that side alone and nothing is said of the other.", "de": "Welche Seiten verglichen werden: die in Richtung der Achse (`front`), die ihr entgegen (`back`), beide (`both`) oder die, von denen der Scan Punkte hat (`seen`): Eine nur aus einem Raum gescannte Wand wird dann nach dieser Seite beurteilt, und über die andere wird nichts gesagt."}
+        },
+        {
+          "name": "reach",
+          "kind": {"type": "length", "minimum": 1e-06},
+          "required": true,
+          "references": "length",
+          "help": {"en": "How far in front of or behind the side, in metres, a point is still taken as a point of it; at most half the distance to an opposite side. A surface farther off leaves the side without points.", "de": "Wie weit vor oder hinter der Seite, in Metern, ein Punkt noch als Punkt von ihr gilt; höchstens der halbe Abstand zu einer gegenüberliegenden Seite. Eine weiter entfernte Fläche lässt die Seite ohne Punkte."}
+        },
+        {
+          "name": "spacing",
+          "kind": {"type": "length", "minimum": 0.0001},
+          "required": true,
+          "references": "length",
+          "help": {"en": "How near, in metres along the side, a point must lie to a place for the place to count as scanned: about twice the scan's own point spacing there. The smaller it is, the narrower the interval and the denser the scan needed.", "de": "Wie nah, in Metern entlang der Seite, ein Punkt an einer Stelle liegen muss, damit sie als gescannt gilt: etwa das Doppelte des dortigen Punktabstands. Je kleiner, desto enger das Intervall und desto dichter der nötige Scan."}
+        },
+        {
+          "name": "coverage",
+          "kind": {"type": "number", "minimum": 0.0},
+          "required": false,
+          "default": "1",
+          "references": "number",
+          "help": {"en": "The share of each side, from 0 to 1, that must be scanned; the deviation is then of the scanned part. By default the whole side.", "de": "Der Anteil jeder Seite, von 0 bis 1, der gescannt sein muss; die Abweichung ist dann die des gescannten Teils. Ohne Angabe die ganze Seite."}
+        }
+      ],
+      "x-since": "0.3.0"
+    },
+    {
       "name": "section_area",
       "label": {"en": "Section area", "de": "Querschnittsfläche"},
       "help": {"en": "The area of the member's profile: rectangles, hollow rectangles without fillets, circles, hollow circles, ellipses and I-sections without slopes.", "de": "Die Fläche des Profils: Rechtecke, Hohlrechtecke ohne Ausrundung, Kreise, Hohlkreise, Ellipsen und I-Profile ohne Neigung."},
@@ -6944,6 +7092,37 @@
           "help": {"en": "The relationship steps from the object to the objects it is measured against; the angle is the hull over every one reached, none when none is.", "de": "Die Beziehungsschritte vom Objekt zu den Objekten, gegen die gemessen wird; der Winkel ist die Hülle über alle erreichten, keiner, wenn keines erreicht wird."}
         }
       ]
+    },
+    {
+      "name": "sky_share",
+      "label": {"en": "Share of the floor seeing the sky", "de": "Anteil des Bodens mit Himmelssicht"},
+      "help": {"en": "From what share of the floor of a space, 0 to 1, some sky is seen through its windows past what stands outside: the part before the no-sky line. Told within a hundredth.", "de": "Von welchem Anteil des Fußbodens eines Raums, 0 bis 1, durch seine Fenster an dem vorbei, was draußen steht, etwas Himmel zu sehen ist. Auf ein Hundertstel bestimmt."},
+      "unit": "1",
+      "parameters": [
+        {
+          "name": "windows",
+          "kind": {"type": "objects"},
+          "required": true,
+          "references": "selector",
+          "help": {"en": "The windows looked through: source kinds, or `@` a selector parameter of the rule. Those in no wall of the room are left out.", "de": "Die Fenster, durch die geblickt wird: Quellarten oder mit `@` ein Selektorparameter der Regel. Solche in keiner Wand des Raums bleiben außer Betracht."}
+        },
+        {
+          "name": "obstacles",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "What stands outside: source kinds, or `@` a selector parameter of the rule, never a window looked through; nothing without it.", "de": "Was draußen steht: Quellarten oder mit `@` ein Selektorparameter der Regel, nie ein Fenster, durch das geblickt wird; ohne Angabe nichts."}
+        },
+        {
+          "name": "height",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0.85",
+          "references": "length",
+          "help": {"en": "How high above the floor the sky is looked for from, in metres.", "de": "Aus welcher Höhe über dem Fußboden nach dem Himmel geblickt wird, in Metern."}
+        }
+      ],
+      "x-since": "0.3.0"
     },
     {
       "name": "slope",
@@ -7834,12 +8013,116 @@
       ]
     },
     {
+      "name": "view_angle",
+      "label": {"en": "Angle of view", "de": "Sichtwinkel"},
+      "help": {"en": "The horizontal angle the windows of a space open to an eye in it, all of them together, at the place where it is the least. The wall a window stands in narrows it from the side, and so do the walls of the room.", "de": "Der waagerechte Winkel, den die Fenster eines Raums einem Auge darin zusammen öffnen, an der Stelle, wo er am kleinsten ist. Die Wand, in der ein Fenster steht, verengt ihn von der Seite, ebenso die Wände des Raums."},
+      "unit": "rad",
+      "dimension": "plane_angle",
+      "parameters": [
+        {
+          "name": "windows",
+          "kind": {"type": "objects"},
+          "required": true,
+          "references": "selector",
+          "help": {"en": "The windows looked through: source kinds, or `@` a selector parameter of the rule. Those in no wall of the room are left out.", "de": "Die Fenster, durch die geblickt wird: Quellarten oder mit `@` ein Selektorparameter der Regel. Solche in keiner Wand des Raums bleiben außer Betracht."}
+        },
+        {
+          "name": "height",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "1.2",
+          "references": "length",
+          "help": {"en": "How high the eye is above the floor, in metres.", "de": "Wie hoch das Auge über dem Fußboden ist, in Metern."}
+        },
+        {
+          "name": "at",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "The places looked from, by the middle of each: workplaces, a desk. Without it every place of the floor.", "de": "Die Orte, von denen aus geblickt wird, jeweils ihre Mitte: Arbeitsplätze, ein Tisch. Ohne Angabe jede Stelle des Fußbodens."}
+        },
+        {
+          "name": "inset",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0.5",
+          "references": "length",
+          "help": {"en": "How far the places of the floor lie from its walls at least, in metres; not for those `at` names.", "de": "Wie weit die Stellen des Fußbodens mindestens von seinen Wänden liegen, in Metern; nicht für die Orte aus `at`."}
+        }
+      ],
+      "x-since": "0.3.0"
+    },
+    {
       "name": "volume",
       "label": {"en": "Volume", "de": "Volumen"},
       "help": {"en": "The volume the object's body encloses.", "de": "Das vom Körper des Objekts umschlossene Volumen."},
       "unit": "m3",
       "dimension": "volume",
       "parameters": []
+    },
+    {
+      "name": "volume_above_ground",
+      "label": {"en": "Volume above ground", "de": "Volumen über Gelände"},
+      "help": {"en": "How much of the object's body lies above the supplied terrain. With `volume_below_ground` it makes up the whole.", "de": "Wie viel vom Körper des Objekts über dem gelieferten Gelände liegt. Mit `volume_below_ground` ergibt es das Ganze."},
+      "unit": "m3",
+      "dimension": "volume",
+      "parameters": [
+        {
+          "name": "terrain",
+          "kind": {
+            "type": "choice",
+            "options": ["original", "finished"]
+          },
+          "required": true,
+          "references": "string",
+          "help": {"en": "The ground measured against: the `original` terrain before construction or the `finished` terrain after it, as supplied beside the model.", "de": "Das Gelände, gegen das gemessen wird: das `original` Gelände vor dem Bau oder das `finished` Gelände danach, wie neben dem Modell geliefert."}
+        }
+      ],
+      "x-since": "0.3.0"
+    },
+    {
+      "name": "volume_below_ground",
+      "label": {"en": "Volume below ground", "de": "Volumen unter Gelände"},
+      "help": {"en": "How much of the object's body lies below the supplied terrain, whatever its slope.", "de": "Wie viel vom Körper des Objekts unter dem gelieferten Gelände liegt, gleich wie es geneigt ist."},
+      "unit": "m3",
+      "dimension": "volume",
+      "parameters": [
+        {
+          "name": "terrain",
+          "kind": {
+            "type": "choice",
+            "options": ["original", "finished"]
+          },
+          "required": true,
+          "references": "string",
+          "help": {"en": "The ground measured against: the `original` terrain before construction or the `finished` terrain after it, as supplied beside the model.", "de": "Das Gelände, gegen das gemessen wird: das `original` Gelände vor dem Bau oder das `finished` Gelände danach, wie neben dem Modell geliefert."}
+        }
+      ],
+      "x-since": "0.3.0"
+    },
+    {
+      "name": "volume_between",
+      "label": {"en": "Volume between heights", "de": "Volumen zwischen Höhen"},
+      "help": {"en": "How much of the object's body lies above `from` and below `to`: what a flood up to a height takes in.", "de": "Wie viel vom Körper des Objekts über `from` und unter `to` liegt: was ein Hochwasser bis zu einer Höhe einnimmt."},
+      "unit": "m3",
+      "dimension": "volume",
+      "parameters": [
+        {
+          "name": "from",
+          "kind": {"type": "length", "minimum": -100000.0},
+          "required": false,
+          "references": "length",
+          "help": {"en": "Only what lies above this height of the model counts, in metres.", "de": "Nur was über dieser Höhe im Modell liegt, zählt, in Metern."}
+        },
+        {
+          "name": "to",
+          "kind": {"type": "length", "minimum": -100000.0},
+          "required": false,
+          "references": "length",
+          "help": {"en": "Only what lies below this height of the model counts, in metres.", "de": "Nur was unter dieser Höhe im Modell liegt, zählt, in Metern."}
+        }
+      ],
+      "x-since": "0.3.0"
     },
     {
       "name": "walking_line_turns",
@@ -13687,6 +13970,86 @@
       ]
     },
     {
+      "name": "facing_gaps",
+      "label": {"en": "Gaps between facing faces", "de": "Fugen zwischen Gegenflächen"},
+      "help": {"en": "For each plane face of the object and each other body it faces within `reach`: how far apart the two stand, square to the face, at the narrowest and at the widest place, whatever way the face looks. Of a curved face, one member for each of its chords.", "de": "Zu jeder ebenen Fläche des Objekts und jedem anderen Körper, dem sie innerhalb von `reach` gegenübersteht: wie weit beide rechtwinklig zur Fläche auseinanderstehen, an der engsten und an der weitesten Stelle, gleich wohin die Fläche weist. Bei gekrümmten Flächen ein Element je Sehne."},
+      "fields": [
+        {
+          "name": "other",
+          "kind": {"type": "objects"},
+          "label": {"en": "Other", "de": "Gegenüber"},
+          "help": {"en": "The body faced.", "de": "Der gegenüberstehende Körper."}
+        },
+        {
+          "name": "least",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Least gap", "de": "Kleinste Fuge"},
+          "help": {"en": "The gap at the narrowest place.", "de": "Die Fuge an der engsten Stelle."}
+        },
+        {
+          "name": "greatest",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Greatest gap", "de": "Größte Fuge"},
+          "help": {"en": "The gap at the widest place, the one `x`, `y` and `z` tell.", "de": "Die Fuge an der weitesten Stelle, die `x`, `y` und `z` nennen."}
+        },
+        {
+          "name": "length",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Length", "de": "Länge"},
+          "help": {"en": "How long the two face each other: the longer side of the rectangle about that part of the face.", "de": "Über welche Länge sich beide gegenüberstehen: die längere Seite des Rechtecks um diesen Teil der Fläche."}
+        },
+        {
+          "name": "area",
+          "kind": {"type": "number", "dimension": "area"},
+          "label": {"en": "Area", "de": "Fläche"},
+          "help": {"en": "How much of the face faces the other.", "de": "Wie viel der Fläche der anderen gegenübersteht."}
+        },
+        {
+          "name": "x",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Position, x", "de": "Lage, x"},
+          "help": {"en": "Its x coordinate in the model.", "de": "Seine x-Koordinate im Modell."}
+        },
+        {
+          "name": "y",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Position, y", "de": "Lage, y"},
+          "help": {"en": "Its y coordinate in the model.", "de": "Seine y-Koordinate im Modell."}
+        },
+        {
+          "name": "z",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Position, z", "de": "Lage, z"},
+          "help": {"en": "Its height in the model.", "de": "Seine Höhe im Modell."}
+        }
+      ],
+      "parameters": [
+        {
+          "name": "to",
+          "kind": {"type": "objects"},
+          "required": true,
+          "references": "selector",
+          "help": {"en": "What the object faces: source kinds, or `@` a selector parameter of the rule. The object itself is none.", "de": "Was dem Objekt gegenübersteht: Quellarten oder mit `@` ein Selektorparameter der Regel. Das Objekt selbst zählt nicht."}
+        },
+        {
+          "name": "reach",
+          "kind": {"type": "length", "minimum": 0.0001},
+          "required": true,
+          "references": "length",
+          "help": {"en": "The widest gap looked across, in metres.", "de": "Die größte Fuge, über die hinweg gesucht wird, in Metern."}
+        },
+        {
+          "name": "from",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0",
+          "references": "length",
+          "help": {"en": "Only where the gap is at least this wide, in metres: how much of a joint is wider than allowed.", "de": "Nur wo die Fuge mindestens so breit ist, in Metern: wie viel einer Fuge breiter ist als erlaubt."}
+        }
+      ],
+      "x-since": "0.3.0"
+    },
+    {
       "name": "farthest_place",
       "label": {"en": "Farthest place", "de": "Fernste Stelle"},
       "help": {"en": "The place of the object's footprint farthest from the nearest of the objects `from` names, as one member. Of several as far, one is told.", "de": "Die Stelle des Grundrisses, die vom Nächsten der mit `from` genannten Objekte am weitesten entfernt liegt, als ein Element. Von mehreren gleich fernen wird eine genannt."},
@@ -15480,6 +15843,95 @@
           "help": {"en": "The objects that may carry a landing: their source kinds, `,`-separated, or `@` a selector parameter of the rule.", "de": "Die Objekte, die ein Podest tragen können: ihre Quellarten, durch `,` getrennt, oder mit `@` ein Selektorparameter der Regel."}
         }
       ]
+    },
+    {
+      "name": "layer_junctions",
+      "label": {"en": "Layers at junctions", "de": "Schichten an Anschlüssen"},
+      "help": {"en": "Whether the chosen layers of the element, its insulation or its airtight layer, run on into each element it meets: one member for each of its layers and each such element, with the gap between the two layers and the length over which they touch. Layers lie in the body as they are stated, from one face to the other.", "de": "Ob die gewählten Schichten des Bauteils, seine Dämmung oder seine luftdichte Schicht, in jedem Bauteil weiterlaufen, an das es anschließt: ein Glied je Schicht und Bauteil, mit dem Abstand der beiden Schichten und der Länge, auf der sie sich berühren. Schichten liegen im Körper, wie sie angegeben sind, von einer Seite zur anderen."},
+      "fields": [
+        {
+          "name": "other",
+          "kind": {"type": "objects"},
+          "label": {"en": "Other element", "de": "Anderes Bauteil"},
+          "help": {"en": "The element it meets.", "de": "Das Bauteil, an das es anschließt."}
+        },
+        {
+          "name": "layer",
+          "kind": {"type": "text"},
+          "label": {"en": "Layer", "de": "Schicht"},
+          "help": {"en": "The layer of the element.", "de": "Die Schicht des Bauteils."}
+        },
+        {
+          "name": "other_layer",
+          "kind": {"type": "text"},
+          "label": {"en": "Other layer", "de": "Andere Schicht"},
+          "help": {"en": "The nearest such layer of the other; `null` where it has none.", "de": "Die nächste solche Schicht des anderen; `null`, wo es keine hat."}
+        },
+        {
+          "name": "touches",
+          "kind": {"type": "truth"},
+          "label": {"en": "Touches", "de": "Berührt"},
+          "help": {"en": "Whether the two layers touch anywhere; not where the other has none.", "de": "Ob sich die beiden Schichten irgendwo berühren; nicht, wo das andere keine hat."}
+        },
+        {
+          "name": "gap",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Gap", "de": "Abstand"},
+          "help": {"en": "How far apart the two layers lie where they are nearest; `null` where the other has none.", "de": "Wie weit die beiden Schichten an der nächsten Stelle auseinanderliegen; `null`, wo das andere keine hat."}
+        },
+        {
+          "name": "length",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Length touching", "de": "Länge der Berührung"},
+          "help": {"en": "Over what length of the junction the two layers touch.", "de": "Auf welcher Länge des Anschlusses sich die beiden Schichten berühren."}
+        },
+        {
+          "name": "junction",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Length of the junction", "de": "Länge des Anschlusses"},
+          "help": {"en": "Over what length the two elements meet.", "de": "Auf welcher Länge die beiden Bauteile aneinander anschließen."}
+        }
+      ],
+      "parameters": [
+        {
+          "name": "with",
+          "kind": {"type": "objects"},
+          "required": true,
+          "references": "selector",
+          "help": {"en": "The elements it may meet: source kinds, or `@` a selector parameter of the rule.", "de": "Die Bauteile, an die es anschließen kann: Quellarten oder mit `@` ein Selektorparameter der Regel."}
+        },
+        {
+          "name": "layer",
+          "kind": {"type": "pattern"},
+          "required": true,
+          "references": "string",
+          "help": {"en": "Which layers have to run on: a pattern the whole category, name or material of a layer matches, such as `.*nsulation.*`.", "de": "Welche Schichten durchlaufen sollen: ein Muster, dem Kategorie, Name oder Material einer Schicht ganz entspricht, etwa `.*ämmung.*`."}
+        },
+        {
+          "name": "whole",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "The objects that are such a layer themselves: one modelled as a part, or a window its layer runs up to.", "de": "Die Objekte, die selbst eine solche Schicht sind: eine als Teil modellierte oder ein Fenster, an das sie anschließt."}
+        },
+        {
+          "name": "joint",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0.001",
+          "references": "length",
+          "help": {"en": "How far apart two layers may lie and still touch, in metres.", "de": "Wie weit zwei Schichten auseinanderliegen dürfen und sich noch berühren, in Metern."}
+        },
+        {
+          "name": "reach",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0.02",
+          "references": "length",
+          "help": {"en": "How far apart two elements may lie and still meet, in metres.", "de": "Wie weit zwei Bauteile auseinanderliegen dürfen und noch aneinander anschließen, in Metern."}
+        }
+      ],
+      "x-since": "0.3.0"
     },
     {
       "name": "layers",
@@ -18084,6 +18536,88 @@
       ]
     },
     {
+      "name": "reached_spaces",
+      "label": {"en": "Reached spaces", "de": "Erreichte Räume"},
+      "help": {"en": "Every space one gets to from the object, a space, a door, a stair or a lift, through doors and openings, however many: what a stair or a lift serves. A space only reached past something undecided may be one.", "de": "Jeder Raum, zu dem man vom Objekt aus, einem Raum, einer Tür, einer Treppe oder einem Aufzug, durch Türen und Öffnungen kommt, gleich wie viele: was eine Treppe oder ein Aufzug erschließt. Ein Raum, den man nur an etwas Unentschiedenem vorbei erreicht, ist vielleicht einer."},
+      "fields": [
+        {
+          "name": "space",
+          "kind": {"type": "objects"},
+          "label": {"en": "Space", "de": "Raum"},
+          "help": {"en": "The space.", "de": "Der Raum."}
+        },
+        {
+          "name": "doors",
+          "kind": {"type": "number"},
+          "label": {"en": "Doors passed", "de": "Passierte Türen"},
+          "help": {"en": "The fewest doors and openings one passes on the way; none in the spaces the way starts in.", "de": "Durch wie viele Türen und Öffnungen man mindestens geht; keine in den Räumen, in denen der Weg beginnt."}
+        },
+        {
+          "name": "last",
+          "kind": {"type": "objects"},
+          "label": {"en": "Last door", "de": "Letzte Tür"},
+          "help": {"en": "The door or opening one enters it by on such a way; none where the way starts.", "de": "Die Tür oder Öffnung, durch die man ihn auf einem solchen Weg betritt; keine, wo der Weg beginnt."}
+        },
+        {
+          "name": "stops",
+          "kind": {"type": "truth"},
+          "label": {"en": "Way ends", "de": "Weg endet"},
+          "help": {"en": "Whether `stop` names the space, so the way ends there.", "de": "Ob `stop` den Raum nennt und der Weg dort endet."}
+        },
+        {
+          "name": "storeys",
+          "kind": {"type": "objects"},
+          "label": {"en": "Storeys", "de": "Geschosse"},
+          "help": {"en": "The storeys it lies on, where `storey` is stated.", "de": "Die Geschosse, in denen er liegt, sofern `storey` angegeben ist."}
+        }
+      ],
+      "parameters": [
+        {
+          "name": "through",
+          "kind": {"type": "objects"},
+          "required": true,
+          "references": "selector",
+          "help": {"en": "The doors and openings one passes: source kinds, or `@` a selector parameter of the rule.", "de": "Die Türen und Öffnungen, durch die man geht: Quellarten oder mit `@` ein Selektorparameter der Regel."}
+        },
+        {
+          "name": "spaces",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "The spaces that count; every object the doors lead to without it.", "de": "Die Räume, die zählen; ohne Angabe jedes Objekt, zu dem die Türen führen."}
+        },
+        {
+          "name": "stop",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "Where the way ends: a door or opening named here is not passed, and a space named here is reached but not walked on from.", "de": "Wo der Weg endet: Eine hier genannte Tür oder Öffnung wird nicht passiert, ein hier genannter Raum erreicht, aber nicht weiter durchquert."}
+        },
+        {
+          "name": "path",
+          "kind": {"type": "path"},
+          "required": false,
+          "references": "stringList",
+          "help": {"en": "The relationship steps from a door or opening to the spaces it joins; `axioval:derived.adjacent-space` without it.", "de": "Die Beziehungsschritte von einer Tür oder Öffnung zu den Räumen, die sie verbindet; ohne Angabe `axioval:derived.adjacent-space`."}
+        },
+        {
+          "name": "from",
+          "kind": {"type": "path"},
+          "required": false,
+          "references": "stringList",
+          "help": {"en": "The relationship steps from the object to the spaces the way starts in, as from a stair to its stairwell. Without it a space starts in itself, and a door or opening on either side.", "de": "Die Beziehungsschritte vom Objekt zu den Räumen, in denen der Weg beginnt, etwa von einer Treppe zu ihrem Treppenraum. Ohne Angabe beginnt er bei einem Raum in ihm selbst, bei einer Tür oder Öffnung zu beiden Seiten."}
+        },
+        {
+          "name": "storey",
+          "kind": {"type": "path"},
+          "required": false,
+          "references": "stringList",
+          "help": {"en": "The relationship steps from a space to its storeys. With it the way stays in spaces that share a storey with where it starts.", "de": "Die Beziehungsschritte von einem Raum zu seinen Geschossen. Mit Angabe bleibt der Weg in Räumen, die ein Geschoss mit seinem Anfang teilen."}
+        }
+      ],
+      "x-since": "0.3.0"
+    },
+    {
       "name": "recesses",
       "label": {"en": "Recesses", "de": "Rücksprünge"},
       "help": {"en": "The pockets between a footprint's outer boundary and its convex hull.", "de": "Die Taschen zwischen dem Außenrand eines Grundrisses und seiner konvexen Hülle."},
@@ -18733,6 +19267,159 @@
       ]
     },
     {
+      "name": "sections_along",
+      "label": {"en": "Sections along an alignment", "de": "Schnitte entlang einer Achse"},
+      "help": {"en": "The object's own body in every section along an alignment, one member for each stretch it lies beside without a break: how wide, how high and how large its section is at the least and the greatest, how high its underside lies, and where. Nothing is sampled, so a notch between two stations is found.", "de": "Der Körper des Objekts in jedem Schnitt entlang einer Achse, ein Glied je Strecke, die er ohne Lücke begleitet: wie breit, wie hoch und wie groß sein Schnitt mindestens und höchstens ist, wie hoch seine Unterseite liegt, und wo. Nichts wird nur an Stichproben gemessen, eine Kerbe zwischen zwei Stationen wird also gefunden."},
+      "fields": [
+        {
+          "name": "along",
+          "kind": {"type": "objects"},
+          "label": {"en": "Alignment", "de": "Achse"},
+          "help": {"en": "The alignment.", "de": "Die Achse."}
+        },
+        {
+          "name": "start",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Start", "de": "Anfang"},
+          "help": {"en": "The station the stretch starts at.", "de": "Die Station, an der die Strecke beginnt."}
+        },
+        {
+          "name": "end",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "End", "de": "Ende"},
+          "help": {"en": "The station the stretch ends at.", "de": "Die Station, an der die Strecke endet."}
+        },
+        {
+          "name": "least_width",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Least width", "de": "Kleinste Breite"},
+          "help": {"en": "The least over the stretch: from one side to the other, level and square to the alignment.", "de": "Kleinste über die Strecke: von einer Seite zur anderen, waagerecht und quer zur Achse."}
+        },
+        {
+          "name": "least_width_station",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Station of the least width", "de": "Station: kleinste Breite"},
+          "help": {"en": "A station where it is so.", "de": "Eine Station, an der es so ist."}
+        },
+        {
+          "name": "greatest_width",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Greatest width", "de": "Größte Breite"},
+          "help": {"en": "The greatest over the stretch: from one side to the other, level and square to the alignment.", "de": "Größte über die Strecke: von einer Seite zur anderen, waagerecht und quer zur Achse."}
+        },
+        {
+          "name": "greatest_width_station",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Station of the greatest width", "de": "Station: größte Breite"},
+          "help": {"en": "A station where it is so.", "de": "Eine Station, an der es so ist."}
+        },
+        {
+          "name": "least_height",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Least height", "de": "Kleinste Höhe"},
+          "help": {"en": "The least over the stretch: from the underside to the top.", "de": "Kleinste über die Strecke: von der Unterseite zur Oberseite."}
+        },
+        {
+          "name": "least_height_station",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Station of the least height", "de": "Station: kleinste Höhe"},
+          "help": {"en": "A station where it is so.", "de": "Eine Station, an der es so ist."}
+        },
+        {
+          "name": "greatest_height",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Greatest height", "de": "Größte Höhe"},
+          "help": {"en": "The greatest over the stretch: from the underside to the top.", "de": "Größte über die Strecke: von der Unterseite zur Oberseite."}
+        },
+        {
+          "name": "greatest_height_station",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Station of the greatest height", "de": "Station: größte Höhe"},
+          "help": {"en": "A station where it is so.", "de": "Eine Station, an der es so ist."}
+        },
+        {
+          "name": "least_area",
+          "kind": {"type": "number", "dimension": "area"},
+          "label": {"en": "Least area", "de": "Kleinste Fläche"},
+          "help": {"en": "The least over the stretch: how much of the section the body fills.", "de": "Kleinste über die Strecke: wie viel des Schnitts der Körper füllt."}
+        },
+        {
+          "name": "least_area_station",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Station of the least area", "de": "Station: kleinste Fläche"},
+          "help": {"en": "A station where it is so.", "de": "Eine Station, an der es so ist."}
+        },
+        {
+          "name": "greatest_area",
+          "kind": {"type": "number", "dimension": "area"},
+          "label": {"en": "Greatest area", "de": "Größte Fläche"},
+          "help": {"en": "The greatest over the stretch: how much of the section the body fills.", "de": "Größte über die Strecke: wie viel des Schnitts der Körper füllt."}
+        },
+        {
+          "name": "greatest_area_station",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Station of the greatest area", "de": "Station: größte Fläche"},
+          "help": {"en": "A station where it is so.", "de": "Eine Station, an der es so ist."}
+        },
+        {
+          "name": "least_underside",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Least underside", "de": "Kleinste Unterseite"},
+          "help": {"en": "The least over the stretch: how high the lowest place of the section lies above the alignment; negative below it.", "de": "Kleinste über die Strecke: wie hoch die tiefste Stelle des Schnitts über der Achse liegt; negativ darunter."}
+        },
+        {
+          "name": "least_underside_station",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Station of the least underside", "de": "Station: kleinste Unterseite"},
+          "help": {"en": "A station where it is so.", "de": "Eine Station, an der es so ist."}
+        },
+        {
+          "name": "greatest_underside",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Greatest underside", "de": "Größte Unterseite"},
+          "help": {"en": "The greatest over the stretch: how high the lowest place of the section lies above the alignment; negative below it.", "de": "Größte über die Strecke: wie hoch die tiefste Stelle des Schnitts über der Achse liegt; negativ darunter."}
+        },
+        {
+          "name": "greatest_underside_station",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Station of the greatest underside", "de": "Station: größte Unterseite"},
+          "help": {"en": "A station where it is so.", "de": "Eine Station, an der es so ist."}
+        }
+      ],
+      "parameters": [
+        {
+          "name": "alignment",
+          "kind": {"type": "objects"},
+          "required": true,
+          "references": "selector",
+          "help": {"en": "The alignments the sections stand square to: source kinds, or `@` a selector parameter of the rule.", "de": "Die Achsen, zu denen die Schnitte quer stehen: Quellarten oder mit `@` ein Selektorparameter der Regel."}
+        },
+        {
+          "name": "from",
+          "kind": {"type": "length", "minimum": -1000000.0},
+          "required": false,
+          "references": "length",
+          "help": {"en": "The station the range starts at, in metres; the alignment's start without it.", "de": "Die Station, an der der Bereich beginnt, in Metern; ohne sie der Anfang der Achse."}
+        },
+        {
+          "name": "to",
+          "kind": {"type": "length", "minimum": -1000000.0},
+          "required": false,
+          "references": "length",
+          "help": {"en": "The station the range ends at, in metres, not before `from`; the alignment's end without it.", "de": "Die Station, an der der Bereich endet, in Metern, nicht vor `from`; ohne sie das Ende der Achse."}
+        },
+        {
+          "name": "inset",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0.01",
+          "references": "length",
+          "help": {"en": "How much of either end of a stretch is left out, in metres and at most a quarter of it: a skew end narrows to nothing.", "de": "Wie viel an jedem Ende einer Strecke außer Betracht bleibt, in Metern und höchstens ein Viertel davon: Ein schräges Ende läuft spitz aus."}
+        }
+      ],
+      "x-since": "0.3.0"
+    },
+    {
       "name": "sight_distances",
       "label": {"en": "Sight distances along a road", "de": "Sichtweiten entlang einer Straße"},
       "help": {"en": "The road cut into stretches no longer than `every`, in order along it, with the least sight distance of every eye standing in each, as `available_sight_distance` measures it: proven for every place of the stretch, not only at its ends.", "de": "Die Straße, in Abschnitte von höchstens `every` geteilt, der Reihe nach, mit der kleinsten Sichtweite aller Augpunkte darin, wie `available_sight_distance` sie misst: für jede Stelle des Abschnitts bewiesen, nicht nur an seinen Enden."},
@@ -18847,6 +19534,88 @@
           "default": "10",
           "references": "length",
           "help": {"en": "The greatest plan distance between two targets looked at, in metres. Between them the sight line is bounded, never interpolated, and refined where it comes near an obstruction.", "de": "Der größte Abstand zweier betrachteter Zielpunkte im Lageplan, in Metern. Dazwischen wird die Sichtlinie abgeschätzt, nie interpoliert, und nahe einem Hindernis verfeinert."}
+        }
+      ],
+      "x-since": "0.3.0"
+    },
+    {
+      "name": "sight_field_bodies",
+      "label": {"en": "Bodies in the sight field", "de": "Körper im Sichtfeld"},
+      "help": {"en": "Everything selected that stands in the sight field where the alignment crosses another: seen from the stated distance before the crossing, over the stated stretch of the other to either side, between two heights. The field follows the bends of the other. One member for each body and each side one comes from.", "de": "Alles Ausgewählte, das im Sichtfeld steht, wo die Achse eine andere kreuzt: gesehen aus der angegebenen Entfernung vor der Kreuzung, über die angegebene Strecke der anderen nach beiden Seiten, zwischen zwei Höhen. Das Sichtfeld folgt den Bögen der anderen. Ein Glied je Körper und je Seite, von der man kommt."},
+      "fields": [
+        {
+          "name": "body",
+          "kind": {"type": "objects"},
+          "label": {"en": "Body", "de": "Körper"},
+          "help": {"en": "What stands in the field.", "de": "Was im Sichtfeld steht."}
+        },
+        {
+          "name": "along",
+          "kind": {"type": "objects"},
+          "label": {"en": "Other alignment", "de": "Andere Achse"},
+          "help": {"en": "The alignment looked along.", "de": "Die Achse, an der entlang geblickt wird."}
+        },
+        {
+          "name": "station",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Station", "de": "Station"},
+          "help": {"en": "The station of the crossing.", "de": "Die Station der Kreuzung."}
+        },
+        {
+          "name": "eye_station",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Station of the eye", "de": "Station des Auges"},
+          "help": {"en": "The station the eye stands at.", "de": "Die Station, an der das Auge steht."}
+        },
+        {
+          "name": "above",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Height in the field", "de": "Höhe im Sichtfeld"},
+          "help": {"en": "How high above the lower side of the field the body reaches in it.", "de": "Wie hoch der Körper im Sichtfeld über dessen Unterseite reicht."}
+        }
+      ],
+      "parameters": [
+        {
+          "name": "with",
+          "kind": {"type": "objects"},
+          "required": true,
+          "references": "selector",
+          "help": {"en": "The alignments it crosses and looks along: source kinds, or `@` a selector parameter of the rule.", "de": "Die Achsen, die sie kreuzt und an denen entlang geblickt wird: Quellarten oder mit `@` ein Selektorparameter der Regel."}
+        },
+        {
+          "name": "bodies",
+          "kind": {"type": "objects"},
+          "required": true,
+          "references": "selector",
+          "help": {"en": "What must not stand in the field: source kinds, or `@` a selector parameter of the rule.", "de": "Was nicht im Sichtfeld stehen darf: Quellarten oder mit `@` ein Selektorparameter der Regel."}
+        },
+        {
+          "name": "back",
+          "kind": {"type": "length", "minimum": 0.001},
+          "required": true,
+          "references": "length",
+          "help": {"en": "How far before the crossing the eye stands, along the alignment, in metres.", "de": "Wie weit vor der Kreuzung das Auge steht, entlang der Achse, in Metern."}
+        },
+        {
+          "name": "reach",
+          "kind": {"type": "length", "minimum": 0.001},
+          "required": true,
+          "references": "length",
+          "help": {"en": "How far along the other alignment it has to see to either side, in metres.", "de": "Wie weit es an der anderen Achse nach beiden Seiten sehen muss, in Metern."}
+        },
+        {
+          "name": "low",
+          "kind": {"type": "length", "minimum": -100.0},
+          "required": true,
+          "references": "length",
+          "help": {"en": "The height the field starts at above the plane through both alignments there, in metres.", "de": "Die Höhe über der Ebene durch beide Achsen dort, in der das Sichtfeld beginnt, in Metern."}
+        },
+        {
+          "name": "high",
+          "kind": {"type": "length", "minimum": -100.0},
+          "required": true,
+          "references": "length",
+          "help": {"en": "The height it ends at, above `low`, in metres.", "de": "Die Höhe, in der es endet, über `low`, in Metern."}
         }
       ],
       "x-since": "0.3.0"
@@ -19467,6 +20236,91 @@
           "help": {"en": "Where a turning flight is walked: this far from the side it turns towards; without it, midway across its treads.", "de": "Wo ein gewendelter Lauf begangen wird: so weit von der Seite, zu der er sich wendet; ohne Angabe mittig über die Stufen."}
         }
       ]
+    },
+    {
+      "name": "strike_places",
+      "label": {"en": "Places lightning may strike", "de": "Einschlagstellen"},
+      "help": {"en": "What of the object's surface the air terminals do not protect: each plane face, edge and corner a sphere of the stated radius touches as it is rolled over the building, or each face that lies outside the protection angle of every terminal. None where all of it is protected.", "de": "Was von der Oberfläche des Objekts die Fangeinrichtungen nicht schützen: jede ebene Fläche, Kante und Ecke, die eine über das Gebäude gerollte Kugel mit dem angegebenen Radius berührt, oder jede Fläche außerhalb des Schutzwinkels aller Fangeinrichtungen. Keine, wenn alles geschützt ist."},
+      "oneOf": [
+        ["radius"],
+        ["angle"]
+      ],
+      "fields": [
+        {
+          "name": "part",
+          "kind": {"type": "text"},
+          "label": {"en": "Part", "de": "Teil"},
+          "help": {"en": "What it is: `face`, `edge` or `corner`; under an angle always a face.", "de": "Was es ist: `face` (Fläche), `edge` (Kante) oder `corner` (Ecke); bei einem Winkel stets eine Fläche."}
+        },
+        {
+          "name": "area",
+          "kind": {"type": "number", "dimension": "area"},
+          "label": {"en": "Area", "de": "Fläche"},
+          "help": {"en": "How much of the face is struck; `null` for an edge and a corner.", "de": "Wie viel der Fläche getroffen wird; `null` bei Kante und Ecke."}
+        },
+        {
+          "name": "length",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Length", "de": "Länge"},
+          "help": {"en": "How much of the edge is struck; `null` for a face and a corner.", "de": "Wie viel der Kante getroffen wird; `null` bei Fläche und Ecke."}
+        },
+        {
+          "name": "x",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Position, x", "de": "Lage, x"},
+          "help": {"en": "Its x coordinate in the model.", "de": "Seine x-Koordinate im Modell."}
+        },
+        {
+          "name": "y",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Position, y", "de": "Lage, y"},
+          "help": {"en": "Its y coordinate in the model.", "de": "Seine y-Koordinate im Modell."}
+        },
+        {
+          "name": "z",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Position, z", "de": "Lage, z"},
+          "help": {"en": "Its height in the model.", "de": "Seine Höhe im Modell."}
+        }
+      ],
+      "parameters": [
+        {
+          "name": "terminals",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "The air terminals: source kinds, or `@` a selector parameter of the rule; none without it.", "de": "Die Fangeinrichtungen: Quellarten oder mit `@` ein Selektorparameter der Regel; ohne Angabe keine."}
+        },
+        {
+          "name": "others",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "What else a rolling sphere rests against: the parts beside, other buildings.", "de": "Woran die Blitzkugel sonst noch anliegt: benachbarte Teile, andere Gebäude."}
+        },
+        {
+          "name": "radius",
+          "kind": {"type": "length", "minimum": 0.001},
+          "required": false,
+          "references": "length",
+          "help": {"en": "The radius of a sphere rolled over everything, in metres. Either this or `angle`.", "de": "Der Radius der Blitzkugel, die über alles gerollt wird, in Metern. Entweder dies oder `angle`."}
+        },
+        {
+          "name": "angle",
+          "kind": {"type": "angle", "below": 90.0},
+          "required": false,
+          "references": "angle",
+          "help": {"en": "The protection angle: how far from the vertical a terminal keeps safe what lies below it, in degrees.", "de": "Der Schutzwinkel: wie weit zur Senkrechten eine Fangeinrichtung schützt, was unter ihr liegt, in Grad."}
+        },
+        {
+          "name": "ground",
+          "kind": {"type": "length", "minimum": -100000.0},
+          "required": false,
+          "references": "length",
+          "help": {"en": "The height of the ground in the model, in metres: a sphere rests on it. Without it there is no ground, and walls are struck down to their feet.", "de": "Die Höhe des Geländes im Modell, in Metern: Die Blitzkugel liegt darauf auf. Ohne Angabe gibt es keines, und Wände werden bis zum Fuß getroffen."}
+        }
+      ],
+      "x-since": "0.3.0"
     },
     {
       "name": "surface_distances",
@@ -20186,6 +21040,80 @@
       ]
     },
     {
+      "name": "water_basins",
+      "label": {"en": "Water basins", "de": "Wasserbecken"},
+      "help": {"en": "Each place water stands on the object, a floor, a roof or a tray, with what stands round it: how much, up to where it first runs over. An opening in a wall is one way out from its sill on, and what stands or hangs in the water takes its place.", "de": "Jede Stelle, an der auf dem Objekt, einem Boden, einem Dach oder einer Wanne, mit dem, was darum steht, Wasser steht: wie viel, bis es zuerst überläuft. Eine Öffnung in einer Wand ist ab ihrer Unterkante ein Ablauf, und was im Wasser steht oder hängt, verdrängt es."},
+      "fields": [
+        {
+          "name": "volume",
+          "kind": {"type": "number", "dimension": "volume"},
+          "label": {"en": "Volume", "de": "Volumen"},
+          "help": {"en": "How much water stands there.", "de": "Wie viel Wasser dort steht."}
+        },
+        {
+          "name": "depth",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Depth", "de": "Tiefe"},
+          "help": {"en": "Its greatest depth.", "de": "Seine größte Tiefe."}
+        },
+        {
+          "name": "level",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Level", "de": "Wasserstand"},
+          "help": {"en": "The height of its surface in the model.", "de": "Die Höhe seiner Oberfläche im Modell."}
+        },
+        {
+          "name": "area",
+          "kind": {"type": "number", "dimension": "area"},
+          "label": {"en": "Area", "de": "Fläche"},
+          "help": {"en": "How much of the plan it covers.", "de": "Wie viel des Grundrisses es bedeckt."}
+        },
+        {
+          "name": "runs_over",
+          "kind": {"type": "truth"},
+          "label": {"en": "Runs over", "de": "Läuft über"},
+          "help": {"en": "Whether it stands as high as it can, rather than at the `level` asked for.", "de": "Ob es so hoch steht, wie es kann, und nicht am angegebenen `level`."}
+        },
+        {
+          "name": "x",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Position, x", "de": "Lage, x"},
+          "help": {"en": "Its x coordinate in the model.", "de": "Seine x-Koordinate im Modell."}
+        },
+        {
+          "name": "y",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Position, y", "de": "Lage, y"},
+          "help": {"en": "Its y coordinate in the model.", "de": "Seine y-Koordinate im Modell."}
+        }
+      ],
+      "parameters": [
+        {
+          "name": "with",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "What stands round the object and on it, and so holds water back or takes its place: source kinds, or `@` a selector parameter of the rule.", "de": "Was um das Objekt und darauf steht und so Wasser zurückhält oder verdrängt: Quellarten oder mit `@` ein Selektorparameter der Regel."}
+        },
+        {
+          "name": "level",
+          "kind": {"type": "length", "minimum": -100000.0},
+          "required": false,
+          "references": "length",
+          "help": {"en": "How high the water may stand at most, a height of the model in metres; without it, up to where it runs over.", "de": "Wie hoch das Wasser höchstens stehen darf, als Höhe im Modell in Metern; ohne Angabe bis es überläuft."}
+        },
+        {
+          "name": "joint",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0.001",
+          "references": "length",
+          "help": {"en": "The widest gap between two parts that is still tight, in metres.", "de": "Die größte Fuge zwischen zwei Teilen, die noch dicht ist, in Metern."}
+        }
+      ],
+      "x-since": "0.3.0"
+    },
+    {
       "name": "well_gaps",
       "label": {"en": "Gaps in the well", "de": "Lücken im Schacht"},
       "help": {"en": "Each pair of consecutive stacked spaces, ordered by their bottoms, with the vertical gap from the lower one's top to the upper one's bottom, as `light-well` judges contiguity.", "de": "Jedes Paar aufeinanderfolgender gestapelter Räume, nach ihren Böden geordnet, mit der senkrechten Lücke von der Oberkante des unteren zum Boden des oberen, wie `light-well` die Durchgängigkeit prüft."},
@@ -20295,6 +21223,56 @@
           "help": {"en": "Rows of an optional `maximum_height_metres` and the section's `minimum_area_square_metres` and `minimum_width_metres`: the first row whose maximum the well's height does not exceed is the well's row.", "de": "Zeilen aus einer optionalen `maximum_height_metres` und `minimum_area_square_metres` und `minimum_width_metres` des Querschnitts: die erste Zeile, deren Höchstwert die Höhe des Schachts nicht übersteigt, ist die Zeile des Schachts."}
         }
       ]
+    },
+    {
+      "name": "window_views",
+      "label": {"en": "Views through windows", "de": "Ausblicke durch Fenster"},
+      "help": {"en": "The windows of a space, each with how far off what stands before it is.", "de": "Die Fenster eines Raums, jeweils mit der Entfernung dessen, was davor steht."},
+      "fields": [
+        {
+          "name": "window",
+          "kind": {"type": "objects"},
+          "label": {"en": "Window", "de": "Fenster"},
+          "help": {"en": "The window.", "de": "Das Fenster."}
+        },
+        {
+          "name": "distance",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Distance outside", "de": "Entfernung draußen"},
+          "help": {"en": "The least distance in plan from its outer face to an obstacle at the height of the eye that can be seen through it from the room; `null` where nothing stands there.", "de": "Der kleinste Abstand im Grundriss von seiner Außenseite zu einem Hindernis auf Augenhöhe, das vom Raum aus durch es zu sehen ist; `null`, wo nichts steht."}
+        },
+        {
+          "name": "nearest",
+          "kind": {"type": "objects"},
+          "label": {"en": "Nearest obstacle", "de": "Nächstes Hindernis"},
+          "help": {"en": "That obstacle.", "de": "Dieses Hindernis."}
+        }
+      ],
+      "parameters": [
+        {
+          "name": "windows",
+          "kind": {"type": "objects"},
+          "required": true,
+          "references": "selector",
+          "help": {"en": "The windows looked through: source kinds, or `@` a selector parameter of the rule. Those in no wall of the room are left out.", "de": "Die Fenster, durch die geblickt wird: Quellarten oder mit `@` ein Selektorparameter der Regel. Solche in keiner Wand des Raums bleiben außer Betracht."}
+        },
+        {
+          "name": "obstacles",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "What stands outside: source kinds, or `@` a selector parameter of the rule, never a window looked through; nothing without it.", "de": "Was draußen steht: Quellarten oder mit `@` ein Selektorparameter der Regel, nie ein Fenster, durch das geblickt wird; ohne Angabe nichts."}
+        },
+        {
+          "name": "height",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "1.2",
+          "references": "length",
+          "help": {"en": "How high the eye is above the floor, in metres.", "de": "Wie hoch das Auge über dem Fußboden ist, in Metern."}
+        }
+      ],
+      "x-since": "0.3.0"
     },
     {
       "name": "zone_checks",

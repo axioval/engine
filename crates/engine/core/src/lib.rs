@@ -1620,8 +1620,8 @@ pub use revision::{
 pub use route_legs::{LegEntrance, RouteLeg, RouteLegs, RouteLegsRequest};
 pub use rule_outcomes::{ObjectVerdict, RuleOutcomes, RuleRecord, RuleVerdict, SelectorVerdict};
 pub use section::{
-    BodySection, EnvelopeRequest, EnvelopeSweep, Intrusion, Section, SectionAxis, SectionPolygon,
-    SectionRequest,
+    BodySection, EnvelopeFollowing, EnvelopeRequest, EnvelopeSweep, EnvelopeWidening, Intrusion,
+    Section, SectionAxis, SectionPolygon, SectionRequest,
 };
 pub use services::{ServiceRegistry, ServiceRegistryError, ServiceWatch};
 pub use session::{

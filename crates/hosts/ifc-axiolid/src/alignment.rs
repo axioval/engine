@@ -941,8 +941,9 @@ fn gradient(law: &ElevationLaw, stretch: (f64, f64)) -> Result<(f64, f64), Strin
     }
 }
 
-/// Every cant magnitude of `layout` over the plan distances `[a, b]`.
-fn cant(layout: &CantLayout, (a, b): (f64, f64)) -> Result<(f64, f64), String> {
+/// How high the left and the right rail of `layout` lie over the plan distances
+/// `[a, b]`.
+fn rails(layout: &CantLayout, (a, b): (f64, f64)) -> Result<[(f64, f64); 2], String> {
     let mut left: Option<(f64, f64)> = None;
     let mut right: Option<(f64, f64)> = None;
     let mut covered = a;
@@ -983,6 +984,12 @@ fn cant(layout: &CantLayout, (a, b): (f64, f64)) -> Result<(f64, f64), String> {
             covered
         ));
     }
+    Ok([left, right])
+}
+
+/// Every cant magnitude of `layout` over the plan distances `[a, b]`.
+fn cant(layout: &CantLayout, stretch: (f64, f64)) -> Result<(f64, f64), String> {
+    let [left, right] = rails(layout, stretch)?;
     let (low, high) = widen((left.0 - right.1, left.1 - right.0));
     Ok(if low >= 0.0 {
         (low, high)
@@ -1223,6 +1230,10 @@ impl AlignmentService for IfcAlignmentService {
     }
 
     fn sights_over_stretches(&self) -> bool {
+        true
+    }
+
+    fn envelopes_follow(&self) -> bool {
         true
     }
 }

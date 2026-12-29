@@ -135,3 +135,38 @@ fn the_sight_distance_is_held_along_the_whole_road() {
     assert_eq!(check("sights", &road, &needed(122.0)), held);
     assert_eq!(check("sights-2", &road, &needed(123.0)), ["broken"]);
 }
+
+/// The road's superelevation tilts the envelope: 0.09 m over 3.6 m brings the
+/// side of a gauge 4 m high in by a tenth of a metre at its top.
+#[test]
+fn a_clearance_envelope_turns_with_the_rails() {
+    let mut road = road([100.0, 200.0]);
+    // On the straight at 20 m the left rail lies 0.09 m high: the top leans to
+    // the right.
+    let mast = |road: &mut Drawing, y: [f64; 2]| {
+        let [cy, wide] = [f64::midpoint(y[0], y[1]), y[1] - y[0]];
+        road.raw(&format!(
+            "{{1}}=IFCCARTESIANPOINT((20.,{cy:?}));\n\
+             {{2}}=IFCAXIS2PLACEMENT2D({{1}},$);\n\
+             {{3}}=IFCRECTANGLEPROFILEDEF(.AREA.,$,{{2}},0.2,{wide:?});\n\
+             {{7}}=IFCCARTESIANPOINT((0.,0.,54.));\n\
+             {{8}}=IFCAXIS2PLACEMENT3D({{7}},$,$);\n\
+             {{9}}=IFCDIRECTION((0.,0.,1.));\n\
+             {{4}}=IFCEXTRUDEDAREASOLID({{3}},{{8}},{{9}},0.35);\n\
+             {{5}}=IFCSHAPEREPRESENTATION(#7,'Body','SweptSolid',({{4}}));\n\
+             {{6}}=IFCPRODUCTDEFINITIONSHAPE($,$,({{5}}));\n\
+             {{10}}=IFCLOCALPLACEMENT($,#5);\n\
+             {{0}}=IFCBUILDINGELEMENTPROXY('000000000000000000mast',$,'m',$,$,{{10}},{{6}},$,$);"
+        ));
+    };
+    mast(&mut road, [-2.3, -2.05]);
+    let within = |more: &str, count: f64| {
+        let name = format!(
+            "envelope_intrusions;bodies=IfcBuildingElementProxy;envelope=-2:0,2:0,2:4,-2:4;\
+             from=5;to=60;step=5{more}"
+        );
+        compared(&drawn::measured(&name), "equals", &number(count))
+    };
+    assert_eq!(check("gauge", &road, &within("", 0.0)), [""; 0]);
+    assert_eq!(check("gauge-2", &road, &within(";cant=true", 1.0)), [""; 0]);
+}

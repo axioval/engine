@@ -528,6 +528,15 @@ pub trait AlignmentService: Send + Sync + 'static {
     fn sights_over_stretches(&self) -> bool {
         false
     }
+
+    /// Whether [`Self::measure_envelope`] honours
+    /// [`EnvelopeRequest::follows`]. The default is `false`, and the handle
+    /// then refuses an envelope that follows radius or cant rather than let the
+    /// service sweep one that does not.
+    // gate: reads
+    fn envelopes_follow(&self) -> bool {
+        false
+    }
 }
 
 /// Registry handle for an [`AlignmentService`].
@@ -681,6 +690,11 @@ impl AlignmentServiceHandle {
         &self,
         request: &EnvelopeRequest,
     ) -> Result<EnvelopeSweep, AlignmentError> {
+        if request.follows().is_some() && !self.0.envelopes_follow() {
+            return Err(AlignmentError::Unavailable(message!(
+                "this alignment service sweeps an envelope that stays as it is only"
+            )));
+        }
         let sweep = crate::timing::host("alignment", || self.0.measure_envelope(request))?;
         if sweep.request() != request {
             return Err(AlignmentError::InvalidMeasurement);

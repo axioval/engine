@@ -8,14 +8,19 @@
 //! measured on the alignment itself, over the bodies of the `bodies` kinds
 //! in its source.
 
+use axioval_ir::contract::{ParameterValue, TableRow};
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall};
 use axioval_ir::wording::Listed as _;
 use axioval_ir::{ObjectId, QuantityDimension};
 
 use super::{Answer, Measures};
 use crate::alignment::AlignmentError;
+use crate::expression::parse_unit;
 use crate::properties::PropertyResolutionError;
-use crate::section::{EnvelopeRequest, Intrusion, SectionAxis, SectionPolygon, SectionRequest};
+use crate::section::{
+    EnvelopeFollowing, EnvelopeRequest, EnvelopeWidening, Intrusion, SectionAxis, SectionPolygon,
+    SectionRequest,
+};
 
 /// The area of the object's section at a station.
 pub(super) const AREA: &str = "station_section_area";
@@ -29,6 +34,55 @@ pub(super) const NAMES: &[&str] = &[INTRUSIONS, AREA, THICKNESS];
 
 /// At most this many bodies are named in a value's evidence.
 const NAMED: usize = 5;
+
+/// How the call's envelope follows the alignment, `None` where it does not.
+fn following(call: &MeasuredCall) -> Result<Option<EnvelopeFollowing>, String> {
+    let cant = matches!(call.argument("cant"), Some(MeasuredArgument::Truth(true)));
+    let rows: &[TableRow] = match call.argument("widening") {
+        Some(MeasuredArgument::Table(rows)) => rows,
+        _ => &[],
+    };
+    if rows.is_empty() && !cant {
+        return Ok(None);
+    }
+    let widening = rows
+        .iter()
+        .map(|row| {
+            let length = |column: &str| {
+                metres(row.get(column)).ok_or_else(|| {
+                    message!(
+                        "column `{column}` of the widening table states no length",
+                        column
+                    )
+                })
+            };
+            Ok(EnvelopeWidening {
+                radius: length("radius")?,
+                inner: length("inner")?,
+                outer: length("outer")?,
+            })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
+    EnvelopeFollowing::try_new(widening, cant).map(Some).map_err(|_| {
+        message!(
+            "the widening table states a radius twice or not above zero, or widens the two sides differently from its greatest radius on, where a straight has no inner side"
+        )
+    })
+}
+
+/// A length in metres, stated as such or as a plain number of them.
+fn metres(value: Option<&ParameterValue>) -> Option<f64> {
+    #[allow(clippy::cast_precision_loss)]
+    match value? {
+        ParameterValue::Number { value } => Some(*value),
+        ParameterValue::Integer { value } => Some(*value as f64),
+        ParameterValue::Quantity { value, unit } => {
+            let (scale, unit) = parse_unit(unit).ok()?;
+            (unit.metres() == Some(1)).then(|| crate::decimal::coherent(*value, scale))
+        }
+        _ => None,
+    }
+}
 
 impl Measures {
     fn length_argument(call: &MeasuredCall, key: &str) -> Result<f64, PropertyResolutionError> {
@@ -158,6 +212,11 @@ impl Measures {
         }
         let request = EnvelopeRequest::try_new(alignment.clone(), envelope, range, step, bodies)
             .map_err(|_| PropertyResolutionError::InvalidRequest)?;
+        let request =
+            match following(call).map_err(|why| Self::unavailable(name, alignment, &why))? {
+                Some(following) => request.following(following),
+                None => request,
+            };
         let sweep = service
             .measure_envelope(&request)
             .map_err(|error| Self::refused(name, alignment, error))?;
@@ -457,5 +516,57 @@ mod tests {
             panic!("the default must refuse");
         };
         assert!(reason.contains("cuts no sections"), "{reason}");
+    }
+
+    #[test]
+    fn a_widening_table_is_read_in_the_units_it_states() {
+        let quantity = |value: f64, unit: &str| ParameterValue::Quantity {
+            value,
+            unit: unit.to_owned(),
+        };
+        let row = |cells: [ParameterValue; 3]| -> TableRow {
+            ["radius", "inner", "outer"]
+                .map(str::to_owned)
+                .into_iter()
+                .zip(cells)
+                .collect()
+        };
+        let asked = |rows: Vec<TableRow>| {
+            let mut call = axioval_ir::measured::parse(
+                "envelope_intrusions;bodies=IfcWall;envelope=-1:0,1:0,1:3;from=0;to=9;step=1;\
+                 widening=@table",
+            )
+            .unwrap();
+            call.bind("widening", MeasuredArgument::Table(rows))
+                .unwrap();
+            following(&call)
+        };
+        let none = || quantity(0.0, "m");
+        let read = asked(vec![
+            row([quantity(250.0, "m"), none(), none()]),
+            row([
+                quantity(0.2, "km"),
+                quantity(50.0, "mm"),
+                ParameterValue::Number { value: 0.065 },
+            ]),
+        ])
+        .unwrap()
+        .unwrap();
+        assert_eq!(
+            read.widening()[0],
+            EnvelopeWidening {
+                radius: 200.0,
+                inner: 0.05,
+                outer: 0.065
+            }
+        );
+        let lopsided = asked(vec![row([
+            quantity(250.0, "m"),
+            none(),
+            quantity(1.0, "mm"),
+        ])]);
+        assert!(lopsided.is_err());
+        let wrong = asked(vec![row([quantity(250.0, "m2"), none(), none()])]);
+        assert!(wrong.unwrap_err().contains("radius"));
     }
 }

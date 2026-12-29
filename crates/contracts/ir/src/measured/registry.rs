@@ -2801,6 +2801,32 @@ const ENVELOPE_PARAMETERS: &[MeasuredParameter] = &[
              lässt den Wert unentschieden.",
         ),
     },
+    MeasuredParameter {
+        key: "widening",
+        kind: MeasuredParameterKind::Table,
+        required: false,
+        default: None,
+        help: &en_de(
+            "How much the envelope widens in bends: rows of `radius`, `inner` and `outer`, each \
+             row from its radius up to the next. The greatest radius holds for a straight too, so \
+             both its sides widen alike, usually by nothing. Named only as a rule parameter.",
+            "Wie viel breiter die Umgrenzung in Bögen wird: Zeilen mit `radius`, `inner` und \
+             `outer`, jede ab ihrem Radius bis zum nächsten. Der größte Radius gilt auch für die \
+             Gerade, seine beiden Seiten sind also gleich, meist null. Nur als Regelparameter.",
+        ),
+    },
+    MeasuredParameter {
+        key: "cant",
+        kind: MeasuredParameterKind::Truth,
+        required: false,
+        default: Some("false"),
+        help: &en_de(
+            "Whether the envelope turns and rises with the rails by the cant at each station; it \
+             stays upright where the alignment states no cant.",
+            "Ob sich die Umgrenzung an jeder Station mit den Schienen um die Überhöhung neigt und \
+             hebt; ohne angegebene Überhöhung bleibt sie aufrecht.",
+        ),
+    },
 ];
 
 /// Where the eye and the target stand and how far ahead the available

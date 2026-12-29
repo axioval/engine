@@ -79687,6 +79687,43 @@
             }
           ],
           "references": "length"
+        },
+        {
+          "key": "widening",
+          "kind": {
+            "type": "table"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "How much the envelope widens in bends: rows of `radius`, `inner` and `outer`, each row from its radius up to the next. The greatest radius holds for a straight too, so both its sides widen alike, usually by nothing. Named only as a rule parameter."
+            },
+            {
+              "language": "de",
+              "text": "Wie viel breiter die Umgrenzung in Bögen wird: Zeilen mit `radius`, `inner` und `outer`, jede ab ihrem Radius bis zum nächsten. Der größte Radius gilt auch für die Gerade, seine beiden Seiten sind also gleich, meist null. Nur als Regelparameter."
+            }
+          ],
+          "references": "table"
+        },
+        {
+          "key": "cant",
+          "kind": {
+            "type": "truth"
+          },
+          "required": false,
+          "default": "false",
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether the envelope turns and rises with the rails by the cant at each station; it stays upright where the alignment states no cant."
+            },
+            {
+              "language": "de",
+              "text": "Ob sich die Umgrenzung an jeder Station mit den Schienen um die Überhöhung neigt und hebt; ohne angegebene Überhöhung bleibt sie aufrecht."
+            }
+          ],
+          "references": "boolean"
         }
       ],
       "services": [

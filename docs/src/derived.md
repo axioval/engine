@@ -647,7 +647,7 @@ ignoring ASCII case):
 | `max_along`, `min_along` `;of=gradient\|curvature\|cant\|cant_ratio\|vertical_curvature\|height[;from=<m>][;to=<m>][;step=<m>][;rate=true]` | of an alignment: the greatest or least value of `of` (with `rate=true` its rate of change per metre) from station `from` to `to`, the stations where it may be attained in the evidence | `AlignmentService::measure_alignment_profile` |
 | `rate_along;of=…;station=<m>[;over=<m>]` | of an alignment: how fast `of` changes per metre at a station, or over `over` metres from it | `AlignmentService::measure_alignment_profile` |
 | `station_section_area`, `station_section_thickness[;direction=lateral\|up]` `;alignment=<kinds>[;path=<steps>];station=<m>` | the area and the vertical or horizontal reach of the object's own body in the section normal to the alignment at a station | `AlignmentService::measure_section` |
-| `envelope_intrusions;bodies=<objects>;envelope=<lateral:up,…>;from=<m>;to=<m>;step=<m>` | of an alignment: how many bodies of the kinds reach into a clearance envelope swept along it, a count from the sure to the possible intrusions | `AlignmentService::measure_envelope`, `TypeHierarchyService` |
+| `envelope_intrusions;bodies=<objects>;envelope=<lateral:up,…>;from=<m>;to=<m>;step=<m>[;widening=@table][;cant=true]` | of an alignment: how many bodies of the kinds reach into a clearance envelope swept along it, a count from the sure to the possible intrusions | `AlignmentService::measure_envelope`, `TypeHierarchyService` |
 | `available_sight_distance;station=<m>;eye_height=<m>;target_height=<m>[;eye_offset=<m>][;target_offset=<m>];range=<m>[;step=<m>][;over=<m>][;obstacles=<objects>]` | of an alignment: how far ahead, in plan distance up to `range`, a target stays in view from the eye at a station, past the gradient line and the bodies of the kinds, a length | `AlignmentService::measure_sight_distance`, `TypeHierarchyService` |
 
 ### Names with parameters
@@ -3887,7 +3887,7 @@ the end. A body that is unmeasured, whose mesh is no closed solid, or that
 is measured through its parts (whose overlaps a cut would count twice) is
 refused with the reason.
 
-`envelope_intrusions;bodies=<objects>;envelope=<polygon>;from=<m>;to=<m>;step=<m>`
+`envelope_intrusions;bodies=<objects>;envelope=<polygon>;from=<m>;to=<m>;step=<m>[;widening=@table][;cant=true]`
 is measured on an alignment. The **clearance envelope** is a simple
 polygon in section coordinates (`SectionPolygon`), for example
 `envelope=-2:0,2:0,2:5,-2:5`, and swept from station `from` to station
@@ -3905,6 +3905,21 @@ body is proven clear. The evidence names the intruding and the undecided
 bodies (the first five of each). No body of the kinds is a count of zero; an
 unmeasured body or one that is no closed solid refuses the value with the
 reason, since it could hide an intrusion.
+
+A clearance gauge follows the track. `widening=@table` moves the sides out in bends:
+each row states a `radius` and by how much the `inner` and the `outer` side of the
+bend move, and holds from its radius up to the next. The greatest radius holds for a
+straight as well, so its two sides are alike, usually nothing; a radius below the
+smallest stated is refused. `cant=true` turns the envelope and lifts it with the two
+rails, by the cant the alignment states at each station. A service answers both only
+where `envelopes_follow` says so. "Nothing stands in the gauge":
+
+```json
+{"kind": "compare", "operator": "equals",
+ "left": {"kind": "property", "propertySet": "axioval:measured",
+          "property": "envelope_intrusions;bodies=@obstacles;envelope=-1.9:0.8,1.9:0.8,1.9:4.7,-1.9:4.7;from=0;to=400;step=1;widening=@widening;cant=true"},
+ "right": {"kind": "literal", "value": {"type": "number", "value": 0}}}
+```
 
 The sweep is sound between its samples: `step` is the declared plan
 distance between sampled sections, but between two of them the service

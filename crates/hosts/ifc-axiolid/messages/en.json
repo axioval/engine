@@ -23,6 +23,7 @@
   "a-vertical-segment-whose-law-is-no-polynomial-2": "a vertical segment whose law is no polynomial or circular arc has no certified gradient rate here",
   "a-vertical-segment-whose-law-is-no-polynomial-3": "a vertical segment whose law is no polynomial or circular arc (a vertical clothoid) has no certified curvature bound here",
   "a-warped-operand-is-used-other-than-in": "a warped operand is used other than in booleans",
+  "about-m-along-it-it-holds-the-envelope": "about {at} m along it it holds the envelope, whose widening changes there",
   "after-stretches-tested-it-is-still-undecided-from": "after {SWEEP_BUDGET} stretches tested it is still undecided from {a} m along it on",
   "ambiguous-file-schema-tokens": "ambiguous FILE_SCHEMA tokens: {tokens}",
   "an-authored-face-warped-off-its-plane-its": "an authored face warped off its plane (its corners span a slab {widest} wide) is an operand of a boolean, and nothing bounds how far the boolean's result lies from its mesh: {why}",
@@ -215,6 +216,7 @@
   "no-station-labels-m-along-it-2": "no station labels {at} m along it ({error})",
   "no-stretch-of-carries-station": "no stretch of {locator} carries station {station} ({error})",
   "no-vertical-segment-states-m-along-it": "no vertical segment states [{a}, {b}] m along it",
+  "no-widening-is-stated-for-a-radius-of": "no widening is stated for a radius of {radius} m",
   "nobody": "NoBody",
   "not-a-step-instance-id": "not a STEP instance id",
   "notareference": "NotAReference",
@@ -355,6 +357,7 @@
   "whether-a-face-belongs-to-it-is-not": "whether a face belongs to it is not clear",
   "whether-its-opening-cuts-its-parts-cannot-be": "whether its opening {id} cuts its parts cannot be decided, so it cannot be subtracted from them: {reason}",
   "whether-the-opening-voiding-which-it-is-a": "whether the opening {id} voiding {whole}, which it is a part of, cuts it is undecided: {why}",
+  "widened-by-and-m-the-envelope-is-no": "widened by {left} and {right} m the envelope is no polygon",
   "words": ", ",
   "words-2": "; "
 }

@@ -23,6 +23,7 @@
   "a-vertical-segment-whose-law-is-no-polynomial-2": "ein Höhenplansegment, dessen Gesetz weder Polynom noch Kreisbogen ist, hat hier keine nachgewiesene Änderungsrate der Längsneigung",
   "a-vertical-segment-whose-law-is-no-polynomial-3": "ein Höhenplansegment, dessen Gesetz weder Polynom noch Kreisbogen ist (Klothoide im Höhenplan), hat hier keine nachgewiesene Krümmungsgrenze",
   "a-warped-operand-is-used-other-than-in": "ein verwundener Operand wird außerhalb boolescher Operationen verwendet",
+  "about-m-along-it-it-holds-the-envelope": "etwa {at} m entlang der Achse umschließt er die Umgrenzung, deren Verbreiterung dort wechselt",
   "after-stretches-tested-it-is-still-undecided-from": "nach {SWEEP_BUDGET} geprüften Abschnitten ist es ab {a} m entlang der Trasse weiterhin nicht entscheidbar",
   "ambiguous-file-schema-tokens": "mehrdeutige Angaben in FILE_SCHEMA: {tokens}",
   "an-authored-face-warped-off-its-plane-its": "eine modellierte, aus ihrer Ebene verwundene Fläche (ihre Ecken liegen in einer {widest} dicken Schicht) ist Operand einer booleschen Operation, und nichts begrenzt, wie weit deren Ergebnis von seinem Netz abweicht: {why}",
@@ -215,6 +216,7 @@
   "no-station-labels-m-along-it-2": "keine Station bezeichnet {at} m entlang der Trasse ({error})",
   "no-stretch-of-carries-station": "kein Abschnitt von {locator} trägt Station {station} ({error})",
   "no-vertical-segment-states-m-along-it": "kein Höhenplansegment gibt [{a}, {b}] m entlang der Trasse an",
+  "no-widening-is-stated-for-a-radius-of": "für einen Radius von {radius} m ist keine Verbreiterung angegeben",
   "nobody": "kein Körper",
   "not-a-step-instance-id": "keine STEP-Instanz-ID",
   "notareference": "kein Verweis",
@@ -355,6 +357,7 @@
   "whether-a-face-belongs-to-it-is-not": "ob eine Fläche dazugehört, ist nicht klar",
   "whether-its-opening-cuts-its-parts-cannot-be": "ob seine Öffnung {id} seine Teile schneidet, ist nicht entscheidbar; sie lässt sich daher nicht von ihnen abziehen: {reason}",
   "whether-the-opening-voiding-which-it-is-a": "ob die Öffnung {id} in {whole}, zu dem es als Teil gehört, es schneidet, ist nicht entscheidbar: {why}",
+  "widened-by-and-m-the-envelope-is-no": "um {left} und {right} m verbreitert ist die Umgrenzung kein Polygon",
   "words": ", ",
   "words-2": "; "
 }

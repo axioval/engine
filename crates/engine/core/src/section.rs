@@ -501,11 +501,74 @@ impl Section {
     }
 }
 
+/// How much a clearance envelope widens in a bend: from this radius up to the
+/// next one stated, on the inner and on the outer side of the bend, in metres.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EnvelopeWidening {
+    pub radius: f64,
+    pub inner: f64,
+    pub outer: f64,
+}
+
+/// How a clearance envelope follows the alignment it is swept along.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EnvelopeFollowing {
+    widening: Vec<EnvelopeWidening>,
+    cant: bool,
+}
+
+impl EnvelopeFollowing {
+    /// Widened by radius, and turned with the rails where `cant` says so.
+    ///
+    /// The last radius holds for every larger one and a straight, so its two
+    /// sides must widen alike there.
+    ///
+    /// # Errors
+    ///
+    /// [`AlignmentError::InvalidMeasurement`] for radii not above zero or
+    /// stated twice, and widenings that are not finite.
+    pub fn try_new(
+        mut widening: Vec<EnvelopeWidening>,
+        cant: bool,
+    ) -> Result<Self, AlignmentError> {
+        widening.sort_by(|a, b| a.radius.total_cmp(&b.radius));
+        let sound = widening.iter().all(|row| {
+            row.radius.is_finite()
+                && row.radius > 0.0
+                && row.inner.is_finite()
+                && row.outer.is_finite()
+        }) && widening
+            .windows(2)
+            .all(|pair| pair[0].radius < pair[1].radius)
+            && widening
+                .last()
+                .is_none_or(|row| row.inner.to_bits() == row.outer.to_bits());
+        if sound {
+            Ok(Self { widening, cant })
+        } else {
+            Err(AlignmentError::InvalidMeasurement)
+        }
+    }
+
+    /// The widenings by growing radius; none where it keeps its width.
+    #[must_use]
+    pub fn widening(&self) -> &[EnvelopeWidening] {
+        &self.widening
+    }
+
+    /// Whether it turns and rises with the rails.
+    #[must_use]
+    pub fn cant(&self) -> bool {
+        self.cant
+    }
+}
+
 /// Which of `bodies` reach into `envelope` swept along `alignment` from
 /// station `from` to station `to`, sampled every `step` metres of plan
 /// distance.
 #[derive(Clone, Debug, PartialEq)]
 pub struct EnvelopeRequest {
+    following: Option<EnvelopeFollowing>,
     alignment: ObjectId,
     envelope: SectionPolygon,
     from: f64,
@@ -537,6 +600,7 @@ impl EnvelopeRequest {
             return Err(AlignmentError::InvalidMeasurement);
         }
         Ok(Self {
+            following: None,
             alignment,
             envelope,
             from,
@@ -544,6 +608,19 @@ impl EnvelopeRequest {
             step,
             bodies,
         })
+    }
+
+    /// The same request with an envelope that follows radius and cant.
+    #[must_use]
+    pub fn following(mut self, following: EnvelopeFollowing) -> Self {
+        self.following = Some(following);
+        self
+    }
+
+    /// How the envelope follows the alignment, `None` where it stays as it is.
+    #[must_use]
+    pub fn follows(&self) -> Option<&EnvelopeFollowing> {
+        self.following.as_ref()
     }
 
     /// The alignment the envelope is swept along.

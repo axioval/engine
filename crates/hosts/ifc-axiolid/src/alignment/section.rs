@@ -71,12 +71,12 @@ use axiolid_evaluate::bound::curve_derivative_bounds3;
 use axiolid_evaluate::{elevated_derivative, elevated_point};
 use axioval_axiolid::AxiolidGeometry;
 use axioval_engine::{
-    AlignmentError, AlignmentInterval, BodySection, EnvelopeRequest, EnvelopeSweep, Intrusion,
-    Section, SectionPolygon, SectionRequest,
+    AlignmentError, AlignmentInterval, BodySection, EnvelopeFollowing, EnvelopeRequest,
+    EnvelopeSweep, EnvelopeWidening, Intrusion, Section, SectionPolygon, SectionRequest,
 };
 use axioval_ir::ObjectId;
 
-use super::{Centreline, IfcAlignmentService, RESOLUTION, evidence, slack};
+use super::{Centreline, IfcAlignmentService, RESOLUTION, curvature, evidence, rails, slack};
 
 /// How many times a step may be halved before a body near the envelope in
 /// it is left possible.
@@ -525,21 +525,191 @@ enum Near {
 struct Sweep<'c> {
     centreline: &'c Centreline,
     envelope: &'c SectionPolygon,
-    /// The envelope's box in section coordinates.
+    following: Option<&'c EnvelopeFollowing>,
+}
+
+/// An envelope as it stands over a stretch.
+struct Placed {
+    polygon: SectionPolygon,
+    /// Its box in section coordinates.
     low: [f64; 2],
     high: [f64; 2],
 }
 
-impl Sweep<'_> {
+impl Placed {
+    fn new(polygon: SectionPolygon) -> Self {
+        let fold = |axis: usize| {
+            polygon
+                .vertices()
+                .iter()
+                .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), vertex| {
+                    (low.min(vertex[axis]), high.max(vertex[axis]))
+                })
+        };
+        let (lateral, up) = (fold(0), fold(1));
+        Self {
+            polygon,
+            low: [lateral.0, up.0],
+            high: [lateral.1, up.1],
+        }
+    }
+
     /// The envelope's reach from the centreline.
     fn reach(&self) -> f64 {
         let lateral = self.low[0].abs().max(self.high[0].abs());
         let up = self.low[1].abs().max(self.high[1].abs());
         lateral.hypot(up)
     }
+}
+
+/// How far a radius may lie below one stated and still be it: what evaluating
+/// a bend of that very radius rounds off.
+const SAME_RADIUS: f64 = 1.0e-6;
+
+/// How much the envelope widens to the left and to the right of the line over
+/// a stretch: each pair it may, by the curvatures there.
+fn widenings(rows: &[EnvelopeWidening], (low, high): (f64, f64)) -> Result<Vec<[f64; 2]>, String> {
+    if rows.is_empty() {
+        return Ok(vec![[0.0; 2]]);
+    }
+    let mut found: Vec<[f64; 2]> = Vec::new();
+    // Bends to the left curve up, those to the right down.
+    for (least, most, left) in [(low.max(0.0), high, true), (-high.min(0.0), -low, false)] {
+        if most < 0.0 || most < least {
+            continue;
+        }
+        let row = |curvature: f64| {
+            let radius = if curvature > 0.0 {
+                (1.0 + SAME_RADIUS) / curvature
+            } else {
+                f64::INFINITY
+            };
+            rows.iter()
+                .rposition(|row| row.radius <= radius)
+                .ok_or_else(|| {
+                    message!(
+                        "no widening is stated for a radius of {radius} m",
+                        radius = format!("{radius:.3}")
+                    )
+                })
+        };
+        for row in &rows[row(most)?..=row(least)?] {
+            let sides = if left {
+                [row.inner, row.outer]
+            } else {
+                [row.outer, row.inner]
+            };
+            if !found.contains(&sides) {
+                found.push(sides);
+            }
+        }
+    }
+    Ok(found)
+}
+
+impl Sweep<'_> {
+    /// Every envelope there may be over `[a, b]`, and how far any may lie off
+    /// the one it stands for.
+    fn placed(&self, (a, b): (f64, f64)) -> Result<(Vec<Placed>, f64), String> {
+        let Some(following) = self.following else {
+            return Ok((vec![Placed::new(self.envelope.clone())], 0.0));
+        };
+        let sides = if following.widening().is_empty() {
+            vec![[0.0; 2]]
+        } else {
+            widenings(
+                following.widening(),
+                curvature(&self.centreline.elevated().plan, (a, b))?,
+            )?
+        };
+        let rails = match self.centreline.cant.as_ref().map_err(Clone::clone)? {
+            Some(layout) if following.cant() => {
+                let gauge = layout.rail_head_distance;
+                if !(gauge.is_finite() && gauge > 0.0) {
+                    return Err("its cant layout states no positive rail head distance".to_owned());
+                }
+                let [left, right] = rails(layout, (a, b))?;
+                let ratio = |rise: f64| (rise / gauge).clamp(-1.0, 1.0).asin();
+                Some((
+                    (
+                        f64::midpoint(left.0, right.0),
+                        f64::midpoint(left.1, right.1),
+                    ),
+                    (ratio(left.0 - right.1), ratio(left.1 - right.0)),
+                ))
+            }
+            _ => None,
+        };
+        let mut off = 0.0_f64;
+        let mut found = Vec::new();
+        for [left, right] in sides {
+            let mut vertices: Vec<[f64; 2]> = self
+                .envelope
+                .vertices()
+                .iter()
+                .map(|&[across, up]| {
+                    let by = if across > 0.0 {
+                        left
+                    } else if across < 0.0 {
+                        -right
+                    } else {
+                        0.0
+                    };
+                    [across + by, up]
+                })
+                .collect();
+            if let Some((rise, angle)) = rails {
+                let reach = vertices
+                    .iter()
+                    .map(|vertex| vertex[0].hypot(vertex[1]))
+                    .fold(0.0, f64::max);
+                off = off.max(0.5 * (rise.1 - rise.0) + 0.5 * reach * (angle.1 - angle.0));
+                let (sin, cos) = f64::midpoint(angle.0, angle.1).sin_cos();
+                let rise = f64::midpoint(rise.0, rise.1);
+                for vertex in &mut vertices {
+                    let [across, up] = *vertex;
+                    *vertex = [across * cos - up * sin, across * sin + up * cos + rise];
+                }
+            }
+            found.push(Placed::new(SectionPolygon::try_new(vertices).map_err(
+                |_| {
+                    message!(
+                        "widened by {left} and {right} m the envelope is no polygon",
+                        left,
+                        right
+                    )
+                },
+            )?));
+        }
+        Ok((found, off))
+    }
 
     /// Whether `solid` can reach into the envelope swept over `[a, b]`.
-    fn near(&self, solid: &Solid, (a, b): (f64, f64)) -> Result<Near, String> {
+    fn near(&self, solid: &Solid, stretch: (f64, f64)) -> Result<Near, String> {
+        let (placed, off) = self.placed(stretch)?;
+        let several = placed.len() > 1;
+        for envelope in &placed {
+            match self.near_one(solid, stretch, (envelope, off))? {
+                Near::Clear => {}
+                // Which of them stands there is not told.
+                Near::Inside(at) if several => {
+                    return Ok(Near::Within(message!(
+                        "about {at} m along it it holds the envelope, whose widening changes there",
+                        at
+                    )));
+                }
+                found => return Ok(found),
+            }
+        }
+        Ok(Near::Clear)
+    }
+
+    fn near_one(
+        &self,
+        solid: &Solid,
+        (a, b): (f64, f64),
+        (envelope, off): (&Placed, f64),
+    ) -> Result<Near, String> {
         let middle = f64::midpoint(a, b);
         let half = 0.5 * (b - a);
         let frame = self.centreline.frame_at(middle)?;
@@ -554,20 +724,22 @@ impl Sweep<'_> {
                 b
             )));
         }
-        let moved = half * (bounds.0 + self.envelope.lateral_reach() * bounds.1 / speed);
+        let moved = half * (bounds.0 + envelope.polygon.lateral_reach() * bounds.1 / speed) + off;
         let (low, high, reach) = solid.framed_box(&frame);
-        let error = self.centreline.frame_error(reach.max(self.reach()), bounds);
+        let error = self
+            .centreline
+            .frame_error(reach.max(envelope.reach()), bounds);
         let radius = (moved + solid.deviation + error) * (1.0 + 1e-9) + slack(reach) * 1e-3;
         let misses = low[0] > radius
             || high[0] < -radius
-            || low[1] > self.high[0] + radius
-            || high[1] < self.low[0] - radius
-            || low[2] > self.high[1] + radius
-            || high[2] < self.low[1] - radius;
+            || low[1] > envelope.high[0] + radius
+            || high[1] < envelope.low[0] - radius
+            || low[2] > envelope.high[1] + radius
+            || high[2] < envelope.low[1] - radius;
         if misses {
             return Ok(Near::Clear);
         }
-        let vertices = self.envelope.vertices();
+        let vertices = envelope.polygon.vertices();
         for triangle in &solid.triangles {
             let framed = triangle.map(|vertex| frame.coordinates(vertex));
             let outside = (0..3).any(|axis| {
@@ -578,8 +750,8 @@ impl Sweep<'_> {
                 match axis {
                     0 => lowest > radius || highest < -radius,
                     _ => {
-                        lowest > self.high[axis - 1] + radius
-                            || highest < self.low[axis - 1] - radius
+                        lowest > envelope.high[axis - 1] + radius
+                            || highest < envelope.low[axis - 1] - radius
                     }
                 }
             });
@@ -608,23 +780,30 @@ impl Sweep<'_> {
     /// A distance in `[a, b]` where a point of `solid` is proven inside the
     /// envelope, if a section at `at` proves one.
     fn proven_at(&self, solid: &Solid, object: &ObjectId, at: f64) -> Result<bool, String> {
+        let (placed, off) = self.placed((at, at))?;
+        let [envelope] = placed.as_slice() else {
+            return Ok(false);
+        };
         let frame = self.centreline.frame_at(at)?;
         let bounds = self.centreline.derivative_bounds(at, at)?;
         let (_, _, reach) = solid.framed_box(&frame);
-        let radius = solid.deviation + self.centreline.frame_error(reach.max(self.reach()), bounds);
+        let radius = solid.deviation
+            + self
+                .centreline
+                .frame_error(reach.max(envelope.reach()), bounds);
         let (cut, band) = cut_and_band(solid, &frame, radius);
         if cut.is_empty() {
             return Ok(false);
         }
         let section = BodySection::try_new(object.clone(), cut, band, radius)
             .map_err(|error| error.to_string())?;
-        let vertices = self.envelope.vertices();
-        let scale = self
+        let vertices = envelope.polygon.vertices();
+        let scale = envelope
             .high
             .iter()
-            .chain(&self.low)
+            .chain(&envelope.low)
             .fold(1.0_f64, |scale, value| scale.max(value.abs()));
-        let margin = 1e-9 * scale;
+        let margin = 1e-9 * scale + off;
         let mut candidates = section.witnesses();
         let count = vertices.len();
         #[allow(clippy::cast_precision_loss)]
@@ -646,13 +825,13 @@ impl Sweep<'_> {
             for j in 1..8 {
                 let (fi, fj) = (f64::from(i) / 8.0, f64::from(j) / 8.0);
                 candidates.push([
-                    self.low[0] + fi * (self.high[0] - self.low[0]),
-                    self.low[1] + fj * (self.high[1] - self.low[1]),
+                    envelope.low[0] + fi * (envelope.high[0] - envelope.low[0]),
+                    envelope.low[1] + fj * (envelope.high[1] - envelope.low[1]),
                 ]);
             }
         }
         Ok(candidates.into_iter().any(|point| {
-            self.envelope.contains_beyond(point, margin) && section.surely_inside(point)
+            envelope.polygon.contains_beyond(point, margin) && section.surely_inside(point)
         }))
     }
 
@@ -789,20 +968,10 @@ impl IfcAlignmentService {
                 step = request.step()
             )));
         }
-        let vertices = request.envelope().vertices();
-        let fold = |axis: usize| {
-            vertices
-                .iter()
-                .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), vertex| {
-                    (low.min(vertex[axis]), high.max(vertex[axis]))
-                })
-        };
-        let (lateral, up) = (fold(0), fold(1));
         let sweep = Sweep {
             centreline,
             envelope: request.envelope(),
-            low: [lateral.0, up.0],
-            high: [lateral.1, up.1],
+            following: request.follows(),
         };
         let mut intrusions = Vec::new();
         for object in request.bodies() {
@@ -1191,5 +1360,93 @@ pub(super) mod tests {
             matches!(&refused, Err(AlignmentError::Unavailable(reason)) if reason.contains("openbimrs/ifc#357")),
             "{refused:?}"
         );
+    }
+
+    /// 4 m wide and 5 m high; in bends below 100 m half a metre wider inside and
+    /// 0.3 m outside.
+    fn following(
+        service: &IfcAlignmentService,
+        body: &str,
+        cant: bool,
+    ) -> Result<Intrusion, AlignmentError> {
+        let rows =
+            [(40.0, 0.5, 0.3), (100.0, 0.0, 0.0)].map(|(radius, inner, outer)| EnvelopeWidening {
+                radius,
+                inner,
+                outer,
+            });
+        let request =
+            EnvelopeRequest::try_new(id("axis"), envelope(), (5.0, 55.0), 1.0, vec![id(body)])
+                .unwrap()
+                .following(EnvelopeFollowing::try_new(rows.to_vec(), cant).unwrap());
+        service
+            .measure_envelope(&request)
+            .map(|sweep| verdict(&sweep, body).clone())
+    }
+
+    /// A post 0.2 m square, `lateral` left of the arc in its middle.
+    fn post(lateral: f64) -> TriMesh {
+        let [x, y] = on_arc(30.0, lateral);
+        cuboid([x - 0.1, y - 0.1, 11.0], [x + 0.1, y + 0.1, 13.0])
+    }
+
+    #[test]
+    fn an_envelope_widens_in_a_bend_and_not_on_the_straight() {
+        let bodies = [
+            ("inner", post(2.4)),
+            ("clear", post(2.8)),
+            ("outer", post(-2.3)),
+            ("beyond", post(-2.6)),
+            ("beside", cuboid([30.0, 2.2, 11.0], [30.2, 2.4, 13.0])),
+        ];
+        let bend = service(curved(), &bodies);
+        let sure = |found: Intrusion| matches!(found, Intrusion::Sure { .. });
+        assert!(sure(following(&bend, "inner", false).unwrap()));
+        assert!(sure(following(&bend, "outer", false).unwrap()));
+        assert_eq!(following(&bend, "clear", false).unwrap(), Intrusion::Clear);
+        assert_eq!(following(&bend, "beyond", false).unwrap(), Intrusion::Clear);
+        let line = service(straight(), &bodies);
+        assert_eq!(following(&line, "beside", false).unwrap(), Intrusion::Clear);
+        // Without following, the mast in the bend stands clear.
+        let still = sweep(&bend, &["inner"], (5.0, 55.0), 1.0).unwrap();
+        assert_eq!(verdict(&still, "inner"), &Intrusion::Clear);
+    }
+
+    /// A transition into the bend: straight at its start, 50 m of radius at its
+    /// end. The same mast is clear early on and stands in the envelope later.
+    #[test]
+    fn a_mast_beside_a_transition_is_found_where_the_bend_is_tight_enough() {
+        let line = || {
+            centreline(
+                CurvatureLaw::Polynomial {
+                    coefficients: vec![0.0, 0.02 / 60.0],
+                },
+                60.0,
+                0.0,
+            )
+        };
+        let beside = |at: f64| {
+            let frame = line().frame_at(at).unwrap();
+            let [x, y, _] = frame.place([2.3, 0.0]);
+            cuboid([x - 0.05, y - 0.05, 11.0], [x + 0.05, y + 0.05, 13.0])
+        };
+        // The radius falls to 100 m after 30 m.
+        let service = service(line(), &[("early", beside(20.0)), ("late", beside(50.0))]);
+        assert_eq!(
+            following(&service, "early", false).unwrap(),
+            Intrusion::Clear
+        );
+        assert!(matches!(
+            following(&service, "late", false).unwrap(),
+            Intrusion::Sure { .. }
+        ));
+    }
+
+    #[test]
+    fn a_radius_below_those_stated_is_refused() {
+        let tight = centreline(CurvatureLaw::Constant { curvature: 0.04 }, 60.0, 0.0);
+        let service = service(tight, &[("post", post(2.4))]);
+        let why = following(&service, "post", false).unwrap_err().to_string();
+        assert!(why.contains("25.0"), "{why}");
     }
 }

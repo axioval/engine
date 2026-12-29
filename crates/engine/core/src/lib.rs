@@ -306,6 +306,7 @@ pub use member_axis::{
     MemberAxisServiceHandle,
 };
 pub use narrow_way::{NarrowPlace, NarrowWayRequest, NarrowWays};
+pub use plan_figure::PlanFigure;
 pub use schema::ColumnKind;
 
 /// One trusted column of a table parameter.
@@ -1335,6 +1336,7 @@ mod pairwise;
 pub mod parallel;
 mod path;
 mod plan_area;
+mod plan_figure;
 mod plan_region;
 mod plan_span;
 mod point_cloud;
@@ -1555,16 +1557,16 @@ pub use properties::{
     PropertyResolutionService, PropertyResolutionServiceHandle, ResolvedProperty, UnreadableValue,
 };
 pub use proximity::{
-    BodyContainment, BodySurface, BodyVolume, Bounds3, CounterpartSurface, DirectedDistance,
-    DrainageEvidence, DrainagePath, DrainageRequest, Enclosure, ExactBoundaryHandle, FaceClass,
-    FaceDistanceError, FaceDistanceEvidence, FaceDistanceRequest, GeometryFidelity, HeightAbove,
-    HeightAboveEvidence, HeightAboveRequest, IntersectionVolume, LineDistanceEvidence,
-    LineDistanceRequest, LineProjection, ObjectBounds, OverlapAlongEvidence, OverlapAlongRequest,
-    OverlapExtents, ProjectedDistanceEvidence, ProximityError, ProximityEvidence,
-    ProximityProjection, ProximityRequest, ProximityService, ProximityServiceHandle,
-    RegionDistanceEvidence, RegionDistanceRequest, SubjectSurface, SurfaceBasis, SurfaceDirection,
-    SurfaceDistanceEvidence, SurfaceDistanceRequest, VerticalDirection, VerticalSurfaces,
-    VolumeInterval, WITNESS_ROUNDING_METRES,
+    BodyCentre, BodyContainment, BodySurface, BodyVolume, Bounds3, CounterpartSurface,
+    DirectedDistance, DrainageEvidence, DrainagePath, DrainageRequest, Enclosure,
+    ExactBoundaryHandle, FaceClass, FaceDistanceError, FaceDistanceEvidence, FaceDistanceRequest,
+    GeometryFidelity, HeightAbove, HeightAboveEvidence, HeightAboveRequest, IntersectionVolume,
+    LineDistanceEvidence, LineDistanceRequest, LineProjection, ObjectBounds, OverlapAlongEvidence,
+    OverlapAlongRequest, OverlapExtents, ProjectedDistanceEvidence, ProximityError,
+    ProximityEvidence, ProximityProjection, ProximityRequest, ProximityService,
+    ProximityServiceHandle, RegionDistanceEvidence, RegionDistanceRequest, SubjectSurface,
+    SurfaceBasis, SurfaceDirection, SurfaceDistanceEvidence, SurfaceDistanceRequest,
+    VerticalDirection, VerticalSurfaces, VolumeInterval, WITNESS_ROUNDING_METRES,
 };
 pub use rail_ends::{RailEnd, RailEndsEvidence, RailEndsRequest, RailGap, RailTarget, RailTargets};
 pub use reference_system::ReferenceSystem;

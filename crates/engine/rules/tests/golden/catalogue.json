@@ -72646,6 +72646,87 @@
       "available": true
     },
     {
+      "name": "centre_distance",
+      "parameters": [
+        {
+          "key": "to",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "What it is measured to: source kinds, `@` a selector parameter of the rule, or `@anchor`."
+            },
+            {
+              "language": "de",
+              "text": "Wohin gemessen wird: Quellarten, mit `@` ein Selektorparameter der Regel oder `@anchor`."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "mode",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "nearest",
+              "farthest"
+            ]
+          },
+          "required": false,
+          "default": "nearest",
+          "help": [
+            {
+              "language": "en",
+              "text": "The nearest or the farthest of them."
+            },
+            {
+              "language": "de",
+              "text": "Das nächste oder das fernste davon."
+            }
+          ],
+          "references": "string"
+        }
+      ],
+      "dimension": "length",
+      "services": [
+        "plan-span",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "a footprint cannot be measured",
+        "nothing is surely selected to measure to"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Distance between centres"
+        },
+        {
+          "language": "de",
+          "text": "Schwerpunktabstand"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "How far the centre of the object's footprint lies in plan from that of the nearest (or farthest) other: how far a column stands off the middle of its footing. `null` where there is no other."
+        },
+        {
+          "language": "de",
+          "text": "Wie weit der Schwerpunkt des Grundrisses im Grundriss von dem des nächsten (oder fernsten) anderen entfernt liegt: wie weit eine Stütze neben der Mitte ihres Fundaments steht. `null`, wenn es kein anderes gibt."
+        }
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "unit": "m",
+      "available": true
+    },
+    {
       "name": "centre_line_distance",
       "parameters": [
         {
@@ -72822,6 +72903,92 @@
       ],
       "definedFor": [
         "space"
+      ],
+      "unit": "m",
+      "available": true
+    },
+    {
+      "name": "centroid",
+      "parameters": [
+        {
+          "key": "axis",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "x",
+              "y",
+              "z"
+            ]
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "Which of its coordinates in the model; `z` of a body only."
+            },
+            {
+              "language": "de",
+              "text": "Welche seiner Koordinaten im Modell; `z` nur bei einem Körper."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "of",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "footprint",
+              "body"
+            ]
+          },
+          "required": false,
+          "default": "footprint",
+          "help": [
+            {
+              "language": "en",
+              "text": "`footprint`: the centre of the area it covers in plan; `body`: that of the volume it encloses, its centre of gravity if it is of one material."
+            },
+            {
+              "language": "de",
+              "text": "`footprint`: der Schwerpunkt der Fläche im Grundriss; `body`: der des umschlossenen Volumens, bei nur einem Material sein Massenschwerpunkt."
+            }
+          ],
+          "references": "string"
+        }
+      ],
+      "dimension": "length",
+      "services": [
+        "plan-span",
+        "proximity"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the object has no footprint, or its body is not closed",
+        "its area or volume is too uncertain to have a centre"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Centroid"
+        },
+        {
+          "language": "de",
+          "text": "Schwerpunkt"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "A coordinate of the centre of the object's footprint or body, which its placement's origin (`x`, `y`, `z`) need not be."
+        },
+        {
+          "language": "de",
+          "text": "Eine Koordinate des Schwerpunkts von Grundriss oder Körper, der nicht der Ursprung der Platzierung (`x`, `y`, `z`) sein muss."
+        }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "m",
       "available": true
@@ -117891,6 +118058,353 @@
         "ramp",
         "rampFlight",
         "slab"
+      ],
+      "lastingKey": null,
+      "available": true
+    },
+    {
+      "name": "joined_outline",
+      "parameters": [
+        {
+          "key": "of",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "What is taken together: source kinds, or `@` a selector parameter of the rule; with `path`, only those it reaches."
+            },
+            {
+              "language": "de",
+              "text": "Was zusammengenommen wird: Quellarten oder mit `@` ein Selektorparameter der Regel; mit `path` nur, was davon erreicht wird."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "path",
+          "kind": {
+            "type": "path"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The relationship steps from the object to what is taken together."
+            },
+            {
+              "language": "de",
+              "text": "Die Beziehungsschritte vom Objekt zu dem, was zusammengenommen wird."
+            }
+          ],
+          "references": "stringList"
+        }
+      ],
+      "services": [
+        "plan-area",
+        "vertical-extent",
+        "relationship-selection"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "one of them has no footprint",
+        "none is surely among them, or more than six may be"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Joined outline"
+        },
+        {
+          "language": "de",
+          "text": "Gemeinsamer Umriss"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "What several objects measure as one, as one member: those of `of`, those `path` reaches, or without either the members of a derived group and any other object alone. A row of houses has one length, a fire section of several rooms one width."
+        },
+        {
+          "language": "de",
+          "text": "Was mehrere Objekte zusammen messen, als ein Element: die mit `of` genannten, die über `path` erreichten oder ohne beides die Glieder einer abgeleiteten Gruppe, sonst das Objekt allein. Eine Hausreihe hat eine Länge, ein Brandabschnitt aus mehreren Räumen eine Breite."
+        }
+      ],
+      "fields": [
+        {
+          "name": "length",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Length"
+            },
+            {
+              "language": "de",
+              "text": "Länge"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The longer side of the enclosing rectangle of least area, at any angle."
+            },
+            {
+              "language": "de",
+              "text": "Die längere Seite des kleinsten umschließenden Rechtecks, in beliebiger Lage."
+            }
+          ]
+        },
+        {
+          "name": "width",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Width"
+            },
+            {
+              "language": "de",
+              "text": "Breite"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its shorter side."
+            },
+            {
+              "language": "de",
+              "text": "Seine kürzere Seite."
+            }
+          ]
+        },
+        {
+          "name": "diagonal",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Diagonal"
+            },
+            {
+              "language": "de",
+              "text": "Diagonale"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The longest distance between two points of the outline."
+            },
+            {
+              "language": "de",
+              "text": "Der größte Abstand zweier Punkte des Umrisses."
+            }
+          ]
+        },
+        {
+          "name": "perimeter",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Perimeter"
+            },
+            {
+              "language": "de",
+              "text": "Umfang"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The length of the outline all round, courtyards left out."
+            },
+            {
+              "language": "de",
+              "text": "Die Länge des Umrisses, ohne Innenhöfe."
+            }
+          ]
+        },
+        {
+          "name": "outer_area",
+          "kind": {
+            "type": "number",
+            "dimension": "area"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Outer area"
+            },
+            {
+              "language": "de",
+              "text": "Umrissfläche"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The area within the outline, courtyards and other holes filled."
+            },
+            {
+              "language": "de",
+              "text": "Die Fläche innerhalb des Umrisses, Innenhöfe und andere Löcher gefüllt."
+            }
+          ]
+        },
+        {
+          "name": "convex_area",
+          "kind": {
+            "type": "number",
+            "dimension": "area"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Convex area"
+            },
+            {
+              "language": "de",
+              "text": "Konvexe Fläche"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The area of the convex outline, every pocket and the room between separate parts filled."
+            },
+            {
+              "language": "de",
+              "text": "Die Fläche der konvexen Hülle, jeder Rücksprung und der Raum zwischen getrennten Teilen gefüllt."
+            }
+          ]
+        },
+        {
+          "name": "pieces",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Pieces"
+            },
+            {
+              "language": "de",
+              "text": "Teile"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How many parts do not touch; an interval where two may."
+            },
+            {
+              "language": "de",
+              "text": "Wie viele Teile sich nicht berühren; ein Intervall, wo zwei es vielleicht tun."
+            }
+          ]
+        },
+        {
+          "name": "bottom",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Bottom"
+            },
+            {
+              "language": "de",
+              "text": "Unterkante"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The least height of any."
+            },
+            {
+              "language": "de",
+              "text": "Die geringste Höhenlage von allen."
+            }
+          ]
+        },
+        {
+          "name": "top",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Top"
+            },
+            {
+              "language": "de",
+              "text": "Oberkante"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The greatest height of any."
+            },
+            {
+              "language": "de",
+              "text": "Die größte Höhenlage von allen."
+            }
+          ]
+        },
+        {
+          "name": "height",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Height"
+            },
+            {
+              "language": "de",
+              "text": "Höhe"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "From `bottom` to `top`."
+            },
+            {
+              "language": "de",
+              "text": "Von `bottom` bis `top`."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "any"
       ],
       "lastingKey": null,
       "available": true

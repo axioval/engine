@@ -183,6 +183,20 @@ impl Drawing {
         ));
     }
 
+    /// A selector of `sure`, and of `open` where nothing tells: its load is a
+    /// word.
+    pub fn maybe(&mut self, sure: usize, open: usize) -> Value {
+        self.raw(&format!(
+            "{{1}}=IFCPROPERTYSINGLEVALUE('Load',$,IFCLABEL('much'),$);\n\
+         {{2}}=IFCPROPERTYSET('0000000000000000000pse',$,'Pset_Drawn',$,({{1}}));\n\
+         {{0}}=IFCRELDEFINESBYPROPERTIES('0000000000000000000psr',$,$,$,(#{open}),{{2}});"
+        ));
+        json!({"kind": "anyOf", "operands": [drawn(&[sure]), {"kind": "allOf", "operands": [
+        drawn(&[open]),
+        {"kind": "property", "propertySet": "axioval:drawn.set", "property": "axioval:drawn.load",
+         "operator": "greaterThan", "value": {"type": "number", "value": 5.0}}]}]})
+    }
+
     /// A round bar or pipe of `kind` swept along `points`, `course` stating by
     /// index which of them lines and arcs run through.
     pub fn swept(

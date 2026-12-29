@@ -379,6 +379,7 @@ const DOMAINS: &[(MeasuredDomain, &[&str])] = &[
             "height_above_gradient",
             "host_walls",
             "inclination",
+            "joined_outline",
             // The rule names the kinds of its levels; any other object is
             // answered to be no level of its anchor.
             "level_rise",
@@ -447,6 +448,8 @@ const DOMAINS: &[(MeasuredDomain, &[&str])] = &[
             "azimuth",
             "barrier_openings",
             "bends",
+            "centre_distance",
+            "centroid",
             "embedded_stretches",
             "body_extent",
             "body_position",

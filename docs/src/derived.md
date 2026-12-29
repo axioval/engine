@@ -552,6 +552,8 @@ ignoring ASCII case):
 | `thickness;direction=across\|along\|own_x\|own_y\|own_z\|x\|y\|z` or `thickness;face=top\|bottom` | every local thickness along an axis or square to a planar face, a length; across a straight wall that between its two long faces, a mitred end left out | `VerticalExtentService::measure_thickness`, `PlanSpanService::measure_rectangle` for `across` and `along` |
 | `perimeter` | the length of the footprint's boundary, holes included | `PlanAreaService::measure_footprint_perimeter` |
 | `farthest_distance;from=<objects>[;blockers=<objects>]` | how far the farthest place of the footprint lies from the nearest of others, straight or round what is in the way | `PlanSpanService::measure_farthest_place` |
+| `centroid;axis=<x\|y\|z>[;of=footprint\|body]` | a coordinate of the centre of the footprint or of the enclosed volume | `PlanSpanService::measure_centre`, `ProximityService::measure_body_centre` |
+| `centre_distance;to=<objects>[;mode=nearest\|farthest]` | the plan distance between the footprints' centres | `PlanSpanService::measure_span` |
 | `headroom;obstacles=<objects>` | the least vertical clearance above a walking surface | `WalkingSurfaceService::measure_headroom` |
 | `clearance_below;spaces=<objects>` | the least clearance below a flight or ramp over the floors beneath | `WalkingSurfaceService::measure_clearance_below` |
 | `clear_width;obstacles=<objects>;band_to=<m>[;band_from=<m>][;along=flight\|runs]` | the narrowest clear width along a flight or a ramp's runs | `WalkingSurfaceService::measure_clear_width` |
@@ -1749,6 +1751,7 @@ sites that cite a value exact:
 | `bends` (members) | always: an axis that is not exact is refused | nothing |
 | `embedded_stretches` (members) | the other object's body is | its deviation, more where the axis meets it at a flat angle |
 | `farthest_distance`, `farthest_place` (members) | every footprint read is | twice the greatest deviation; round `blockers` also half the spacing of the places a way may end at |
+| `joined_outline` (members), `centroid`, `centre_distance` | every footprint or body read is | what the greatest deviation can move each measure by |
 | `terrain_distances` (members) | the body is exact and the terrain's accuracy is zero | the terrain's accuracy, and the body's deviation along the steepest ground |
 | `escape_verdicts` (members) | every walk, area and width an answer rests on is exact (a walk over a tessellation decides nothing) | nothing |
 | `circulation_verdicts` (members) | the circulation map and every placement an answer rests on are exact (a map on inexact evidence decides nothing) | nothing |
@@ -1973,6 +1976,7 @@ and declare their parameters and typed fields:
 | `bends` | the bends of a swept body ([Bends of a swept body](#bends-of-a-swept-body)) | `index`, `axis`, `radius`, `inside_radius`, `section_radius`, `angle`, `length`, `station`, `before`, `after`, `x`, `y`, `z` |
 | `embedded_stretches` (`in`) | the stretches of a member's axis inside other objects and outside them ([A member inside and beside others](#a-member-inside-and-beside-others)) | `other`, `inside`, `axis`, `length`, `before`, `after`, `reach`, `first`, `last`, `start_x` … `end_z` |
 | `farthest_place` (`from`, `blockers`) | the place of the object's footprint farthest from the nearest of others ([The farthest place of a room](#the-farthest-place-of-a-room)) | `distance`, `x`, `y` |
+| `joined_outline` (`of`, `path`) | what several objects measure as one ([Several objects as one](#several-objects-as-one)) | `length`, `width`, `diagonal`, `perimeter`, `outer_area`, `convex_area`, `pieces`, `bottom`, `top`, `height` |
 | `roof_features` (`feature`, `tolerance`, `level_path`) | the lines where a roof body's upper faces meet or end, classified ([Roof feature lines](#roof-feature-lines)) | `feature` (undecided where it cannot be told), `what`, `length`, `low`, `high` |
 | `swing_spaces` (`path`, `kinds`) | the spaces a door opens onto, probed as `door-swing` probes them | `into`, `away` |
 | `connected_spaces` (`host_path`, `host_selector`, `external_property`, `space_path`, `space_selector`) | one item: an element's host walls and their exposure, how many spaces it relates to against how many the exposure needs, and whether the derived adjacency places them on the faces it needs, as `opening-spaces` reads them | `relates`, `count`, `possible`, `expected`, `known`, `sides`, `placed`, `wall`, `hosts`, `requirement`, `related` |
@@ -2542,6 +2546,42 @@ member list `farthest_place`, with the same parameters, has one member with that
 `distance` and the place (`x`, `y`). The measurement comes from
 `PlanSpanServiceHandle::measure_farthest_place`
 (see [Typed host services](./services.md)).
+
+### Several objects as one
+
+`joined_outline[;of=<objects>][;path=<steps>]` has one member: what several objects
+measure together. They are those `of` names, those `path` reaches from the object
+(only the ones `of` names too, with both), or without either the members of a
+derived group, and any other object alone. "No building in a row is longer than
+50 m":
+
+```json
+{"kind": "aggregate", "function": "all",
+ "over": {"kind": "measured", "name": "joined_outline;of=@row"},
+ "value": {"kind": "compare", "operator": "lessThanOrEquals",
+           "left": {"kind": "property", "propertySet": "axioval:member", "property": "length"},
+           "right": {"kind": "literal", "value": {"type": "quantity", "value": 50, "unit": "m"}}}}
+```
+
+`length` and `width` are the sides of the enclosing rectangle of least area, at any
+angle; an outline two such rectangles fit, or one known within a tolerance that lets
+another fit, has sides between theirs. `diagonal` is the longest distance between two
+of its points, `perimeter` its length all round and `outer_area` the area within,
+both without courtyards, `convex_area` the area with every pocket filled, `pieces`
+how many parts do not touch, and `bottom`, `top` and `height` reach from the lowest
+to the highest of all. An object alone has the same measures, so a plan is regular
+where `outer_area` is at least a share of `convex_area`.
+
+Where it is open whether an object belongs, each measure holds what it is with and
+without it; with more than six such objects nothing is evaluated.
+
+`centroid;axis=<x|y|z>[;of=footprint|body]` is a coordinate of the centre of the
+footprint or of the volume the body encloses, its centre of gravity if it is of one
+material; `x`, `y` and `z` are its placement's, which may lie anywhere.
+`centre_distance;to=<objects>[;mode=nearest|farthest]` is how far the footprint's
+centre lies in plan from the nearest or farthest other's, so a column stands off the
+middle of its footing by `centre_distance;to=IfcFooting`. A curved body in chords
+has its centre within a bound; one that is not closed has none.
 
 ### Barriers and local distances
 

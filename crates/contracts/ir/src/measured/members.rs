@@ -29,6 +29,7 @@ mod documents;
 mod driving;
 pub(super) mod grids;
 mod grounds;
+pub(super) mod joined;
 mod legs;
 mod materials;
 pub(super) mod network;
@@ -3606,6 +3607,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
     walking::LANDING_DOORS,
     walking::LANDING_SWINGS,
     walking::LANDINGS,
+    joined::JOINED_OUTLINE,
     materials::LAYERS,
     MemberDescriptor {
         list: MeasuredDescriptor {

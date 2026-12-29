@@ -308,6 +308,7 @@
   "its-plan-is-in-several-parts-or-has": "its plan is in several parts or has holes",
   "its-plan-runs-on-at-another-thickness-for": "its plan runs on at another thickness for {run} m along it",
   "its-storey-at-m-is-no-step-below": "its storey {storey}, at {elevation} m, is no step below it",
+  "its-volume-is-too-uncertain-to-have-a": "its volume is too uncertain to have a centre",
   "joining": "joining {object}: {described}",
   "known-within-m": "{object} {inexact}, known within {deviation} m: {why}",
   "known-within-m-so-no-end-wall-can": "{named} {inexact}, known within {deviation} m, so no end wall can be named: {why}",

@@ -3922,6 +3922,7 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
              von 0 bis 1; keiner, wenn kein Bauteil der genannten Arten besteht.",
         ),
     },
+    super::members::joined::CENTRE_DISTANCE,
     MeasuredDescriptor {
         name: "centre_line_distance",
         parameters: &[
@@ -4016,6 +4017,7 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
              `space-validation` misst."
         )
     ),
+    super::members::joined::CENTROID,
     MeasuredDescriptor {
         name: CLEAR_WIDTH,
         parameters: &[

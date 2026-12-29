@@ -21,19 +21,6 @@ fn yard() -> (Drawing, usize, usize) {
     (drawing, near, far)
 }
 
-/// The wall `sure`, and `open` where nothing tells: its load is a word.
-fn maybe(drawing: &mut Drawing, sure: usize, open: usize) -> Value {
-    drawing.raw(&format!(
-        "{{1}}=IFCPROPERTYSINGLEVALUE('Load',$,IFCLABEL('much'),$);\n\
-         {{2}}=IFCPROPERTYSET('0000000000000000000pse',$,'Pset_Drawn',$,({{1}}));\n\
-         {{0}}=IFCRELDEFINESBYPROPERTIES('0000000000000000000psr',$,$,$,(#{open}),{{2}});"
-    ));
-    json!({"kind": "anyOf", "operands": [picked(&[sure]), {"kind": "allOf", "operands": [
-        picked(&[open]),
-        {"kind": "property", "propertySet": "axioval:drawn.set", "property": "axioval:drawn.load",
-         "operator": "greaterThan", "value": {"type": "number", "value": 5.0}}]}]})
-}
-
 fn check(name: &str, drawing: &Drawing, rule: &Value, to: &Value) -> Vec<String> {
     outcomes(name, drawing, "IfcColumn", rule, &[("others", to.clone())])
 }
@@ -85,7 +72,7 @@ fn the_distance_runs_to_what_a_selector_picks() {
 #[test]
 fn what_a_selector_leaves_open_widens_the_value() {
     let (mut drawing, near, far) = yard();
-    let others = maybe(&mut drawing, far, near);
+    let others = drawing.maybe(far, near);
     let at_least =
         |value: &str, limit: Value| compared(&measured(value), "greaterThanOrEquals", &limit);
     let distance = |limit: f64| at_least("distance;to=@others", metres(limit));
@@ -112,7 +99,7 @@ fn an_area_lies_between_what_is_surely_covered_and_what_may_be() {
     let one = drawing.element("IFCWALL", [[0.0, 1.0], [0.0, 1.0], [0.2, 1.0]]);
     let two = drawing.element("IFCWALL", [[2.0, 4.0], [0.0, 1.0], [0.2, 1.0]]);
     let square = |value: f64| json!({"kind": "literal", "value": {"type": "quantity", "value": value, "unit": "m2"}});
-    let others = [("others", maybe(&mut drawing, one, two))];
+    let others = [("others", drawing.maybe(one, two))];
     let check = |name: &str, value: &str, operator: &str, limit: f64| {
         let rule = compared(&measured(value), operator, &square(limit));
         outcomes(name, &drawing, "IfcSlab", &rule, &others)

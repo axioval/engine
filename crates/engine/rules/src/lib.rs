@@ -72,6 +72,7 @@ mod group_composition;
 mod guard_diagnosis;
 mod height_above;
 mod horizontal_guard;
+mod joined;
 mod keyed_limit;
 mod level_spacing;
 mod levels;
@@ -436,6 +437,7 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
         .and_then(|registry| registry.register_measured(route_legs::RouteLegMeasures))
         .and_then(|registry| registry.register_measured(bends::BendMeasures))
         .and_then(|registry| registry.register_measured(farthest::FarthestMeasures))
+        .and_then(|registry| registry.register_measured(joined::JoinedMeasures))
         .and_then(|registry| registry.register_measured(embedding::EmbeddingMeasures))
         .and_then(|registry| registry.register_measured(alignment_pieces::AlignmentPieceMeasures))
         .and_then(|registry| registry.register_measured(barrier::BarrierMeasures))

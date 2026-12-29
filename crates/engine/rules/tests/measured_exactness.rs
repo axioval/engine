@@ -395,6 +395,21 @@ const COVERED: &[(&str, &str, &str)] = &[
         "the_distance_is_as_exact_as_measured_and_a_bracket_is_no_rounding",
     ),
     (
+        "centre_distance",
+        "tests/joined.rs",
+        "the_distance_between_centres_is_as_exact_as_measured",
+    ),
+    (
+        "centroid",
+        "tests/joined.rs",
+        "a_centre_is_as_exact_as_measured",
+    ),
+    (
+        "joined_outline",
+        "tests/joined.rs",
+        "a_joined_outline_is_as_exact_as_what_it_joins",
+    ),
+    (
         "route_legs",
         "tests/route_legs.rs",
         "each_leg_states_what_it_passes_as_exactly_as_the_walk",

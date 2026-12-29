@@ -308,6 +308,7 @@
   "its-plan-is-in-several-parts-or-has": "ihr Grundriss besteht aus mehreren Teilen oder hat Löcher",
   "its-plan-runs-on-at-another-thickness-for": "ihr Grundriss setzt sich über {run} m Länge mit einer anderen Dicke fort",
   "its-storey-at-m-is-no-step-below": "das zugehörige Geschoss {storey} bei {elevation} m liegt nicht eine Steigung darunter",
+  "its-volume-is-too-uncertain-to-have-a": "sein Volumen ist zu unsicher, um einen Schwerpunkt zu haben",
   "joining": "Vereinigen mit {object}: {described}",
   "known-within-m": "{object} {inexact}, auf {deviation} m genau bekannt: {why}",
   "known-within-m-so-no-end-wall-can": "{named} {inexact}, auf {deviation} m genau bekannt; daher ist keine Stirnwand bestimmbar: {why}",

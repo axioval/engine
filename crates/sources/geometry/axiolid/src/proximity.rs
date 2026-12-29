@@ -128,11 +128,11 @@ use axiolid_measure::{
 use axiolid_mesh::TriMesh;
 use axiolid_spatial::{Bvh, SpatialItem};
 use axioval_engine::{
-    BodyContainment, BodyVolume, Bounds3, ConvexPlanRegion, Enclosure, FaceDistanceError,
-    FaceDistanceEvidence, FaceDistanceRequest, GeometryFidelity, IntersectionVolume,
-    LengthInterval, LineDistanceEvidence, LineDistanceRequest, LineProjection, MetricDirection,
-    ObjectBounds, OverlapAlongEvidence, OverlapAlongRequest, OverlapExtents, PointBox,
-    ProjectedDistanceEvidence, ProximityError, ProximityEvidence, ProximityProjection,
+    BodyCentre, BodyContainment, BodyVolume, Bounds3, ConvexPlanRegion, Enclosure,
+    FaceDistanceError, FaceDistanceEvidence, FaceDistanceRequest, GeometryFidelity,
+    IntersectionVolume, LengthInterval, LineDistanceEvidence, LineDistanceRequest, LineProjection,
+    MetricDirection, ObjectBounds, OverlapAlongEvidence, OverlapAlongRequest, OverlapExtents,
+    PointBox, ProjectedDistanceEvidence, ProximityError, ProximityEvidence, ProximityProjection,
     ProximityRequest, ProximityService, RegionDistanceEvidence, RegionDistanceRequest,
     VerticalDirection, VerticalSurfaces, VolumeInterval,
 };
@@ -150,6 +150,7 @@ use crate::geometry::{AxiolidGeometry, Triangle};
 use crate::planar::{BoundedOverlap, bounded_plan_overlap, plan_overlap_area, polygon_area};
 
 pub(crate) mod bodies;
+mod centre;
 mod depth;
 mod enclosure;
 mod kept;
@@ -3445,6 +3446,43 @@ impl ProximityService for AxiolidProximityService {
                 ),
                 exact: fidelity.is_exact(),
                 witness: None,
+            },
+        )
+    }
+
+    /// The first moment of the tetrahedra its triangles span with a corner of
+    /// the body. Where the volume is only bounded (items sharing material, a
+    /// curved face in chords), what is counted wrongly lies within the body's
+    /// reach of the centre, so it moves the centre by no more than its share.
+    fn measure_body_centre(&self, object: &ObjectId) -> Result<BodyCentre, ProximityError> {
+        let fidelity = self.fidelity(object)?;
+        let (lower, upper) = self.union_volume(object)?;
+        let bodies = self
+            .geometry
+            .pieces(object)
+            .iter()
+            .map(|piece| self.body(piece))
+            .collect::<Result<Vec<_>, _>>()?;
+        centre::of(&bodies, (lower, upper), fidelity.deviation_metres()).map_or(
+            Err(ProximityError::Refused(
+                "its volume is too uncertain to have a centre",
+            )),
+            |(point, radius)| {
+                BodyCentre::try_new(
+                    object.clone(),
+                    point,
+                    radius,
+                    Evidence {
+                        source: object.source.clone(),
+                        locator: locator!(
+                            "axiolid:centre:{object}{body_note}",
+                            object,
+                            body_note = self.geometry.body_note(&[object])
+                        ),
+                        exact: fidelity.is_exact(),
+                        witness: None,
+                    },
+                )
             },
         )
     }

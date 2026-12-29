@@ -983,6 +983,64 @@ impl BodyVolume {
     }
 }
 
+/// The centre of the volume one closed body encloses: where its mass centres
+/// if it is of one material.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BodyCentre {
+    object: ObjectId,
+    point: [f64; 3],
+    radius: f64,
+    evidence: Evidence,
+}
+
+impl BodyCentre {
+    /// The centre of `object`, no farther than `radius` metres from `point`.
+    ///
+    /// # Errors
+    ///
+    /// [`ProximityError::InvalidMeasurement`] for a value that is not finite or
+    /// a negative radius, [`ProximityError::EvidenceFidelityMismatch`] for
+    /// evidence without a locator.
+    pub fn try_new(
+        object: ObjectId,
+        point: [f64; 3],
+        radius: f64,
+        evidence: Evidence,
+    ) -> Result<Self, ProximityError> {
+        if !point.iter().all(|value| value.is_finite()) || !radius.is_finite() || radius < 0.0 {
+            return Err(ProximityError::InvalidMeasurement);
+        }
+        if evidence.locator.trim().is_empty() {
+            return Err(ProximityError::EvidenceFidelityMismatch);
+        }
+        Ok(Self {
+            object,
+            point,
+            radius,
+            evidence,
+        })
+    }
+    /// The measured object.
+    #[must_use]
+    pub fn object(&self) -> &ObjectId {
+        &self.object
+    }
+    /// The centre, in canonical metres.
+    #[must_use]
+    pub fn point(&self) -> [f64; 3] {
+        self.point
+    }
+    /// How far the true centre may lie from [`Self::point`], in metres.
+    #[must_use]
+    pub fn radius_metres(&self) -> f64 {
+        self.radius
+    }
+    #[must_use]
+    pub fn evidence(&self) -> &Evidence {
+        &self.evidence
+    }
+}
+
 /// An exact boundary a backend registered for an object, handed out beside
 /// its surface ([`BodySurface::exact_boundary`]) so a service of another
 /// session can measure its own exact boundary against it.
@@ -2637,6 +2695,16 @@ pub trait ProximityService: Send + Sync + 'static {
         Err(ProximityError::Unavailable)
     }
 
+    /// The centre of the volume one closed body encloses.
+    ///
+    /// The default refuses with [`ProximityError::Unavailable`], so a
+    /// service that does not measure volumes fails closed.
+    // gate: measures length
+    fn measure_body_centre(&self, object: &ObjectId) -> Result<BodyCentre, ProximityError> {
+        let _ = object;
+        Err(ProximityError::Unavailable)
+    }
+
     /// One object's measured surface in world metres, for another service
     /// to measure against ([`Self::measure_surface_distance`]).
     ///
@@ -2888,6 +2956,20 @@ impl ProximityServiceHandle {
             || self.service.measure_drainage(request),
         )?;
         if measured.request() != request {
+            return Err(ProximityError::InvalidMeasurement);
+        }
+        Ok(measured)
+    }
+    /// The centre of the volume `object` encloses. One naming another object
+    /// is refused.
+    ///
+    /// # Errors
+    ///
+    /// Whatever the service refuses the body for.
+    pub fn measure_body_centre(&self, object: &ObjectId) -> Result<BodyCentre, ProximityError> {
+        let measured =
+            crate::timing::host("proximity", || self.service.measure_body_centre(object))?;
+        if measured.object() != object {
             return Err(ProximityError::InvalidMeasurement);
         }
         Ok(measured)

@@ -43,6 +43,12 @@ All notable changes are documented here. This project follows Semantic Versionin
   Hosts answer `TerrainService::measure_gap`, which refuses by default (#637).
 - `bends` lists the bends and corners of a pipe, a cable or a bar with their radius,
   angle and the straight lengths beside them (#657).
+- `joined_outline` measures several objects as one: a row of houses, the rooms of a
+  fire section or the members of a derived group have one length, width, diagonal,
+  perimeter, area, convex area and height. A rule could only measure each alone (#647).
+- `centroid` states where a footprint or a body centres and `centre_distance` how far
+  a column stands off the middle of its footing, whatever their placements are. Hosts
+  answer `ProximityService::measure_body_centre`, which refuses by default (#652).
 - `to=@selector` and `to=@anchor` for `distance`, `count_within`, `sum_within` and the
   other values within a radius, and the same for every value that took only source
   kinds for what it is measured against (`headroom`, `clear_width`, `plan_overlap`,

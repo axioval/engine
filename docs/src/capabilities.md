@@ -1,6 +1,6 @@
 # Capability model
 
-A capability is trusted executable policy registered by a host application.
+A capability, or *composite* ([Terms](./terms.md)), is trusted executable policy registered by a host application.
 
 Most built-in capabilities are [templates](./templates.md): their
 descriptor is a stable outside contract, and inside they compose measured

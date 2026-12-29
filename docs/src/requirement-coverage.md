@@ -1,8 +1,8 @@
 # Requirement coverage
 
 Which requirements can a rule check, and which building blocks were missing? This
-study maps 260 requirements from building codes, standards and information
-requirements to the blocks rules are composed of: measured values and lists,
+study maps 261 requirements from building codes, standards and information
+requirements to the [primitives and composites](./terms.md) rules are made of: measured values and lists,
 relations, selectors, expression operators and the built-in capabilities.
 
 ## How it was done
@@ -25,7 +25,7 @@ sample to find gaps with, not a rule set:
 | Field | Requirements | Covered before | Covered since #586 | Outside the model | Judgement |
 |---|---:|---:|---:|---:|---:|
 | Access and use | 16 | 13 | 2 | 1 | 0 |
-| Accessibility | 22 | 21 | 0 | 1 | 0 |
+| Accessibility | 23 | 22 | 0 | 1 | 0 |
 | Stairs and doors | 13 | 13 | 0 | 0 | 0 |
 | Fire safety | 40 | 32 | 6 | 2 | 0 |
 | Workplaces | 14 | 13 | 0 | 1 | 0 |
@@ -37,9 +37,9 @@ sample to find gaps with, not a rule set:
 | Structure and civil works | 31 | 26 | 4 | 1 | 0 |
 | Information | 31 | 21 | 10 | 0 | 0 |
 | Judgement | 6 | 0 | 0 | 0 | 6 |
-| **All** | 260 | 203 | 40 | 11 | 6 |
+| **All** | 261 | 204 | 40 | 11 | 6 |
 
-All 243 requirements of the sample that a model can answer can be composed, 40
+All 244 requirements of the sample that a model can answer can be composed, 40
 of them only with the blocks added in #587 to #593 and #597 to #602. The first
 pass left 15 open, and those six issues closed them. That says the sample
 finds no further gap, not that there is none.

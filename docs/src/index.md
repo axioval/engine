@@ -10,7 +10,8 @@ Rules are composed from shared parts: values measured by trusted built-in code, 
 
 - **How it fits together:** [Architecture](./architecture.md) for the
   crates, the layers of a rule and how a run executes; the ADRs for why.
-- **Writing rules:** [Capabilities](./capabilities.md) lists the built-in
+- **Writing rules:** [Terms](./terms.md) says what primitives, composites
+  and rules are; [Capabilities](./capabilities.md) lists the built-in
   rule types and their parameters; [Composing rules](./composing-rules.md)
   walks through rules built from measured values and expressions, with
   [Expressions](./expressions.md) and

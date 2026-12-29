@@ -497,7 +497,7 @@ may come either way round, so a flight holding them stays open.
 
 ## Other rules' outcomes
 
-Composite checks read how other rules of the same ruleset judged the object in scope:
+A rule can combine [composites](./terms.md): its expression reads how other rules of the same ruleset judged the object in scope:
 
 | Node | Value |
 | --- | --- |

@@ -21,6 +21,7 @@
 
 # Rules
 
+- [Terms: primitives, composites, rules](./terms.md)
 - [Capabilities](./capabilities.md)
 - [Composing rules](./composing-rules.md)
 - [Derived properties and measured values](./derived.md)

@@ -19,6 +19,9 @@ cargo test -p axioval-rules --test composing_examples
 
 ## The layers
 
+The parts below are the *primitives*, and the built-in capabilities the
+*composites* made of them ([Terms](./terms.md)).
+
 A composed rule is built bottom-up, each layer reading only the one below:
 
 | Layer | What it is | Where it is described |

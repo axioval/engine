@@ -4963,6 +4963,79 @@
       ]
     },
     {
+      "name": "narrowest_width",
+      "label": {"en": "Narrowest width of a way", "de": "Geringste Breite eines Wegs"},
+      "help": {"en": "The least clear width of the way over the object: the diameter of the circle touching both sides where the way is narrowest and goes on beyond. Beside something standing in it the wider side counts. A recess or a corner is no way; an object without a narrow place is as wide as the largest circle on it, and a way that is closed is zero wide.", "de": "Die geringste lichte Breite des Wegs über das Objekt: der Durchmesser des Kreises, der beide Seiten berührt, wo der Weg am schmalsten ist und dahinter weiterführt. Neben etwas, das darin steht, zählt die breitere Seite. Eine Nische oder Ecke ist kein Weg; ein Objekt ohne schmale Stelle ist so breit wie der größte Kreis darauf, und ein versperrter Weg hat die Breite null."},
+      "unit": "m",
+      "dimension": "length",
+      "parameters": [
+        {
+          "name": "band_to",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": true,
+          "references": "length",
+          "help": {"en": "Up to which height above the surface, in metres, what stands there narrows the way.", "de": "Bis zu welcher Höhe über der Fläche in Metern das, was dort steht, den Weg einengt."}
+        },
+        {
+          "name": "band_from",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0",
+          "references": "length",
+          "help": {"en": "From which height above the surface, in metres.", "de": "Ab welcher Höhe über der Fläche in Metern."}
+        },
+        {
+          "name": "obstacles",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "What stands in the way: source kinds, or `@` a selector parameter of the rule. Only what is named here is looked at.", "de": "Was im Weg steht: Quellarten oder mit `@` ein Selektorparameter der Regel. Nur das hier Genannte wird betrachtet."}
+        },
+        {
+          "name": "open_doors",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "Doors taken to stand open, named the same way: whatever their leaves sweep is taken from the way.", "de": "Türen, die als offen stehend gelten, ebenso benannt: Was ihre Flügel überstreichen, fehlt dem Weg."}
+        },
+        {
+          "name": "with",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "Surfaces the way may go on over, named the same way. Those that meet the object, directly or through one another, count as one with it; only places over the object itself are told.", "de": "Flächen, über die der Weg weiterführen kann, ebenso benannt. Die an das Objekt anschließen, unmittelbar oder über weitere, zählen als eine Fläche mit ihm; genannt werden nur Stellen über dem Objekt selbst."}
+        },
+        {
+          "name": "on",
+          "kind": {
+            "type": "choice",
+            "options": ["top", "floor"]
+          },
+          "required": false,
+          "default": "top",
+          "references": "string",
+          "help": {"en": "Which side of the object is walked on: `top` of a slab, a ramp or a pavement, `floor` for the lower side of a space.", "de": "Welche Seite des Objekts begangen wird: `top` bei Decke, Rampe oder Gehweg, `floor` für die Unterseite eines Raums."}
+        },
+        {
+          "name": "recess",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "references": "length",
+          "help": {"en": "How deep, in metres, a part that leads nowhere may be and still be a recess rather than a way; without it, as deep as it is wide.", "de": "Wie tief in Metern ein Teil, der nirgends hinführt, sein darf und noch als Nische gilt, nicht als Weg; ohne Angabe so tief, wie er breit ist."}
+        },
+        {
+          "name": "user_width",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0.6",
+          "references": "length",
+          "help": {"en": "How wide whoever uses the way is, in metres. A part they do not fit in, such as the gap behind a cupboard, is no place to get to, so what leads there is no way.", "de": "Wie breit ist, wer den Weg benutzt, in Metern. Ein Teil, in den er nicht passt, etwa der Spalt hinter einem Schrank, ist kein Ziel; was dorthin führt, ist kein Weg."},
+          "x-since": "0.3.0"
+        }
+      ],
+      "x-since": "0.3.0"
+    },
+    {
       "name": "network_count",
       "label": {"en": "Elements along a route", "de": "Elemente entlang eines Weges"},
       "help": {"en": "How many elements the route through the distribution network with the most (or fewest) of them passes from the element to an end, counted over the elements strictly between the two: neither the element measured nor the end counts. `null` where no end is reached.", "de": "Wie viele Elemente der Weg durch das Leitungsnetz mit den meisten (oder wenigsten) vom Element zu einem Ende durchläuft, gezählt über die Elemente zwischen beiden: weder das gemessene Element noch das Ende zählt. `null`, wo kein Ende erreicht wird."},
@@ -15044,6 +15117,128 @@
           "help": {"en": "Whether a relationship end the source does not state is skipped.", "de": "Ob ein von der Quelle nicht angegebenes Beziehungsende übersprungen wird."}
         }
       ]
+    },
+    {
+      "name": "narrow_places",
+      "label": {"en": "Narrow places of a way", "de": "Schmale Stellen eines Wegs"},
+      "help": {"en": "Every place the way over the object is narrower than `below`, with its width, how long it stays so narrow and where it lies; a stretch narrow throughout is one place. A place a selection leaves open is not certain.", "de": "Jede Stelle, an der der Weg über das Objekt schmaler ist als `below`, mit ihrer Breite, der Länge, über die er so schmal bleibt, und ihrer Lage; ein durchgehend schmaler Abschnitt ist eine Stelle. Eine Stelle, die eine Auswahl offenlässt, ist nicht sicher."},
+      "fields": [
+        {
+          "name": "width",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Clear width", "de": "Lichte Breite"},
+          "help": {"en": "The clear width where it is narrowest; zero where the way is closed.", "de": "Die lichte Breite, wo sie am geringsten ist; null, wo der Weg versperrt ist."}
+        },
+        {
+          "name": "length",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Length", "de": "Länge"},
+          "help": {"en": "How far, straight on, the way stays narrower than `below`, measured square to it; in a curve, up to where it turns away.", "de": "Wie weit der Weg geradeaus schmaler bleibt als `below`, quer dazu gemessen; in einer Kurve bis dorthin, wo er abbiegt."}
+        },
+        {
+          "name": "bypassed",
+          "kind": {"type": "truth"},
+          "label": {"en": "Bypassed", "de": "Umgehbar"},
+          "help": {"en": "Whether another way over the surface, at least as wide, leads round it, as beside a column. `narrowest_width` leaves such places out.", "de": "Ob ein anderer, mindestens ebenso breiter Weg über die Fläche darum herumführt, etwa neben einer Stütze. `narrowest_width` lässt solche Stellen aus."}
+        },
+        {
+          "name": "x",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Position, x", "de": "Lage, x"},
+          "help": {"en": "Its x coordinate in the model.", "de": "Seine x-Koordinate im Modell."}
+        },
+        {
+          "name": "y",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Position, y", "de": "Lage, y"},
+          "help": {"en": "Its y coordinate in the model.", "de": "Seine y-Koordinate im Modell."}
+        },
+        {
+          "name": "z",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Position, z", "de": "Lage, z"},
+          "help": {"en": "Its height in the model.", "de": "Seine Höhe im Modell."}
+        },
+        {
+          "name": "key",
+          "kind": {"type": "text"},
+          "label": {"en": "Lasting key", "de": "Bleibender Schlüssel"},
+          "help": {"en": "A key it keeps when the model is delivered again, unique among the members of the object; not evaluated where a coordinate lies too close to a rounding step to tell.", "de": "Ein Schlüssel, den es bei einer erneuten Lieferung des Modells behält, eindeutig unter den Elementen des Objekts; nicht auswertbar, wo eine Koordinate zu nah an einer Rundungsgrenze liegt."}
+        }
+      ],
+      "parameters": [
+        {
+          "name": "band_to",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": true,
+          "references": "length",
+          "help": {"en": "Up to which height above the surface, in metres, what stands there narrows the way.", "de": "Bis zu welcher Höhe über der Fläche in Metern das, was dort steht, den Weg einengt."}
+        },
+        {
+          "name": "band_from",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0",
+          "references": "length",
+          "help": {"en": "From which height above the surface, in metres.", "de": "Ab welcher Höhe über der Fläche in Metern."}
+        },
+        {
+          "name": "obstacles",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "What stands in the way: source kinds, or `@` a selector parameter of the rule. Only what is named here is looked at.", "de": "Was im Weg steht: Quellarten oder mit `@` ein Selektorparameter der Regel. Nur das hier Genannte wird betrachtet."}
+        },
+        {
+          "name": "open_doors",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "Doors taken to stand open, named the same way: whatever their leaves sweep is taken from the way.", "de": "Türen, die als offen stehend gelten, ebenso benannt: Was ihre Flügel überstreichen, fehlt dem Weg."}
+        },
+        {
+          "name": "with",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "help": {"en": "Surfaces the way may go on over, named the same way. Those that meet the object, directly or through one another, count as one with it; only places over the object itself are told.", "de": "Flächen, über die der Weg weiterführen kann, ebenso benannt. Die an das Objekt anschließen, unmittelbar oder über weitere, zählen als eine Fläche mit ihm; genannt werden nur Stellen über dem Objekt selbst."}
+        },
+        {
+          "name": "on",
+          "kind": {
+            "type": "choice",
+            "options": ["top", "floor"]
+          },
+          "required": false,
+          "default": "top",
+          "references": "string",
+          "help": {"en": "Which side of the object is walked on: `top` of a slab, a ramp or a pavement, `floor` for the lower side of a space.", "de": "Welche Seite des Objekts begangen wird: `top` bei Decke, Rampe oder Gehweg, `floor` für die Unterseite eines Raums."}
+        },
+        {
+          "name": "recess",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "references": "length",
+          "help": {"en": "How deep, in metres, a part that leads nowhere may be and still be a recess rather than a way; without it, as deep as it is wide.", "de": "Wie tief in Metern ein Teil, der nirgends hinführt, sein darf und noch als Nische gilt, nicht als Weg; ohne Angabe so tief, wie er breit ist."}
+        },
+        {
+          "name": "user_width",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "default": "0.6",
+          "references": "length",
+          "help": {"en": "How wide whoever uses the way is, in metres. A part they do not fit in, such as the gap behind a cupboard, is no place to get to, so what leads there is no way.", "de": "Wie breit ist, wer den Weg benutzt, in Metern. Ein Teil, in den er nicht passt, etwa der Spalt hinter einem Schrank, ist kein Ziel; was dorthin führt, ist kein Weg."},
+          "x-since": "0.3.0"
+        },
+        {
+          "name": "below",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": true,
+          "references": "length",
+          "help": {"en": "Places narrower than this are listed, in metres.", "de": "Stellen, die schmaler sind, werden aufgeführt, in Metern."}
+        }
+      ],
+      "x-since": "0.3.0"
     },
     {
       "name": "network_routes",

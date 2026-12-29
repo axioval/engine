@@ -2328,6 +2328,72 @@ evaluated; draw each turn as its own. Spaces are driven on their lower side with
 `on=floor`. The measurements come from `DrivingServiceHandle` (see
 [Typed host services](./services.md)).
 
+### How narrow a way is
+
+`narrowest_width` is the least clear width of the way over a corridor, a
+pavement, a platform or any other surface one walks on, and `narrow_places` lists
+every place narrower than `below`. What narrows it is named by `obstacles`,
+counted from `band_from` to `band_to` above the surface, and by `open_doors`, which
+are taken to stand open anywhere in what their leaves sweep. A slab, a ramp or a
+pavement is walked on its top, a space on its lower side with `on=floor`. "A
+corridor is 1.5 m wide where people walk, whatever stands in it":
+
+```json
+{"kind": "compare", "operator": "greaterThanOrEquals",
+ "left": {"kind": "property", "propertySet": "axioval:measured",
+          "property": "narrowest_width;on=floor;band_to=2;obstacles=IfcFurniture,IfcColumn;open_doors=IfcDoor"},
+ "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.5, "unit": "m"}}}
+```
+
+The width at a place is the diameter of the circle that touches both sides of the
+way there and holds nothing else.
+
+- **A bend** is as wide as the legs it joins: the circle in the corner itself is
+  larger. A curved way is as wide as its radii differ.
+- **Beside a column** the wider side is the way. The gap on the other side is
+  *bypassed*: `narrowest_width` leaves it out, and `narrow_places` lists it with
+  `bypassed` true. Where the two are as wide, one of them is. So a ring of ways
+  round a block of shelves is as wide as its second narrowest one; to ask that
+  every one is wide enough, judge all of `narrow_places`.
+- **A recess** is no way, nor is a corner of a room. A place counts only where the
+  surface goes on beyond it on both sides at least as far as the way is wide
+  there. `recess` states another depth. So a last stretch shorter than it is wide
+  does not count, even where a door leads on from it: state a smaller `recess` if
+  it should.
+- **A gap behind something** is no way either. A place counts only where whoever
+  uses the way fits beyond it on both sides: a circle of `user_width`, 0.6 m
+  unless stated. The 5 cm between a cupboard and a wall lead nowhere, while 5 cm
+  between two halves of a corridor are its narrowest place. For a corridor, state
+  the width of a wheelchair or a bed; dead ends narrower than that are left out.
+- **Walls running towards each other** by up to 15 degrees narrow the way as far
+  as it goes on; sharper ones form a corner.
+- **A room** without such a place is as wide as the largest circle in it, known
+  within half a millimetre.
+- **A way that is closed** is zero wide: what stands there divides the surface into
+  parts, more than one of which whoever uses the way fits in.
+
+A pavement drawn in pieces is one way with `with`, which names the surfaces it may
+go on over: those meeting it at the same height within 5 cm, with joints of up to
+2 cm. Each piece then tells the places that lie over it.
+
+`narrow_places` states the `width` of each place, its `length`, whether it is
+`bypassed`, where its middle lies (`x`, `y`, `z`) and a `key` that lasts. The length
+is how far, straight on, the gap stays narrower than `below`, measured square to
+the way, so a rule can allow a short stretch: "where a corridor is narrower than 1.6 m,
+it is so for 1.2 m at most". A stretch narrow throughout is one place, told
+where it is narrowest.
+
+An object a selection leaves undecided may stand in the way or not: both are
+measured, the width then holds both answers, and a place only one of them has is
+not certain. Up to four such objects are tried in every combination; with more,
+nothing is evaluated. Bodies in the way are read as the free-floor search reads
+them: round ones and door leaves are held from both sides of their outline, open
+shells take at most the hull of their corners, and a body that cannot be measured
+leaves the way not evaluated unless its bounds lie apart from it. So does a door
+whose leaves cannot be read, where one of its size might reach the way. The
+measurements come from `DrivingServiceHandle`
+(see [Typed host services](./services.md)).
+
 ### Barriers and local distances
 
 Railings are often modelled as one body, so the gap between two bars is no

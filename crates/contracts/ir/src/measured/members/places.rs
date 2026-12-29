@@ -92,6 +92,19 @@ const KEYS: &[(&str, MemberKey)] = &[
         },
     ),
     (
+        "narrow_places",
+        MemberKey {
+            field: "key",
+            with: None,
+            derived_from: &en_de(
+                "The middle of the way where it is narrowest, each coordinate of the model to \
+                 the millimetre; not how narrow it is or what stands there.",
+                "Die Mitte des Wegs, wo er am schmalsten ist, jede Koordinate im Modell auf den \
+                 Millimeter; nicht, wie schmal er ist oder was dort steht.",
+            ),
+        },
+    ),
+    (
         "steps",
         MemberKey {
             field: "key",

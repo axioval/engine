@@ -299,6 +299,7 @@ pub use member_axis::{
     AxisStretch, Beside, MemberAxes, MemberAxis, MemberAxisError, MemberAxisService,
     MemberAxisServiceHandle,
 };
+pub use narrow_way::{NarrowPlace, NarrowWayRequest, NarrowWays};
 pub use schema::ColumnKind;
 
 /// One trusted column of a table parameter.
@@ -1271,6 +1272,7 @@ mod material_layers;
 mod measured;
 pub mod memory;
 mod metric_routing;
+mod narrow_way;
 mod network;
 mod object_frame;
 mod pairwise;

@@ -195,6 +195,15 @@ Geometry evidence for any source, measured with the Axiolid kernel.
 - `src/local_height.rs` answers `measure_local_heights` (#623): the overlay of
   the upper faces and those beneath, linear over each piece, so its bounds are
   read at corners. Tessellated bodies are refused.
+- `src/narrow_way.rs` answers `narrow_ways` of the driving service (#633): the
+  free plan is built twice, from what is sure and from what may be, and once
+  more for every set of the possible objects; never answer from one of them where
+  they differ. `narrow_way/shape.rs` takes a plan apart exactly, without
+  sampling: every circle that touches both sides of a way, the cuts between the
+  points it touches, and the widest links between the pieces. The widest circle
+  only prunes the search, so it must stay an upper bound.
+  `the_widest_ways_are_those_a_grid_finds` holds it to a grid; run it with more
+  seeds after changing any of this.
 - `src/free_space.rs` implements `FreeSpaceService` for clearance, placement (#423: `assess_clearance` and the placement scene set aside every unmeasured obstacle and refuse once with `UnmeasuredObstacles`, naming each with the host's reason; a clearance leaves one out only through `unmeasured_misses`, its bound or enclosure grown by the deviation strictly apart from the volume, and a measured blocker is reported first; never refuse on the first)
   and free area. `find_placement` builds the scene (scope footprint, and each
   obstacle's `walkable::band_footprint` in the open band from the scope's

@@ -32,6 +32,7 @@ mod places;
 mod runs;
 mod searches;
 mod walking;
+pub(super) mod ways;
 mod zones;
 
 pub use places::MemberKey;
@@ -4209,6 +4210,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             ),
         ],
     },
+    ways::NARROW_PLACES,
     network::ROUTES,
     MemberDescriptor {
         list: MeasuredDescriptor {

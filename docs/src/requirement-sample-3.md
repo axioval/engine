@@ -19,7 +19,7 @@ with the texts. Figures are left out. Take none of them for a rule.
 
 | Document | Requirement | Composed of | Composite | Open |
 |---|---|---|---|---|
-| Model building code | A needed corridor is wide enough for the people it serves | narrowest width, `@lookup` | clear-way-width | [#633](https://github.com/axioval/engine/issues/633) |
+| Model building code | A needed corridor is wide enough for the people it serves | `narrowest_width`, `@lookup` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
 | Model building code | The parts of a corridor behind smoke doors stay below a stated length | route legs | corridor-length-limit | [#634](https://github.com/axioval/engine/issues/634) |
 | Model building code | A corridor with one direction of escape stays below a shorter length | route legs | corridor-length-limit | [#634](https://github.com/axioval/engine/issues/634) |
 | Model building code | A needed stair runs through all storeys it serves in one stairwell | `@aggregate`, `spans-level` | **related-count** |  |
@@ -65,7 +65,7 @@ with the texts. Figures are left out. Take none of them for a rule.
 | Assembly places guideline | An escape route leads through at most one other room | route legs | route-through-spaces | [#634](https://github.com/axioval/engine/issues/634) |
 | Assembly places guideline | The way keeps its width in the direction of escape | route legs | route-width | [#634](https://github.com/axioval/engine/issues/634) |
 | Assembly places guideline | Spectators see over the heads of the row in front | `z`, `x`, `@pairs` | sightline-over-rows |  |
-| Sales premises regulation | Main aisles are wide enough | narrowest width | clear-way-width | [#633](https://github.com/axioval/engine/issues/633) |
+| Sales premises regulation | Main aisles are wide enough | `narrowest_width` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
 | Sales premises regulation | Every point of the sales room lies near a main aisle | `effective_share` | **effective-coverage** |  |
 | Sales premises regulation | Exits together are wide enough for the area | `area`, `@aggregate` | route-width |  |
 | Sales premises regulation | Smoke sections have a stated area by sprinkler protection | `plan_area`, `@lookup` | **keyed-limit** |  |
@@ -74,7 +74,7 @@ with the texts. Figures are left out. Take none of them for a rule.
 | High-rise guideline | A lobby lies before every fire brigade lift, of a stated area | `area`, `@aggregate` | **space-connection** |  |
 | High-rise guideline | Dry risers have an outlet on each storey | `@aggregate` | **related-count** |  |
 | High-rise guideline | A stairwell keeps a stated distance between lobby door and stair door | `distance` | **distance** |  |
-| Hospital guidelines | Corridors let two beds pass | narrowest width | clear-way-width | [#633](https://github.com/axioval/engine/issues/633) |
+| Hospital guidelines | Corridors let two beds pass | `narrowest_width` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
 | Hospital guidelines | Beds can be turned from the corridor into the room | `drivable_targets` | vehicle-reaches-target |  |
 | Hospital guidelines | Beds keep a stated distance from walls and one another | `distance` | **distance** |  |
 | Hospital guidelines | Wards divide into two smoke sections, each able to take the other's beds | `@aggregate`, `@derivedGroup` | capacity-against-demand |  |
@@ -89,8 +89,8 @@ with the texts. Figures are left out. Take none of them for a rule.
 | DIN 18040-1 | Doors of large glass carry marks at two heights | `@aggregate`, `bottom_above_level` | **related-count** |  |
 | DIN 18040-1 | Marks, signs and door frames contrast in luminance with what is around them | `@property`, `@power`, `@divide` | luminance-contrast |  |
 | DIN 18040-1 | Door handles lie at a stated height | `bottom_above_level` | mounting-height |  |
-| DIN 18040-1 | Corridors keep their width where doors stand open | narrowest width | clear-way-width | [#633](https://github.com/axioval/engine/issues/633) |
-| DIN 18040-1 | A short stretch of a corridor may be narrower | narrowest width | clear-way-width | [#633](https://github.com/axioval/engine/issues/633) |
+| DIN 18040-1 | Corridors keep their width where doors stand open | `narrowest_width` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
+| DIN 18040-1 | A short stretch of a corridor may be narrower | `narrow_places` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
 | DIN 18040-1 | Objects reaching into a way start low enough for the cane | `bottom_above_level`, `intersects` | mounting-height |  |
 | DIN 18040-1 | Counters have a lowered part with room for the knees | `clearance_checks` | **component-clearance** |  |
 | DIN 18040-1 | Assembly rooms have wheelchair places with a free area beside | `clearance_checks` | **component-clearance** |  |
@@ -102,7 +102,7 @@ with the texts. Figures are left out. Take none of them for a rule.
 | DIN 18040-2 | Free area beside one long side of the bed and another at the other | `clearance_checks` | **component-clearance** |  |
 | DIN 18040-2 | Handles of windows lie in reach | `bottom_above_level` | mounting-height |  |
 | DIN 18040-3 | Footways fall sideways and along by no more than stated | `slope_along`, `slope` | slope-and-cross-fall |  |
-| DIN 18040-3 | Footways keep a free width beside poles and trees | narrowest width | clear-way-width | [#633](https://github.com/axioval/engine/issues/633) |
+| DIN 18040-3 | Footways keep a free width beside poles and trees | `narrowest_width` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
 | DIN 18040-3 | Free headroom above footways | `headroom` | headroom-above-way |  |
 | DIN 18040-3 | Steep ways have a level resting area at stated intervals | `runs`, `@pairs` | rest-area-interval |  |
 | DIN 18040-3 | Crossings have a lowered and a tactile kerb of stated heights | `height_above_surface` | height-above-surface-limit |  |
@@ -135,7 +135,7 @@ with the texts. Figures are left out. Take none of them for a rule.
 | DIN 18799 | Above a stated climb a ladder has a cage or a rail | ladder rungs | ladder-geometry | [#648](https://github.com/axioval/engine/issues/648) |
 | DIN 18799 | A resting platform follows after a stated climb | ladder rungs, `@pairs` | ladder-geometry | [#648](https://github.com/axioval/engine/issues/648) |
 | DIN 14094 | Rescue ladders reach a platform beside the window | ladder rungs, `distance` | ladder-geometry | [#648](https://github.com/axioval/engine/issues/648) |
-| DIN EN ISO 14122 | Platforms of plant are wide enough and have toe boards | narrowest width, `height_above_surface` | clear-way-width | [#633](https://github.com/axioval/engine/issues/633) |
+| DIN EN ISO 14122 | Platforms of plant are wide enough and have toe boards | `narrowest_width`, `height_above_surface` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
 | DIN EN ISO 14122 | Stairs of plant keep their own rise and going | `steps` | **stair-geometry** |  |
 | DIN EN ISO 14122 | Guards of plant have a middle rail | `barrier_openings` | barrier-opening-limit |  |
 | DIN EN 13374 | Side protection has three parts at stated heights | `barrier_openings`, `guard_edges` | barrier-opening-limit |  |
@@ -143,7 +143,7 @@ with the texts. Figures are left out. Take none of them for a rule.
 | ASR A2.1 | Skylights near a way on the roof are guarded or walk-on | `distance`, `@property` | **horizontal-guard** |  |
 | ASR A2.1 | A work place keeps two metres from the edge or has a guard | `distance` | **distance** |  |
 | ASR A1.8 | Loading ramps are wide enough and have a way up near the end | `extent`, `distance` | **distance** |  |
-| ASR A1.8 | Ways for vehicles keep a margin on both sides of the load | narrowest width | clear-way-width | [#633](https://github.com/axioval/engine/issues/633) |
+| ASR A1.8 | Ways for vehicles keep a margin on both sides of the load | `narrowest_width` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
 | ASR A1.8 | Ways keep a distance from doors and stair exits | `distance` | **distance** |  |
 
 ## Fire safety
@@ -186,7 +186,7 @@ with the texts. Figures are left out. Take none of them for a rule.
 | Timber construction guideline | Element joints are offset or covered | layer junctions | layer-continuity | [#640](https://github.com/axioval/engine/issues/640) |
 | Timber construction guideline | Joints between fire barriers are hardly open | facing gap | joint-width | [#649](https://github.com/axioval/engine/issues/649) |
 | Timber construction guideline | The cladding has the stated thickness in every layer | `layers` | layer-material-rule |  |
-| Fire brigade areas guideline | A passage to the yard is straight, wide and high enough | narrowest width, `headroom` | clear-way-width | [#633](https://github.com/axioval/engine/issues/633) |
+| Fire brigade areas guideline | A passage to the yard is straight, wide and high enough | `narrowest_width`, `headroom` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
 | Fire brigade areas guideline | Set-up areas carry the axle load | outside the model | | |
 | Fire brigade areas guideline | Nothing stands between the set-up area and the wall | `clearance_checks` | **component-clearance** |  |
 | Fire brigade areas guideline | Set-up areas for the ladder reach every rescue window | `distance`, `extent` | **distance** |  |
@@ -218,13 +218,13 @@ with the texts. Figures are left out. Take none of them for a rule.
 
 | Document | Requirement | Composed of | Composite | Open |
 |---|---|---|---|---|
-| ASR A1.2 | A room is wide enough beside the furniture | narrowest width | clear-way-width | [#633](https://github.com/axioval/engine/issues/633) |
+| ASR A1.2 | A room is wide enough beside the furniture | `narrow_places` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
 | ASR A1.3 | Signs are large enough for the distance they are seen from | farthest point | sign-size-by-distance | [#639](https://github.com/axioval/engine/issues/639) |
 | ASR A1.5 | Floors have no trips above a stated height | `threshold_step`, `surface_distances` | **keyed-limit** |  |
 | ASR A1.6 | Glass walls beside ways are marked or safe | `distance`, `@property` | distance-or-rating |  |
 | ASR A1.7 | Doors in ways of vehicles have a way for people beside them | `distance`, `@aggregate` | device-near-each |  |
 | ASR A1.7 | Swing doors let one see through | `leaf_glazing` | **keyed-limit** |  |
-| ASR A1.8 | Width of ways by the number of people in steps | narrowest width, `@lookup` | clear-way-width | [#633](https://github.com/axioval/engine/issues/633) |
+| ASR A1.8 | Width of ways by the number of people in steps | `narrowest_width`, `@lookup` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
 | ASR A2.3 | Escape width by the number of people in steps | route legs, `@lookup` | route-width | [#634](https://github.com/axioval/engine/issues/634), [#643](https://github.com/axioval/engine/issues/643) |
 | ASR A2.3 | The straight distance to an exit is no more than stated, and the walk no more than a factor of it | `travel_distance`, `distance` | **escape-route** |  |
 | ASR A2.3 | Escape ways have no steps, or slopes, in single places | route legs | route-without-steps | [#634](https://github.com/axioval/engine/issues/634) |
@@ -241,12 +241,12 @@ with the texts. Figures are left out. Take none of them for a rule.
 | ASR A4.3 | The first-aid room lies on the ground floor near the way for the ambulance | `level_index`, `distance` | **space-distance** |  |
 | ASR A4.4 | Lodging has a stated area for each bed | `area`, `@divide` | area-per-person |  |
 | ASR V3a.2 | Door handles, switches and signs in reach | `bottom_above_level` | mounting-height |  |
-| DGUV Rule 108-003 | Kitchens keep ways between counters | narrowest width | clear-way-width | [#633](https://github.com/axioval/engine/issues/633) |
+| DGUV Rule 108-003 | Kitchens keep ways between counters | `narrow_places` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
 | TRBS 2121-1 | Scaffolds stand near enough to the wall or have an inner guard | `distance` | **distance** |  |
 | TRBS 2121-1 | Scaffold bays have a way up at stated distances | spacing along | spacing-along-line | [#636](https://github.com/axioval/engine/issues/636) |
 | DIN EN 12811-1 | Scaffold decks are wide enough by class | `rectangle_side`, `@lookup` | **keyed-limit** |  |
 | DIN 4420 | Protection scaffolds lie no lower than stated below the edge | `guard_edges` | **horizontal-guard** |  |
-| DGUV Regulation 38 | Ways on the site are wide enough and guarded above a height | narrowest width, `guard_edges` | clear-way-width | [#633](https://github.com/axioval/engine/issues/633) |
+| DGUV Regulation 38 | Ways on the site are wide enough and guarded above a height | `narrowest_width`, `guard_edges` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
 | DGUV Regulation 38 | Floor openings are covered or guarded | `opening_area`, `guard_edges` | **horizontal-guard** |  |
 | DGUV Information 208-016 | Ladders on platforms stand out by a stated length | `height_above_surface` | height-above-surface-limit |  |
 | TRGS 510 | Gas cylinders keep a stated distance from fire loads | `distance` | **distance** |  |
@@ -278,7 +278,7 @@ with the texts. Figures are left out. Take none of them for a rule.
 | EAR | A ramp has a less steep stretch at its top and bottom | `runs` | ramp-transition |  |
 | EAR | Ramps lie a stated length away from the public road | `distance`, `slope` | **distance** |  |
 | EAR | One sees the footway before leaving the garage | sight field intrusions | sight-field-free | [#646](https://github.com/axioval/engine/issues/646) |
-| EAR | Lanes at barriers are wide enough and straight before them | narrowest width | clear-way-width | [#633](https://github.com/axioval/engine/issues/633) |
+| EAR | Lanes at barriers are wide enough and straight before them | `narrowest_width` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
 | EAR | Storage length before the barrier by traffic | outside the model | | |
 | Municipal statutes | Bicycle stands keep a spacing and a way between them | `parallel_pairs`, `line_spacing` | **wall-spacing** |  |
 | Municipal statutes | A tree stands for every stated number of bays | `@aggregate`, `@ceil` | **relative-count** |  |
@@ -423,7 +423,7 @@ with the texts. Figures are left out. Take none of them for a rule.
 | DIN VDE 0100-520 | Trays are filled to a share of their section | `section_area`, `@aggregate` | fill-ratio |  |
 | DIN VDE 0100-520 | Cables in the ground lie at a stated depth | terrain profile | height-to-terrain-at-every-place | [#637](https://github.com/axioval/engine/issues/637) |
 | DIN VDE 0100-710 | Medical rooms have outlets by group | `@aggregate`, `@lookup` | room-fit-out |  |
-| DIN VDE 0100-729 | Ways before switchboards are wide and high enough | narrowest width | clear-way-width | [#633](https://github.com/axioval/engine/issues/633) |
+| DIN VDE 0100-729 | Ways before switchboards are wide and high enough | `narrowest_width` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
 | DIN VDE 0100-729 | Ways before switchboards longer than stated have two exits | `length`, `@aggregate` | **escape-route** |  |
 | DIN 18012 | The service room holds the free area before the boards | `clearance_checks` | **component-clearance** |  |
 | DIN 18012 | Walls for boards are long enough by the number of flats | `extent`, `@lookup` | **keyed-limit** |  |
@@ -442,7 +442,7 @@ with the texts. Figures are left out. Take none of them for a rule.
 | DIN EN 60849 | Loudspeakers reach every place | `effective_share` | sector-coverage | [#650](https://github.com/axioval/engine/issues/650) |
 | DIN EN 81-20 | Pit depth and headroom by speed | `extent`, `@lookup` | lift-size |  |
 | DIN EN 81-20 | Two lift doors lie no further apart than stated or have an emergency door | `z`, `@pairs` | **level-spacing** |  |
-| DIN EN 81-20 | The machine room has a clear height and way | `clear_height`, narrowest width | clear-way-width | [#633](https://github.com/axioval/engine/issues/633) |
+| DIN EN 81-20 | The machine room has a clear height and way | `clear_height`, `narrowest_width` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
 | DIN EN 115-1 | Escalators keep a free height and room at their ends | `headroom`, `end_spaces` | **component-clearance** |  |
 | DIN EN 115-1 | Handrails of escalators keep off walls | `distance` | **distance** |  |
 | VDI 4640 | Ground probes keep a distance from one another and the boundary | `distance`, `zone_distance` | **distance** |  |
@@ -534,10 +534,10 @@ with the texts. Figures are left out. Take none of them for a rule.
 | RASt | Refuges are deep enough for a wheelchair or bicycle | `rectangle_side` | **keyed-limit** |  |
 | RASt | Lanes keep their width along the street | width along | width-along-alignment | [#642](https://github.com/axioval/engine/issues/642) |
 | RASt | Turning places suit the vehicle | `drivable_targets` | vehicle-reaches-target |  |
-| ERA | Cycle ways are wide enough by kind | narrowest width, `@lookup` | clear-way-width | [#633](https://github.com/axioval/engine/issues/633) |
+| ERA | Cycle ways are wide enough by kind | `narrowest_width`, `@lookup` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
 | ERA | Cycle ways keep a safety strip beside parked cars | `distance` | **distance** |  |
 | ERA | Cycle ways have curves of a stated radius | `edge_curves` | curve-radius-limit |  |
-| EFA | Footways keep room beside shop fronts and lights | narrowest width | clear-way-width | [#633](https://github.com/axioval/engine/issues/633) |
+| EFA | Footways keep room beside shop fronts and lights | `narrowest_width` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
 | R-FGÜ | Pedestrians waiting are seen from a stated distance | sight field intrusions | sight-field-free | [#646](https://github.com/axioval/engine/issues/646) |
 | RiLSA | Signal heads hang at a stated height and off the kerb | `height_above_surface`, `distance` | height-above-surface-limit |  |
 | RPS | Barriers guard fixed objects within a stated distance of the road | `distance`, `@property` | distance-or-rating |  |
@@ -566,7 +566,7 @@ with the texts. Figures are left out. Take none of them for a rule.
 | Railway regulations | Speed, radius and cant belong together | alignment sections | combined-alignment | [#635](https://github.com/axioval/engine/issues/635) |
 | Railway regulations | Platforms are as long as the trains | `body_station` | length-along-alignment |  |
 | Railway regulations | The gap from platform to track widens in bends | alignment sections, `offset` | combined-alignment | [#635](https://github.com/axioval/engine/issues/635) |
-| Railway regulations | Platforms are wide enough beside stairs | narrowest width | clear-way-width | [#633](https://github.com/axioval/engine/issues/633) |
+| Railway regulations | Platforms are wide enough beside stairs | `narrowest_width` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
 | Railway regulations | Points do not lie in a transition curve or vertical curve | alignment sections | combined-alignment | [#635](https://github.com/axioval/engine/issues/635) |
 | Railway regulations | Signals are seen from a stated distance | `available_sight_distance` | sight-distance-along |  |
 | Railway regulations | Level crossings meet at a stated angle and have sight fields | alignment crossings | alignment-crossing | [#653](https://github.com/axioval/engine/issues/653), [#646](https://github.com/axioval/engine/issues/646) |
@@ -596,7 +596,7 @@ with the texts. Figures are left out. Take none of them for a rule.
 | DIN 18032-1 | Doors of the hall open outward and lie flush | `swings_into` | **door-swing** |  |
 | DIN 18035 | Fields lie north to south | `bearing` | grid-and-module |  |
 | DIN EN 13200-1 | Every seat sees the edge of the field | `z`, `distance`, `@pairs` | sightline-over-rows |  |
-| DIN EN 15288-1 | Ways round a pool are wide enough | narrowest width | clear-way-width | [#633](https://github.com/axioval/engine/issues/633) |
+| DIN EN 15288-1 | Ways round a pool are wide enough | `narrowest_width` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
 | DIN EN 15288-1 | The depth of the pool changes no steeper than stated | `slope`, `surface_distances` | slope-and-cross-fall |  |
 | DIN EN 15288-1 | Diving boards have a depth and room before and beside them | `surface_distances`, `clearance_checks` | **component-clearance** |  |
 | DIN 18920 | Work keeps off the root area | `distance` | **distance** |  |

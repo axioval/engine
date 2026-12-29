@@ -27,23 +27,23 @@ sample to find gaps with, not a rule set:
 | Access and use | 16 | 13 | 2 | 0 | 1 | 0 |
 | Accessibility | 23 | 22 | 0 | 0 | 1 | 0 |
 | Stairs and doors | 13 | 13 | 0 | 0 | 0 | 0 |
-| Fire safety | 40 | 30 | 6 | 2 | 2 | 0 |
-| Workplaces | 14 | 12 | 0 | 1 | 1 | 0 |
+| Fire safety | 40 | 30 | 8 | 0 | 2 | 0 |
+| Workplaces | 14 | 12 | 1 | 0 | 1 | 0 |
 | Areas | 8 | 7 | 1 | 0 | 0 | 0 |
 | Parking | 8 | 6 | 2 | 0 | 0 | 0 |
 | Planning law | 17 | 13 | 3 | 0 | 1 | 0 |
 | Roof and envelope | 22 | 15 | 3 | 0 | 4 | 0 |
 | Building services | 32 | 23 | 9 | 0 | 0 | 0 |
-| Structure and civil works | 31 | 24 | 4 | 2 | 1 | 0 |
+| Structure and civil works | 31 | 24 | 5 | 1 | 1 | 0 |
 | Information | 31 | 21 | 10 | 0 | 0 | 0 |
 | Judgement | 6 | 0 | 0 | 0 | 0 | 6 |
-| **All** | 261 | 199 | 40 | 5 | 11 | 6 |
+| **All** | 261 | 199 | 44 | 1 | 11 | 6 |
 
-239 of the 244 requirements of the sample that a model can answer can be composed,
-40 of them only with the blocks added in #587 to #593 and #597 to #602. The other
-five were listed as covered until the third sample showed they are not: the width
-of a corridor or way is not measured ([#633](https://github.com/axioval/engine/issues/633)), and the depth under supplied terrain
-is known only against its mean ([#637](https://github.com/axioval/engine/issues/637)).
+243 of the 244 requirements of the sample that a model can answer can be composed,
+44 of them only with the blocks added since: in #587 to #593, #597 to #602 and
+[#633](https://github.com/axioval/engine/issues/633). The one left is the depth of a
+foundation under supplied terrain, which is known only against its mean
+([#637](https://github.com/axioval/engine/issues/637)).
 
 ## A second sample
 
@@ -74,8 +74,9 @@ The sheet-steel sleeve the document allows instead is a stated value.
 
 [557 further requirements](./requirement-sample-3.md) were written to look for
 gaps, mostly from standards and guidelines the first two samples hardly touch. 407
-of them can be composed. The others need one of 29 primitives, each with an issue
-under [#631](https://github.com/axioval/engine/issues/631). As the sample was made to find gaps, that is
+of them could be composed; the others needed one of 29 primitives, each with an
+issue under [#631](https://github.com/axioval/engine/issues/631). Two of these are
+built, and 427 of the requirements can be composed now. As the sample was made to find gaps, that is
 no measure of how much of the standards is covered.
 
 The first and the third sample were also grouped by the
@@ -174,7 +175,7 @@ value, a list or a capability.
 | State building codes | Rescue windows lie within reach of the ladder | covered | `above_terrain` |
 | State building codes | Facades meeting in an inner corner have closed parts near it | covered | `angle_to`, `distance` |
 | State building codes | Buildings keep 5 m apart on one plot | covered | `distance` |
-| Fire brigade areas guideline | Access ways are 3 m wide and 3.50 m high | in part, open [#633](https://github.com/axioval/engine/issues/633) | `clear_width`, `headroom` |
+| Fire brigade areas guideline | Access ways are 3 m wide and 3.50 m high | covered since [#633](https://github.com/axioval/engine/issues/633) | `narrowest_width` |
 | Fire brigade areas guideline | Curves of access ways suit the outer radius of the engine | covered since [#597](https://github.com/axioval/engine/issues/597) | `edge_curves`, `drivable_targets` |
 | Fire brigade areas guideline | Set-up areas lie 3 to 9 m from the wall | covered | `distance` |
 | Fire brigade areas guideline | Set-up areas slope at most 5 percent | covered | `slope` |
@@ -183,7 +184,7 @@ value, a list or a capability.
 | Assembly places guideline | At most 10 seats lie between two aisles | covered | `parallel_pairs`, `object-count` |
 | High-rise guideline | Fire brigade lifts lie at most 50 m from every point | covered | `travel_distance` |
 | High-rise guideline | Safety stairs have a lobby | covered | `space-connection` |
-| School buildings guideline | Corridors have a clear width by the number of pupils | in part, open [#633](https://github.com/axioval/engine/issues/633) | `clear_widths`, `@lookup` |
+| School buildings guideline | Corridors have a clear width by the number of pupils | covered since [#633](https://github.com/axioval/engine/issues/633) | `narrowest_width`, `@lookup` |
 | Industrial buildings guideline | Fire compartment area by fire load and extinguishing system | outside the model | `keyed-limit` |
 | Industrial buildings guideline | Smoke outlets amount to a share of the floor area | covered | `area-ratio` |
 | Garage regulation | Garages above 1000 m² have two exits | covered | `escape-route`, `plan_area` |
@@ -208,7 +209,7 @@ value, a list or a capability.
 | ASR A1.2 | The clear height follows from the floor area | covered | `clear_height`, `@lookup` |
 | ASR A1.2 | Air volume of 12 m³ for each person | covered | `volume`, `relative-count` |
 | ASR A1.2 | A movement area of 1.50 m² lies at the desk | covered | `component-clearance` |
-| ASR A1.8 | Ways are wide enough for the number of users | in part, open [#633](https://github.com/axioval/engine/issues/633) | `local-circulation`, `@lookup` |
+| ASR A1.8 | Ways are wide enough for the number of users | covered since [#633](https://github.com/axioval/engine/issues/633) | `narrowest_width`, `@lookup` |
 | ASR A2.3 | Escape doors open in the direction of escape | covered | `door-swing`, `escape-route` |
 | ASR A3.4 | Windows amount to a tenth of the floor area | covered | `area`, `light_area` |
 | ASR A3.4 | A workplace has a view outside | covered | `component-visibility` |
@@ -358,7 +359,7 @@ value, a list or a capability.
 | RAL | Stopping sight distance is available | covered | `available_sight_distance` |
 | RAL | Superelevation changes slowly enough | covered | `rate_along`, `cross_fall` |
 | RASt | Junctions leave lorries room to turn | covered since [#597](https://github.com/axioval/engine/issues/597) | `drivable_targets` |
-| RASt | Footways are 2.50 m wide | in part, open [#633](https://github.com/axioval/engine/issues/633) | `clear_width`, `station_section_thickness` |
+| RASt | Footways are 2.50 m wide | covered since [#633](https://github.com/axioval/engine/issues/633) | `narrowest_width` |
 | ZTV-ING | Decks fall towards the drains | covered | `cross_fall`, `undrained_area` |
 | RE-ING | Clearance profile below a bridge is free | covered | `envelope_intrusions`, `height_above_gradient` |
 | RE-ING | Parapets have a stated height | covered | `height_above_surface`, `guard_edges` |

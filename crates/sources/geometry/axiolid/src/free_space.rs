@@ -697,10 +697,6 @@ impl Measuring {
             region
         };
         let mut bracketed: Vec<(ObjectId, f64)> = Vec::new();
-        // Obstacles bounded rather than measured (#401).
-        let mut bounded: Vec<ObjectId> = Vec::new();
-        // Obstacles that state no shape, left out (#458).
-        let mut shapeless: Vec<ObjectId> = Vec::new();
         let mut floor = None;
         // How far the true floor may lie from the mesh's.
         let mut uncertainty: f64 = 0.0;
@@ -818,11 +814,176 @@ impl Measuring {
             return Err(missing(scope));
         }
         let (low, high) = (floor + band.from_metres(), floor + band.to_metres());
-        let u = uncertainty;
-        let mut exact_rings = Vec::new();
-        let mut sure_rings = Vec::new();
-        let mut possible = Region::empty();
-        let mut certain = Region::empty();
+        let mut found = Occupied::new(taken.is_some());
+        found.bracketed = bracketed;
+        let near = Near {
+            room_box,
+            band: (low, high),
+            uncertainty,
+            origin,
+        };
+        self.occupy(obstacles, &near, tolerance, mode, &mut found)?;
+        let Occupied {
+            exact_rings,
+            sure_rings,
+            possible,
+            certain,
+            taken: kept,
+            bracketed,
+            bounded,
+            shapeless,
+            excess: greatest,
+        } = found;
+        if let Some(more) = greatest {
+            excess.set(Some(excess.get().map_or(more, |held| held.max(more))));
+        }
+        let apart = taken.is_some();
+        if let (Some(taken), Some(kept)) = (taken.as_mut(), kept) {
+            taken.extend(kept);
+        }
+        if let Some(taken) = taken {
+            for door in swept {
+                let (inner, outer) = swept_rings(std::slice::from_ref(door), floor, high);
+                taken.push(Taken {
+                    object: door.door().clone(),
+                    possible: placement::union(&outer, tolerance)?,
+                    sure: placement::union(&inner, tolerance)?,
+                });
+            }
+        }
+        let (inner, outer) = swept_rings(swept, floor, high);
+        let with = |mut rings: Vec<Ring>, sectors: Vec<Ring>, bracket: Region| {
+            if apart {
+                return Ok(Region::empty());
+            }
+            rings.extend(sectors);
+            let region = placement::union(&rings, tolerance)?;
+            if bracket.is_empty() {
+                Ok(region)
+            } else {
+                region
+                    .union(&world(bracket)?, tolerance)
+                    .map_err(region_error)
+            }
+        };
+        let scene = Scene {
+            scope: footprint,
+            room,
+            obstacles: with(exact_rings, outer, possible)?,
+            sure: with(sure_rings, inner, certain)?,
+            tolerance,
+            window: None,
+            reach: None,
+            bracketed,
+            bounded,
+            shapeless,
+            clear: Default::default(),
+            inscribed: Default::default(),
+            simple: Default::default(),
+            coarse: Default::default(),
+            found: placement::Found::default(),
+            searched: placement::Searched::default(),
+            work: Work::default(),
+        };
+        Ok((scene, floor, excess.get()))
+    }
+}
+
+/// Where obstacles are looked for: the plan box they matter in, the band
+/// (and how far the floor beneath it may lie from where it is measured) and
+/// the origin bracketing morphology runs about.
+pub(crate) struct Near {
+    pub(crate) room_box: Extent,
+    pub(crate) band: (f64, f64),
+    pub(crate) uncertainty: f64,
+    pub(crate) origin: Vec2,
+}
+
+/// What obstacles occupy in a band, united or, with `taken`, each apart.
+#[derive(Default)]
+pub(crate) struct Occupied {
+    exact_rings: Vec<Ring>,
+    sure_rings: Vec<Ring>,
+    possible: Region,
+    certain: Region,
+    /// What each may and surely occupies, where they are kept apart.
+    pub(crate) taken: Option<Vec<Taken>>,
+    /// The tessellated bodies bracketed by their chord deviation, with it.
+    pub(crate) bracketed: Vec<(ObjectId, f64)>,
+    /// Obstacles bounded rather than measured (#401).
+    pub(crate) bounded: Vec<ObjectId>,
+    /// Obstacles that state no shape, left out (#458).
+    pub(crate) shapeless: Vec<ObjectId>,
+    /// The greatest excess a fast morphology result states.
+    excess: Option<f64>,
+}
+
+impl Occupied {
+    /// Nothing yet; each obstacle to be kept `apart` or all united.
+    pub(crate) fn new(apart: bool) -> Self {
+        Self {
+            taken: apart.then(Vec::new),
+            ..Self::default()
+        }
+    }
+}
+
+impl Measuring {
+    /// A measuring state of its own over `geometry`, keeping nothing for a
+    /// later request.
+    pub(crate) fn over(geometry: AxiolidGeometry) -> Arc<Self> {
+        Arc::new(Self {
+            geometry,
+            lists: scenes::Lists::default(),
+            reuse: false,
+        })
+    }
+
+    /// Adds to `found` what `obstacles` occupy in the band of `near`,
+    /// bracketed as [`Self::floor_scene`] states.
+    #[allow(clippy::too_many_lines)] // Each kind of body in turn.
+    pub(crate) fn occupy(
+        self: &Arc<Self>,
+        obstacles: &[ObjectId],
+        near: &Near,
+        tolerance: axiolid_core::Tolerance,
+        mode: MorphologyMode,
+        found: &mut Occupied,
+    ) -> Result<(), FreeSpaceError> {
+        let Near {
+            room_box,
+            band: (low, high),
+            uncertainty: u,
+            origin,
+        } = near;
+        let (low, high, u, origin) = (*low, *high, *u, *origin);
+        let Occupied {
+            exact_rings,
+            sure_rings,
+            possible,
+            certain,
+            taken,
+            bracketed,
+            bounded,
+            shapeless,
+            excess: most,
+        } = found;
+        let missing = |id: &ObjectId| FreeSpaceError::MissingGeometry(Box::new(id.clone()));
+        let deviation = |id: &ObjectId| self.geometry.deviation(id).ok_or_else(|| unbounded(id));
+        let region_error = |e| {
+            FreeSpaceError::Unavailable(message!(
+                "bracketed footprint: {e}",
+                e = PlanarRefusal::from(e)
+            ))
+        };
+        let excess = std::cell::Cell::new(*most);
+        let noted = |region: Region| {
+            if let Some(more) = region.excess() {
+                excess.set(Some(excess.get().map_or(more, |held| held.max(more))));
+            }
+            region
+        };
+        let world = |region: Region| region.translate(origin).map_err(region_error);
         let apart = taken.is_some();
         let unite = |all: &mut Region, one: &Region| -> Result<(), FreeSpaceError> {
             if !apart {
@@ -837,7 +998,7 @@ impl Measuring {
         // An obstacle whose measured body lies apart from the room in plan
         // occupies nothing there (below), and nothing else of it is read, so
         // a floor measured here holds while it stays apart (#409).
-        let obstacles: Vec<&ObjectId> = self.geometry.near(obstacles, &room_box, true);
+        let obstacles: Vec<&ObjectId> = self.geometry.near(obstacles, room_box, true);
         // A body the host declared unmeasured, with no bound to place it
         // apart and no enclosure to take its place, could stand anywhere: the
         // scene is undecided. They are classified first, before any band
@@ -856,7 +1017,7 @@ impl Measuring {
                     .unmeasured_bound(obstacle)
                     .is_some_and(|bound| {
                         bound.iter().all(|piece| {
-                            extent_gap(piece, &room_box, true) > 0.0
+                            extent_gap(piece, room_box, true) > 0.0
                                 || piece.1[2] <= low - u
                                 || piece.0[2] >= high + u
                         })
@@ -890,7 +1051,7 @@ impl Measuring {
                     .unmeasured_bound(obstacle)
                     .is_some_and(|bound| {
                         bound.iter().all(|piece| {
-                            extent_gap(piece, &room_box, true) > 0.0
+                            extent_gap(piece, room_box, true) > 0.0
                                 || piece.1[2] <= low - u
                                 || piece.0[2] >= high + u
                         })
@@ -916,7 +1077,7 @@ impl Measuring {
                         [low_corner[0] - d, low_corner[1] - d, low_corner[2]],
                         [high_corner[0] + d, high_corner[1] + d, high_corner[2]],
                     );
-                    if extent_gap(&grown, &room_box, true) > 0.0 {
+                    if extent_gap(&grown, room_box, true) > 0.0 {
                         continue;
                     }
                 }
@@ -931,7 +1092,7 @@ impl Measuring {
                         .map_err(region_error)?;
                 }
                 bounded.push(obstacle.clone());
-                unite(&mut possible, &may)?;
+                unite(possible, &may)?;
                 if let Some(taken) = taken.as_mut() {
                     taken.push(Taken {
                         object: obstacle.clone(),
@@ -951,7 +1112,7 @@ impl Measuring {
                     [low_corner[0] - d, low_corner[1] - d, low_corner[2]],
                     [high_corner[0] + d, high_corner[1] + d, high_corner[2]],
                 );
-                if extent_gap(&grown, &room_box, true) > 0.0 {
+                if extent_gap(&grown, room_box, true) > 0.0 {
                     continue;
                 }
             }
@@ -996,9 +1157,9 @@ impl Measuring {
                     surely = core.unwrap_or_else(Region::empty);
                 }
                 bounded.push(obstacle.clone());
-                unite(&mut possible, &may)?;
+                unite(possible, &may)?;
                 if !surely.is_empty() {
-                    unite(&mut certain, &surely)?;
+                    unite(certain, &surely)?;
                 }
                 if let Some(taken) = taken.as_mut() {
                     taken.push(Taken {
@@ -1065,7 +1226,7 @@ impl Measuring {
                 .dilate_outer_with(d, tolerance, mode)
                 .map(noted)
                 .map_err(region_error)?;
-            unite(&mut possible, &grown)?;
+            unite(possible, &grown)?;
             // A column of height 2d a deviation above the band's surest
             // bottom, so a body standing on the floor is entered from its
             // side only; its centre lies in the band however the floor lies.
@@ -1083,7 +1244,7 @@ impl Measuring {
                         .erode_inner_with(d, tolerance, mode)
                         .map(noted)
                         .map_err(region_error)?;
-                    unite(&mut certain, &surely)?;
+                    unite(certain, &surely)?;
                 }
             }
             if let Some(taken) = taken.as_mut() {
@@ -1094,51 +1255,8 @@ impl Measuring {
                 });
             }
         }
-        if let Some(taken) = taken {
-            for door in swept {
-                let (inner, outer) = swept_rings(std::slice::from_ref(door), floor, high);
-                taken.push(Taken {
-                    object: door.door().clone(),
-                    possible: placement::union(&outer, tolerance)?,
-                    sure: placement::union(&inner, tolerance)?,
-                });
-            }
-        }
-        let (inner, outer) = swept_rings(swept, floor, high);
-        let with = |mut rings: Vec<Ring>, sectors: Vec<Ring>, bracket: Region| {
-            if apart {
-                return Ok(Region::empty());
-            }
-            rings.extend(sectors);
-            let region = placement::union(&rings, tolerance)?;
-            if bracket.is_empty() {
-                Ok(region)
-            } else {
-                region
-                    .union(&world(bracket)?, tolerance)
-                    .map_err(region_error)
-            }
-        };
-        let scene = Scene {
-            scope: footprint,
-            room,
-            obstacles: with(exact_rings, outer, possible)?,
-            sure: with(sure_rings, inner, certain)?,
-            tolerance,
-            window: None,
-            reach: None,
-            bracketed,
-            bounded,
-            shapeless,
-            clear: Default::default(),
-            inscribed: Default::default(),
-            simple: Default::default(),
-            coarse: Default::default(),
-            found: placement::Found::default(),
-            searched: placement::Searched::default(),
-            work: Work::default(),
-        };
-        Ok((scene, floor, excess.get()))
+        *most = excess.get();
+        Ok(())
     }
 }
 

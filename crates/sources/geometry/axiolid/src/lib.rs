@@ -51,6 +51,7 @@ mod library;
 pub mod linear_quantity;
 mod local_height;
 pub mod metric_routing;
+mod narrow_way;
 mod placement;
 pub mod plan_area;
 pub mod plan_span;

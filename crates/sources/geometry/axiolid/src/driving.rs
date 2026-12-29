@@ -23,6 +23,7 @@ use axiolid_overlay::Region;
 use axioval_engine::vehicle_path::{Ground, SEARCH_BUDGET, Vehicle, Way, find_way};
 use axioval_engine::{
     Drive, DrivenSide, DrivingError, DrivingOutcome, DrivingRequest, DrivingService,
+    NarrowWayRequest, NarrowWays,
 };
 use axioval_ir::wording::Listed as _;
 use axioval_ir::{Evidence, ObjectId};
@@ -37,7 +38,7 @@ use crate::walkable::{self, bounded_obstacles};
 const LEAST_UPRIGHT: f64 = 0.5;
 
 /// Joints between surfaces up to twice this wide are driven over, in metres.
-const JOINT: f64 = 0.01;
+pub(crate) const JOINT: f64 = 0.01;
 
 /// The most a surface may rise within one of its slices, in metres: how
 /// closely what stands in the vehicle's height is told on a slope.
@@ -49,22 +50,22 @@ const SEAM_STEP: f64 = 0.25;
 /// Measures driving over the registered meshes.
 #[derive(Debug)]
 pub struct AxiolidDrivingService {
-    geometry: AxiolidGeometry,
+    pub(crate) geometry: AxiolidGeometry,
 }
 
 /// One surface's driven faces about the request's origin.
-struct Surface {
-    faces: Vec<Triangle>,
-    inner: Region,
-    slices: Vec<Slice>,
+pub(crate) struct Surface {
+    pub(crate) faces: Vec<Triangle>,
+    pub(crate) inner: Region,
+    pub(crate) slices: Vec<Slice>,
 }
 
 /// The part of a surface between two heights no more than [`RISE`] apart,
 /// its plan from outside.
-struct Slice {
-    low: f64,
-    high: f64,
-    region: Region,
+pub(crate) struct Slice {
+    pub(crate) low: f64,
+    pub(crate) high: f64,
+    pub(crate) region: Region,
 }
 
 type Ring = Vec<[f64; 2]>;
@@ -88,7 +89,7 @@ impl AxiolidDrivingService {
     }
 
     /// The mesh of `object` and how far it lies off the body.
-    fn solid(&self, object: &ObjectId) -> Option<(&TriMesh, f64)> {
+    pub(crate) fn solid(&self, object: &ObjectId) -> Option<(&TriMesh, f64)> {
         let deviation = if self.geometry.is_tessellated(object) {
             self.geometry.deviation(object)?
         } else {
@@ -118,7 +119,7 @@ impl AxiolidDrivingService {
         ))
     }
 
-    fn surface(
+    pub(crate) fn surface(
         &self,
         object: &ObjectId,
         side: DrivenSide,
@@ -214,7 +215,7 @@ fn clipped(polygon: &[Point3], side: impl Fn(&Point3) -> f64) -> Vec<Point3> {
     kept
 }
 
-fn area(region: &Region) -> f64 {
+pub(crate) fn area(region: &Region) -> f64 {
     region
         .polygons()
         .iter()
@@ -239,7 +240,7 @@ fn rings(region: &Region) -> Vec<Ring> {
 }
 
 /// The heights of `faces` over a point in plan.
-fn heights<'f>(
+pub(crate) fn heights<'f>(
     faces: impl Iterator<Item = &'f Triangle> + 'f,
     point: [f64; 2],
 ) -> impl Iterator<Item = f64> + 'f {
@@ -642,18 +643,18 @@ impl AxiolidDrivingService {
 }
 
 /// The first of `objects`, as a refusal lists them.
-fn named(objects: &[ObjectId]) -> String {
+pub(crate) fn named(objects: &[ObjectId]) -> String {
     let first: Vec<String> = objects.iter().take(3).map(ToString::to_string).collect();
     first.listed(", ")
 }
 
-fn moved_extent((low, high): &Extent, about: [f64; 2]) -> Extent {
+pub(crate) fn moved_extent((low, high): &Extent, about: [f64; 2]) -> Extent {
     let local = |point: &[f64; 3]| [point[0] - about[0], point[1] - about[1], point[2]];
     (local(low), local(high))
 }
 
 /// Whether the plan of `extent` comes near `region`.
-fn meets(region: &Region, extent: &Extent) -> bool {
+pub(crate) fn meets(region: &Region, extent: &Extent) -> bool {
     region.polygons().iter().any(|polygon| {
         let points = || polygon.outer.points.iter();
         let (x, y) = (points().map(|point| point.x), points().map(|point| point.y));
@@ -667,7 +668,7 @@ fn meets(region: &Region, extent: &Extent) -> bool {
     })
 }
 
-fn moved_mesh(mesh: &TriMesh, about: [f64; 2]) -> TriMesh {
+pub(crate) fn moved_mesh(mesh: &TriMesh, about: [f64; 2]) -> TriMesh {
     let mut local = mesh.clone();
     for point in &mut local.positions {
         point.x -= about[0];
@@ -690,6 +691,11 @@ fn parts(region: &Region, tolerance: Tolerance) -> Result<Vec<Region>, String> {
 impl DrivingService for AxiolidDrivingService {
     fn drives(&self, request: &DrivingRequest) -> Result<Vec<Drive>, DrivingError> {
         self.measure(request).map_err(DrivingError::Unavailable)
+    }
+
+    fn narrow_ways(&self, request: &NarrowWayRequest) -> Result<NarrowWays, DrivingError> {
+        self.measure_ways(request)
+            .map_err(DrivingError::Unavailable)
     }
 }
 

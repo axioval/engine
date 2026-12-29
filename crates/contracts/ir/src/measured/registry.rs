@@ -6353,6 +6353,7 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
             "Wie viele der vor der ersten und hinter der letzten Steigung eines Laufs (oder einer ganzen Treppe) geforderten taktilen Streifen kein ausgewähltes Objekt bedeckt.",
         ),
     },
+    super::members::ways::NARROWEST_WIDTH,
     MeasuredDescriptor {
         name: "network_count",
         parameters: &[

@@ -493,6 +493,8 @@ const DOMAINS: &[(MeasuredDomain, &[&str])] = &[
             "guard_edges",
             "height_above_surface",
             "length",
+            "narrow_places",
+            "narrowest_width",
             "obstruction_angle",
             "obstruction_count",
             "parallel_runs",

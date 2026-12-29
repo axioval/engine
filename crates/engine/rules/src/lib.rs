@@ -82,6 +82,7 @@ mod measured_kinds;
 mod measured_openings;
 mod measured_plan;
 mod name_sequence;
+mod narrow_way;
 mod near;
 mod network_route;
 mod numbering_consistency;
@@ -423,6 +424,7 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
             registry.register_measured(alignment_distances::AlignmentDistanceMeasures)
         })
         .and_then(|registry| registry.register_measured(drivable_targets::DrivingMeasures))
+        .and_then(|registry| registry.register_measured(narrow_way::NarrowWayMeasures))
         .and_then(|registry| registry.register_measured(barrier::BarrierMeasures))
         .and_then(|registry| registry.register_measured(cover::CoverMeasures))
         .and_then(|registry| registry.register_measured(height_above::HeightMeasures))

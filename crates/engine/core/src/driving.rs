@@ -15,6 +15,7 @@ use std::sync::Arc;
 use axioval_ir::{Evidence, ObjectId};
 use thiserror::Error;
 
+use crate::narrow_way::{NarrowWayRequest, NarrowWays};
 use crate::vehicle_path::Vehicle;
 
 /// Which side of a body is driven on.
@@ -77,8 +78,9 @@ pub enum DrivingError {
     /// The start or the surfaces could not be measured.
     #[error("{}", message!("driving is not measured: {value}", value = _0))]
     Unavailable(String),
-    /// The service answered for other targets than asked.
-    #[error("the driving service answered for other targets than asked")]
+    /// The service answered another request than asked, or with bounds that
+    /// are none.
+    #[error("the driving service answered another request than asked")]
     ResponseRequestMismatch,
 }
 
@@ -87,6 +89,15 @@ pub trait DrivingService: Send + Sync + 'static {
     /// Every target of `request` with its outcome, in the request's order.
     // gate: measures length
     fn drives(&self, request: &DrivingRequest) -> Result<Vec<Drive>, DrivingError>;
+
+    /// How narrow the way over a surface is (#633). Refused by default,
+    /// never answered with a width nobody measured.
+    // gate: measures length
+    fn narrow_ways(&self, _: &NarrowWayRequest) -> Result<NarrowWays, DrivingError> {
+        Err(DrivingError::Unavailable(message!(
+            "this service does not measure how narrow a way is"
+        )))
+    }
 }
 
 /// The registered [`DrivingService`].
@@ -111,6 +122,15 @@ impl DrivingServiceHandle {
         {
             return Err(DrivingError::ResponseRequestMismatch);
         }
+        Ok(found)
+    }
+
+    /// How narrow the way over a surface is; an answer to another request is
+    /// refused.
+    pub fn narrow_ways(&self, request: NarrowWayRequest) -> Result<NarrowWays, DrivingError> {
+        let request = request.tidied()?;
+        let found = self.0.narrow_ways(&request)?;
+        found.answers(&request)?;
         Ok(found)
     }
 }

@@ -3010,6 +3010,130 @@
       ],
       "valid": false,
       "refusedBy": "structure"
+    },
+    {
+      "id": "measured-105",
+      "title": "The least clear width of a way",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "narrowest_width;band_to=2;obstacles=IfcColumn;open_doors=IfcDoor;on=floor;recess=1",
+            "operator": "lessThan",
+            "value": {"type": "quantity", "value": 1.0, "unit": "m"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:ad09759ba9881954b9f7bab580c3ba9ddc1c1c429b6bd7ce013c4fec1e8ea17d",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "measured-106",
+      "title": "`narrowest_width` needs `band_to`",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "narrowest_width;obstacles=IfcColumn",
+            "operator": "lessThan",
+            "value": {"type": "quantity", "value": 1.0, "unit": "m"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-107",
+      "title": "`narrowest_width` lists nothing `below` a width",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {
+            "kind": "property",
+            "property": "narrowest_width;band_to=2;below=1",
+            "operator": "lessThan",
+            "value": {"type": "quantity", "value": 1.0, "unit": "m"},
+            "propertySet": "axioval:measured"
+          }
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-108",
+      "title": "The narrow places of a way",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "narrow_places;below=1.5;band_to=2;with=IfcSlab"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "length"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:6b297b02a1bc48f9eaa041954bf1abfe55892a236ffe348c20a391aee9f6a889",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-109",
+      "title": "`narrow_places` needs `below`",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "narrow_places;band_to=2"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "length"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
     }
   ]
 }

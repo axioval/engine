@@ -150,20 +150,20 @@ pub(crate) fn measure(
 }
 
 /// The triangles of a side in one plane, in its own coordinates.
-struct Plane {
-    origin: Vector,
+pub(crate) struct Plane {
+    pub(crate) origin: Vector,
     /// Along the plane, along the plane, and outward.
-    axes: [Vector; 3],
-    triangles: Vec<[[f64; 2]; 3]>,
+    pub(crate) axes: [Vector; 3],
+    pub(crate) triangles: Vec<[[f64; 2]; 3]>,
     /// The box round them.
-    low: [f64; 2],
-    high: [f64; 2],
+    pub(crate) low: [f64; 2],
+    pub(crate) high: [f64; 2],
     /// How far any corner lies off the plane.
     off: f64,
 }
 
 impl Plane {
-    fn local(&self, point: Vector) -> Vector {
+    pub(crate) fn local(&self, point: Vector) -> Vector {
         let from = sub(point, self.origin);
         self.axes.map(|axis| dot(from, axis))
     }
@@ -171,7 +171,7 @@ impl Plane {
 
 /// The planes of the surfaces facing `direction` within 45 degrees, the
 /// largest triangle's first.
-fn planes(solid: &Solid, direction: Vector) -> Vec<Plane> {
+pub(crate) fn planes(solid: &Solid, direction: Vector) -> Vec<Plane> {
     let mut facing: Vec<(f64, Vector, &[Vector; 3])> = solid
         .triangles
         .iter()

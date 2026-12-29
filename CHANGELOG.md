@@ -43,6 +43,9 @@ All notable changes are documented here. This project follows Semantic Versionin
   Hosts answer `TerrainService::measure_gap`, which refuses by default (#637).
 - `bends` lists the bends and corners of a pipe, a cable or a bar with their radius,
   angle and the straight lengths beside them (#657).
+- `scan_flatness` and `scan_lean` read from a point cloud how large the gap beneath a
+  straight edge laid on a side is and how far the side leans out of plumb. Hosts answer
+  `PointCloudService::measure_scanned_shape`, which refuses by default (#658).
 - `facing_gaps` lists how far apart two bodies stand where they face each other, at the
   narrowest and the widest place and over which length, in any direction (#649).
 - `member_ends` lists both ends of a wall, a beam, a barrier or a pipe with what each

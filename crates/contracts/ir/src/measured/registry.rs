@@ -2553,7 +2553,7 @@ const TERRAIN_UNPLACED: &str = "the terrain is in map coordinates and the object
 const TERRAIN_NO_OUTLINE: &str = "the outline's objects have no footprint the service can \
      measure, or none is selected";
 
-const SCAN_DIRECTION: MeasuredParameter = MeasuredParameter {
+pub(super) const SCAN_DIRECTION: MeasuredParameter = MeasuredParameter {
     key: "direction",
     kind: BODY_AXIS,
     required: true,
@@ -2569,7 +2569,7 @@ const SCAN_DIRECTION: MeasuredParameter = MeasuredParameter {
     ),
 };
 
-const SCAN_SIDE: MeasuredParameter = MeasuredParameter {
+pub(super) const SCAN_SIDE: MeasuredParameter = MeasuredParameter {
     key: "side",
     kind: MeasuredParameterKind::Choice {
         options: &["front", "back", "both", "seen"],
@@ -2588,7 +2588,7 @@ const SCAN_SIDE: MeasuredParameter = MeasuredParameter {
     ),
 };
 
-const SCAN_REACH: MeasuredParameter = MeasuredParameter {
+pub(super) const SCAN_REACH: MeasuredParameter = MeasuredParameter {
     key: "reach",
     kind: MeasuredParameterKind::Length { minimum: 1.0e-6 },
     required: true,
@@ -2603,7 +2603,7 @@ const SCAN_REACH: MeasuredParameter = MeasuredParameter {
     ),
 };
 
-const SCAN_SPACING: MeasuredParameter = MeasuredParameter {
+pub(super) const SCAN_SPACING: MeasuredParameter = MeasuredParameter {
     key: "spacing",
     kind: MeasuredParameterKind::Length { minimum: 1.0e-4 },
     required: true,
@@ -2618,10 +2618,11 @@ const SCAN_SPACING: MeasuredParameter = MeasuredParameter {
     ),
 };
 
-const SCAN_SERVICES: &[&str] = &["point-cloud", "proximity", "object-frame", "plan-span"];
-const SCAN_UNSUPPLIED: &str = "no point cloud is supplied, or one supplied could not be placed \
+pub(super) const SCAN_SERVICES: &[&str] =
+    &["point-cloud", "proximity", "object-frame", "plan-span"];
+pub(super) const SCAN_UNSUPPLIED: &str = "no point cloud is supplied, or one supplied could not be placed \
      beside the model or takes more than the memory budget";
-const SCAN_NO_SIDE: &str = "no surface of the body faces the axis, its surfaces do not close, or \
+pub(super) const SCAN_NO_SIDE: &str = "no surface of the body faces the axis, its surfaces do not close, or \
      the reach is more than half the distance to an opposite side";
 
 const SETBACK_FACTOR: MeasuredParameter = MeasuredParameter {
@@ -3080,6 +3081,20 @@ const fn along(
         help,
     }
 }
+
+/// `coverage`: how much of a side must be scanned.
+pub(super) const SCAN_COVERAGE: MeasuredParameter = MeasuredParameter {
+    key: "coverage",
+    kind: MeasuredParameterKind::Number { minimum: 0.0 },
+    required: false,
+    default: Some("1"),
+    help: &en_de(
+        "The share of each side, from 0 to 1, that must be scanned; the deviation \
+         is then of the scanned part. By default the whole side.",
+        "Der Anteil jeder Seite, von 0 bis 1, der gescannt sein muss; die Abweichung \
+         ist dann die des gescannten Teils. Ohne Angabe die ganze Seite.",
+    ),
+};
 
 /// Every measured value, sorted by name.
 pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
@@ -7391,18 +7406,7 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
             SCAN_SIDE,
             SCAN_REACH,
             SCAN_SPACING,
-            MeasuredParameter {
-                key: "coverage",
-                kind: MeasuredParameterKind::Number { minimum: 0.0 },
-                required: false,
-                default: Some("1"),
-                help: &en_de(
-                    "The share of each side, from 0 to 1, that must be scanned; the deviation \
-                     is then of the scanned part. By default the whole side.",
-                    "Der Anteil jeder Seite, von 0 bis 1, der gescannt sein muss; die Abweichung \
-                     ist dann die des gescannten Teils. Ohne Angabe die ganze Seite.",
-                ),
-            },
+            SCAN_COVERAGE,
         ],
         dimension: Some(QuantityDimension::Length),
         services: SCAN_SERVICES,
@@ -7476,6 +7480,8 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
              Genauigkeit des Scans.",
         ),
     },
+    super::members::scans::SCAN_FLATNESS,
+    super::members::scans::SCAN_LEAN,
     plain!(
         "section_area",
         Some(QuantityDimension::Area),

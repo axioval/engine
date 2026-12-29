@@ -32,6 +32,7 @@ mod error;
 mod file;
 mod index;
 mod las;
+mod shape;
 mod side;
 mod solid;
 mod triangle;

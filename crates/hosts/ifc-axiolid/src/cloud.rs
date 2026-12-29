@@ -32,8 +32,8 @@ use axioval_axiolid::AxiolidGeometry;
 use axioval_city::CityModel;
 use axioval_engine::{
     BodySurface, EvidenceSession, LocalOrigin, MemoryBudget, PointCloudError, PointCloudService,
-    PointCloudServiceHandle, ScanDistanceEvidence, ScanDistanceRequest, ScanSideEvidence,
-    ScanSideRequest,
+    PointCloudServiceHandle, ScanDistanceEvidence, ScanDistanceRequest, ScanShapeEvidence,
+    ScanSideEvidence, ScanSideRequest,
 };
 use axioval_ir::{ObjectId, SourceId};
 use axioval_pointcloud::{Cloud, PointCloudFile, PointCloudFileError, ScanIndexBuilder};
@@ -174,6 +174,14 @@ impl PointCloudService for Refused {
         &self,
         _: &ScanDistanceRequest,
     ) -> Result<ScanDistanceEvidence, PointCloudError> {
+        Err(PointCloudError::Unavailable(self.0.clone()))
+    }
+
+    fn measure_scanned_shape(
+        &self,
+        _: &ScanSideRequest,
+        _: f64,
+    ) -> Result<ScanShapeEvidence, PointCloudError> {
         Err(PointCloudError::Unavailable(self.0.clone()))
     }
 }

@@ -120,6 +120,33 @@ made only of the places around the one the bound is taken at, and never of
 one without points: near a hole, or near the end of the scan, what may be
 there unseen counts, and the lower bound falls, to 0 if need be.
 
+### `scan_flatness` and `scan_lean`
+
+Tolerances for surfaces are stated for the surface itself: how large the gap beneath a
+straight edge of a stated length may be, and how far a wall may lean over its height.
+Both are read from what was scanned on a side, whatever the model says of it.
+
+`scan_flatness` takes `direction`, `side`, `reach`, `spacing` and `coverage` as
+`scan_deviation` does, and `edge`, the length of the straight edge. The points over
+each square of the side, a `spacing` wide, are averaged. The edge is laid along the
+side, across it and diagonally between any two squares no farther apart than it is
+long. Over a hollow the gap is beneath it; over a bulge it rests on the crown and
+stands off at both ends. "No gap beneath a two-metre edge is larger than 5 mm":
+
+```json
+{"kind": "compare", "operator": "lessThanOrEquals",
+ "left": {"kind": "property", "propertySet": "axioval:measured",
+          "property": "scan_flatness;direction=own_y;side=front;reach=0.05;spacing=0.05;edge=2;coverage=0.9"},
+ "right": {"kind": "literal", "value": {"type": "quantity", "value": 0.005, "unit": "m"}}}
+```
+
+`scan_lean` is how far the plane that fits the squares best leans out of plumb over the
+height of the side, forwards or backwards. A side that does not stand upright has none.
+
+Each point may be off by the scan's stated accuracy. A gap is therefore known within
+twice of it, a lean within up to about three times of it: a scan accurate to 1 mm
+decides a tolerance of 5 mm, one accurate to 5 mm does not.
+
 ### `scan_coverage`
 
 The share of the side that is sampled, from 0 to 1, of several sides the

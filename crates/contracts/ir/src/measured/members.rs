@@ -41,6 +41,7 @@ mod pieces;
 mod places;
 mod quality;
 mod runs;
+pub(super) mod scans;
 mod searches;
 mod tracks;
 mod walking;

@@ -13,7 +13,8 @@ use std::sync::Arc;
 use axioval_engine::memory::Held;
 use axioval_engine::{
     BodySurface, MemoryBudget, POINT_CLOUD_LOCATOR_PREFIX, PointCloudError, PointCloudService,
-    ScanDistanceEvidence, ScanDistanceRequest, ScanSideEvidence, ScanSideRequest,
+    ScanDistanceEvidence, ScanDistanceRequest, ScanShapeEvidence, ScanSideEvidence,
+    ScanSideRequest,
 };
 
 use crate::error::{PointCloudFileError, invalid};
@@ -326,6 +327,14 @@ impl PointCloudService for ScanIndex {
         request: &ScanSideRequest,
     ) -> Result<ScanSideEvidence, PointCloudError> {
         crate::side::measure(self, request)
+    }
+
+    fn measure_scanned_shape(
+        &self,
+        request: &ScanSideRequest,
+        edge_metres: f64,
+    ) -> Result<ScanShapeEvidence, PointCloudError> {
+        crate::shape::measure(self, request, edge_metres)
     }
 
     fn measure_scanned_distance(

@@ -1,6 +1,7 @@
 {
   "a-point-cloud-needs-an-accuracy-that-is": "a point cloud needs an accuracy that is a length",
   "a-reach-of-m-is-no-positive-length": "a reach of {reach_metres} m is no positive length",
+  "a-side-of-the-body-has-more-than": "a side of the body has more than {MOST} squares of {spacing} m; a wider spacing has fewer",
   "a-surface-of-the-body-m-by-m": "a surface of the body {width} m by {height} m needs too many places at a spacing of {spacing} m",
   "a-surface-of-the-body-was-not-compared": "a surface of the body was not compared at a spacing of {spacing} m: {over}",
   "an-opposite-side-of-the-body-lies-m": "an opposite side of the body lies {depth} m away, so within a reach of {reach} m a point may be of either: a reach of at most half of that tells them apart",

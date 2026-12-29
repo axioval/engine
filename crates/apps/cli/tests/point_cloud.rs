@@ -614,3 +614,75 @@ fn a_report_does_not_depend_on_threads_or_the_order_of_points() {
     }
     assert!(reports.iter().all(|report| *report == reports[0]));
 }
+
+/// The wall's front scanned as a surface standing `shape` before its place, the
+/// points' errors as [`front`]'s.
+fn shaped(shape: impl Fn(f64, f64) -> f64) -> Vec<[f64; 3]> {
+    whole(0.0)
+        .into_iter()
+        .map(|[x, y, z]| [x, y - shape(x, z), z])
+        .collect()
+}
+
+const SIDE: &str = "direction=own_y;side=back;reach=0.1;spacing=0.05";
+
+/// Flat, hollow, bulging and leaning walls, whatever the model says of them
+/// (#658). A place's points average to within 0.2 mm; each may be 1.5 mm
+/// off, which turns the plane through them by up to thrice that over the height.
+#[test]
+fn a_walls_flatness_and_plumb_are_read_from_its_scan() {
+    let arch = |z: f64| 0.02 * (1.0 - (2.0 * z - 1.0).powi(2));
+    let cases = [
+        ("flat", shaped(|_, _| 0.03), 0.0, 0.0),
+        // 20 mm deep over the wall's height, whichever way.
+        ("hollow", shaped(|_, z| -arch(z)), 0.02, 0.0),
+        ("bulging", shaped(|_, z| arch(z)), 0.02, 0.0),
+        ("leaning", shaped(|_, z| 0.03 * z), 0.0, 0.03),
+    ];
+    for (name, points, gap, lean) in cases {
+        let case = Case::new(&format!("cloud-shape-{name}"));
+        case.write("scan.las", &Las::of(&points).write());
+        let extra = [
+            "--point-cloud",
+            "0.0015=scan.las",
+            "--point-cloud-in",
+            "model",
+        ];
+        let judge = |value: &str, limit| case.check(("IfcWall", value), (AT_MOST, limit), &extra);
+        let flatness = format!("scan_flatness;{SIDE};edge=1");
+        // The ends of the edge lie in the middle of the outermost squares.
+        judge(&flatness, gap + 0.0035).is("passed");
+        judge(&format!("scan_lean;{SIDE}"), lean + 0.005).is("passed");
+        if gap > 0.0 {
+            let (low, high) = interval(&judge(&flatness, 0.005).is("failed"));
+            assert!(
+                low > 0.013 && low < 0.02 && high < 0.0235,
+                "{name}: {low} {high}"
+            );
+        }
+        if lean > 0.0 {
+            let found = judge(&format!("scan_lean;{SIDE}"), 0.005).is("failed");
+            let (low, high) = interval(&found);
+            assert!(low > 0.025 && high < 0.035, "{name}: {low} {high}");
+        }
+    }
+}
+
+/// A side partly scanned is measured where it is, where the rule takes that.
+#[test]
+fn a_side_scanned_in_part_says_how_much() {
+    let case = Case::new("cloud-shape-part");
+    let half = front(0.0, |x, _| x > 1.0);
+    case.write("scan.las", &Las::of(&half).write());
+    let extra = [
+        "--point-cloud",
+        "0.0015=scan.las",
+        "--point-cloud-in",
+        "model",
+    ];
+    let judge = |value: &str| case.check(("IfcWall", value), (AT_MOST, 0.004), &extra);
+    let flatness = format!("scan_flatness;{SIDE};edge=1");
+    let why = judge(&flatness).is("not evaluated");
+    assert!(why.contains("100 % is asked"), "{why}");
+    judge(&format!("{flatness};coverage=0.45")).is("passed");
+}

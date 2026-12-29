@@ -34,7 +34,13 @@ use crate::proximity::BodySurface;
 pub const POINT_CLOUD_LOCATOR_PREFIX: &str = "axioval:point-cloud";
 
 /// The measured values that read point clouds.
-pub const POINT_CLOUD_VALUES: [&str; 3] = ["scan_coverage", "scan_deviation", "scan_distance"];
+pub const POINT_CLOUD_VALUES: [&str; 5] = [
+    "scan_coverage",
+    "scan_deviation",
+    "scan_distance",
+    "scan_flatness",
+    "scan_lean",
+];
 
 /// Failure to measure against the point clouds.
 #[derive(Clone, Debug, Error, PartialEq)]
@@ -115,6 +121,20 @@ impl ScanSideRequest {
     pub fn spacing_metres(&self) -> f64 {
         self.spacing_metres
     }
+}
+
+/// The shape of what was scanned on one side of a body, whatever the side as
+/// modelled looks like.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ScanShapeEvidence {
+    /// The greatest gap between the scanned surface and a straight edge laid on
+    /// it; `None` where too little is scanned for one.
+    pub gap: Option<(f64, f64)>,
+    /// How far the plane that fits the surface best leans over the height of the
+    /// side, positive outwards at the top; `None` for a side that is no wall's,
+    /// or too little scanned.
+    pub lean: Option<(f64, f64)>,
+    pub locator: String,
 }
 
 /// How a side of a body lies to the scanned surface.
@@ -276,6 +296,21 @@ pub trait PointCloudService: Send + Sync + 'static {
         request: &ScanSideRequest,
     ) -> Result<ScanSideEvidence, PointCloudError>;
 
+    /// How flat what was scanned on a side is under a straight edge
+    /// `edge_metres` long, and how far it leans. The default refuses, so a
+    /// service that only compares fails closed.
+    // gate: measures length
+    fn measure_scanned_shape(
+        &self,
+        request: &ScanSideRequest,
+        edge_metres: f64,
+    ) -> Result<ScanShapeEvidence, PointCloudError> {
+        let _ = (request, edge_metres);
+        Err(PointCloudError::Unavailable(message!(
+            "this point-cloud service measures no shape"
+        )))
+    }
+
     /// The least distance between a body and the scanned surface, 0 where
     /// something scanned lies in it. No point within the reach is a refusal,
     /// never a distance.
@@ -303,6 +338,38 @@ impl PointCloudServiceHandle {
         request: &ScanSideRequest,
     ) -> Result<ScanSideEvidence, PointCloudError> {
         crate::timing::host("point-cloud", || self.0.measure_scanned_side(request))
+    }
+
+    /// The shape of what was scanned on a side. An answer that is no
+    /// measurement is refused.
+    ///
+    /// # Errors
+    ///
+    /// [`PointCloudError::InvalidMeasurement`] for an edge without length, and
+    /// whatever the service refuses.
+    pub fn measure_scanned_shape(
+        &self,
+        request: &ScanSideRequest,
+        edge_metres: f64,
+    ) -> Result<ScanShapeEvidence, PointCloudError> {
+        if !positive(edge_metres) {
+            return Err(PointCloudError::InvalidMeasurement);
+        }
+        let found = crate::timing::host("point-cloud", || {
+            self.0.measure_scanned_shape(request, edge_metres)
+        })?;
+        let sound = |bounds: Option<(f64, f64)>, least: f64| {
+            bounds.is_none_or(|(low, high)| {
+                low.is_finite() && high.is_finite() && least <= low && low <= high
+            })
+        };
+        if !sound(found.gap, 0.0)
+            || !sound(found.lean, f64::NEG_INFINITY)
+            || found.locator.trim().is_empty()
+        {
+            return Err(PointCloudError::InvalidMeasurement);
+        }
+        Ok(found)
     }
 
     /// The least distance between the request's body and the scanned

@@ -1562,8 +1562,8 @@ pub use plan_span::{
 };
 pub use point_cloud::{
     POINT_CLOUD_LOCATOR_PREFIX, POINT_CLOUD_VALUES, PointCloudError, PointCloudService,
-    PointCloudServiceHandle, ScanDistanceEvidence, ScanDistanceRequest, ScanSideEvidence,
-    ScanSideRequest, reads_point_clouds,
+    PointCloudServiceHandle, ScanDistanceEvidence, ScanDistanceRequest, ScanShapeEvidence,
+    ScanSideEvidence, ScanSideRequest, reads_point_clouds,
 };
 pub use properties::{
     CompletePropertyAbsenceEvidence, NameMatch, NamePattern, PropertyEnumeration,

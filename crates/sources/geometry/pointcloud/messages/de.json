@@ -1,6 +1,7 @@
 {
   "a-point-cloud-needs-an-accuracy-that-is": "eine Punktwolke braucht eine Genauigkeit, die eine Länge ist",
   "a-reach-of-m-is-no-positive-length": "eine Reichweite von {reach_metres} m ist keine positive Länge",
+  "a-side-of-the-body-has-more-than": "eine Seite des Körpers hat mehr als {MOST} Quadrate von {spacing} m; ein größerer Abstand ergibt weniger",
   "a-surface-of-the-body-m-by-m": "eine Fläche des Körpers von {width} m mal {height} m braucht bei einem Punktabstand von {spacing} m zu viele Messstellen",
   "a-surface-of-the-body-was-not-compared": "eine Fläche des Körpers wurde bei einem Punktabstand von {spacing} m nicht verglichen: {over}",
   "an-opposite-side-of-the-body-lies-m": "eine gegenüberliegende Seite des Körpers liegt {depth} m entfernt; bei einer Reichweite von {reach} m kann ein Punkt zu beiden gehören: eine Reichweite von höchstens der Hälfte unterscheidet sie",

@@ -89170,6 +89170,334 @@
       "available": true
     },
     {
+      "name": "scan_flatness",
+      "parameters": [
+        {
+          "key": "direction",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "own_x",
+              "own_y",
+              "own_z",
+              "x",
+              "y",
+              "z",
+              "across",
+              "along"
+            ]
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The axis whose sides are compared: `across` or `along` the body's footprint, an axis of its placement (`own_x`, `own_y`, `own_z`) or a world axis. A side is every surface of the body whose outward normal lies within 45 degrees of it."
+            },
+            {
+              "language": "de",
+              "text": "Die Achse, deren Seiten verglichen werden: quer (`across`) oder längs (`along`) zum Grundriss des Körpers, eine Achse seiner Platzierung (`own_x`, `own_y`, `own_z`) oder eine Weltachse. Eine Seite ist jede Fläche des Körpers, deren äußere Normale höchstens 45 Grad von ihr abweicht."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "side",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "front",
+              "back",
+              "both",
+              "seen"
+            ]
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "Which sides are compared: the one facing along the axis (`front`), the one facing against it (`back`), each of the two (`both`), or those the scan has points of (`seen`), so a wall scanned from one room is judged by that side alone and nothing is said of the other."
+            },
+            {
+              "language": "de",
+              "text": "Welche Seiten verglichen werden: die in Richtung der Achse (`front`), die ihr entgegen (`back`), beide (`both`) oder die, von denen der Scan Punkte hat (`seen`): Eine nur aus einem Raum gescannte Wand wird dann nach dieser Seite beurteilt, und über die andere wird nichts gesagt."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "reach",
+          "kind": {
+            "type": "length",
+            "minimum": 1e-6
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "How far in front of or behind the side, in metres, a point is still taken as a point of it; at most half the distance to an opposite side. A surface farther off leaves the side without points."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit vor oder hinter der Seite, in Metern, ein Punkt noch als Punkt von ihr gilt; höchstens der halbe Abstand zu einer gegenüberliegenden Seite. Eine weiter entfernte Fläche lässt die Seite ohne Punkte."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "spacing",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0001
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "How near, in metres along the side, a point must lie to a place for the place to count as scanned: about twice the scan's own point spacing there. The smaller it is, the narrower the interval and the denser the scan needed."
+            },
+            {
+              "language": "de",
+              "text": "Wie nah, in Metern entlang der Seite, ein Punkt an einer Stelle liegen muss, damit sie als gescannt gilt: etwa das Doppelte des dortigen Punktabstands. Je kleiner, desto enger das Intervall und desto dichter der nötige Scan."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "edge",
+          "kind": {
+            "type": "length",
+            "minimum": 0.01
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The length of the straight edge laid on the surface, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Die Länge der auf die Fläche gelegten Richtlatte in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "coverage",
+          "kind": {
+            "type": "number",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "1",
+          "help": [
+            {
+              "language": "en",
+              "text": "The share of each side, from 0 to 1, that must be scanned; the deviation is then of the scanned part. By default the whole side."
+            },
+            {
+              "language": "de",
+              "text": "Der Anteil jeder Seite, von 0 bis 1, der gescannt sein muss; die Abweichung ist dann die des gescannten Teils. Ohne Angabe die ganze Seite."
+            }
+          ],
+          "references": "number"
+        }
+      ],
+      "dimension": "length",
+      "services": [
+        "point-cloud",
+        "proximity",
+        "object-frame",
+        "plan-span"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "no point cloud is supplied, or one supplied could not be placed beside the model or takes more than the memory budget",
+        "less of a side than `coverage` asks has points of the scan near it",
+        "no surface of the body faces the axis, its surfaces do not close, or the reach is more than half the distance to an opposite side",
+        "the object has no body the service can measure"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Flatness of the scan"
+        },
+        {
+          "language": "de",
+          "text": "Ebenheit des Scans"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The greatest gap between what was scanned on the side and a straight edge `edge` long laid on it, along it, across it or diagonally: beneath the edge over a hollow, at its ends over a bulge. An interval including the scan's stated accuracy; how the side was modelled plays no part."
+        },
+        {
+          "language": "de",
+          "text": "Der größte Abstand zwischen der gescannten Fläche der Seite und einer `edge` langen Richtlatte darauf, längs, quer oder diagonal: bei einer Mulde unter der Latte, bei einer Beule an ihren Enden. Ein Intervall einschließlich der angegebenen Genauigkeit des Scans; wie die Seite modelliert ist, spielt keine Rolle."
+        }
+      ],
+      "definedFor": [
+        "any"
+      ],
+      "unit": "m",
+      "available": true
+    },
+    {
+      "name": "scan_lean",
+      "parameters": [
+        {
+          "key": "direction",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "own_x",
+              "own_y",
+              "own_z",
+              "x",
+              "y",
+              "z",
+              "across",
+              "along"
+            ]
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The axis whose sides are compared: `across` or `along` the body's footprint, an axis of its placement (`own_x`, `own_y`, `own_z`) or a world axis. A side is every surface of the body whose outward normal lies within 45 degrees of it."
+            },
+            {
+              "language": "de",
+              "text": "Die Achse, deren Seiten verglichen werden: quer (`across`) oder längs (`along`) zum Grundriss des Körpers, eine Achse seiner Platzierung (`own_x`, `own_y`, `own_z`) oder eine Weltachse. Eine Seite ist jede Fläche des Körpers, deren äußere Normale höchstens 45 Grad von ihr abweicht."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "side",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "front",
+              "back",
+              "both",
+              "seen"
+            ]
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "Which sides are compared: the one facing along the axis (`front`), the one facing against it (`back`), each of the two (`both`), or those the scan has points of (`seen`), so a wall scanned from one room is judged by that side alone and nothing is said of the other."
+            },
+            {
+              "language": "de",
+              "text": "Welche Seiten verglichen werden: die in Richtung der Achse (`front`), die ihr entgegen (`back`), beide (`both`) oder die, von denen der Scan Punkte hat (`seen`): Eine nur aus einem Raum gescannte Wand wird dann nach dieser Seite beurteilt, und über die andere wird nichts gesagt."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "reach",
+          "kind": {
+            "type": "length",
+            "minimum": 1e-6
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "How far in front of or behind the side, in metres, a point is still taken as a point of it; at most half the distance to an opposite side. A surface farther off leaves the side without points."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit vor oder hinter der Seite, in Metern, ein Punkt noch als Punkt von ihr gilt; höchstens der halbe Abstand zu einer gegenüberliegenden Seite. Eine weiter entfernte Fläche lässt die Seite ohne Punkte."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "spacing",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0001
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "How near, in metres along the side, a point must lie to a place for the place to count as scanned: about twice the scan's own point spacing there. The smaller it is, the narrower the interval and the denser the scan needed."
+            },
+            {
+              "language": "de",
+              "text": "Wie nah, in Metern entlang der Seite, ein Punkt an einer Stelle liegen muss, damit sie als gescannt gilt: etwa das Doppelte des dortigen Punktabstands. Je kleiner, desto enger das Intervall und desto dichter der nötige Scan."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "coverage",
+          "kind": {
+            "type": "number",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "1",
+          "help": [
+            {
+              "language": "en",
+              "text": "The share of each side, from 0 to 1, that must be scanned; the deviation is then of the scanned part. By default the whole side."
+            },
+            {
+              "language": "de",
+              "text": "Der Anteil jeder Seite, von 0 bis 1, der gescannt sein muss; die Abweichung ist dann die des gescannten Teils. Ohne Angabe die ganze Seite."
+            }
+          ],
+          "references": "number"
+        }
+      ],
+      "dimension": "length",
+      "services": [
+        "point-cloud",
+        "proximity",
+        "object-frame",
+        "plan-span"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "no point cloud is supplied, or one supplied could not be placed beside the model or takes more than the memory budget",
+        "less of a side than `coverage` asks has points of the scan near it",
+        "the side does not stand upright",
+        "no surface of the body faces the axis, its surfaces do not close, or the reach is more than half the distance to an opposite side",
+        "the object has no body the service can measure"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Lean of the scan"
+        },
+        {
+          "language": "de",
+          "text": "Lotabweichung des Scans"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "How far what was scanned on the side leans out of plumb over the height of the side, forwards or backwards: the lean of the plane that fits it best, an interval including the scan's stated accuracy."
+        },
+        {
+          "language": "de",
+          "text": "Wie weit die gescannte Fläche der Seite über deren Höhe aus dem Lot steht, nach vorn oder hinten: die Neigung der bestpassenden Ebene, ein Intervall einschließlich der angegebenen Genauigkeit des Scans."
+        }
+      ],
+      "definedFor": [
+        "any"
+      ],
+      "unit": "m",
+      "available": true
+    },
+    {
       "name": "section_area",
       "parameters": [],
       "dimension": "area",

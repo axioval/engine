@@ -1779,6 +1779,7 @@ sites that cite a value exact:
 | `alignment_pieces` (members) | every law read is | what a law's certified rate bounds between the ends of a piece |
 | `alignment_crossings`, `alignment_spacing` (members) | both centrelines are | a millionth of a metre at a crossing, a tenth of a millimetre for a distance |
 | `sections_along` (members) | the body is | a hundredth of a millimetre, and the body's deviation |
+| `sight_field_bodies` (members) | every body looked for is | a millimetre, and the body's deviation |
 | `sight_distances` (members) | the sight distance is a point, the range | the search for the least distance |
 | `body_station`, `alignment_distances` (members) | every end of the bodies is a point, which a search for a foot practically never finds | the deviation of a tessellated body and the search |
 | `roof_features` (members) | the body's edges (and a level's placement) are exact | rounding |
@@ -1986,6 +1987,7 @@ and declare their parameters and typed fields:
 | `alignment_crossings` (`with`, `from`, `to`) | where the alignment crosses others in plan ([Alignments beside one another](#alignments-beside-one-another)) | `other`, `station`, `other_station`, `angle`, `height`, `x`, `y` |
 | `alignment_spacing` (`with`, `from`, `to`) | how far the alignment runs from each other one ([Alignments beside one another](#alignments-beside-one-another)) | `other`, `least`, `least_station`, `greatest`, `greatest_station` |
 | `sections_along` (`alignment`, `from`, `to`, `inset`) | the object's body in every section along the alignment, one member a stretch ([Sections along an alignment](#sections-along-an-alignment)) | `along`, `start`, `end`, and for `width`, `height`, `area` and `underside`: `least_…`, `least_…_station`, `greatest_…`, `greatest_…_station` |
+| `sight_field_bodies` (`with`, `bodies`, `back`, `reach`, `low`, `high`) | what stands in the sight field where the alignment crosses another ([Sight fields of crossings](#sight-fields-of-crossings)) | `body`, `along`, `station`, `eye_station`, `above` |
 | `sight_distances` (`every`, `from`, `to` and the parameters of `available_sight_distance` but `station`) | of an alignment: the least sight distance over each stretch ([Sight distances along alignments](#sight-distances-along-alignments)) | `index`, `from`, `to`, `length`, `distance`, `ahead` |
 | `alignment_distances` (`alignment`, `path`, `to`) | each other object, with the clear distance along the alignment between its body and the object's ([Alignments](#alignments)) | `distance` (positive ahead, negative behind, zero side by side), `beside`, `other` |
 | `layers` (`spaces`) | an element's material layers as its source states them, inside first where the inside is decided ([Material layers](#material-layers)) | `layer`, `index`, `position` (not evaluated where the inside is not decided), `material` (`null` for none), `layer_name`, `layer_category`, `thickness`, `from_inside` (not evaluated where the inside is not decided), `ventilated`, `priority` |
@@ -2699,6 +2701,33 @@ stack in; otherwise where they lie is unknown and the fields stay undecided. `wh
 names what is such a layer itself: a layer modelled as a part of its own, or a window
 the insulation ends at. Where the other element has no such layer, `other_layer` and
 `gap` are `null` and `touches` is false.
+
+### Sight fields of crossings
+
+`sight_field_bodies;with=<alignments>;bodies=<objects>;back=<m>;reach=<m>;low=<m>;high=<m>`,
+on an alignment, lists what stands in the sight field where it crosses another: the
+eye stands `back` before the crossing, on either side one comes from, and looks over
+the other alignment for `reach` to both sides. In height the field lies between `low`
+and `high` above the plane through the two. "The approach sight field is free between
+0.8 m and 2.5 m":
+
+```json
+{"kind": "compare", "operator": "equals",
+ "left": {"kind": "aggregate", "function": "sum",
+          "over": {"kind": "measured",
+                   "name": "sight_field_bodies;with=@priority;bodies=@obstacles;back=3;reach=70;low=0.8;high=2.5"},
+          "value": {"kind": "literal", "value": {"type": "number", "value": 1}}},
+ "right": {"kind": "literal", "value": {"type": "number", "value": 0}}}
+```
+
+The field follows the bends of the other alignment and ends where it does. A side
+road, a drive over a footway and a pedestrian crossing are each an alignment here,
+the way that waits, and it is looked from the side it comes from. Each member names
+the `body`, the alignment looked `along`, the `station` of the crossing, the
+`eye_station` and how high `above` the lower side of the field the body reaches in it.
+A body only within reach of rounding is a possible member. An alignment that ends
+between the crossing and the eye is not evaluated. It comes from
+`AlignmentServiceHandle::measure_sight_field`.
 
 ### Gaps between facing faces
 

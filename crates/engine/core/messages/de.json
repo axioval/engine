@@ -1324,6 +1324,7 @@
   "this-alignment-service-compares-no-two-alignments": "dieser Achsdienst vergleicht keine zwei Achsen",
   "this-alignment-service-cuts-no-sections": "dieser Trassendienst erzeugt keine Querschnitte",
   "this-alignment-service-follows-no-body-along-an": "dieser Achsendienst verfolgt keinen Körper entlang einer Achse",
+  "this-alignment-service-looks-over-no-sight-field": "dieser Achsendienst überblickt kein Sichtfeld",
   "this-alignment-service-measures-a-sight-distance-from": "dieser Achsdienst misst eine Sichtweite nur von einer einzelnen Station aus",
   "this-alignment-service-measures-no-bodies-along-an": "dieser Trassendienst misst keine Körper entlang einer Trasse",
   "this-alignment-service-measures-no-sight-distance": "dieser Trassendienst misst keine Sichtweite",

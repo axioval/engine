@@ -317,6 +317,7 @@ pub use narrow_way::{NarrowPlace, NarrowWayRequest, NarrowWays};
 pub use overhang::{Overhang, overhangs};
 pub use plan_figure::PlanFigure;
 pub use schema::ColumnKind;
+pub use sight_field::{SightField, SightFieldBody, SightFieldRequest, SightFieldView};
 
 /// One trusted column of a table parameter.
 ///
@@ -1381,6 +1382,7 @@ mod setback;
 mod side_distance;
 mod sight;
 mod sight_distance;
+mod sight_field;
 mod source_metadata;
 mod space;
 mod station_profile;

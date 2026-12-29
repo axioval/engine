@@ -37,6 +37,7 @@
 
 use crate::alignment_body::{AlignmentBody, AlignmentBodyRequest};
 use crate::alignment_pair::{AlignmentPair, AlignmentPairRequest};
+use crate::sight_field::{SightField, SightFieldRequest};
 use std::sync::Arc;
 
 use axioval_ir::{Evidence, ObjectId};
@@ -487,6 +488,22 @@ pub trait AlignmentService: Send + Sync + 'static {
         )))
     }
 
+    /// The bodies in the sight fields where an alignment crosses another
+    /// ([`SightField`]).
+    ///
+    /// The default refuses, so a service that looks over no field fails closed
+    /// rather than answering that nothing stands in it.
+    // gate: measures length
+    fn measure_sight_field(
+        &self,
+        request: &SightFieldRequest,
+    ) -> Result<SightField, AlignmentError> {
+        let _ = request;
+        Err(AlignmentError::Unavailable(message!(
+            "this alignment service looks over no sight field"
+        )))
+    }
+
     /// The least and greatest width, height, area and underside of a body in
     /// the sections all along an alignment ([`AlignmentBody`]).
     ///
@@ -568,6 +585,24 @@ impl AlignmentServiceHandle {
             return Err(AlignmentError::InvalidMeasurement);
         }
         Ok(pair)
+    }
+
+    /// The bodies in the sight fields where an alignment crosses another.
+    ///
+    /// # Errors
+    ///
+    /// [`AlignmentError::InvalidMeasurement`] for a request that is none, and
+    /// whatever the service refuses.
+    pub fn measure_sight_field(
+        &self,
+        request: &SightFieldRequest,
+    ) -> Result<SightField, AlignmentError> {
+        request.sound()?;
+        let field = crate::timing::host("alignment", || self.0.measure_sight_field(request))?;
+        if !field.answers(request) {
+            return Err(AlignmentError::InvalidMeasurement);
+        }
+        Ok(field)
     }
 
     /// A body's sections all along an alignment.

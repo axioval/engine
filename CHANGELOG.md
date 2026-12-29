@@ -43,6 +43,9 @@ All notable changes are documented here. This project follows Semantic Versionin
   Hosts answer `TerrainService::measure_gap`, which refuses by default (#637).
 - `bends` lists the bends and corners of a pipe, a cable or a bar with their radius,
   angle and the straight lengths beside them (#657).
+- `sight_field_bodies` lists what stands in the sight field where an alignment crosses
+  another, seen from a stated distance before the crossing. Hosts answer
+  `AlignmentService::measure_sight_field`, which refuses by default (#646).
 - `layer_junctions` tells whether chosen layers of an element run on into each element it
   meets: the gap between them and over how much of the junction they touch (#640).
 - `reached_spaces` lists every space one gets to from a space, a door, a stair or a lift

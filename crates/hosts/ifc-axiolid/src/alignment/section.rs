@@ -251,7 +251,7 @@ impl Solid {
 
     /// The body's winding number around `point`, rounded: each triangle's
     /// solid angle (Van Oosterom and Strackee) summed over the full sphere.
-    fn winding(&self, point: [f64; 3]) -> i64 {
+    pub(super) fn winding(&self, point: [f64; 3]) -> i64 {
         let mut total = 0.0;
         for triangle in &self.triangles {
             let [a, b, c] = triangle

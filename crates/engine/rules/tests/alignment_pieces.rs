@@ -12,7 +12,8 @@ use axioval_engine::{
     AlignmentInterval, AlignmentPair, AlignmentPairRequest, AlignmentParameter, AlignmentPosition,
     AlignmentProfile, AlignmentProfileRequest, AlignmentRequest, AlignmentService,
     AlignmentServiceHandle, AlongExtremes, BodyStretch, CapabilityRegistry, MeasuredMember,
-    Measurement, MemberValue, ProfilePiece, SightDistance, SightDistanceRequest, measured_members,
+    Measurement, MemberValue, ProfilePiece, SightDistance, SightDistanceRequest, SightField,
+    SightFieldBody, SightFieldRequest, SightFieldView, measured_members,
 };
 use axioval_ir::Evidence;
 use common::{Model, id, source};
@@ -69,6 +70,33 @@ impl AlignmentService for Road {
             least: gap(0.0),
             greatest: gap(30.0),
             evidence: evidence(self.exact, "pair"),
+        })
+    }
+
+    /// Every body named stands in the one field, the last perhaps.
+    fn measure_sight_field(
+        &self,
+        request: &SightFieldRequest,
+    ) -> Result<SightField, AlignmentError> {
+        let last = request.bodies.last().cloned();
+        let off = if self.exact { 0.0 } else { 0.01 };
+        Ok(SightField {
+            request: request.clone(),
+            views: vec![SightFieldView {
+                certain: true,
+                crossing: (1050.0, 1050.0),
+                eye: (1050.0 - request.back, 1050.0 - request.back),
+                bodies: request
+                    .bodies
+                    .iter()
+                    .map(|body| SightFieldBody {
+                        object: body.clone(),
+                        certain: Some(body) != last.as_ref(),
+                        above: (0.7 - off, 0.7 + off),
+                    })
+                    .collect(),
+            }],
+            evidence: evidence(self.exact, "field"),
         })
     }
 
@@ -172,6 +200,8 @@ fn ask(exact: bool, list: &str) -> (Vec<MeasuredMember>, Arc<Road>) {
     let (project, mut services) = Model::default()
         .object("axis", "alignment")
         .object("track", "railway")
+        .object("car", "beam")
+        .object("sign", "post")
         .services();
     let road = Arc::new(Road {
         exact,
@@ -304,5 +334,20 @@ fn a_body_is_followed_as_exactly_as_it_is_drawn() {
         assert!(low <= 2.5 && 2.5 <= high && (high > low) != exact);
         assert_eq!(bounds(stretch, "least_width_station"), (1040.0, 1040.0));
         assert!(bounds(stretch, "least_underside").0 <= -1.0);
+    }
+}
+
+#[test]
+fn a_sight_field_is_as_exact_as_the_bodies_in_it() {
+    for exact in [true, false] {
+        let list =
+            "sight_field_bodies;with=railway;bodies=beam,post;back=10;reach=30;low=0.8;high=2.5";
+        let (found, _) = ask(exact, list);
+        assert_eq!(found.len(), 2, "{found:?}");
+        assert!(found.iter().all(|body| body.exact == exact));
+        assert_eq!([found[0].certain, found[1].certain], [true, false]);
+        assert_eq!(bounds(&found[0], "eye_station"), (1040.0, 1040.0));
+        let (low, high) = bounds(&found[0], "above");
+        assert!(low <= 0.7 && 0.7 <= high && (high > low) != exact);
     }
 }

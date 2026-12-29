@@ -94,6 +94,52 @@ impl Site {
         own
     }
 
+    /// A thing standing beside, by its corners.
+    fn proxy(&mut self, [x, y, z]: [[f64; 2]; 3]) {
+        let own = self.1;
+        self.1 += 1000;
+        let [cx, cy] = [x, y].map(|[a, b]| f64::midpoint(a, b));
+        writeln!(
+            self.0,
+            "#{}=IFCCARTESIANPOINT(({cx:?},{cy:?}));\n\
+             #{}=IFCAXIS2PLACEMENT2D(#{},$);\n\
+             #{}=IFCRECTANGLEPROFILEDEF(.AREA.,$,#{},{:?},{:?});\n\
+             #{}=IFCCARTESIANPOINT((0.,0.,{:?}));\n\
+             #{}=IFCAXIS2PLACEMENT3D(#{},$,$);\n\
+             #{}=IFCDIRECTION((0.,0.,1.));\n\
+             #{}=IFCEXTRUDEDAREASOLID(#{},#{},#{},{:?});\n\
+             #{}=IFCSHAPEREPRESENTATION(#7,'Body','SweptSolid',(#{}));\n\
+             #{}=IFCPRODUCTDEFINITIONSHAPE($,$,(#{}));\n\
+             #{}=IFCLOCALPLACEMENT($,#5);\n\
+             #{own}=IFCBUILDINGELEMENTPROXY('{own:022}',$,'{own}',$,$,#{},#{},$,$);",
+            own + 1,
+            own + 2,
+            own + 1,
+            own + 3,
+            own + 2,
+            x[1] - x[0],
+            y[1] - y[0],
+            own + 4,
+            z[0],
+            own + 5,
+            own + 4,
+            own + 6,
+            own + 7,
+            own + 3,
+            own + 5,
+            own + 6,
+            z[1] - z[0],
+            own + 8,
+            own + 7,
+            own + 9,
+            own + 8,
+            own + 10,
+            own + 10,
+            own + 9
+        )
+        .unwrap();
+    }
+
     /// What `rule` finds at the alignment `own`, `others` compared with.
     fn check(&self, name: &str, own: usize, others: &[usize], rule: &Value) -> Vec<String> {
         let drawing = Drawing::given("IFC4X3_ADD2", &self.0);
@@ -187,6 +233,44 @@ fn a_bend_is_crossed_twice_and_a_side_road_ends_on_the_main_one() {
     assert_eq!(site.check("side", branch, &[bend], &how_many(1.0)), held());
     let square = every(&[angled(89.9, 90.0), near("station", 60.0)]);
     assert_eq!(site.check("side-2", branch, &[bend], &square), held());
+}
+
+/// A side road ends on a main one that bends; a car, a hedge and a crown stand
+/// beside.
+#[test]
+fn a_junction_keeps_its_sight_field_free() {
+    let mut site = Site::new();
+    let main = site.line([0.0, 0.0], 0.0, &[(100.0, None)], 100.0);
+    let branch = site.line([50.0, 0.0], 90.0, &[(40.0, None)], 100.0);
+    let field = |high: f64| {
+        format!(
+            "sight_field_bodies;with=@others;bodies=IfcBuildingElementProxy;back=10;reach=30;low=0.8;high={high}"
+        )
+    };
+    let count = |high: f64| over(&field(high), "sum", &number(1.0));
+    site.proxy([[40.0, 44.0], [4.0, 6.0], [100.0, 101.5]]);
+    site.proxy([[52.0, 56.0], [4.0, 6.0], [100.0, 100.7]]);
+    site.proxy([[52.0, 56.0], [4.0, 6.0], [102.6, 108.0]]);
+    site.proxy([[20.0, 30.0], [8.0, 8.2], [100.0, 103.0]]);
+    let only = |high: f64, of: f64| compared(&count(high), "equals", &number(of));
+    assert_eq!(
+        site.check("sight", branch, &[main], &only(2.5, 1.0)),
+        held()
+    );
+    assert_eq!(
+        site.check("sight-2", branch, &[main], &only(3.0, 2.0)),
+        held()
+    );
+    let there = over(
+        &field(2.5),
+        "all",
+        &json!({"kind": "and", "operands": [near("station", 0.0), near("eye_station", 10.0)]}),
+    );
+    assert_eq!(site.check("sight-3", branch, &[main], &there), held());
+    // The main road is seen from either side of the crossing it goes through.
+    let short = site.line([90.0, -5.0], 90.0, &[(40.0, None)], 100.0);
+    let found = site.check("sight-4", short, &[main], &only(2.5, 0.0));
+    assert!(found.len() == 1 && found[0].contains("5.00"), "{found:?}");
 }
 
 /// Two tracks 4 m apart through a bend, running apart on the straight after.

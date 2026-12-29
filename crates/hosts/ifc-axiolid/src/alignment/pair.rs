@@ -50,21 +50,21 @@ fn cross(a: P2, b: P2) -> f64 {
 
 /// A line's place, direction and height at one plan distance.
 #[derive(Clone, Copy)]
-struct Seen {
-    at: P2,
+pub(super) struct Seen {
+    pub(super) at: P2,
     way: P2,
-    height: f64,
+    pub(super) height: f64,
 }
 
 /// One centreline in the model's plan.
-struct Line<'c> {
+pub(super) struct Line<'c> {
     line: &'c Centreline,
     slack: f64,
 }
 
 /// A stretch of a line, straightened.
 #[derive(Clone, Copy)]
-struct Stretch {
+pub(super) struct Stretch {
     from: f64,
     to: f64,
     middle: Seen,
@@ -75,6 +75,14 @@ struct Stretch {
 }
 
 impl Stretch {
+    pub(super) fn sag(&self) -> f64 {
+        self.sag
+    }
+
+    pub(super) fn end(&self) -> f64 {
+        self.to
+    }
+
     fn half(&self) -> f64 {
         0.5 * (self.to - self.from)
     }
@@ -126,7 +134,11 @@ impl<'c> Line<'c> {
         }
     }
 
-    fn see(&self, at: f64) -> Result<Seen, String> {
+    pub(super) fn slack(&self) -> f64 {
+        self.slack
+    }
+
+    pub(super) fn see(&self, at: f64) -> Result<Seen, String> {
         let at = at.clamp(0.0, self.line.length);
         let failed = |error: axiolid_contracts::GeomError| {
             message!(
@@ -177,7 +189,7 @@ impl<'c> Line<'c> {
     }
 
     /// The line from `from` to `to`, cut where it may turn on the spot.
-    fn whole(&self, from: f64, to: f64) -> Result<Vec<Stretch>, String> {
+    pub(super) fn whole(&self, from: f64, to: f64) -> Result<Vec<Stretch>, String> {
         let mut cuts = vec![from];
         cuts.extend(
             self.line
@@ -192,7 +204,7 @@ impl<'c> Line<'c> {
             .collect()
     }
 
-    fn halves(&self, stretch: &Stretch) -> Result<[Stretch; 2], String> {
+    pub(super) fn halves(&self, stretch: &Stretch) -> Result<[Stretch; 2], String> {
         let middle = f64::midpoint(stretch.from, stretch.to);
         Ok([
             self.stretch(stretch.from, middle)?,
@@ -202,17 +214,27 @@ impl<'c> Line<'c> {
 }
 
 /// A crossing by the plan distances along both lines.
-struct Met {
-    certain: bool,
-    own: (f64, f64),
-    other: (f64, f64),
+pub(super) struct Met {
+    pub(super) certain: bool,
+    pub(super) own: (f64, f64),
+    pub(super) other: (f64, f64),
 }
 
 /// The two lines, and how many pairs of stretches were looked at.
-struct Pair<'c> {
-    own: Line<'c>,
-    other: Line<'c>,
+pub(super) struct Pair<'c> {
+    pub(super) own: Line<'c>,
+    pub(super) other: Line<'c>,
     looked: usize,
+}
+
+impl<'c> Pair<'c> {
+    pub(super) fn new(own: &'c Centreline, other: &'c Centreline) -> Self {
+        Self {
+            own: Line::new(own),
+            other: Line::new(other),
+            looked: 0,
+        }
+    }
 }
 
 impl Pair<'_> {
@@ -266,7 +288,7 @@ impl Pair<'_> {
         Ok(None)
     }
 
-    fn crossings(&mut self, from: f64, to: f64) -> Result<Vec<Met>, String> {
+    pub(super) fn crossings(&mut self, from: f64, to: f64) -> Result<Vec<Met>, String> {
         let mut pending: Vec<(Stretch, Stretch)> = Vec::new();
         let others = self.other.whole(0.0, self.other.line.length)?;
         for own in self.own.whole(from, to)? {
@@ -491,11 +513,7 @@ impl IfcAlignmentService {
         if from > to {
             return Err(AlignmentError::InvalidMeasurement);
         }
-        let mut pair = Pair {
-            own: Line::new(own),
-            other: Line::new(other),
-            looked: 0,
-        };
+        let mut pair = Pair::new(own, other);
         let label = |line: &Centreline, (low, high): (f64, f64)| {
             let within = (low.clamp(0.0, line.length), high.clamp(0.0, line.length));
             stations(

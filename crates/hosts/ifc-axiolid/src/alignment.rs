@@ -83,6 +83,7 @@ use super::{PRODUCT_REPRESENTATION, Parsed, context_frame, entity_id, session, w
 
 mod along;
 mod elements;
+mod field;
 mod pair;
 mod profile;
 mod section;
@@ -1205,6 +1206,13 @@ impl AlignmentService for IfcAlignmentService {
         request: &axioval_engine::AlignmentPairRequest,
     ) -> Result<axioval_engine::AlignmentPair, AlignmentError> {
         self.pair(request)
+    }
+
+    fn measure_sight_field(
+        &self,
+        request: &axioval_engine::SightFieldRequest,
+    ) -> Result<axioval_engine::SightField, AlignmentError> {
+        self.sight_field(request)
     }
 
     fn measure_alignment_body(

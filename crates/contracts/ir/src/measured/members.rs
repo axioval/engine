@@ -30,6 +30,7 @@ mod documents;
 mod driving;
 mod ends;
 mod facings;
+mod fields_of_view;
 pub(super) mod grids;
 mod grounds;
 pub(super) mod joined;
@@ -5572,6 +5573,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
     },
     stretches::SECTIONS_ALONG,
     pieces::SIGHT_DISTANCES,
+    fields_of_view::SIGHT_FIELD_BODIES,
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "sight_view",

@@ -455,6 +455,11 @@ const COVERED: &[(&str, &str, &str)] = &[
         "a_junction_is_as_exact_as_both_bodies",
     ),
     (
+        "sight_field_bodies",
+        "tests/alignment_pieces.rs",
+        "a_sight_field_is_as_exact_as_the_bodies_in_it",
+    ),
+    (
         "sections_along",
         "tests/alignment_pieces.rs",
         "a_body_is_followed_as_exactly_as_it_is_drawn",

@@ -728,6 +728,7 @@ const DOMAINS: &[(MeasuredDomain, &[&str])] = &[
             "min_along",
             "rate_along",
             "sight_distances",
+            "sight_field_bodies",
         ],
     ),
 ];

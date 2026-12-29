@@ -134,6 +134,7 @@ mod same_container;
 mod selection;
 mod setback;
 mod shelf_capacity;
+mod sight_fields;
 mod slab_contact;
 mod slab_stack;
 mod solid_distance;
@@ -448,6 +449,7 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
         .and_then(|registry| registry.register_measured(bends::BendMeasures))
         .and_then(|registry| registry.register_measured(facings::FacingMeasures))
         .and_then(|registry| registry.register_measured(water::WaterMeasures))
+        .and_then(|registry| registry.register_measured(sight_fields::SightFieldMeasures))
         .and_then(|registry| registry.register_measured(layer_junctions::JunctionMeasures))
         .and_then(|registry| registry.register_measured(reached::ReachedMeasures))
         .and_then(|registry| registry.register_measured(stretches::StretchMeasures))

@@ -134158,6 +134158,293 @@
       "available": true
     },
     {
+      "name": "sight_field_bodies",
+      "parameters": [
+        {
+          "key": "with",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The alignments it crosses and looks along: source kinds, or `@` a selector parameter of the rule."
+            },
+            {
+              "language": "de",
+              "text": "Die Achsen, die sie kreuzt und an denen entlang geblickt wird: Quellarten oder mit `@` ein Selektorparameter der Regel."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "bodies",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "What must not stand in the field: source kinds, or `@` a selector parameter of the rule."
+            },
+            {
+              "language": "de",
+              "text": "Was nicht im Sichtfeld stehen darf: Quellarten oder mit `@` ein Selektorparameter der Regel."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "back",
+          "kind": {
+            "type": "length",
+            "minimum": 0.001
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "How far before the crossing the eye stands, along the alignment, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit vor der Kreuzung das Auge steht, entlang der Achse, in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "reach",
+          "kind": {
+            "type": "length",
+            "minimum": 0.001
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "How far along the other alignment it has to see to either side, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit es an der anderen Achse nach beiden Seiten sehen muss, in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "low",
+          "kind": {
+            "type": "length",
+            "minimum": -100.0
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The height the field starts at above the plane through both alignments there, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Die Höhe über der Ebene durch beide Achsen dort, in der das Sichtfeld beginnt, in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "high",
+          "kind": {
+            "type": "length",
+            "minimum": -100.0
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The height it ends at, above `low`, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Die Höhe, in der es endet, über `low`, in Metern."
+            }
+          ],
+          "references": "length"
+        }
+      ],
+      "services": [
+        "alignment",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "one of the alignments cannot be read, or whether one is selected is undecided",
+        "a selected body has no closed body that can be measured",
+        "the alignment ends between the crossing and the eye"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Bodies in the sight field"
+        },
+        {
+          "language": "de",
+          "text": "Körper im Sichtfeld"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "Everything selected that stands in the sight field where the alignment crosses another: seen from the stated distance before the crossing, over the stated stretch of the other to either side, between two heights. The field follows the bends of the other. One member for each body and each side one comes from."
+        },
+        {
+          "language": "de",
+          "text": "Alles Ausgewählte, das im Sichtfeld steht, wo die Achse eine andere kreuzt: gesehen aus der angegebenen Entfernung vor der Kreuzung, über die angegebene Strecke der anderen nach beiden Seiten, zwischen zwei Höhen. Das Sichtfeld folgt den Bögen der anderen. Ein Glied je Körper und je Seite, von der man kommt."
+        }
+      ],
+      "fields": [
+        {
+          "name": "body",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Body"
+            },
+            {
+              "language": "de",
+              "text": "Körper"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "What stands in the field."
+            },
+            {
+              "language": "de",
+              "text": "Was im Sichtfeld steht."
+            }
+          ]
+        },
+        {
+          "name": "along",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Other alignment"
+            },
+            {
+              "language": "de",
+              "text": "Andere Achse"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The alignment looked along."
+            },
+            {
+              "language": "de",
+              "text": "Die Achse, an der entlang geblickt wird."
+            }
+          ]
+        },
+        {
+          "name": "station",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Station"
+            },
+            {
+              "language": "de",
+              "text": "Station"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The station of the crossing."
+            },
+            {
+              "language": "de",
+              "text": "Die Station der Kreuzung."
+            }
+          ]
+        },
+        {
+          "name": "eye_station",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Station of the eye"
+            },
+            {
+              "language": "de",
+              "text": "Station des Auges"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The station the eye stands at."
+            },
+            {
+              "language": "de",
+              "text": "Die Station, an der das Auge steht."
+            }
+          ]
+        },
+        {
+          "name": "above",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Height in the field"
+            },
+            {
+              "language": "de",
+              "text": "Höhe im Sichtfeld"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How high above the lower side of the field the body reaches in it."
+            },
+            {
+              "language": "de",
+              "text": "Wie hoch der Körper im Sichtfeld über dessen Unterseite reicht."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "alignment"
+      ],
+      "lastingKey": null,
+      "available": true
+    },
+    {
       "name": "sight_view",
       "parameters": [
         {

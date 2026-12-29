@@ -3854,6 +3854,424 @@
         "sha256:3014879870b9d4f1b1a20f6cf69211ca2ca7b4fa3d1840453f75f1ad7f05e854",
         "sha256:2cda03482ba7457d7b2842fe3b2ae201557368f61635a839742f9018a4c9f2d4"
       ]
+    },
+    {
+      "id": "expressions-77",
+      "title": "A lookup reads a key column stating steps, the last row open",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/right",
+          "value": {
+            "kind": "lookup",
+            "table": "limits",
+            "keys": {
+              "usage": {"kind": "literal", "value": {"type": "string", "value": "public"}},
+              "length": {"kind": "literal", "value": {"type": "number", "value": 4.0}}
+            },
+            "column": "maximum",
+            "steps": {"length": "upTo"}
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "usage": {"type": "string", "value": "public"},
+                "length": {"type": "number", "value": 3.0},
+                "maximum": {"type": "number", "value": 8.0}
+              },
+              {
+                "usage": {"type": "string", "value": "public"},
+                "length": {"type": "number", "value": 10.0},
+                "maximum": {"type": "number", "value": 6.0}
+              },
+              {"usage": {"type": "string", "value": "public"}, "maximum": {"type": "number", "value": 4.0}}
+            ]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/limits",
+          "value": {
+            "id": "limits",
+            "name": {"default": "Limits"},
+            "kind": "table",
+            "columns": [
+              {"id": "usage", "name": {"default": "Usage"}, "kind": "textPattern"},
+              {"id": "length", "name": {"default": "Length"}, "kind": "number", "required": false},
+              {"id": "maximum", "name": {"default": "Maximum"}, "kind": "number"}
+            ]
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:39ba0366c06ad62b3994b44c0772170b9c5083d7028bf794a1ac2a266341a58f",
+        "sha256:7303cc4fcb3d1799450c5c34c0a4fa28100b0484a73db8f69ab56411e6b858a6"
+      ]
+    },
+    {
+      "id": "expressions-78",
+      "title": "A lookup's empty `steps` are its default",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/right",
+          "value": {
+            "kind": "lookup",
+            "table": "limits",
+            "keys": {
+              "usage": {"kind": "literal", "value": {"type": "string", "value": "public"}},
+              "length": {"kind": "literal", "value": {"type": "number", "value": 4.0}}
+            },
+            "column": "maximum",
+            "steps": {}
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "usage": {"type": "string", "value": "public"},
+                "length": {"type": "number", "value": 3.0},
+                "maximum": {"type": "number", "value": 8.0}
+              },
+              {
+                "usage": {"type": "string", "value": "public"},
+                "length": {"type": "number", "value": 10.0},
+                "maximum": {"type": "number", "value": 6.0}
+              },
+              {"usage": {"type": "string", "value": "public"}, "maximum": {"type": "number", "value": 4.0}}
+            ]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/limits",
+          "value": {
+            "id": "limits",
+            "name": {"default": "Limits"},
+            "kind": "table",
+            "columns": [
+              {"id": "usage", "name": {"default": "Usage"}, "kind": "textPattern"},
+              {"id": "length", "name": {"default": "Length"}, "kind": "number", "required": false},
+              {"id": "maximum", "name": {"default": "Maximum"}, "kind": "number"}
+            ]
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:761650fe2d1e80d170c0047d68539cda091de18e8d318fa305dfa3042cdaa9ee",
+        "sha256:7303cc4fcb3d1799450c5c34c0a4fa28100b0484a73db8f69ab56411e6b858a6"
+      ]
+    },
+    {
+      "id": "expressions-79",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.right`: a step no format knows",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/right",
+          "value": {
+            "kind": "lookup",
+            "table": "limits",
+            "keys": {
+              "usage": {"kind": "literal", "value": {"type": "string", "value": "public"}},
+              "length": {"kind": "literal", "value": {"type": "number", "value": 4.0}}
+            },
+            "column": "maximum",
+            "steps": {"length": "atMost"}
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "usage": {"type": "string", "value": "public"},
+                "length": {"type": "number", "value": 3.0},
+                "maximum": {"type": "number", "value": 8.0}
+              },
+              {
+                "usage": {"type": "string", "value": "public"},
+                "length": {"type": "number", "value": 10.0},
+                "maximum": {"type": "number", "value": 6.0}
+              },
+              {"usage": {"type": "string", "value": "public"}, "maximum": {"type": "number", "value": 4.0}}
+            ]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/limits",
+          "value": {
+            "id": "limits",
+            "name": {"default": "Limits"},
+            "kind": "table",
+            "columns": [
+              {"id": "usage", "name": {"default": "Usage"}, "kind": "textPattern"},
+              {"id": "length", "name": {"default": "Length"}, "kind": "number", "required": false},
+              {"id": "maximum", "name": {"default": "Maximum"}, "kind": "number"}
+            ]
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "expressions-80",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.right`: steps for `width`, which is none of its keys",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/right",
+          "value": {
+            "kind": "lookup",
+            "table": "limits",
+            "keys": {
+              "usage": {"kind": "literal", "value": {"type": "string", "value": "public"}},
+              "length": {"kind": "literal", "value": {"type": "number", "value": 4.0}}
+            },
+            "column": "maximum",
+            "steps": {"width": "upTo"}
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "usage": {"type": "string", "value": "public"},
+                "length": {"type": "number", "value": 3.0},
+                "maximum": {"type": "number", "value": 8.0}
+              },
+              {
+                "usage": {"type": "string", "value": "public"},
+                "length": {"type": "number", "value": 10.0},
+                "maximum": {"type": "number", "value": 6.0}
+              },
+              {"usage": {"type": "string", "value": "public"}, "maximum": {"type": "number", "value": 4.0}}
+            ]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/limits",
+          "value": {
+            "id": "limits",
+            "name": {"default": "Limits"},
+            "kind": "table",
+            "columns": [
+              {"id": "usage", "name": {"default": "Usage"}, "kind": "textPattern"},
+              {"id": "length", "name": {"default": "Length"}, "kind": "number", "required": false},
+              {"id": "maximum", "name": {"default": "Maximum"}, "kind": "number"}
+            ]
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-81",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.right`: steps for a column of texts",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/right",
+          "value": {
+            "kind": "lookup",
+            "table": "limits",
+            "keys": {
+              "usage": {"kind": "literal", "value": {"type": "string", "value": "public"}},
+              "length": {"kind": "literal", "value": {"type": "number", "value": 4.0}}
+            },
+            "column": "maximum",
+            "steps": {"usage": "upTo"}
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "usage": {"type": "string", "value": "public"},
+                "length": {"type": "number", "value": 3.0},
+                "maximum": {"type": "number", "value": 8.0}
+              },
+              {
+                "usage": {"type": "string", "value": "public"},
+                "length": {"type": "number", "value": 10.0},
+                "maximum": {"type": "number", "value": 6.0}
+              },
+              {"usage": {"type": "string", "value": "public"}, "maximum": {"type": "number", "value": 4.0}}
+            ]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/limits",
+          "value": {
+            "id": "limits",
+            "name": {"default": "Limits"},
+            "kind": "table",
+            "columns": [
+              {"id": "usage", "name": {"default": "Usage"}, "kind": "textPattern"},
+              {"id": "length", "name": {"default": "Length"}, "kind": "number", "required": false},
+              {"id": "maximum", "name": {"default": "Maximum"}, "kind": "number"}
+            ]
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-82",
+      "title": "rule `ramp-slope` parameter `requirement`: `requirement.compare.right`: a key held against steps is no number",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/right",
+          "value": {
+            "kind": "lookup",
+            "table": "limits",
+            "keys": {
+              "usage": {"kind": "literal", "value": {"type": "string", "value": "public"}},
+              "length": {"kind": "literal", "value": {"type": "string", "value": "long"}}
+            },
+            "column": "maximum",
+            "steps": {"length": "upTo"}
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "usage": {"type": "string", "value": "public"},
+                "length": {"type": "number", "value": 3.0},
+                "maximum": {"type": "number", "value": 8.0}
+              },
+              {
+                "usage": {"type": "string", "value": "public"},
+                "length": {"type": "number", "value": 10.0},
+                "maximum": {"type": "number", "value": 6.0}
+              },
+              {"usage": {"type": "string", "value": "public"}, "maximum": {"type": "number", "value": 4.0}}
+            ]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/limits",
+          "value": {
+            "id": "limits",
+            "name": {"default": "Limits"},
+            "kind": "table",
+            "columns": [
+              {"id": "usage", "name": {"default": "Usage"}, "kind": "textPattern"},
+              {"id": "length", "name": {"default": "Length"}, "kind": "number", "required": false},
+              {"id": "maximum", "name": {"default": "Maximum"}, "kind": "number"}
+            ]
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "expressions-83",
+      "title": "A lookup's key columns state steps from, below and above their numbers",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/right",
+          "value": {
+            "kind": "lookup",
+            "table": "limits",
+            "keys": {
+              "usage": {"kind": "literal", "value": {"type": "string", "value": "public"}},
+              "length": {"kind": "literal", "value": {"type": "number", "value": 4.0}},
+              "width": {"kind": "literal", "value": {"type": "number", "value": 4.0}},
+              "height": {"kind": "literal", "value": {"type": "number", "value": 4.0}}
+            },
+            "column": "maximum",
+            "steps": {"length": "from", "width": "below", "height": "above"}
+          }
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/limits",
+          "value": {
+            "type": "table",
+            "value": [
+              {
+                "usage": {"type": "string", "value": "public"},
+                "maximum": {"type": "number", "value": 6.0},
+                "length": {"type": "number", "value": 3.0},
+                "width": {"type": "number", "value": 5.0},
+                "height": {"type": "number", "value": 0.5}
+              }
+            ]
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/limits",
+          "value": {
+            "id": "limits",
+            "name": {"default": "Limits"},
+            "kind": "table",
+            "columns": [
+              {"id": "usage", "name": {"default": "Usage"}, "kind": "textPattern"},
+              {"id": "length", "name": {"default": "Length"}, "kind": "number", "required": false},
+              {"id": "width", "name": {"default": "Width"}, "kind": "number", "required": false},
+              {"id": "height", "name": {"default": "Height"}, "kind": "number", "required": false},
+              {"id": "maximum", "name": {"default": "Maximum"}, "kind": "number"}
+            ]
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:d2ba29c953f6d71fe87927ab519522cb962855b3937ef99b08be665246fd2b2e",
+        "sha256:14e3e9a9cd92dd5913ac7e88fae67317f6430df7bc82d34341fdfb84a7a2cd94"
+      ]
     }
   ]
 }

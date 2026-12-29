@@ -16,7 +16,7 @@ use axioval_engine::expression::{
 };
 use axioval_engine::{CompiledRule, NotEvaluatedReason, RuleContext};
 use axioval_ir::Object;
-use axioval_ir::contract::{AggregateSource, Expression, ParameterValue, Selector};
+use axioval_ir::contract::{AggregateSource, Expression, KeySide, ParameterValue, Selector};
 
 use crate::expression_leaves::ObjectLeaves;
 
@@ -183,8 +183,14 @@ impl ExpressionContext for ColumnLeaves<'_> {
         self.leaves.derived(name)
     }
 
-    fn lookup(&mut self, table: &str, keys: &BTreeMap<String, Value>, column: &str) -> Leaf {
-        self.leaves.lookup(table, keys, column)
+    fn lookup(
+        &mut self,
+        table: &str,
+        keys: &BTreeMap<String, Value>,
+        steps: &BTreeMap<String, KeySide>,
+        column: &str,
+    ) -> Leaf {
+        self.leaves.lookup(table, keys, steps, column)
     }
 
     fn table(

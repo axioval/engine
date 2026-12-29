@@ -79,6 +79,12 @@ pub enum Expression {
         table: String,
         /// The value each key column is matched against, by column ID.
         keys: BTreeMap<String, Expression>,
+        /// How a numeric key column states steps, by column ID: the row
+        /// whose number the key reaches or stays within applies, and of
+        /// several the nearest. A key column not named is matched exactly.
+        /// A blank cell of a stepped column is the open end.
+        #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+        steps: BTreeMap<String, KeySide>,
         column: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         label: Option<String>,
@@ -726,6 +732,22 @@ impl DecimalSeparator {
     }
 }
 
+/// Which keys a row of a stepped key column applies to, by the number in
+/// its cell. Of the rows that apply, the one with the nearest number counts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase")]
+pub enum KeySide {
+    /// Keys up to the number, itself included.
+    UpTo,
+    /// Keys less than the number.
+    Below,
+    /// Keys from the number on, itself included.
+    From,
+    /// Keys greater than the number.
+    Above,
+}
+
 /// How a slope is stated.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
@@ -809,6 +831,8 @@ pub enum ExpressionError {
     },
     #[error("{}", message!("a `lookup` expression of `{table}` matches no key column", table))]
     NoKeys { table: String },
+    #[error("{}", message!("a `lookup` expression of `{table}` states steps for `{key}`, which is none of its keys", table, key))]
+    StepWithoutKey { table: String, key: String },
     #[error("a literal number is not finite")]
     NotFinite,
     #[error("{}", message!("an aggregate `{function}` takes a `value` unless it counts, and a count takes none", function = format!("{:?}", function)))]
@@ -1508,6 +1532,7 @@ impl Expression {
             Self::Lookup {
                 table,
                 keys,
+                steps,
                 column,
                 ..
             } => {
@@ -1520,6 +1545,12 @@ impl Expression {
                 }
                 for key in keys.keys() {
                     blank(kind, "key column", key)?;
+                }
+                if let Some(key) = steps.keys().find(|key| !keys.contains_key(*key)) {
+                    return Err(ExpressionError::StepWithoutKey {
+                        table: table.clone(),
+                        key: key.clone(),
+                    });
                 }
             }
             Self::Catalogue {

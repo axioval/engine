@@ -165,7 +165,7 @@ pub fn definitions(
         property["valueKind"] = json!("string");
     }
     serde_json::from_value(json!({
-        "schemaVersion": "0.2.0",
+        "schemaVersion": "0.3.0",
         "package": {
             "id": "t:definitions",
             "name": text("test"),
@@ -219,7 +219,7 @@ pub fn rule(
 
 pub fn ruleset(rules: Vec<Value>) -> RuleSetPackage {
     serde_json::from_value(json!({
-        "schemaVersion": "0.2.0",
+        "schemaVersion": "0.3.0",
         "package": {
             "id": "t:ruleset",
             "name": text("test"),

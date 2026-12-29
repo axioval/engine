@@ -47,10 +47,12 @@ by its `kind`:
 | `selector` | an input of one selector block | `{"block": …}` |
 | `selectors` | an input of a list of selector blocks | `{"blocks": [ … ]}` |
 | `aggregateSource` | an input of one `source.` or `members.` block | `{"block": …}` |
-| `literal`, `name`, `choice`, `expressionOperator`, `selectorOperator`, `flag`, `path`, `value` | a field, in its JSON form | the value itself |
+| `literal`, `name`, `choice`, `expressionOperator`, `selectorOperator`, `choiceMap`, `flag`, `path`, `value` | a field, in its JSON form | the value itself |
 
 A `name` field offers the choices its `refers` names (property sets,
 parameters, tables, catalogues, rules, classifications …); a `choice` its `options`;
+a `choiceMap` one of its `options` by name (how a lookup's key columns state
+steps, `{"height": "upTo"}`);
 an operator field the operators of `expressionComparisons` or
 `selectorComparisons`; a `path` is the list of relationship steps a
 `related` selector writes; a `value` is a parameter value in the package

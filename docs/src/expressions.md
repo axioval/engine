@@ -516,6 +516,35 @@ A rule's table parameters are read three ways, `lookup`, `interpolate`
 and `lookup2`. `lookup` selects the most
 specific row whose key cells match its keys, as `keyed-limit` does
 ([Expression requirements](./capabilities.md#expression-requirements)).
+
+Standards state many tables in steps: this limit up to 7 m, that one up to
+13 m, a third beyond. `steps` says so of a numeric key column (#632):
+
+```json
+{"kind": "lookup", "table": "wall_thickness", "column": "minimum",
+ "keys": {"class": {"kind": "property", "propertySet": "Pset_WallCommon", "property": "Reference"},
+          "height": {"kind": "property", "propertySet": "axioval:measured", "property": "extent_z"}},
+ "steps": {"height": "upTo"}}
+```
+
+- A row applies to keys `upTo` the number in its cell (itself included),
+  `below` it, `from` it on (itself included) or `above` it. Of the rows that
+  apply, those most specific in the other keys count, and of these the one
+  with the nearest number, in whatever order the table states them. A blank
+  cell is the open end: every key beyond the last number.
+- With several stepped columns the row nearest in each counts. Where two rows
+  are each nearer in one column, as in a grid lacking a corner, the lookup is
+  not evaluated, and so are two rows stating the same step.
+- A key no row applies to gives `null`, as any lookup without a matching
+  row, and so does a key of `null`.
+- A key interval reaching across a step gives every value the rows it reaches
+  state: the value they share, or the interval that holds their numbers, so a
+  measured value that satisfies every one of them passes. Texts that differ,
+  or a row on one side only, are not evaluated. A measured key lies on a step
+  within the rounding of what it was measured from, as in a comparison.
+- The type checker refuses steps for a column that holds no numbers, that is
+  none of the lookup's keys, or that is read at another dimension.
+
 `interpolate` reads a value between a table's rows, as norm tables state
 values at grid points and say intermediate values are interpolated
 linearly (a clear width by occupant count, a cover by span):

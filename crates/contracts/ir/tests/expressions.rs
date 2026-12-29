@@ -140,6 +140,16 @@ fn structure_serde_cannot_state_is_refused_by_validation() {
         }
     );
     assert_eq!(
+        invalid(
+            &json!({"kind": "lookup", "table": "limits", "column": "maximum",
+            "keys": {"height": {"kind": "null"}}, "steps": {"width": "upTo"}})
+        ),
+        ExpressionError::StepWithoutKey {
+            table: "limits".into(),
+            key: "width".into()
+        }
+    );
+    assert_eq!(
         invalid(&json!({"kind": "lookup", "table": "limits", "keys": {}, "column": "maximum"})),
         ExpressionError::NoKeys {
             table: "limits".into()

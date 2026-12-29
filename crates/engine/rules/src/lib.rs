@@ -128,6 +128,7 @@ mod space_connection;
 mod space_distance;
 mod space_validation;
 mod stair_geometry;
+mod stepped_lookup;
 mod support;
 mod table_allocation;
 pub mod templates;

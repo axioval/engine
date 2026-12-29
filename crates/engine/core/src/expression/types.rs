@@ -750,6 +750,7 @@ impl<'e> Checker<'e> {
             Expression::Lookup {
                 table,
                 keys,
+                steps,
                 column,
                 ..
             } => {
@@ -759,6 +760,15 @@ impl<'e> Checker<'e> {
                     .map_err(|why| here(TypeErrorKind::Unknown(why)))?;
                 for (key, operand) in keys {
                     let key_path = format!("{path}.lookup.keys[{key}]");
+                    if steps.contains_key(key) {
+                        let found = self.numeric(operand, &key_path)?;
+                        let declared = stepped_key(&key_types, table, key).map_err(here)?;
+                        same_unit("compares", declared, &found).map_err(|kind| TypeError {
+                            path: key_path,
+                            kind,
+                        })?;
+                        continue;
+                    }
                     let found = self.check(operand, &key_path)?;
                     let expected = key_types.get(key).ok_or_else(|| {
                         here(TypeErrorKind::Unknown(message!(
@@ -1378,6 +1388,24 @@ fn joined(left: &Type, right: Type, path: &str) -> Result<Type, TypeError> {
             },
         },
     })
+}
+
+/// The declared type of the key column `key` of `table` whose rows state
+/// steps: a number.
+fn stepped_key<'t>(
+    columns: &'t BTreeMap<String, Type>,
+    table: &str,
+    key: &str,
+) -> Result<&'t Type, TypeErrorKind> {
+    match columns.get(key) {
+        None => Err(TypeErrorKind::Unknown(message!(
+            "table `{table}` has no key column `{key}`",
+            table,
+            key
+        ))),
+        Some(found @ (Type::Integer | Type::Number(_) | Type::Any)) => Ok(found),
+        Some(other) => Err(TypeErrorKind::NotNumeric(other.clone())),
+    }
 }
 
 /// The type of `+`, `−`, `min`, `max` or `round` over two numeric types,

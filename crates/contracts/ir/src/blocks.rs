@@ -222,6 +222,7 @@ const fn slot(kind: FieldKind) -> Slot {
         FieldKind::Literal
         | FieldKind::Name { .. }
         | FieldKind::Choice { .. }
+        | FieldKind::ChoiceMap { .. }
         | FieldKind::ExpressionOperator
         | FieldKind::SelectorOperator
         | FieldKind::Flag

@@ -12,6 +12,7 @@
   "a-leap-second-cannot-be-ordered": "a leap second cannot be ordered",
   "a-literal-number-is-not-finite": "a literal number is not finite",
   "a-lookup-expression-of-matches-no-key-column": "a `lookup` expression of `{table}` matches no key column",
+  "a-lookup-expression-of-states-steps-for-which": "a `lookup` expression of `{table}` states steps for `{key}`, which is none of its keys",
   "a-number-in-a-text-column": "a number in a text column",
   "a-row-about-it-exists-already": "a row about it exists already",
   "a-shared-group": "a shared `group`",

@@ -16,7 +16,7 @@ use axioval_engine::{
     RuleOutcomes,
 };
 use axioval_ir::contract::{
-    AggregateSource, Expression, ParameterValue, ScalarValue, Selector, TableRow,
+    AggregateSource, Expression, KeySide, ParameterValue, ScalarValue, Selector, TableRow,
 };
 use axioval_ir::{Evidence, NotEvaluatedReason, Object, ObjectId};
 
@@ -1561,13 +1561,24 @@ impl ExpressionContext for ObjectLeaves<'_> {
         std::mem::take(&mut self.listed)
     }
 
-    fn lookup(&mut self, table: &str, keys: &BTreeMap<String, Value>, column: &str) -> Leaf {
+    fn lookup(
+        &mut self,
+        table: &str,
+        keys: &BTreeMap<String, Value>,
+        steps: &BTreeMap<String, KeySide>,
+        column: &str,
+    ) -> Leaf {
         let Some(ParameterValue::Table { value: rows }) =
             self.parameters.and_then(|parameters| parameters.get(table))
         else {
             return Leaf::unreadable(message!("the rule has no table `{table}`", table));
         };
-        lookup(rows, keys, column).map_or_else(Leaf::unreadable, Leaf::stated)
+        if steps.is_empty() {
+            lookup(rows, keys, column)
+        } else {
+            crate::stepped_lookup::lookup(rows, keys, steps, column)
+        }
+        .map_or_else(Leaf::unreadable, Leaf::stated)
     }
 
     fn table(&mut self, table: &str, read: &mut dyn FnMut(&[TableRow]) -> Leaf) -> Leaf {
@@ -1756,57 +1767,76 @@ fn lookup(
 ) -> Result<Value, String> {
     let mut problem = None;
     let matched = match_rows(rows, RowSelection::MostSpecific, |row| {
-        let mut verdict = RowTest::Match(0);
-        for (key, value) in keys {
-            let Some(cell) = row.get(key) else {
-                continue;
-            };
-            let outcome = match (cell, value) {
-                (_, Value::Null) => RowTest::NoMatch,
-                (ParameterValue::String { value: pattern }, value) => match key_text(value) {
-                    Some(text) => match TextPattern::new(pattern, true) {
-                        Ok(pattern) => pattern.test(&text),
-                        Err(why) => {
-                            problem.get_or_insert(why);
-                            RowTest::Undecided
-                        }
-                    },
-                    None => RowTest::NoMatch,
-                },
-                (cell, value) => match ScalarValue::try_from(cell.clone())
-                    .ok()
-                    .and_then(|cell| Value::from_literal(&cell).ok())
-                {
-                    Some(cell) => equal(&cell, value),
-                    None => RowTest::NoMatch,
-                },
-            };
-            verdict = verdict.and(outcome);
-        }
-        verdict
+        row_test(row, keys.iter(), &mut problem)
     });
     match matched {
-        Matched::Rows(found) => Ok(match found.first() {
-            None => Value::Null,
-            Some((_, row)) => match row.get(column) {
-                None => Value::Null,
-                Some(cell) => {
-                    let scalar = ScalarValue::try_from(cell.clone())
-                        .map_err(|_| message!("column `{column}` holds no single value", column))?;
-                    Value::from_literal(&scalar)?
-                }
-            },
-        }),
-        Matched::Undecided => Err(problem.unwrap_or_else(|| "a row cannot be decided".into())),
-        Matched::Ambiguous(tied) => Err(message!(
-            "rows {tied} tie for the most specific",
-            tied = tied
-                .iter()
-                .map(ToString::to_string)
-                .collect::<Vec<_>>()
-                .listed(", ")
-        )),
+        Matched::Rows(found) => found
+            .first()
+            .map_or(Ok(Value::Null), |(_, row)| result_cell(row, column)),
+        Matched::Undecided => Err(undecided_row(problem)),
+        Matched::Ambiguous(tied) => Err(tied_rows(&tied)),
     }
+}
+
+/// Whether the cells of `row` match `keys`, a `problem` with a pattern kept.
+pub(crate) fn row_test<'k>(
+    row: &TableRow,
+    keys: impl Iterator<Item = (&'k String, &'k Value)>,
+    problem: &mut Option<String>,
+) -> RowTest {
+    let mut verdict = RowTest::Match(0);
+    for (key, value) in keys {
+        let Some(cell) = row.get(key) else {
+            continue;
+        };
+        let outcome = match (cell, value) {
+            (_, Value::Null) => RowTest::NoMatch,
+            (ParameterValue::String { value: pattern }, value) => match key_text(value) {
+                Some(text) => match TextPattern::new(pattern, true) {
+                    Ok(pattern) => pattern.test(&text),
+                    Err(why) => {
+                        problem.get_or_insert(why);
+                        RowTest::Undecided
+                    }
+                },
+                None => RowTest::NoMatch,
+            },
+            (cell, value) => match ScalarValue::try_from(cell.clone())
+                .ok()
+                .and_then(|cell| Value::from_literal(&cell).ok())
+            {
+                Some(cell) => equal(&cell, value),
+                None => RowTest::NoMatch,
+            },
+        };
+        verdict = verdict.and(outcome);
+    }
+    verdict
+}
+
+/// The `column` cell of the row chosen, `null` where it is blank.
+pub(crate) fn result_cell(row: &TableRow, column: &str) -> Result<Value, String> {
+    let Some(cell) = row.get(column) else {
+        return Ok(Value::Null);
+    };
+    let scalar = ScalarValue::try_from(cell.clone())
+        .map_err(|_| message!("column `{column}` holds no single value", column))?;
+    Value::from_literal(&scalar)
+}
+
+pub(crate) fn undecided_row(problem: Option<String>) -> String {
+    problem.unwrap_or_else(|| "a row cannot be decided".into())
+}
+
+pub(crate) fn tied_rows(tied: &[usize]) -> String {
+    message!(
+        "rows {tied} tie for the most specific",
+        tied = tied
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .listed(", ")
+    )
 }
 
 /// A key read as text, as `keyed-limit` reads keys.

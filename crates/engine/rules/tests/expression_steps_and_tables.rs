@@ -287,3 +287,81 @@ fn a_cover_is_judged_against_a_two_key_table_naming_a_missing_cell() {
         "{message}"
     );
 }
+
+/// The minimum cover by exposure class and by span in steps: XC1 20 mm up
+/// to 2 m, 30 mm up to 4 m and 45 mm beyond, any other class 40 mm up to
+/// 4 m.
+fn cover_by_class_and_span_step() -> (Value, Value) {
+    let (declared, _) = cover_by_class_and_span();
+    let length = |value: f64, unit: &str| json!({"type": "quantity", "value": value, "unit": unit});
+    let row = |class: Option<&str>, span: Option<f64>, cover: f64| {
+        let mut row = json!({"cover": length(cover, "mm")});
+        if let Some(class) = class {
+            row["class"] = json!({"type": "string", "value": class});
+        }
+        if let Some(span) = span {
+            row["span"] = length(span, "m");
+        }
+        row
+    };
+    let rows = json!({"cover_by_class_and_span": {"type": "table", "value": [
+        row(Some("XC1"), Some(4.0), 30.0),
+        row(Some("XC1"), Some(2.0), 20.0),
+        row(Some("XC1"), None, 45.0),
+        row(None, Some(4.0), 40.0),
+    ]}});
+    (declared, rows)
+}
+
+fn stepped_cover_rule(key: &Value, steps: &Value, rows: Value) -> Value {
+    let requirement = json!({"kind": "compare", "operator": "greaterThanOrEquals",
+        "left": property("Cover"),
+        "right": {"kind": "lookup", "label": "required cover",
+            "table": "cover_by_class_and_span",
+            "keys": {"class": property("Class"), "span": key},
+            "steps": steps, "column": "cover"}});
+    requirement_rule(&requirement, rows)
+}
+
+#[test]
+fn a_cover_is_judged_against_a_table_stating_spans_in_steps() {
+    let registry = registry();
+    let (declared, rows) = cover_by_class_and_span_step();
+    let package = vocabulary(&registry, &[declared]);
+    let model = slabs(&[
+        // Up to 2 m, on the step and just past it.
+        ("on-step", 0.021, 2.0, "XC1"),
+        ("past-step", 0.021, 2.1, "XC1"),
+        ("between", 0.031, 3.0, "XC1"),
+        ("open-end", 0.044, 9.0, "XC1"),
+        ("other-class", 0.039, 3.0, "XC4"),
+        ("no-row", 0.050, 9.0, "XC4"),
+    ]);
+    let rule = stepped_cover_rule(&property("Span"), &json!({"span": "upTo"}), rows.clone());
+    let report = check(&package, rule, model);
+    assert_eq!(
+        subjects(&report),
+        ["no-row", "open-end", "other-class", "past-step"]
+    );
+    assert!(open(&report).is_empty(), "{:?}", open(&report));
+
+    // Steps are refused where the rule is compiled: for a column that holds
+    // no numbers, a key of another dimension and a column that is no key.
+    for (key, steps, expected) in [
+        (property("Span"), json!({"class": "upTo"}), "keys[class]"),
+        (
+            json!({"kind": "literal", "value": {"type": "number", "value": 3.0}}),
+            json!({"span": "upTo"}),
+            "keys[span]",
+        ),
+        (
+            property("Span"),
+            json!({"cover": "upTo"}),
+            "none of its keys",
+        ),
+    ] {
+        let rule = stepped_cover_rule(&key, &steps, rows.clone());
+        let error = plan(&registry, &package, vec![rule]).unwrap_err();
+        assert!(error.to_string().contains(expected), "{error}");
+    }
+}

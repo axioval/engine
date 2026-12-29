@@ -23,6 +23,12 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Added
 
+- A `lookup` reads tables stated in steps: `steps` says of a numeric key column
+  that its rows apply `upTo`, `below`, `from` or `above` the number in the cell.
+  The nearest step counts, together with the exact keys of other columns, and a
+  blank cell is the open end. A key interval across a step gives every value the
+  rows state. **Breaking** for other adapters of the expression evaluator:
+  `ExpressionContext::lookup` takes the steps (#632).
 - The `counterpart_…` coverage values take `shared_with=<objects>`: the whole is
   then the region the object shares with those, where they overlap in plan or,
   with `meeting=face`, where parallel faces look at each other from within

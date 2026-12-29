@@ -20,8 +20,8 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use axioval_ir::contract::{
-    AggregateFunction, AggregateSource, Branch, Expression, ExpressionComparison, PropertyScope,
-    ScalarValue, Selector, SlopeForm, TableRow,
+    AggregateFunction, AggregateSource, Branch, Expression, ExpressionComparison, KeySide,
+    PropertyScope, ScalarValue, Selector, SlopeForm, TableRow,
 };
 use axioval_ir::{
     Date, DateTime, Evidence, Explanation, ExplanationEntry, MAX_EXPLANATION_ENTRIES,
@@ -643,9 +643,16 @@ pub trait ExpressionContext {
     }
 
     /// The `column` cell of the most specific row of the table parameter
-    /// `table` whose key columns match `keys`.
-    fn lookup(&mut self, table: &str, keys: &BTreeMap<String, Value>, column: &str) -> Leaf {
-        let _ = (keys, column);
+    /// `table` whose key columns match `keys`, those named in `steps` by
+    /// their steps.
+    fn lookup(
+        &mut self,
+        table: &str,
+        keys: &BTreeMap<String, Value>,
+        steps: &BTreeMap<String, KeySide>,
+        column: &str,
+    ) -> Leaf {
+        let _ = (keys, steps, column);
         Leaf::unreadable(message!("table `{table}` cannot be looked up here", table))
     }
 
@@ -1080,6 +1087,7 @@ impl Evaluator<'_> {
             Expression::Lookup {
                 table,
                 keys,
+                steps,
                 column,
                 ..
             } => {
@@ -1088,7 +1096,7 @@ impl Evaluator<'_> {
                     let value = self.eval(operand, &joined(&[path, ".lookup.keys[", key, "]"]))?;
                     values.insert(key.clone(), value);
                 }
-                let leaf = self.context.lookup(table, &values, column);
+                let leaf = self.context.lookup(table, &values, steps, column);
                 self.read(
                     expression,
                     path,

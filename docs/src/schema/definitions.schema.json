@@ -432,6 +432,13 @@
                 "null"
               ]
             },
+            "steps": {
+              "additionalProperties": {
+                "$ref": "#/$defs/KeySide"
+              },
+              "description": "How a numeric key column states steps, by column ID: the row\nwhose number the key reaches or stays within applies, and of\nseveral the nearest. A key column not named is matched exactly.\nA blank cell of a stepped column is the open end.",
+              "type": "object"
+            },
             "table": {
               "type": "string"
             }
@@ -2176,6 +2183,31 @@
         "name"
       ],
       "type": "object"
+    },
+    "KeySide": {
+      "description": "Which keys a row of a stepped key column applies to, by the number in\nits cell. Of the rows that apply, the one with the nearest number counts.",
+      "oneOf": [
+        {
+          "const": "upTo",
+          "description": "Keys up to the number, itself included.",
+          "type": "string"
+        },
+        {
+          "const": "below",
+          "description": "Keys less than the number.",
+          "type": "string"
+        },
+        {
+          "const": "from",
+          "description": "Keys from the number on, itself included.",
+          "type": "string"
+        },
+        {
+          "const": "above",
+          "description": "Keys greater than the number.",
+          "type": "string"
+        }
+      ]
     },
     "LocalizedText": {
       "additionalProperties": false,

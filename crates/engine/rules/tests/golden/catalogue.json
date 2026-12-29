@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.12.0",
+  "schemaVersion": "1.13.0",
   "languages": [
     "en",
     "de"
@@ -131894,6 +131894,19 @@
           "required": true
         },
         {
+          "name": "steps",
+          "kind": {
+            "type": "choiceMap",
+            "options": [
+              "upTo",
+              "below",
+              "from",
+              "above"
+            ]
+          },
+          "required": false
+        },
+        {
           "name": "column",
           "kind": {
             "type": "name",
@@ -131918,11 +131931,11 @@
       "help": [
         {
           "language": "en",
-          "text": "A cell of the most specific row of a table parameter whose key columns match the keys."
+          "text": "A cell of the most specific row of a table parameter whose key columns match the keys. A numeric key column may state steps: its rows apply up to, below, from or above the number in the cell, and the nearest one counts."
         },
         {
           "language": "de",
-          "text": "Eine Zelle der spezifischsten Zeile eines Tabellenparameters, deren Schlüsselspalten den Schlüsseln entsprechen."
+          "text": "Eine Zelle der spezifischsten Zeile eines Tabellenparameters, deren Schlüsselspalten den Schlüsseln entsprechen. Eine Schlüsselspalte mit Zahlen kann Stufen angeben: Ihre Zeilen gelten bis, unter, ab oder über der Zahl in der Zelle, und die nächstgelegene zählt."
         }
       ]
     },

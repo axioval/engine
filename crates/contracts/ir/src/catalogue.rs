@@ -17,7 +17,7 @@ use crate::measured::{LocalizedText, en_de};
 /// A consumer reads any catalogue of its own major version: a minor
 /// version only adds entries or optional fields, a patch only changes
 /// texts. Removing or renaming anything raises the major version.
-pub const CATALOGUE_SCHEMA_VERSION: &str = "1.12.0";
+pub const CATALOGUE_SCHEMA_VERSION: &str = "1.13.0";
 
 /// A value type an expression field takes or a node yields.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -140,6 +140,8 @@ pub enum FieldKind {
     Name { refers: Refers },
     /// One of `options`.
     Choice { options: &'static [&'static str] },
+    /// One of `options` by name: how a lookup's key columns state steps.
+    ChoiceMap { options: &'static [&'static str] },
     /// A comparison operator of [`EXPRESSION_COMPARISONS`].
     ExpressionOperator,
     /// A comparison operator of [`SELECTOR_COMPARISONS`].
@@ -532,14 +534,25 @@ pub const EXPRESSION_KINDS: &[NodeKind] = &[
                 kind: FieldKind::ExpressionMap,
                 required: true,
             },
+            Field {
+                name: "steps",
+                kind: FieldKind::ChoiceMap {
+                    options: &["upTo", "below", "from", "above"],
+                },
+                required: false,
+            },
             named("column", Refers::TableColumn, true),
         ],
         result: ResultRule::Declared,
         label: &en_de("Table lookup", "Tabellenwert"),
         help: &en_de(
-            "A cell of the most specific row of a table parameter whose key columns match the keys.",
+            "A cell of the most specific row of a table parameter whose key columns match the keys. \
+             A numeric key column may state steps: its rows apply up to, below, from or above the \
+             number in the cell, and the nearest one counts.",
             "Eine Zelle der spezifischsten Zeile eines Tabellenparameters, deren Schlüsselspalten \
-             den Schlüsseln entsprechen.",
+             den Schlüsseln entsprechen. Eine Schlüsselspalte mit Zahlen kann Stufen angeben: Ihre \
+             Zeilen gelten bis, unter, ab oder über der Zahl in der Zelle, und die nächstgelegene \
+             zählt.",
         ),
     },
     NodeKind {

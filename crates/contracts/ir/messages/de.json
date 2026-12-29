@@ -12,6 +12,7 @@
   "a-leap-second-cannot-be-ordered": "eine Schaltsekunde lässt sich nicht zeitlich einordnen",
   "a-literal-number-is-not-finite": "eine angegebene Zahl ist nicht endlich",
   "a-lookup-expression-of-matches-no-key-column": "ein `lookup`-Ausdruck für `{table}` gleicht keine Schlüsselspalte ab",
+  "a-lookup-expression-of-states-steps-for-which": "ein `lookup`-Ausdruck für `{table}` gibt Stufen für `{key}` an, das keiner seiner Schlüssel ist",
   "a-number-in-a-text-column": "eine Zahl in einer Textspalte",
   "a-row-about-it-exists-already": "eine Zeile dazu ist bereits vorhanden",
   "a-shared-group": "eine gemeinsame Gruppe (`group`)",

@@ -1,0 +1,20 @@
+{
+  "kind": "lookup",
+  "table": "limits",
+  "keys": {
+    "class": {
+      "kind": "property",
+      "propertySet": "ex:pset-wall-common",
+      "property": "ex:fire-class"
+    },
+    "height": {
+      "kind": "property",
+      "propertySet": "axioval:measured",
+      "property": "extent_z"
+    }
+  },
+  "steps": {
+    "height": "upTo"
+  },
+  "column": "maximum"
+}

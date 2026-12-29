@@ -908,6 +908,15 @@
               ],
               "description": "The name findings show in place of the node's rendered form."
             },
+            "steps": {
+              "additionalProperties": {
+                "$ref": "#/$defs/KeySide"
+              },
+              "default": {},
+              "description": "How a numeric key column states steps, by column ID. Of the rows that apply to the key, the one with the nearest number counts; a blank cell is the open end. A key column not named is matched exactly.",
+              "type": "object",
+              "x-since": "0.3.0"
+            },
             "table": {
               "$ref": "#/$defs/NonBlankText",
               "description": "The id of the `table` parameter."
@@ -3299,6 +3308,29 @@
         }
       ],
       "type": "string"
+    },
+    "KeySide": {
+      "description": "Which keys a row of a key column stating steps applies to, by the number in its cell.",
+      "oneOf": [
+        {
+          "const": "upTo",
+          "description": "Keys up to the number, itself included."
+        },
+        {
+          "const": "below",
+          "description": "Keys less than the number."
+        },
+        {
+          "const": "from",
+          "description": "Keys from the number on, itself included."
+        },
+        {
+          "const": "above",
+          "description": "Keys greater than the number."
+        }
+      ],
+      "type": "string",
+      "x-since": "0.3.0"
     },
     "LocalizedText": {
       "additionalProperties": false,

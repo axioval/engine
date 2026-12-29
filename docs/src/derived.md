@@ -1760,6 +1760,7 @@ sites that cite a value exact:
 | `embedded_stretches` (members) | the other object's body is | its deviation, more where the axis meets it at a flat angle |
 | `facing_gaps` (members) | both bodies are | both bodies' deviations |
 | `water_basins` (members) | every body named is | the bodies' deviation over the water's area and round its edge |
+| `strike_places` (members) | every body is | a thousandth of a face or an edge, and the bodies' deviation |
 | `window_views` (members) | the space, its windows and the obstacles are | the bodies' deviation |
 | `layer_junctions` (members) | both bodies are | both bodies' deviations |
 | `reached_spaces` (members) | always; a door known only roughly refuses the list | `doors` is a range where a shorter way may be open |
@@ -2004,6 +2005,7 @@ and declare their parameters and typed fields:
 | `embedded_stretches` (`in`) | the stretches of a member's axis inside other objects and outside them ([A member inside and beside others](#a-member-inside-and-beside-others)) | `other`, `inside`, `axis`, `length`, `before`, `after`, `reach`, `first`, `last`, `start_x` … `end_z` |
 | `facing_gaps` (`to`, `reach`, `from`) | how far apart the object and others stand where they face each other ([Gaps between facing faces](#gaps-between-facing-faces)) | `other`, `least`, `greatest`, `length`, `area`, `x`, `y`, `z` |
 | `water_basins` (`with`, `level`, `joint`) | the water standing on the object with what stands round it ([Water a surface holds](#water-a-surface-holds)) | `volume`, `depth`, `level`, `area`, `runs_over`, `x`, `y` |
+| `strike_places` (`terminals`, `others`, `radius` or `angle`, `ground`) | what of the object's surface the air terminals leave open to lightning ([Places lightning may strike](#places-lightning-may-strike)) | `part`, `area`, `length`, `x`, `y`, `z` |
 | `window_views` (`windows`, `obstacles`, `height`) | the windows of a space and how far off what stands before them is ([Views through windows](#views-through-windows)) | `window`, `distance`, `nearest` |
 | `layer_junctions` (`with`, `layer`, `whole`, `joint`, `reach`) | whether chosen layers of the element run on into each element it meets ([Layers where elements meet](#layers-where-elements-meet)) | `other`, `layer`, `other_layer`, `touches`, `gap`, `length`, `junction` |
 | `reached_spaces` (`through`, `spaces`, `stop`, `path`, `from`, `storey`) | the spaces one gets to from the object through doors and openings ([Spaces reached through doors](#spaces-reached-through-doors)) | `space`, `doors`, `last`, `stops`, `storeys` |
@@ -2833,6 +2835,32 @@ so `sky_share` is always a small range. Name the building's own walls and balcon
 among the obstacles where they stand before a window; a window looked through is
 never one. A roof window or a slanted one of the space leaves the values not
 evaluated.
+
+### Places lightning may strike
+
+`strike_places;terminals=<objects>;radius=<m>[;others=<objects>][;ground=<m>]` lists
+what of the object's surface a sphere of that radius touches as it is rolled over the
+building, with the air terminals in its way: each plane face with the `area` touched,
+each edge with the `length`, each corner, and `x`, `y` and `z` of one place on it. The
+sphere rests against `others`, the parts beside and other buildings, and on level
+`ground` at that height of the model. "Everything on the roof is protected":
+
+```json
+{"kind": "compare", "operator": "equals",
+ "left": {"kind": "aggregate", "function": "sum",
+          "over": {"kind": "measured",
+                   "name": "strike_places;terminals=@terminals;others=@building;radius=45;ground=0"},
+          "value": {"kind": "literal", "value": {"type": "number", "value": 1}}},
+ "right": {"kind": "literal", "value": {"type": "number", "value": 0}}}
+```
+
+An edge or a corner may be struck from the side where the faces beside it are safe, so
+each is a `part` of its own. With `angle` in place of `radius` a face is struck where it
+lies in no cone below a terminal, that many degrees wide to the vertical; edges and
+corners then follow from the faces. How wide the mesh of conductors is need not be
+asked: the sphere sinks between them as far as it does. Without `ground` a sphere comes
+from below as well, so state it. A part that may not be struck is a possible member.
+Each body has to be a closed solid; a terminal given as a line alone is none.
 
 ### Water a surface holds
 

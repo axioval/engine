@@ -137011,6 +137011,309 @@
       "available": true
     },
     {
+      "name": "strike_places",
+      "parameters": [
+        {
+          "key": "terminals",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The air terminals: source kinds, or `@` a selector parameter of the rule; none without it."
+            },
+            {
+              "language": "de",
+              "text": "Die Fangeinrichtungen: Quellarten oder mit `@` ein Selektorparameter der Regel; ohne Angabe keine."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "others",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "What else a rolling sphere rests against: the parts beside, other buildings."
+            },
+            {
+              "language": "de",
+              "text": "Woran die Blitzkugel sonst noch anliegt: benachbarte Teile, andere Gebäude."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "radius",
+          "kind": {
+            "type": "length",
+            "minimum": 0.001
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The radius of a sphere rolled over everything, in metres. Either this or `angle`."
+            },
+            {
+              "language": "de",
+              "text": "Der Radius der Blitzkugel, die über alles gerollt wird, in Metern. Entweder dies oder `angle`."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "angle",
+          "kind": {
+            "type": "angle",
+            "below": 90.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The protection angle: how far from the vertical a terminal keeps safe what lies below it, in degrees."
+            },
+            {
+              "language": "de",
+              "text": "Der Schutzwinkel: wie weit zur Senkrechten eine Fangeinrichtung schützt, was unter ihr liegt, in Grad."
+            }
+          ],
+          "references": "angle"
+        },
+        {
+          "key": "ground",
+          "kind": {
+            "type": "length",
+            "minimum": -100000.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The height of the ground in the model, in metres: a sphere rests on it. Without it there is no ground, and walls are struck down to their feet."
+            },
+            {
+              "language": "de",
+              "text": "Die Höhe des Geländes im Modell, in Metern: Die Blitzkugel liegt darauf auf. Ohne Angabe gibt es keines, und Wände werden bis zum Fuß getroffen."
+            }
+          ],
+          "references": "length"
+        }
+      ],
+      "services": [
+        "proximity",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the object or a selected body has no closed body that can be measured",
+        "whether a terminal is selected is undecided"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Places lightning may strike"
+        },
+        {
+          "language": "de",
+          "text": "Einschlagstellen"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "What of the object's surface the air terminals do not protect: each plane face, edge and corner a sphere of the stated radius touches as it is rolled over the building, or each face that lies outside the protection angle of every terminal. None where all of it is protected."
+        },
+        {
+          "language": "de",
+          "text": "Was von der Oberfläche des Objekts die Fangeinrichtungen nicht schützen: jede ebene Fläche, Kante und Ecke, die eine über das Gebäude gerollte Kugel mit dem angegebenen Radius berührt, oder jede Fläche außerhalb des Schutzwinkels aller Fangeinrichtungen. Keine, wenn alles geschützt ist."
+        }
+      ],
+      "fields": [
+        {
+          "name": "part",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Part"
+            },
+            {
+              "language": "de",
+              "text": "Teil"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "What it is: `face`, `edge` or `corner`; under an angle always a face."
+            },
+            {
+              "language": "de",
+              "text": "Was es ist: `face` (Fläche), `edge` (Kante) oder `corner` (Ecke); bei einem Winkel stets eine Fläche."
+            }
+          ]
+        },
+        {
+          "name": "area",
+          "kind": {
+            "type": "number",
+            "dimension": "area"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Area"
+            },
+            {
+              "language": "de",
+              "text": "Fläche"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How much of the face is struck; `null` for an edge and a corner."
+            },
+            {
+              "language": "de",
+              "text": "Wie viel der Fläche getroffen wird; `null` bei Kante und Ecke."
+            }
+          ]
+        },
+        {
+          "name": "length",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Length"
+            },
+            {
+              "language": "de",
+              "text": "Länge"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How much of the edge is struck; `null` for a face and a corner."
+            },
+            {
+              "language": "de",
+              "text": "Wie viel der Kante getroffen wird; `null` bei Fläche und Ecke."
+            }
+          ]
+        },
+        {
+          "name": "x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, x"
+            },
+            {
+              "language": "de",
+              "text": "Lage, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its x coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine x-Koordinate im Modell."
+            }
+          ]
+        },
+        {
+          "name": "y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, y"
+            },
+            {
+              "language": "de",
+              "text": "Lage, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its y coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine y-Koordinate im Modell."
+            }
+          ]
+        },
+        {
+          "name": "z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, z"
+            },
+            {
+              "language": "de",
+              "text": "Lage, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its height in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine Höhe im Modell."
+            }
+          ]
+        }
+      ],
+      "oneOf": [
+        [
+          "radius"
+        ],
+        [
+          "angle"
+        ]
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "lastingKey": null,
+      "available": true
+    },
+    {
       "name": "surface_distances",
       "parameters": [
         {

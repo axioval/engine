@@ -696,6 +696,7 @@
   "edge-is-unsupported-use-top-bottom-or-side": "`edge` `{other}` is unsupported; use `top`, `bottom` or `side`",
   "either": "either",
   "either-direction-or-along-is-required": "either `direction` or `along` is required",
+  "either-radius-or-angle-is-required": "either `radius` or `angle` is required",
   "elements-could-not-be-selected": "{name} elements could not be selected: {message}",
   "elements-the-selection-leaves-undecided-may-add-to": "{undecided_count} elements the selection leaves undecided may add to it",
   "elevation-has-no-long-axis-to-measure-its": "elevation: {object} has no long axis to measure its elevation along: {why}",

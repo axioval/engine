@@ -475,6 +475,11 @@ const COVERED: &[(&str, &str, &str)] = &[
         "a_view_reaches_as_exactly_as_what_stands_there_is_drawn",
     ),
     (
+        "strike_places",
+        "tests/strike_places.rs",
+        "what_is_struck_is_as_exact_as_the_bodies",
+    ),
+    (
         "sections_along",
         "tests/alignment_pieces.rs",
         "a_body_is_followed_as_exactly_as_it_is_drawn",

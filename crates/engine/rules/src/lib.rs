@@ -146,6 +146,7 @@ mod space_validation;
 mod stair_geometry;
 mod stepped_lookup;
 mod stretches;
+mod strikes;
 mod support;
 mod table_allocation;
 pub mod templates;
@@ -450,6 +451,7 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
         .and_then(|registry| registry.register_measured(bends::BendMeasures))
         .and_then(|registry| registry.register_measured(facings::FacingMeasures))
         .and_then(|registry| registry.register_measured(water::WaterMeasures))
+        .and_then(|registry| registry.register_measured(strikes::StrikeMeasures))
         .and_then(|registry| registry.register_measured(window_views::WindowMeasures))
         .and_then(|registry| registry.register_measured(sight_fields::SightFieldMeasures))
         .and_then(|registry| registry.register_measured(layer_junctions::JunctionMeasures))

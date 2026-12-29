@@ -176,7 +176,7 @@ fn cut(face: &Face, direction: P3, place: f64) -> Option<[P3; 2]> {
 }
 
 /// The distance between two stretches.
-fn between(first: [P3; 2], second: [P3; 2]) -> f64 {
+pub(crate) fn between(first: [P3; 2], second: [P3; 2]) -> f64 {
     let (one, other) = (less(first[1], first[0]), less(second[1], second[0]));
     let off = less(first[0], second[0]);
     let (long, its, slant) = (dot(one, one), dot(other, other), dot(one, other));
@@ -221,7 +221,7 @@ fn between(first: [P3; 2], second: [P3; 2]) -> f64 {
     .fold(f64::INFINITY, f64::min)
 }
 
-fn to_face(point: P3, [a, b, c]: &Face) -> f64 {
+pub(crate) fn to_face(point: P3, [a, b, c]: &Face) -> f64 {
     let normal = cross(less(*b, *a), less(*c, *a));
     let size = dot(normal, normal).sqrt();
     let over = [(*a, *b), (*b, *c), (*c, *a)]

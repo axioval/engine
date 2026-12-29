@@ -63,6 +63,7 @@ const ONE_OF: &[(&[&str], Alternatives)] = &[
         REACH,
     ),
     (&["storey_end"], RELATED),
+    (&["strike_places"], &[&["radius"], &["angle"]]),
     (
         &["compositions"],
         &[&["selection", "relationship"], &["selection", "path"]],

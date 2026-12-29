@@ -74,9 +74,10 @@ The sheet-steel sleeve the document allows instead is a stated value.
 [557 further requirements](./requirement-sample-3.md) were written to look for
 gaps, mostly from standards and guidelines the first two samples hardly touch. 407
 of them could be composed; the others needed one of 29 primitives, each with an
-issue under [#631](https://github.com/axioval/engine/issues/631). Eighteen of these are
-built, and 511 of the requirements can be composed now. As the sample was made to find gaps, that is
-no measure of how much of the standards is covered.
+issue under [#631](https://github.com/axioval/engine/issues/631). All of
+these are built, so each of the 557 can be composed now. As the sample was made to
+find gaps, that is no measure of how much of the standards is covered, and a model
+has to state or draw what a rule reads: an alignment for a road, layers for a wall.
 
 The first and the third sample were also grouped by the
 [composite](./terms.md) each requirement needs. The 71 built-in ones cover 34 % of

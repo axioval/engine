@@ -48,6 +48,7 @@ mod runs;
 pub(super) mod scans;
 mod searches;
 mod stretches;
+mod strikes;
 mod tracks;
 pub(super) mod views;
 pub(super) mod volumes;
@@ -6095,6 +6096,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             KEY,
         ],
     },
+    strikes::STRIKE_PLACES,
     barriers::SURFACE_DISTANCES,
     MemberDescriptor {
         list: MeasuredDescriptor {

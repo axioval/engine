@@ -319,6 +319,7 @@ pub use plan_figure::PlanFigure;
 pub use room_view::{NoWindow, RoomFloor, RoomWindow};
 pub use schema::ColumnKind;
 pub use sight_field::{SightField, SightFieldBody, SightFieldRequest, SightFieldView};
+pub use strike::{StrikeRule, Struck, StruckKind, strike};
 
 /// One trusted column of a table parameter.
 ///
@@ -1388,6 +1389,7 @@ mod sight_field;
 mod source_metadata;
 mod space;
 mod station_profile;
+mod strike;
 mod structural_grid;
 mod supplied;
 mod table_files;

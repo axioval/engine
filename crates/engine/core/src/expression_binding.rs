@@ -222,8 +222,12 @@ fn references(name: &str, parameters: &BTreeMap<String, ParameterValue>) -> Resu
             ParameterReference::String => {
                 (matches!(value, ParameterValue::String { .. }), "a string")
             }
+            // A string holds source kinds, as the argument itself may.
             ParameterReference::Selector => (
-                matches!(value, ParameterValue::Selector { .. }),
+                matches!(
+                    value,
+                    ParameterValue::Selector { .. } | ParameterValue::String { .. }
+                ),
                 "a selector",
             ),
             ParameterReference::Property => (

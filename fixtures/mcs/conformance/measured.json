@@ -3445,6 +3445,261 @@
       ],
       "valid": false,
       "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-121",
+      "title": "`farthest_distance` from the kinds named",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "lessThanOrEquals",
+            "left": {
+              "kind": "property",
+              "propertySet": "axioval:measured",
+              "property": "farthest_distance;from=IfcWindow"
+            },
+            "right": {"kind": "literal", "value": {"type": "quantity", "value": 5.0, "unit": "m"}}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:975372b522353f6333e66583b9958e872c40b673852072d309d229db713a3f24",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-122",
+      "title": "`farthest_distance` needs `from`",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "lessThanOrEquals",
+            "left": {"kind": "property", "propertySet": "axioval:measured", "property": "farthest_distance"},
+            "right": {"kind": "literal", "value": {"type": "quantity", "value": 5.0, "unit": "m"}}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-123",
+      "title": "`joined_outline` along a path",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "joined_outline;path=IfcRelAggregates:forward"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "length"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 50.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:a2454fd563ba032f171d53109da493b3793a432c8f9b6f2d2ea0b572f688c0a0",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-124",
+      "title": "`centroid` has three axes",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "lessThanOrEquals",
+            "left": {"kind": "property", "propertySet": "axioval:measured", "property": "centroid;axis=w"},
+            "right": {"kind": "literal", "value": {"type": "quantity", "value": 5.0, "unit": "m"}}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-125",
+      "title": "A field of `body_quality` is a truth",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "body_quality"},
+            "value": {"kind": "property", "propertySet": "axioval:member", "property": "closed"}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:87f48b1865c3a90290b00f6903f49d5d1e8d01c19bbc777229b9ec3df36b522d",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-126",
+      "title": "`overhangs` need others or a zone",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "overhangs"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "greatest"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.5, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-127",
+      "title": "A field of view opens along an axis",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "greaterThanOrEquals",
+            "left": {
+              "kind": "property",
+              "propertySet": "axioval:measured",
+              "property": "effective_share;sources=IfcSensor;mode=disc;range=8;field_angle=90;field_axis=own_x"
+            },
+            "right": {"kind": "literal", "value": {"type": "number", "value": 0.9}}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:461abdcd2a83114dff48775bcd148a8276aa70cb10a14140ca2eef36a6d200b5",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-128",
+      "title": "A field of view needs its axis",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "greaterThanOrEquals",
+            "left": {
+              "kind": "property",
+              "propertySet": "axioval:measured",
+              "property": "effective_share;sources=IfcSensor;mode=disc;range=8;field_angle=90"
+            },
+            "right": {"kind": "literal", "value": {"type": "number", "value": 0.9}}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-129",
+      "title": "`alignment_crossings` need what they are `with`",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "alignment_crossings"},
+            "value": {
+              "kind": "compare",
+              "operator": "greaterThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "angle"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "rad"}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-130",
+      "title": "`passing_routes` of the spaces named",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {
+              "kind": "measured",
+              "name": "passing_routes;from=IfcSpace;to=IfcDoor;walking_height=2;walking_step=0.02"
+            },
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "walked"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 35.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:83b805a9cf7247b92771fc52a393941c1ffbb3563563b906c53ad7c9ca69fd9d",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
     }
   ]
 }

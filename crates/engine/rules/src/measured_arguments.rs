@@ -571,6 +571,12 @@ fn bound(
                 None => Arc::new(selection(context, parameter, selector)?),
             })
         }
+        // Source kinds stated as words, all of them surely picked.
+        (MeasuredParameterKind::Objects, ParameterValue::String { value: kinds })
+            if !kinds.trim().is_empty() =>
+        {
+            MeasuredArgument::SourceKind(kinds.trim().to_owned())
+        }
         (MeasuredParameterKind::Objects, _) => return Err(not("a selector")),
         (MeasuredParameterKind::Length { minimum }, value) => MeasuredArgument::Length(measure(
             &reference,
@@ -815,6 +821,10 @@ fn bind_values(
             .ok_or_else(|| invalid(message!("`{key}` is no parameter", key)))?;
         if parameter == axioval_engine::template::SELECTION
             || matches!(kind, MeasuredParameterKind::Objects)
+                && !matches!(
+                    parameters.get(&parameter),
+                    Some(ParameterValue::String { .. })
+                )
         {
             continue;
         }

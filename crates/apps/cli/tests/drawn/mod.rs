@@ -326,9 +326,15 @@ pub fn outcomes(
         "kind": "expression", "required": true}});
     let mut stated = json!({"requirement": {"type": "expression", "value": requirement}});
     for (name, selector) in selectors {
-        parameters[*name] = json!({"id": name, "name": text(name), "kind": "selector",
+        // Source kinds as words, or a selector.
+        let kind = if selector.is_string() {
+            "string"
+        } else {
+            "selector"
+        };
+        parameters[*name] = json!({"id": name, "name": text(name), "kind": kind,
             "required": true});
-        stated[*name] = json!({"type": "selector", "value": selector});
+        stated[*name] = json!({"type": kind, "value": selector});
     }
     definitions["definitions"]["axioval:example.under-test"] = json!({
         "id": "axioval:example.under-test", "name": text("Under test"),

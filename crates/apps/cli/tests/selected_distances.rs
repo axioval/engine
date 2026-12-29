@@ -58,6 +58,13 @@ fn the_distance_runs_to_what_a_selector_picks() {
             ["broken"]
         );
     }
+    // Kinds a rule states in words.
+    let walls = json!("IfcWall");
+    assert_eq!(check("picked-4", &drawing, &exactly(1.999), &walls), held());
+    assert_eq!(
+        check("picked-5", &drawing, &more(2.001), &walls),
+        ["broken"]
+    );
     let count = compared(
         &measured("count_within;to=@others;radius=5"),
         "equals",

@@ -687,7 +687,7 @@ parameter's `references`):
 A `vector` or `polygon` takes none, and only an `objects`
 parameter takes `@anchor`. An `objects` parameter (the objects a value is
 measured against) also still takes source kinds, `,`-separated, all of
-them surely picked. The object measured is never counted among its own
+them surely picked, written there or in a `string` parameter it names. The object measured is never counted among its own
 counterparts.
 
 What a selection leaves open leaves the value open, no further than it must:

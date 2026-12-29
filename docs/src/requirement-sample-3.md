@@ -130,11 +130,11 @@ with the texts. Figures are left out. Take none of them for a rule.
 | DIN 18065 | Space-saving stairs only lead to rooms not habitable | `adjacent-space` | **space-connection** |  |
 | DIN 18065 | Going changes evenly over the winders | `steps`, `@pairs` | even-change-along-steps |  |
 | DIN 18065 | The stair's last tread meets the floor finish | `contact_gap` | **slab-contact** |  |
-| DIN 18799 | Rungs of a fixed ladder keep their spacing | ladder rungs | ladder-geometry | [#648](https://github.com/axioval/engine/issues/648) |
+| DIN 18799 | Rungs of a fixed ladder keep their spacing | `ladder_rungs` | ladder-geometry | since [#648](https://github.com/axioval/engine/issues/648) |
 | DIN 18799 | A fixed ladder keeps a distance from the wall behind it | `distance` | **distance** |  |
-| DIN 18799 | Above a stated climb a ladder has a cage or a rail | ladder rungs | ladder-geometry | [#648](https://github.com/axioval/engine/issues/648) |
-| DIN 18799 | A resting platform follows after a stated climb | ladder rungs, `@pairs` | ladder-geometry | [#648](https://github.com/axioval/engine/issues/648) |
-| DIN 14094 | Rescue ladders reach a platform beside the window | ladder rungs, `distance` | ladder-geometry | [#648](https://github.com/axioval/engine/issues/648) |
+| DIN 18799 | Above a stated climb a ladder has a cage or a rail | `ladder_rungs` | ladder-geometry | since [#648](https://github.com/axioval/engine/issues/648) |
+| DIN 18799 | A resting platform follows after a stated climb | `ladder_rungs`, `@pairs` | ladder-geometry | since [#648](https://github.com/axioval/engine/issues/648) |
+| DIN 14094 | Rescue ladders reach a platform beside the window | `ladder_rungs`, `distance` | ladder-geometry | since [#648](https://github.com/axioval/engine/issues/648) |
 | DIN EN ISO 14122 | Platforms of plant are wide enough and have toe boards | `narrowest_width`, `height_above_surface` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
 | DIN EN ISO 14122 | Stairs of plant keep their own rise and going | `steps` | **stair-geometry** |  |
 | DIN EN ISO 14122 | Guards of plant have a middle rail | `barrier_openings` | barrier-opening-limit |  |
@@ -543,7 +543,7 @@ with the texts. Figures are left out. Take none of them for a rule.
 | RPS | Barriers guard fixed objects within a stated distance of the road | `distance`, `@property` | distance-or-rating |  |
 | RPS | Barriers begin a stated length before the danger | `alignment_distances` | length-along-alignment |  |
 | RPS | Barriers are longer than the least length | `body_station` | length-along-alignment |  |
-| RPS | The ends of barriers are led down or tied in | member ends | connected-ends | [#655](https://github.com/axioval/engine/issues/655) |
+| RPS | The ends of barriers are led down or tied in | `member_ends` | connected-ends | since [#655](https://github.com/axioval/engine/issues/655) |
 | REwS | The fall along gutters and pipes keeps water running | `fall_in_flow`, `max_along` | fall-limit |  |
 | REwS | Gullies stand so that each drains no more than a stated area | `area`, `undrained_area` | outlet-capacity-by-catchment |  |
 | REwS | Ditches have a stated depth and slope | `surface_distances`, `slope` | slope-by-class |  |
@@ -625,8 +625,8 @@ with the texts. Figures are left out. Take none of them for a rule.
 |---|---|---|---|---|
 | VDI 2552-4 | Bodies are closed solids without faults | `body_quality` | sound-bodies | since [#660](https://github.com/axioval/engine/issues/660) |
 | VDI 2552-4 | Each object holds one body, not several apart | `body_quality` | sound-bodies | since [#660](https://github.com/axioval/engine/issues/660) |
-| Modelling guidelines | Walls join at their ends | member ends | connected-ends | [#655](https://github.com/axioval/engine/issues/655) |
-| Modelling guidelines | Beams and walls end at one another without a small gap | member ends | connected-ends | [#655](https://github.com/axioval/engine/issues/655) |
+| Modelling guidelines | Walls join at their ends | `member_ends` | connected-ends | since [#655](https://github.com/axioval/engine/issues/655) |
+| Modelling guidelines | Beams and walls end at one another without a small gap | `member_ends` | connected-ends | since [#655](https://github.com/axioval/engine/issues/655) |
 | Modelling guidelines | Pipes and ducts are joined, with no open end | `flow`, `@aggregate` | connected-ends |  |
 | Modelling guidelines | Objects are not turned by tiny angles from the grid | `grid_axes` | grid-and-module |  |
 | Modelling guidelines | Objects lie near the project's origin | `x`, `y` | **keyed-limit** |  |

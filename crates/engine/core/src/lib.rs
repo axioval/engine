@@ -296,6 +296,7 @@ pub enum EngineError {
     InvalidModelRevision { source_id: String, detail: String },
 }
 
+pub use alignment_pair::{AlignmentCrossing, AlignmentGap, AlignmentPair, AlignmentPairRequest};
 pub use body_quality::BodyQuality;
 pub use driving::{
     Drive, DrivenSide, DrivingError, DrivingOutcome, DrivingRequest, DrivingService,
@@ -1288,6 +1289,7 @@ impl ExecutionPlan {
 
 mod alignment;
 mod alignment_element;
+mod alignment_pair;
 mod alignment_span;
 mod barrier;
 mod body_quality;

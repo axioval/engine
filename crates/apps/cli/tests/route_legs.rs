@@ -14,6 +14,8 @@ struct House {
     /// The doors out: at the corridor's far end, and in its side.
     out: [usize; 2],
     room_door: usize,
+    /// The room and the corridor.
+    spaces: [usize; 2],
 }
 
 /// A corridor 20 m long and 2 m wide, a room at its closed west end, a door
@@ -42,6 +44,7 @@ fn house() -> House {
         drawing,
         out,
         room_door,
+        spaces: [room, corridor],
     }
 }
 
@@ -131,4 +134,45 @@ fn a_space_without_a_way_out_is_left_open_with_why() {
     let found = check("legs-none", &house, &house.out, &requirement);
     assert_eq!(found.len(), 1, "{found:#?}");
     assert!(found[0].contains("no walk leads from"), "{found:?}");
+}
+
+/// Clean ways out of the room and unclean ones out of the corridor meet in the
+/// corridor, not at the room's door.
+#[test]
+fn two_kinds_of_ways_are_told_where_they_meet() {
+    let house = house();
+    let passes = |who: &str| {
+        let list = format!("passing_routes;from=@{who};to=@out;{WALK}");
+        compared(
+            &over(&list, "sum", &number(1.0)),
+            "greaterThan",
+            &number(0.0),
+        )
+    };
+    let meet = json!({"kind": "and", "operands": [passes("clean"), passes("unclean")]});
+    let apart = json!({"kind": "not", "operand": meet});
+    let check = |name: &str, class: &str, clean: &[usize], unclean: &[usize], out: &[usize]| {
+        let ways = [
+            ("out", drawn(out)),
+            ("clean", drawn(clean)),
+            ("unclean", drawn(unclean)),
+        ];
+        outcomes(name, &house.drawing, class, &apart, &ways)
+    };
+    let held: [String; 0] = [];
+    let ([room, corridor], out) = (house.spaces, &house.out[..]);
+    assert_eq!(
+        check("meet", "IfcSpace", &[room], &[corridor], out),
+        ["broken"]
+    );
+    assert_eq!(check("meet-2", "IfcDoor", &[room], &[corridor], out), held);
+    // Through its own door only the room's way leads.
+    let through = json!({"kind": "aggregate", "function": "sum",
+        "over": {"kind": "measured", "name": format!("passing_routes;from=@clean;to=@out;{WALK}")},
+        "value": chosen(&member("through"), &number(1.0), &number(0.0))});
+    let one = compared(&through, "lessThanOrEquals", &number(0.0));
+    let ways = [("out", drawn(out)), ("clean", drawn(&[room]))];
+    let doors = outcomes("meet-3", &house.drawing, "IfcDoor", &one, &ways);
+    assert_eq!(doors, ["broken"]);
+    assert_eq!(check("meet-4", "IfcSpace", &[room], &[], out), held);
 }

@@ -420,6 +420,21 @@ const COVERED: &[(&str, &str, &str)] = &[
         "an_overhang_is_as_exact_as_both_outlines",
     ),
     (
+        "alignment_crossings",
+        "tests/alignment_pieces.rs",
+        "two_alignments_are_as_exact_as_compared",
+    ),
+    (
+        "alignment_spacing",
+        "tests/alignment_pieces.rs",
+        "two_alignments_are_as_exact_as_compared",
+    ),
+    (
+        "passing_routes",
+        "tests/route_legs.rs",
+        "the_ways_passing_are_as_exact_as_the_walks",
+    ),
+    (
         "route_legs",
         "tests/route_legs.rs",
         "each_leg_states_what_it_passes_as_exactly_as_the_walk",

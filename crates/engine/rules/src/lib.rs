@@ -142,6 +142,7 @@ mod stepped_lookup;
 mod support;
 mod table_allocation;
 pub mod templates;
+mod tracks;
 mod triangle_count;
 mod unclassified;
 mod unique_value;
@@ -442,6 +443,7 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
         .and_then(|registry| registry.register_measured(overhangs::OverhangMeasures))
         .and_then(|registry| registry.register_measured(embedding::EmbeddingMeasures))
         .and_then(|registry| registry.register_measured(alignment_pieces::AlignmentPieceMeasures))
+        .and_then(|registry| registry.register_measured(tracks::TrackMeasures))
         .and_then(|registry| registry.register_measured(barrier::BarrierMeasures))
         .and_then(|registry| registry.register_measured(cover::CoverMeasures))
         .and_then(|registry| registry.register_measured(height_above::HeightMeasures))

@@ -1318,6 +1318,7 @@
   "the-zone-does-not-keep-its-area-in": "die Fläche der Zone bleibt in Modellkoordinaten nicht erhalten",
   "the-zone-has-no-polygon": "die Zone hat kein Polygon",
   "thickness": "Dicke",
+  "this-alignment-service-compares-no-two-alignments": "dieser Achsdienst vergleicht keine zwei Achsen",
   "this-alignment-service-cuts-no-sections": "dieser Trassendienst erzeugt keine Querschnitte",
   "this-alignment-service-measures-a-sight-distance-from": "dieser Achsdienst misst eine Sichtweite nur von einer einzelnen Station aus",
   "this-alignment-service-measures-no-bodies-along-an": "dieser Trassendienst misst keine Körper entlang einer Trasse",

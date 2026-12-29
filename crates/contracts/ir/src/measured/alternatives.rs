@@ -250,7 +250,7 @@ const NEEDS: &[(&[&str], &[ParameterNeed])] = &[
         }],
     ),
     (
-        &["route_legs"],
+        &["passing_routes", "route_legs"],
         &[
             ParameterNeed {
                 parameter: "doors",

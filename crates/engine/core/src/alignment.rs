@@ -35,6 +35,7 @@
 //! clamped to an end. Two feet whose distances cannot be told apart are
 //! ambiguous and refused too.
 
+use crate::alignment_pair::{AlignmentPair, AlignmentPairRequest};
 use std::sync::Arc;
 
 use axioval_ir::{Evidence, ObjectId};
@@ -469,6 +470,22 @@ pub trait AlignmentService: Send + Sync + 'static {
         ))
     }
 
+    /// Where an alignment crosses another in plan and how far apart the two
+    /// run ([`AlignmentPair`]).
+    ///
+    /// The default refuses, so a service that compares no alignments fails
+    /// closed rather than answering that they never meet.
+    // gate: measures length, plane_angle
+    fn measure_alignment_pair(
+        &self,
+        request: &AlignmentPairRequest,
+    ) -> Result<AlignmentPair, AlignmentError> {
+        let _ = request;
+        Err(AlignmentError::Unavailable(message!(
+            "this alignment service compares no two alignments"
+        )))
+    }
+
     /// Whether [`Self::measure_sight_distance`] honours
     /// [`SightDistanceRequest::over`]. The default is `false`, and the handle
     /// then refuses a request over a stretch rather than let the service
@@ -515,6 +532,25 @@ impl AlignmentServiceHandle {
             return Err(AlignmentError::InvalidMeasurement);
         }
         Ok(span)
+    }
+
+    /// Where an alignment crosses another and how far apart they run. An
+    /// answer about another request, or one that is no measurement, is refused.
+    ///
+    /// # Errors
+    ///
+    /// [`AlignmentError::InvalidMeasurement`] for a request that is none, and
+    /// whatever the service refuses.
+    pub fn measure_alignment_pair(
+        &self,
+        request: &AlignmentPairRequest,
+    ) -> Result<AlignmentPair, AlignmentError> {
+        request.sound()?;
+        let pair = crate::timing::host("alignment", || self.0.measure_alignment_pair(request))?;
+        if !pair.answers(request) {
+            return Err(AlignmentError::InvalidMeasurement);
+        }
+        Ok(pair)
     }
 
     /// A parameter of an alignment over a stretch. An answer about another

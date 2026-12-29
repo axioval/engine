@@ -1,4 +1,5 @@
-//! The legs of a walked route (#634): the member list `route_legs`.
+//! The legs of a walked route (#634) and the routes that pass an object
+//! (#662): the member lists `route_legs` and `passing_routes`.
 
 use super::super::registry::en_de;
 use super::super::{
@@ -296,5 +297,96 @@ pub(super) const ROUTE_LEGS: MemberDescriptor = MemberDescriptor {
         END_X,
         END_Y,
         END_Z,
+    ],
+};
+
+const FROM_AND: [MeasuredParameter; 10] = {
+    let mut all = [MeasuredParameter {
+        required: true,
+        ..guard_kinds(
+            "from",
+            &en_de(
+                "The spaces whose walks are followed: source kinds, or `@` a selector parameter \
+                 of the rule. The other parameters say where each leads, as for `route_legs`.",
+                "Die Räume, deren Wege verfolgt werden: Quellarten oder mit `@` ein \
+                 Selektorparameter der Regel. Die anderen Parameter sagen wie bei `route_legs`, \
+                 wohin jeder führt.",
+            ),
+        )
+    }; 10];
+    let mut index = 0;
+    while index < PARAMETERS.len() {
+        all[index + 1] = PARAMETERS[index];
+        index += 1;
+    }
+    all
+};
+
+pub(super) const PASSING_ROUTES: MemberDescriptor = MemberDescriptor {
+    list: MeasuredDescriptor {
+        name: "passing_routes",
+        parameters: &FROM_AND,
+        label: &en_de("Routes passing here", "Hier verlaufende Wege"),
+        help: &en_de(
+            "For a space, a door, an opening or a connector, each walk out of the spaces `from` \
+             names that leads over it or through it, with where it starts. A walk that is not \
+             known may be one of them. Two such lists on one object tell whether two kinds of \
+             ways meet there.",
+            "Für einen Raum, eine Tür, eine Öffnung oder eine Treppe jeder Weg aus den mit `from` \
+             genannten Räumen, der darüber oder hindurch führt, mit seinem Anfang. Ein nicht \
+             bekannter Weg ist vielleicht einer davon. Zwei solche Listen an einem Objekt sagen, \
+             ob sich dort zwei Arten von Wegen begegnen.",
+        ),
+        not_evaluated: &["the walks cannot be measured with the parameters given"],
+        ..ROUTE_LEGS.list
+    },
+    fields: &[
+        field(
+            "start",
+            MemberFieldKind::Objects,
+            &en_de("Start", "Anfang"),
+            &en_de(
+                "The space the walk leads out of.",
+                "Der Raum, aus dem der Weg führt.",
+            ),
+        ),
+        field(
+            "route",
+            MemberFieldKind::Number { dimension: None },
+            &en_de("Route", "Weg"),
+            &en_de(
+                "Which walk of that space, from 1, as in `route_legs`.",
+                "Welcher Weg dieses Raums, ab 1, wie bei `route_legs`.",
+            ),
+        ),
+        field(
+            "leg",
+            MemberFieldKind::Number { dimension: None },
+            &en_de("Leg", "Abschnitt"),
+            &en_de(
+                "The first of its legs that leads over the object or enters by it, from 1.",
+                "Der erste seiner Abschnitte, der über das Objekt führt oder durch es beginnt, \
+                 ab 1.",
+            ),
+        ),
+        field(
+            "through",
+            MemberFieldKind::Truth,
+            &en_de("Through", "Hindurch"),
+            &en_de(
+                "Whether that leg enters by it, a door or an opening, rather than leading over it.",
+                "Ob dieser Abschnitt durch das Objekt, eine Tür oder Öffnung, beginnt, statt \
+                 darüber zu führen.",
+            ),
+        ),
+        field(
+            "walked",
+            LENGTH,
+            &en_de("Walked before", "Davor gegangen"),
+            &en_de(
+                "How far the walk is before that leg.",
+                "Wie lang der Weg vor diesem Abschnitt ist.",
+            ),
+        ),
     ],
 };

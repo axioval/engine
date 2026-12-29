@@ -43,6 +43,17 @@ All notable changes are documented here. This project follows Semantic Versionin
   Hosts answer `TerrainService::measure_gap`, which refuses by default (#637).
 - `bends` lists the bends and corners of a pipe, a cable or a bar with their radius,
   angle and the straight lengths beside them (#657).
+- `passing_routes` lists at a space, a door or a stair the walks of other spaces that
+  pass it, so that a rule tells where two kinds of ways meet (#662).
+- `alignment_crossings` lists where alignments cross in plan, at which stations and
+  angle and how much higher the other lies, and `alignment_spacing` how near and how
+  far apart they run. Hosts answer `AlignmentService::measure_alignment_pair`, which
+  refuses by default (#653).
+- Walks are measured past bodies known only within bounds: `travel_distance`,
+  `escape-route`, `route_legs` and walks across levels refused a whole model for one
+  body that could not be meshed, one round column in the walking band or one mesh
+  that does not close. The distance is now an interval where such a body may stand in
+  the way, and as exact as before where none can (#661).
 - `overhangs` lists how far an object reaches beyond each side of others or of a
   context zone, or stays behind it: eaves, stepped-back storeys, hoods, bays across a
   building line (#651).

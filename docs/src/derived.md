@@ -1748,6 +1748,7 @@ sites that cite a value exact:
 | `distance_rows` (members) | every measurement the bounding destination's distance rests on is exact, and so is what qualified it (storeys, direct access) | the destinations that might qualify, down to zero for one unmeasured; up to infinity where no sure destination bounds it |
 | `route_verdicts` (members) | the snapshot and every width a block rests on are exact | nothing; a width known only as an interval decides only where it cannot change the verdict |
 | `route_legs` (members) | the walk is | nothing: a door's leaf nobody measured leaves its `entrance_width` an interval, and an undecided target `one_way` |
+| `passing_routes` (members) | the walk is; one not known is listed as uncertain | nothing |
 | `bends` (members) | always: an axis that is not exact is refused | nothing |
 | `body_quality` (members) | the mesh is the body's exact shape | what faces drawn in chords leave open |
 | `embedded_stretches` (members) | the other object's body is | its deviation, more where the axis meets it at a flat angle |
@@ -1766,6 +1767,7 @@ sites that cite a value exact:
 | `line_spacing` (members) | the object's and the members' directional extents are exact | rounding |
 | `alignment_elements` (members) | every station is a point (the service reads stated parameters exactly) | rounding |
 | `alignment_pieces` (members) | every law read is | what a law's certified rate bounds between the ends of a piece |
+| `alignment_crossings`, `alignment_spacing` (members) | both centrelines are | a millionth of a metre at a crossing, a tenth of a millimetre for a distance |
 | `sight_distances` (members) | the sight distance is a point, the range | the search for the least distance |
 | `body_station`, `alignment_distances` (members) | every end of the bodies is a point, which a search for a foot practically never finds | the deviation of a tessellated body and the search |
 | `roof_features` (members) | the body's edges (and a level's placement) are exact | rounding |
@@ -1953,6 +1955,7 @@ and declare their parameters and typed fields:
 | `clearance_checks` (every parameter of `component-clearance` under its own name) | one item per side and question `component-clearance` asks, in its order, or one for every side under `quantifier` `any` | `label`, `met` (undecided with why where the positions or selections leave it open), `words`, `related`, `reason` |
 | `route_verdicts` (every parameter of `accessible-route` under its own name, `selection`) | one item per destination: whether some start reaches it, as `accessible-route` walks it | `reached` (undecided with why), `words`, `related`, `reason` |
 | `route_legs` (`to`, `doors`, `door_path`, `stairs`, `ramps`, `stair_length`, `turn`, `walking_height`, `walking_step`) | the legs of the shortest walk out of a space ([The legs of a walked route](#the-legs-of-a-walked-route)) | `route`, `leg`, `last`, `object`, `own`, `climbs`, `entrance`, `entrance_width`, `length`, `walked`, `one_way`, `width`, `step`, `rise`, `slope`, `turn`, `start_x` … `end_z` |
+| `passing_routes` (`from` and those of `route_legs`) | the walks of other spaces that lead over or through the object ([The legs of a walked route](#the-legs-of-a-walked-route)) | `start`, `route`, `leg`, `through`, `walked` |
 | `escape_verdicts` (every parameter of `escape-route` under its own name, `selection`), of each selected space | one item per answer the escape search gives about the space, and with the first space's, about a passage, a door on a route or a source, placed on it (`at`); the search runs once over every selected space | `at`, `met` (undecided with why), `words`, `related`, `reason` |
 | `circulation_verdicts` (every parameter of `local-circulation` under its own name, `selection`), of each selected space | one item per answer the circulation search gives about the space or one of its components, placed on it (`at`); the search runs once over every selected space, and an answer about no one space comes with the first space's | `at`, `met` (undecided with why), `words`, `related`, `reason` |
 | `compositions` (every parameter of `group-composition` under its own name, `selection`), of the project | one item per part every maximum matching leaves short or with a surplus, group no row matches, row no group matches, object no group reaches, and group or object left open | `at`, `open`, `unmatched`, `absent`, `ungrouped`, `keys`, `name`, `subject`, `filled`, `places`, `missing`, `found`, `surplus`, `unfit`, `entries`, `verb`, `via`, `related`, `reason` |
@@ -1969,6 +1972,8 @@ and declare their parameters and typed fields:
 | `parallel_pairs` (`members`, `member_path`, `angle_tolerance`, `reach`) | the parallel pairs of members the object reaches, as `wall-spacing` pairs them | `distance` |
 | `alignment_elements` (`layout`) | of an alignment: the elements of its plan or gradient line, in order ([Alignment elements](#alignment-elements)) | `index`, `kind`, `type`, `element`, `from`, `to`, `length`, `start_curvature`, `end_curvature`, `start_radius`, `end_radius` (not evaluated where straight), `radius` (`null` for a transition), `clothoid_parameter` (`null` but for a clothoid), `start_gradient`, `end_gradient` (`null` in plan) |
 | `alignment_pieces` (`from`, `to`, `step`) | of an alignment: the stretches over which none of its laws changes ([An alignment piece by piece](#an-alignment-piece-by-piece)) | `index`, `from`, `to`, `length`; `curvature`, `gradient`, `vertical_curvature`, `cant`, `cant_ratio`, `height`, each with `_start` and `_end` |
+| `alignment_crossings` (`with`, `from`, `to`) | where the alignment crosses others in plan ([Alignments beside one another](#alignments-beside-one-another)) | `other`, `station`, `other_station`, `angle`, `height`, `x`, `y` |
+| `alignment_spacing` (`with`, `from`, `to`) | how far the alignment runs from each other one ([Alignments beside one another](#alignments-beside-one-another)) | `other`, `least`, `least_station`, `greatest`, `greatest_station` |
 | `sight_distances` (`every`, `from`, `to` and the parameters of `available_sight_distance` but `station`) | of an alignment: the least sight distance over each stretch ([Sight distances along alignments](#sight-distances-along-alignments)) | `index`, `from`, `to`, `length`, `distance`, `ahead` |
 | `alignment_distances` (`alignment`, `path`, `to`) | each other object, with the clear distance along the alignment between its body and the object's ([Alignments](#alignments)) | `distance` (positive ahead, negative behind, zero side by side), `beside`, `other` |
 | `layers` (`spaces`) | an element's material layers as its source states them, inside first where the inside is decided ([Material layers](#material-layers)) | `layer`, `index`, `position` (not evaluated where the inside is not decided), `material` (`null` for none), `layer_name`, `layer_category`, `thickness`, `from_inside` (not evaluated where the inside is not decided), `ventilated`, `priority` |
@@ -2523,6 +2528,29 @@ undecided. An undecided target farther away leaves only `one_way` open, between 
 length with it and without. The legs come from `MetricRoutingServiceHandle::route_legs`
 (see [Metric routing](./metric-routing.md#the-legs-of-a-walk)).
 
+**Ways that meet.** Read at a space, a door, an opening or a stair,
+`passing_routes;from=<objects>;to=<objects>;…`, with the same parameters, lists the
+walks of the spaces `from` names that lead over it or `through` it: the `start` they
+come from, which `route` and `leg` of it, and how far it has `walked` before. So
+clean and unclean ways do not meet where one of two such lists is empty:
+
+```json
+{"kind": "not", "operand": {"kind": "and", "operands": [
+  {"kind": "compare", "operator": "greaterThan",
+   "left": {"kind": "aggregate", "function": "sum",
+            "over": {"kind": "measured", "name": "passing_routes;from=@clean;to=@clean-lift;walking_height=2;walking_step=0.02"},
+            "value": {"kind": "literal", "value": {"type": "number", "value": 1}}},
+   "right": {"kind": "literal", "value": {"type": "number", "value": 0}}},
+  {"kind": "compare", "operator": "greaterThan",
+   "left": {"kind": "aggregate", "function": "sum",
+            "over": {"kind": "measured", "name": "passing_routes;from=@unclean;to=@unclean-lift;walking_height=2;walking_step=0.02"},
+            "value": {"kind": "literal", "value": {"type": "number", "value": 1}}},
+   "right": {"kind": "literal", "value": {"type": "number", "value": 0}}}]}}
+```
+
+A walk that is not known may lead over any object, so it is a member of every list
+that may or may not belong.
+
 ### The farthest place of a room
 
 `farthest_distance;from=<objects>[;blockers=<objects>]` is how far, in plan, the
@@ -2572,6 +2600,30 @@ Which axis a device looks along is a convention of whoever modelled it; a model 
 not state one, so the rule must. A source whose axis points up or down, or which does
 not state its angle, may cover any place within its range and surely covers none, and
 the value says why.
+
+### Alignments beside one another
+
+`alignment_crossings;with=<objects>[;from=<m>][;to=<m>]` lists every place where an
+alignment crosses another in plan between two of its stations, or meets the other's
+end: `station` and `other_station`, the acute `angle`, by how much the other lies
+higher (`height`, negative below) and where (`x`, `y`). "A level crossing meets the
+track at 60 degrees or more":
+
+```json
+{"kind": "compare", "operator": "greaterThanOrEquals",
+ "left": {"kind": "aggregate", "function": "min",
+          "over": {"kind": "measured", "name": "alignment_crossings;with=@tracks"},
+          "value": {"kind": "property", "propertySet": "axioval:member", "property": "angle"}},
+ "right": {"kind": "literal", "value": {"type": "quantity", "value": 60, "unit": "deg"}}}
+```
+
+A place where the two only come within rounding of one another, or run along one
+another, may or may not be a crossing. `alignment_spacing`, with the same
+parameters, has one member for each other alignment: the `least` and the `greatest`
+distance in plan from a place of the alignment to the nearest of the other, each
+with a station where it is so. Both come from
+`AlignmentServiceHandle::measure_alignment_pair`, which bounds them everywhere
+between the stations, not at sampled ones.
 
 ### Several objects as one
 

@@ -273,6 +273,28 @@ fn walks_start_at_the_doors_the_space_has() {
     assert_eq!(asked.len(), 1);
 }
 
+/// Every walk of the service leads over the room first; one leading nowhere may
+/// lead anywhere.
+#[test]
+fn the_ways_passing_are_as_exact_as_the_walks() {
+    let (found, told) = ask(&HOUSE, &format!("passing_routes;from=space;to=exit;{WALK}"));
+    let found = found.unwrap();
+    assert_eq!(found.len(), 2);
+    assert!(found.iter().all(|way| way.exact && way.certain));
+    assert_eq!(bounds(&found[0], "leg"), Some((1.0, 1.0)));
+    assert_eq!(bounds(&found[0], "walked"), Some((0.0, 0.0)));
+    // One walk for each space, however often it is read.
+    assert_eq!(told.asked.lock().unwrap().len(), 2);
+    let (open, _) = ask(&HOUSE, &format!("passing_routes;from=space;to=gate;{WALK}"));
+    let open = open.unwrap();
+    assert_eq!(open.len(), 2);
+    assert!(open.iter().all(|way| !way.certain));
+    assert!(matches!(
+        &open[0].fields["leg"],
+        MemberValue::Undecided { .. }
+    ));
+}
+
 #[test]
 fn a_walk_to_nowhere_is_refused() {
     let (found, _) = ask(&HOUSE, &format!("route_legs;to=gate;{WALK}"));

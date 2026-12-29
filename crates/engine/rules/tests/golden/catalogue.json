@@ -94653,6 +94653,291 @@
   ],
   "measuredMembers": [
     {
+      "name": "alignment_crossings",
+      "parameters": [
+        {
+          "key": "with",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The other alignments: source kinds, or `@` a selector parameter of the rule."
+            },
+            {
+              "language": "de",
+              "text": "Die anderen Achsen: Quellarten oder mit `@` ein Selektorparameter der Regel."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "from",
+          "kind": {
+            "type": "length",
+            "minimum": -1000000.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The station the range starts at, in metres; the alignment's start without it."
+            },
+            {
+              "language": "de",
+              "text": "Die Station, an der der Bereich beginnt, in Metern; ohne sie der Anfang der Achse."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "to",
+          "kind": {
+            "type": "length",
+            "minimum": -1000000.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The station the range ends at, in metres, not before `from`; the alignment's end without it."
+            },
+            {
+              "language": "de",
+              "text": "Die Station, an der der Bereich endet, in Metern, nicht vor `from`; ohne sie das Ende der Achse."
+            }
+          ],
+          "references": "length"
+        }
+      ],
+      "services": [
+        "alignment",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "one of the alignments cannot be read",
+        "whether an alignment is selected is undecided"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Crossings of alignments"
+        },
+        {
+          "language": "de",
+          "text": "Kreuzungen von Achsen"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "Every place where the alignment crosses another in plan, or meets its end: a level crossing, a junction, a bridge. A place where the two only come within rounding of one another, or run along one another, may be one."
+        },
+        {
+          "language": "de",
+          "text": "Jede Stelle, an der die Achse eine andere im Grundriss kreuzt oder auf ihr Ende trifft: ein Bahnübergang, eine Einmündung, eine Brücke. Eine Stelle, an der sich beide nur bis auf Rundung nähern oder aufeinander verlaufen, ist vielleicht eine."
+        }
+      ],
+      "fields": [
+        {
+          "name": "other",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Other alignment"
+            },
+            {
+              "language": "de",
+              "text": "Andere Achse"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The other alignment."
+            },
+            {
+              "language": "de",
+              "text": "Die andere Achse."
+            }
+          ]
+        },
+        {
+          "name": "station",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Station"
+            },
+            {
+              "language": "de",
+              "text": "Station"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The station of the alignment they cross at."
+            },
+            {
+              "language": "de",
+              "text": "Die Station der Achse, an der sie sich kreuzen."
+            }
+          ]
+        },
+        {
+          "name": "other_station",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Other station"
+            },
+            {
+              "language": "de",
+              "text": "Andere Station"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The station of the other alignment there."
+            },
+            {
+              "language": "de",
+              "text": "Die Station der anderen Achse dort."
+            }
+          ]
+        },
+        {
+          "name": "angle",
+          "kind": {
+            "type": "number",
+            "dimension": "plane_angle"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Angle"
+            },
+            {
+              "language": "de",
+              "text": "Winkel"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The acute angle they cross at; a right angle at most."
+            },
+            {
+              "language": "de",
+              "text": "Der spitze Winkel, unter dem sie sich kreuzen; höchstens ein rechter."
+            }
+          ]
+        },
+        {
+          "name": "height",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Height above"
+            },
+            {
+              "language": "de",
+              "text": "Höhe darüber"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How much higher the other alignment lies there; negative below."
+            },
+            {
+              "language": "de",
+              "text": "Um wie viel die andere Achse dort höher liegt; negativ darunter."
+            }
+          ]
+        },
+        {
+          "name": "x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, x"
+            },
+            {
+              "language": "de",
+              "text": "Lage, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its x coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine x-Koordinate im Modell."
+            }
+          ]
+        },
+        {
+          "name": "y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, y"
+            },
+            {
+              "language": "de",
+              "text": "Lage, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its y coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine y-Koordinate im Modell."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "alignment"
+      ],
+      "lastingKey": null,
+      "available": true
+    },
+    {
       "name": "alignment_distances",
       "parameters": [
         {
@@ -95960,6 +96245,237 @@
             {
               "language": "de",
               "text": "Dieselbe am Ende des Stücks."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "alignment"
+      ],
+      "lastingKey": null,
+      "available": true
+    },
+    {
+      "name": "alignment_spacing",
+      "parameters": [
+        {
+          "key": "with",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The other alignments: source kinds, or `@` a selector parameter of the rule."
+            },
+            {
+              "language": "de",
+              "text": "Die anderen Achsen: Quellarten oder mit `@` ein Selektorparameter der Regel."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "from",
+          "kind": {
+            "type": "length",
+            "minimum": -1000000.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The station the range starts at, in metres; the alignment's start without it."
+            },
+            {
+              "language": "de",
+              "text": "Die Station, an der der Bereich beginnt, in Metern; ohne sie der Anfang der Achse."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "to",
+          "kind": {
+            "type": "length",
+            "minimum": -1000000.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The station the range ends at, in metres, not before `from`; the alignment's end without it."
+            },
+            {
+              "language": "de",
+              "text": "Die Station, an der der Bereich endet, in Metern, nicht vor `from`; ohne sie das Ende der Achse."
+            }
+          ],
+          "references": "length"
+        }
+      ],
+      "services": [
+        "alignment",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "one of the alignments cannot be read",
+        "whether an alignment is selected is undecided"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Spacing of alignments"
+        },
+        {
+          "language": "de",
+          "text": "Abstand von Achsen"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "For each other alignment, how far the alignment runs from it in plan: from each of its places to the nearest of the other."
+        },
+        {
+          "language": "de",
+          "text": "Zu jeder anderen Achse, wie weit die Achse im Grundriss von ihr entfernt verläuft: von jeder ihrer Stellen zur nächsten der anderen."
+        }
+      ],
+      "fields": [
+        {
+          "name": "other",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Other alignment"
+            },
+            {
+              "language": "de",
+              "text": "Andere Achse"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The other alignment."
+            },
+            {
+              "language": "de",
+              "text": "Die andere Achse."
+            }
+          ]
+        },
+        {
+          "name": "least",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Least distance"
+            },
+            {
+              "language": "de",
+              "text": "Kleinster Abstand"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The least of them."
+            },
+            {
+              "language": "de",
+              "text": "Der kleinste davon."
+            }
+          ]
+        },
+        {
+          "name": "least_station",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Station of the least"
+            },
+            {
+              "language": "de",
+              "text": "Station des kleinsten"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "A station where it is so."
+            },
+            {
+              "language": "de",
+              "text": "Eine Station, an der er vorkommt."
+            }
+          ]
+        },
+        {
+          "name": "greatest",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Greatest distance"
+            },
+            {
+              "language": "de",
+              "text": "Größter Abstand"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The greatest of them."
+            },
+            {
+              "language": "de",
+              "text": "Der größte davon."
+            }
+          ]
+        },
+        {
+          "name": "greatest_station",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Station of the greatest"
+            },
+            {
+              "language": "de",
+              "text": "Station des größten"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "A station where it is so."
+            },
+            {
+              "language": "de",
+              "text": "Eine Station, an der er vorkommt."
             }
           ]
         }
@@ -127340,6 +127856,367 @@
         "ramp",
         "rampFlight",
         "slab"
+      ],
+      "lastingKey": null,
+      "available": true
+    },
+    {
+      "name": "passing_routes",
+      "parameters": [
+        {
+          "key": "from",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The spaces whose walks are followed: source kinds, or `@` a selector parameter of the rule. The other parameters say where each leads, as for `route_legs`."
+            },
+            {
+              "language": "de",
+              "text": "Die Räume, deren Wege verfolgt werden: Quellarten oder mit `@` ein Selektorparameter der Regel. Die anderen Parameter sagen wie bei `route_legs`, wohin jeder führt."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "to",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where the walk leads: source kinds, or `@` a selector parameter of the rule. It ends at the nearest of them."
+            },
+            {
+              "language": "de",
+              "text": "Wohin der Weg führt: Quellarten oder mit `@` ein Selektorparameter der Regel. Er endet beim nächsten davon."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "doors",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The doors a walk starts at, named the same way, of which `door_path` finds those of the space: one walk from each. Without them one walk starts at the point of the space farthest from where it leads."
+            },
+            {
+              "language": "de",
+              "text": "Die Türen, an denen ein Weg beginnt, ebenso benannt; `door_path` findet davon die des Raums, und an jeder beginnt ein Weg. Ohne Angabe beginnt ein Weg an der Stelle des Raums, die am weitesten vom Ziel entfernt ist."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "door_path",
+          "kind": {
+            "type": "path"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The relationship steps from the space to its doors, for `doors`."
+            },
+            {
+              "language": "de",
+              "text": "Die Beziehungsschritte vom Raum zu seinen Türen, für `doors`."
+            }
+          ],
+          "references": "stringList"
+        },
+        {
+          "key": "stairs",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The stairs the walk may climb, named the same way. It climbs no other, and rides no lift."
+            },
+            {
+              "language": "de",
+              "text": "Die Treppen, die der Weg steigen darf, ebenso benannt. Andere steigt er nicht, und Aufzüge benutzt er nicht."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "ramps",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The ramps the walk may climb, named the same way."
+            },
+            {
+              "language": "de",
+              "text": "Die Rampen, die der Weg nehmen darf, ebenso benannt."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "stair_length",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "slope",
+              "horizontal-plus-vertical"
+            ]
+          },
+          "required": false,
+          "default": "slope",
+          "help": [
+            {
+              "language": "en",
+              "text": "How long a climb counts: along its slope, or its length in plan and its rise added."
+            },
+            {
+              "language": "de",
+              "text": "Wie lang ein Aufstieg zählt: entlang der Neigung oder Grundrisslänge und Höhe zusammengezählt."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "turn",
+          "kind": {
+            "type": "angle",
+            "below": 180.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "By how many degrees the walk turns from the direction a leg set out in where the next begins; without it a turn ends no leg."
+            },
+            {
+              "language": "de",
+              "text": "Um wie viel Grad der Weg von der Richtung abbiegt, in der ein Abschnitt begann, damit der nächste beginnt; ohne Angabe beendet ein Knick keinen Abschnitt."
+            }
+          ],
+          "references": "angle"
+        },
+        {
+          "key": "walking_height",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The height a walker needs clear above the floor."
+            },
+            {
+              "language": "de",
+              "text": "Die lichte Höhe, die ein Gehender über dem Boden braucht."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "walking_step",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The highest step a walker takes."
+            },
+            {
+              "language": "de",
+              "text": "Die höchste Stufe, die ein Gehender nimmt."
+            }
+          ],
+          "references": "length"
+        }
+      ],
+      "services": [
+        "metric-routing",
+        "plan-span",
+        "vertical-extent",
+        "relationship-selection"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the walks cannot be measured with the parameters given"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Routes passing here"
+        },
+        {
+          "language": "de",
+          "text": "Hier verlaufende Wege"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "For a space, a door, an opening or a connector, each walk out of the spaces `from` names that leads over it or through it, with where it starts. A walk that is not known may be one of them. Two such lists on one object tell whether two kinds of ways meet there."
+        },
+        {
+          "language": "de",
+          "text": "Für einen Raum, eine Tür, eine Öffnung oder eine Treppe jeder Weg aus den mit `from` genannten Räumen, der darüber oder hindurch führt, mit seinem Anfang. Ein nicht bekannter Weg ist vielleicht einer davon. Zwei solche Listen an einem Objekt sagen, ob sich dort zwei Arten von Wegen begegnen."
+        }
+      ],
+      "fields": [
+        {
+          "name": "start",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start"
+            },
+            {
+              "language": "de",
+              "text": "Anfang"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The space the walk leads out of."
+            },
+            {
+              "language": "de",
+              "text": "Der Raum, aus dem der Weg führt."
+            }
+          ]
+        },
+        {
+          "name": "route",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Route"
+            },
+            {
+              "language": "de",
+              "text": "Weg"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Which walk of that space, from 1, as in `route_legs`."
+            },
+            {
+              "language": "de",
+              "text": "Welcher Weg dieses Raums, ab 1, wie bei `route_legs`."
+            }
+          ]
+        },
+        {
+          "name": "leg",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Leg"
+            },
+            {
+              "language": "de",
+              "text": "Abschnitt"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The first of its legs that leads over the object or enters by it, from 1."
+            },
+            {
+              "language": "de",
+              "text": "Der erste seiner Abschnitte, der über das Objekt führt oder durch es beginnt, ab 1."
+            }
+          ]
+        },
+        {
+          "name": "through",
+          "kind": {
+            "type": "truth"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Through"
+            },
+            {
+              "language": "de",
+              "text": "Hindurch"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether that leg enters by it, a door or an opening, rather than leading over it."
+            },
+            {
+              "language": "de",
+              "text": "Ob dieser Abschnitt durch das Objekt, eine Tür oder Öffnung, beginnt, statt darüber zu führen."
+            }
+          ]
+        },
+        {
+          "name": "walked",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Walked before"
+            },
+            {
+              "language": "de",
+              "text": "Davor gegangen"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How far the walk is before that leg."
+            },
+            {
+              "language": "de",
+              "text": "Wie lang der Weg vor diesem Abschnitt ist."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "body"
       ],
       "lastingKey": null,
       "available": true

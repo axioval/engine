@@ -1,13 +1,15 @@
-//! The legs of a walked route (#634): the member list `route_legs`.
+//! The legs of a walked route (#634) and the routes that pass an object
+//! (#662): the member lists `route_legs` and `passing_routes`.
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use axioval_engine::{
-    ClimbLength, ConnectorRouting, FarthestPointOutcome, FarthestPointRequest, MeasuredMember,
-    MeasuredProvider, Measurement, MemberFields, MemberValue, MetricPoint,
-    MetricRoutingServiceHandle, MobilityProfile, NotEvaluatedReason, PropertyResolutionError,
-    RouteLeg, RouteLegs, RouteLegsRequest, RuleContext, StairLength, VerticalConnector,
-    VerticalConnectorKind,
+    ArgumentsKey, ClimbLength, ConnectorRouting, FarthestPointOutcome, FarthestPointRequest,
+    MeasuredMember, MeasuredMemo, MeasuredProvider, Measurement, MemberFields, MemberValue,
+    MetricPoint, MetricRoutingServiceHandle, MobilityProfile, NotEvaluatedReason,
+    PropertyResolutionError, RouteLeg, RouteLegs, RouteLegsRequest, RuleContext, StairLength,
+    VerticalConnector, VerticalConnectorKind,
 };
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall};
 use axioval_ir::{ObjectId, QuantityDimension};
@@ -21,6 +23,20 @@ use crate::support::{Traversal, Unavailable, invalid, local_origin};
 pub(crate) struct RouteLegMeasures;
 
 const LEGS: &str = "route_legs";
+const PASSING: &str = "passing_routes";
+
+/// What the walks of a space depend on.
+const ASKED: &[&str] = &[
+    "to",
+    "doors",
+    "door_path",
+    "stairs",
+    "ramps",
+    "stair_length",
+    "turn",
+    "walking_height",
+    "walking_step",
+];
 
 /// How closely the farthest point is bracketed, in metres, as for
 /// `escape-route`.
@@ -389,13 +405,128 @@ impl Told<'_> {
     }
 }
 
+/// The walks of `space`, found once for every list and object reading them.
+fn routes(
+    call: &MeasuredCall,
+    space: &ObjectId,
+    context: &RuleContext<'_>,
+) -> Result<Arc<Vec<RouteLegs>>, Unavailable> {
+    #[derive(Hash, PartialEq, Eq)]
+    struct Of(ObjectId, ArgumentsKey);
+    let key = Of(space.clone(), ArgumentsKey::of_keys(call, ASKED));
+    MeasuredMemo::of(context.services, key, || {
+        let walks = walks(call, context)?;
+        if walks.sure == 0 {
+            return Err(match walks.targets.first() {
+                None => incomplete(message!("nothing is selected for the walk to lead to")),
+                Some(target) => incomplete(message!(
+                    "whether {target} is where the walk leads is undecided",
+                    target = target.subject()
+                )),
+            });
+        }
+        starts(call, space, context, &walks)?
+            .iter()
+            .map(|start| walks.from(start))
+            .collect::<Result<Vec<_>, _>>()
+            .map(Arc::new)
+    })
+}
+
+/// The walks of the spaces `from` names that lead over `object` or through it.
+/// One that is not known may be one of them, wherever the object is.
+fn passing(
+    call: &MeasuredCall,
+    object: &ObjectId,
+    context: &RuleContext<'_>,
+) -> Result<Vec<MeasuredMember>, Unavailable> {
+    let (sure, maybe) = picked(context, call, "from")?.unwrap_or_default();
+    let mut members = Vec::new();
+    for (space, certain) in sure
+        .iter()
+        .map(|space| (space, true))
+        .chain(maybe.iter().map(|space| (space, false)))
+    {
+        let start = MemberValue::Objects {
+            objects: vec![space.clone()],
+        };
+        let routes = match routes(call, space, context) {
+            Ok(routes) => routes,
+            Err((NotEvaluatedReason::IncompleteEvidence, why)) => {
+                let open = || MemberValue::Undecided { why: why.clone() };
+                members.push(MeasuredMember {
+                    certain: false,
+                    exact: false,
+                    fields: MemberFields::from([
+                        ("start", start),
+                        ("route", open()),
+                        ("leg", open()),
+                        ("through", open()),
+                        ("walked", open()),
+                    ]),
+                    evidence: Vec::new(),
+                });
+                continue;
+            }
+            Err(refused) => return Err(refused),
+        };
+        for (index, walk) in routes.iter().enumerate() {
+            let evidence = &walk.evidence;
+            let mut walked = (0.0, 0.0);
+            for (number, leg) in walk.legs.iter().enumerate() {
+                let through = leg.entrance.as_ref().is_some_and(|by| by.object == *object);
+                if through || leg.object == *object {
+                    let at = |field: &str| {
+                        format!("{}#{}.{}:{field}", evidence.locator, index + 1, number + 1)
+                    };
+                    #[allow(clippy::cast_precision_loss)] // Counts.
+                    let count = |field: &str, value: usize| {
+                        told((value as f64, value as f64), None, true, at(field))
+                    };
+                    members.push(MeasuredMember {
+                        certain,
+                        exact: evidence.exact,
+                        fields: MemberFields::from([
+                            ("start", start.clone()),
+                            ("route", count("route", index + 1)),
+                            ("leg", count("leg", number + 1)),
+                            (
+                                "through",
+                                MemberValue::Truth {
+                                    value: through,
+                                    locator: at("through"),
+                                },
+                            ),
+                            (
+                                "walked",
+                                told(
+                                    walked,
+                                    Some(QuantityDimension::Length),
+                                    evidence.exact,
+                                    at("walked"),
+                                ),
+                            ),
+                        ]),
+                        evidence: vec![evidence.clone()],
+                    });
+                    // Where it is come back to it is passed already.
+                    break;
+                }
+                walked.0 += leg.length.lower_metres();
+                walked.1 += leg.length.upper_metres();
+            }
+        }
+    }
+    Ok(members)
+}
+
 impl MeasuredProvider for RouteLegMeasures {
     fn names(&self) -> &'static [&'static str] {
         &[]
     }
 
     fn member_lists(&self) -> &'static [&'static str] {
-        &[LEGS]
+        &[LEGS, PASSING]
     }
 
     fn measure(
@@ -413,28 +544,19 @@ impl MeasuredProvider for RouteLegMeasures {
         object: &ObjectId,
         context: &RuleContext<'_>,
     ) -> Result<Vec<MeasuredMember>, PropertyResolutionError> {
-        let refuse = refused(call.name(), object);
-        let walks = walks(call, context).map_err(&refuse)?;
-        if walks.sure == 0 {
-            return Err(refuse(match walks.targets.first() {
-                None => incomplete(message!("nothing is selected for the walk to lead to")),
-                Some(target) => incomplete(message!(
-                    "whether {target} is where the walk leads is undecided",
-                    target = target.subject()
-                )),
-            }));
+        if call.name() == PASSING {
+            return passing(call, object, context).map_err(refused(PASSING, object));
         }
         let mut members = Vec::new();
-        for (index, start) in starts(call, object, context, &walks)
-            .map_err(&refuse)?
-            .into_iter()
+        for (index, walk) in routes(call, object, context)
+            .map_err(refused(LEGS, object))?
+            .iter()
             .enumerate()
         {
-            let walk = walks.from(&start).map_err(&refuse)?;
             let told = Told {
                 space: object,
                 route: index + 1,
-                walk: &walk,
+                walk,
             };
             let mut walked = (0.0, 0.0);
             members
@@ -446,8 +568,6 @@ impl MeasuredProvider for RouteLegMeasures {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-
     use axioval_engine::{
         LengthInterval, MetricRouteOutcome, MetricRouteRequest, MetricRoutingError,
         MetricRoutingService,

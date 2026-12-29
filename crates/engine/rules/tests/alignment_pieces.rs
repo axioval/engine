@@ -8,7 +8,8 @@ mod common;
 use std::sync::{Arc, Mutex};
 
 use axioval_engine::{
-    AlignmentError, AlignmentInterval, AlignmentParameter, AlignmentPosition, AlignmentProfile,
+    AlignmentCrossing, AlignmentError, AlignmentGap, AlignmentInterval, AlignmentPair,
+    AlignmentPairRequest, AlignmentParameter, AlignmentPosition, AlignmentProfile,
     AlignmentProfileRequest, AlignmentRequest, AlignmentService, AlignmentServiceHandle,
     CapabilityRegistry, MeasuredMember, Measurement, MemberValue, ProfilePiece, SightDistance,
     SightDistanceRequest, measured_members,
@@ -42,6 +43,33 @@ impl AlignmentService for Road {
         request: &AlignmentRequest,
     ) -> Result<AlignmentPosition, AlignmentError> {
         Err(AlignmentError::UnknownObject(request.object().clone()))
+    }
+
+    /// The other crosses at 1050, square and 5 m above, and may touch at 2010.
+    fn measure_alignment_pair(
+        &self,
+        request: &AlignmentPairRequest,
+    ) -> Result<AlignmentPair, AlignmentError> {
+        let crossing = |station: f64, certain| AlignmentCrossing {
+            certain,
+            station: (station, station),
+            other_station: (20.0, 20.0),
+            angle: (1.5, std::f64::consts::FRAC_PI_2),
+            height: (5.0, 5.0),
+            at: [0.0, 0.0],
+            within: 0.0,
+        };
+        let gap = |distance: f64| AlignmentGap {
+            distance: (distance, distance + 1.0e-4),
+            station: (1000.0, 1000.0),
+        };
+        Ok(AlignmentPair {
+            request: request.clone(),
+            crossings: vec![crossing(1050.0, true), crossing(2010.0, false)],
+            least: gap(0.0),
+            greatest: gap(30.0),
+            evidence: evidence(self.exact, "pair"),
+        })
     }
 
     fn measure_alignment_profile(
@@ -114,7 +142,10 @@ impl AlignmentService for Road {
 }
 
 fn ask(exact: bool, list: &str) -> (Vec<MeasuredMember>, Arc<Road>) {
-    let (project, mut services) = Model::default().object("axis", "alignment").services();
+    let (project, mut services) = Model::default()
+        .object("axis", "alignment")
+        .object("track", "railway")
+        .services();
     let road = Arc::new(Road {
         exact,
         ..Road::default()
@@ -215,5 +246,21 @@ fn every_place_of_the_road_is_looked_from_and_a_refused_sight_stays_open() {
             &found[2].fields["distance"],
             MemberValue::Undecided { why } if why.contains("unmeasured")
         ));
+    }
+}
+
+#[test]
+fn two_alignments_are_as_exact_as_compared() {
+    for exact in [true, false] {
+        let (crossings, _) = ask(exact, "alignment_crossings;with=railway,alignment");
+        let sure: Vec<bool> = crossings.iter().map(|crossing| crossing.certain).collect();
+        assert_eq!(sure, [true, false]);
+        assert!(crossings.iter().all(|crossing| crossing.exact == exact));
+        assert_eq!(bounds(&crossings[0], "station"), (1050.0, 1050.0));
+        assert_eq!(bounds(&crossings[0], "height"), (5.0, 5.0));
+        let (spacing, _) = ask(exact, "alignment_spacing;with=railway");
+        assert_eq!(spacing.len(), 1);
+        assert_eq!(spacing[0].exact, exact);
+        assert_eq!(bounds(&spacing[0], "greatest"), (30.0, 30.0 + 1.0e-4));
     }
 }

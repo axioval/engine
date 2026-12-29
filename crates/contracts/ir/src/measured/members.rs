@@ -39,6 +39,7 @@ mod places;
 mod quality;
 mod runs;
 mod searches;
+mod tracks;
 mod walking;
 pub(super) mod ways;
 mod zones;
@@ -565,6 +566,7 @@ const ZONE: [MeasuredParameter; 21] = [
 
 /// Every list of measured members, sorted by name.
 pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
+    tracks::ALIGNMENT_CROSSINGS,
     along::DISTANCES,
     MemberDescriptor {
         list: MeasuredDescriptor {
@@ -761,6 +763,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
         ],
     },
     pieces::PIECES,
+    tracks::ALIGNMENT_SPACING,
     searches::ALLOCATIONS,
     documents::APPROVALS,
     MemberDescriptor {
@@ -5021,6 +5024,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
     walking::RAIL_GAPS,
     walking::RAIL_HEIGHTS,
     walking::RAIL_OBSTRUCTIONS,
+    legs::PASSING_ROUTES,
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "reach_overlaps",

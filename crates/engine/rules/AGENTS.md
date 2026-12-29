@@ -84,6 +84,8 @@ Every expression node spends the expression evaluation budget the runtime entere
 
 `joined.rs` measures `joined_outline`, `centroid` and `centre_distance` (#647, #652). Members a selection leaves open are settled every way (at most six): sides, perimeter and centres may move either way with one object more, so never bound them from the most and the fewest alone. The figures come from `axioval_engine::PlanFigure::of` an outline.
 
+`tracks.rs` measures `alignment_crossings` and `alignment_spacing` (#653) from one `AlignmentPair` per other alignment and range.
+
 `overhangs.rs` measures `overhangs` (#651) from two outlines with `axioval_engine::overhangs`, which looks twice in each stretch between corners and cuts, where the depth changes evenly.
 
 `farthest.rs` measures `farthest_distance` and `farthest_place` (#639) through `PlanSpanServiceHandle::measure_farthest_place`: an undecided source goes into the request as possible, an undecided blocker is refused.

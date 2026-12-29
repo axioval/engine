@@ -71,14 +71,16 @@ const PARAMETERS: [(AlignmentParameter, [&str; 3], Option<QuantityDimension>); 6
     ),
 ];
 
-fn metres(call: &MeasuredCall, key: &str) -> Option<f64> {
+pub(crate) fn metres(call: &MeasuredCall, key: &str) -> Option<f64> {
     match call.argument(key) {
         Some(MeasuredArgument::Length(value)) => Some(*value),
         _ => None,
     }
 }
 
-fn service<'c>(context: &RuleContext<'c>) -> Result<&'c AlignmentServiceHandle, Unavailable> {
+pub(crate) fn service<'c>(
+    context: &RuleContext<'c>,
+) -> Result<&'c AlignmentServiceHandle, Unavailable> {
     context
         .services
         .get::<AlignmentServiceHandle>()
@@ -90,7 +92,7 @@ fn service<'c>(context: &RuleContext<'c>) -> Result<&'c AlignmentServiceHandle, 
         })
 }
 
-fn unavailable(error: &AlignmentError) -> Unavailable {
+pub(crate) fn unavailable(error: &AlignmentError) -> Unavailable {
     let reason = match error {
         AlignmentError::InvalidMeasurement | AlignmentError::InexactEvidence => {
             NotEvaluatedReason::InvalidEvidence

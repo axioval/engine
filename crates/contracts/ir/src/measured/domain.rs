@@ -518,6 +518,7 @@ const DOMAINS: &[(MeasuredDomain, &[&str])] = &[
             "prevailing_elevation",
             "profile_dimension",
             "profile_slope",
+            "passing_routes",
             "recesses",
             "rectangle_side",
             "roof_features",
@@ -706,8 +707,10 @@ const DOMAINS: &[(MeasuredDomain, &[&str])] = &[
     (
         ALIGNMENT,
         &[
+            "alignment_crossings",
             "alignment_elements",
             "alignment_pieces",
+            "alignment_spacing",
             "available_sight_distance",
             "envelope_intrusions",
             "max_along",

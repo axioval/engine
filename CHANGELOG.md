@@ -43,6 +43,8 @@ All notable changes are documented here. This project follows Semantic Versionin
   Hosts answer `TerrainService::measure_gap`, which refuses by default (#637).
 - `bends` lists the bends and corners of a pipe, a cable or a bar with their radius,
   angle and the straight lengths beside them (#657).
+- `layer_junctions` tells whether chosen layers of an element run on into each element it
+  meets: the gap between them and over how much of the junction they touch (#640).
 - `reached_spaces` lists every space one gets to from a space, a door, a stair or a lift
   through doors and openings, ending at what `stop` names and, on request, staying on
   its storeys (#643).

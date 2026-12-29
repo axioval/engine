@@ -1758,6 +1758,7 @@ sites that cite a value exact:
 | `embedded_stretches` (members) | the other object's body is | its deviation, more where the axis meets it at a flat angle |
 | `facing_gaps` (members) | both bodies are | both bodies' deviations |
 | `water_basins` (members) | every body named is | the bodies' deviation over the water's area and round its edge |
+| `layer_junctions` (members) | both bodies are | both bodies' deviations |
 | `reached_spaces` (members) | always; a door known only roughly refuses the list | `doors` is a range where a shorter way may be open |
 | `farthest_distance`, `farthest_place` (members) | every footprint read is | twice the greatest deviation; round `blockers` also half the spacing of the places a way may end at |
 | `joined_outline` (members), `centroid`, `centre_distance` | every footprint or body read is | what the greatest deviation can move each measure by |
@@ -1996,6 +1997,7 @@ and declare their parameters and typed fields:
 | `embedded_stretches` (`in`) | the stretches of a member's axis inside other objects and outside them ([A member inside and beside others](#a-member-inside-and-beside-others)) | `other`, `inside`, `axis`, `length`, `before`, `after`, `reach`, `first`, `last`, `start_x` … `end_z` |
 | `facing_gaps` (`to`, `reach`, `from`) | how far apart the object and others stand where they face each other ([Gaps between facing faces](#gaps-between-facing-faces)) | `other`, `least`, `greatest`, `length`, `area`, `x`, `y`, `z` |
 | `water_basins` (`with`, `level`, `joint`) | the water standing on the object with what stands round it ([Water a surface holds](#water-a-surface-holds)) | `volume`, `depth`, `level`, `area`, `runs_over`, `x`, `y` |
+| `layer_junctions` (`with`, `layer`, `whole`, `joint`, `reach`) | whether chosen layers of the element run on into each element it meets ([Layers where elements meet](#layers-where-elements-meet)) | `other`, `layer`, `other_layer`, `touches`, `gap`, `length`, `junction` |
 | `reached_spaces` (`through`, `spaces`, `stop`, `path`, `from`, `storey`) | the spaces one gets to from the object through doors and openings ([Spaces reached through doors](#spaces-reached-through-doors)) | `space`, `doors`, `last`, `stops`, `storeys` |
 | `farthest_place` (`from`, `blockers`) | the place of the object's footprint farthest from the nearest of others ([The farthest place of a room](#the-farthest-place-of-a-room)) | `distance`, `x`, `y` |
 | `joined_outline` (`of`, `path`) | what several objects measure as one ([Several objects as one](#several-objects-as-one)) | `length`, `width`, `diagonal`, `perimeter`, `outer_area`, `convex_area`, `pieces`, `bottom`, `top`, `height` |
@@ -2665,11 +2667,38 @@ Nothing is sampled: between two corners of the body the section changes one way 
 so a notch a few millimetres long is found like any other place. Along a bend the
 width is measured square to it. `inset`, 10 mm unless stated, leaves out either end of
 a stretch, as a skew end narrows to nothing. The height is that of the whole section,
-crossfall included; divide the area by the width for a mean thickness. An `all` over
-no member holds, so ask for one as well where the object has to lie beside the
-alignment. It comes from `AlignmentServiceHandle::measure_alignment_body`; an
+crossfall included; divide the area by the width for a mean thickness. An `all` over no member is
+false, so an object that lies beside no part of the alignment breaks such a rule. It comes from `AlignmentServiceHandle::measure_alignment_body`; an
 alignment that turns on the spot, and a body reaching the centre of a bend, leave it
 not evaluated.
+
+### Layers where elements meet
+
+`layer_junctions;with=<elements>;layer=<pattern>[;whole=<objects>][;joint=<m>][;reach=<m>]`
+tells whether insulation, an airtight layer or waterproofing runs on where an element
+meets another: one member for each layer of the element whose category, name or
+material `layer` matches, and each other element within `reach` (20 mm unless stated).
+`other_layer` is the nearest such layer of the other, `gap` how far apart the two lie,
+`touches` whether that is no more than `joint` (1 mm unless stated), `length` over how
+much of the `junction` they touch. Layers that match and lie side by side are one.
+"Insulation runs on without a gap over the whole junction":
+
+```json
+{"kind": "aggregate", "function": "all",
+ "over": {"kind": "measured", "name": "layer_junctions;with=@elements;whole=@windows;layer=.*nsulation.*"},
+ "value": {"kind": "compare", "operator": "greaterThanOrEquals",
+           "left": {"kind": "property", "propertySet": "axioval:member", "property": "length"},
+           "right": {"kind": "multiply",
+                     "left": {"kind": "literal", "value": {"type": "number", "value": 0.99}},
+                     "right": {"kind": "property", "propertySet": "axioval:member", "property": "junction"}}}}
+```
+
+A layer lies in the body as deep as it is stated, so the body has to be as thick as
+its layers together (within a millimetre), and they have to state the direction they
+stack in; otherwise where they lie is unknown and the fields stay undecided. `whole`
+names what is such a layer itself: a layer modelled as a part of its own, or a window
+the insulation ends at. Where the other element has no such layer, `other_layer` and
+`gap` are `null` and `touches` is false.
 
 ### Gaps between facing faces
 

@@ -76,6 +76,7 @@ mod horizontal_guard;
 mod joined;
 mod keyed_limit;
 mod ladders;
+mod layer_junctions;
 mod level_spacing;
 mod levels;
 mod light_area;
@@ -447,6 +448,7 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
         .and_then(|registry| registry.register_measured(bends::BendMeasures))
         .and_then(|registry| registry.register_measured(facings::FacingMeasures))
         .and_then(|registry| registry.register_measured(water::WaterMeasures))
+        .and_then(|registry| registry.register_measured(layer_junctions::JunctionMeasures))
         .and_then(|registry| registry.register_measured(reached::ReachedMeasures))
         .and_then(|registry| registry.register_measured(stretches::StretchMeasures))
         .and_then(|registry| registry.register_measured(farthest::FarthestMeasures))

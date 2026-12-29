@@ -121113,6 +121113,329 @@
       "available": true
     },
     {
+      "name": "layer_junctions",
+      "parameters": [
+        {
+          "key": "with",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The elements it may meet: source kinds, or `@` a selector parameter of the rule."
+            },
+            {
+              "language": "de",
+              "text": "Die Bauteile, an die es anschließen kann: Quellarten oder mit `@` ein Selektorparameter der Regel."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "layer",
+          "kind": {
+            "type": "pattern"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "Which layers have to run on: a pattern the whole category, name or material of a layer matches, such as `.*nsulation.*`."
+            },
+            {
+              "language": "de",
+              "text": "Welche Schichten durchlaufen sollen: ein Muster, dem Kategorie, Name oder Material einer Schicht ganz entspricht, etwa `.*ämmung.*`."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "whole",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The objects that are such a layer themselves: one modelled as a part, or a window its layer runs up to."
+            },
+            {
+              "language": "de",
+              "text": "Die Objekte, die selbst eine solche Schicht sind: eine als Teil modellierte oder ein Fenster, an das sie anschließt."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "joint",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0.001",
+          "help": [
+            {
+              "language": "en",
+              "text": "How far apart two layers may lie and still touch, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit zwei Schichten auseinanderliegen dürfen und sich noch berühren, in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "reach",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0.02",
+          "help": [
+            {
+              "language": "en",
+              "text": "How far apart two elements may lie and still meet, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit zwei Bauteile auseinanderliegen dürfen und noch aneinander anschließen, in Metern."
+            }
+          ],
+          "references": "length"
+        }
+      ],
+      "services": [
+        "material-layer",
+        "object-frame",
+        "proximity",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the element has no closed body, or states no layers",
+        "where its layers lie in its body is not known: they state no direction, or are not as thick together as the body",
+        "whether an element is selected is undecided"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Layers at junctions"
+        },
+        {
+          "language": "de",
+          "text": "Schichten an Anschlüssen"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "Whether the chosen layers of the element, its insulation or its airtight layer, run on into each element it meets: one member for each of its layers and each such element, with the gap between the two layers and the length over which they touch. Layers lie in the body as they are stated, from one face to the other."
+        },
+        {
+          "language": "de",
+          "text": "Ob die gewählten Schichten des Bauteils, seine Dämmung oder seine luftdichte Schicht, in jedem Bauteil weiterlaufen, an das es anschließt: ein Glied je Schicht und Bauteil, mit dem Abstand der beiden Schichten und der Länge, auf der sie sich berühren. Schichten liegen im Körper, wie sie angegeben sind, von einer Seite zur anderen."
+        }
+      ],
+      "fields": [
+        {
+          "name": "other",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Other element"
+            },
+            {
+              "language": "de",
+              "text": "Anderes Bauteil"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The element it meets."
+            },
+            {
+              "language": "de",
+              "text": "Das Bauteil, an das es anschließt."
+            }
+          ]
+        },
+        {
+          "name": "layer",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Layer"
+            },
+            {
+              "language": "de",
+              "text": "Schicht"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The layer of the element."
+            },
+            {
+              "language": "de",
+              "text": "Die Schicht des Bauteils."
+            }
+          ]
+        },
+        {
+          "name": "other_layer",
+          "kind": {
+            "type": "text"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Other layer"
+            },
+            {
+              "language": "de",
+              "text": "Andere Schicht"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The nearest such layer of the other; `null` where it has none."
+            },
+            {
+              "language": "de",
+              "text": "Die nächste solche Schicht des anderen; `null`, wo es keine hat."
+            }
+          ]
+        },
+        {
+          "name": "touches",
+          "kind": {
+            "type": "truth"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Touches"
+            },
+            {
+              "language": "de",
+              "text": "Berührt"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether the two layers touch anywhere; not where the other has none."
+            },
+            {
+              "language": "de",
+              "text": "Ob sich die beiden Schichten irgendwo berühren; nicht, wo das andere keine hat."
+            }
+          ]
+        },
+        {
+          "name": "gap",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Gap"
+            },
+            {
+              "language": "de",
+              "text": "Abstand"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How far apart the two layers lie where they are nearest; `null` where the other has none."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit die beiden Schichten an der nächsten Stelle auseinanderliegen; `null`, wo das andere keine hat."
+            }
+          ]
+        },
+        {
+          "name": "length",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Length touching"
+            },
+            {
+              "language": "de",
+              "text": "Länge der Berührung"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Over what length of the junction the two layers touch."
+            },
+            {
+              "language": "de",
+              "text": "Auf welcher Länge des Anschlusses sich die beiden Schichten berühren."
+            }
+          ]
+        },
+        {
+          "name": "junction",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Length of the junction"
+            },
+            {
+              "language": "de",
+              "text": "Länge des Anschlusses"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Over what length the two elements meet."
+            },
+            {
+              "language": "de",
+              "text": "Auf welcher Länge die beiden Bauteile aneinander anschließen."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "physical"
+      ],
+      "lastingKey": null,
+      "available": true
+    },
+    {
       "name": "layers",
       "parameters": [
         {

@@ -306,6 +306,7 @@ pub use driving::{
 };
 pub use facing::{FacingPart, facing};
 pub use farthest_place::{FarthestPlace, FarthestPlaceRequest};
+pub use junction::{bodies_apart, body_between, junction_line, length_beside, reach_along};
 pub use ladder::{Ladder, Rung};
 pub use member_axis::{
     AxisBend, AxisStretch, Beside, MemberAxes, MemberAxis, MemberAxisError, MemberAxisService,
@@ -1334,6 +1335,7 @@ mod geometry_demand;
 mod groupings;
 mod guard;
 mod integrity;
+mod junction;
 mod ladder;
 mod leaf_glazing;
 mod linear_quantity;

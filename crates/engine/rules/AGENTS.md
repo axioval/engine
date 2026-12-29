@@ -92,6 +92,8 @@ Every expression node spends the expression evaluation budget the runtime entere
 
 `reached.rs` lists `reached_spaces` (#643) over the `AccessIndex`: one walk past what is surely passable, one past what may be; a space only the second reaches is an uncertain member. A door whose spaces cannot be read refuses the list.
 
+`layer_junctions.rs` lists `layer_junctions` (#640) with `axioval_engine::body_between`, `junction_line` and `length_beside`: a layer's body is the element's between two planes, known only where the layers together are as thick as the body. The line two bodies meet along is an edge their surface bends at, never the diagonal of a triangulated face.
+
 `member_ends.rs` measures `member_ends` (#655) and `ladders.rs` `ladder_rungs` (#648), both from body surfaces with the geometry in `axioval_engine` (`MemberEnd`, `Ladder`). An object flush with an end is beside it, never ahead: keep the cap's own plane as the border between the two.
 
 `tracks.rs` measures `alignment_crossings` and `alignment_spacing` (#653) from one `AlignmentPair` per other alignment and range.

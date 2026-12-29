@@ -6,8 +6,8 @@ use super::super::{
     LocalizedText, MeasuredDescriptor, MeasuredExactness, MeasuredParameter, MeasuredParameterKind,
     MeasuredSubject,
 };
-use super::places::{X, Y, Z};
-use super::{LENGTH, MemberDescriptor, MemberField, MemberFieldKind, RATIO, field};
+use super::places::{END_X, END_Y, END_Z, START_X, START_Y, START_Z, X, Y, Z};
+use super::{LENGTH, MemberDescriptor, MemberField, MemberFieldKind, RATIO, field, guard_kinds};
 
 /// The line members are placed along, where it is no direction of the model.
 pub(super) const ALONG: MeasuredParameter = MeasuredParameter {
@@ -172,5 +172,133 @@ pub(super) const BENDS: MemberDescriptor = MemberDescriptor {
         X,
         Y,
         Z,
+    ],
+};
+
+pub(super) const EMBEDDED: MemberDescriptor = MemberDescriptor {
+    list: MeasuredDescriptor {
+        name: "embedded_stretches",
+        parameters: &[MeasuredParameter {
+            required: true,
+            ..guard_kinds(
+                "in",
+                &en_de(
+                    "The objects the member may run in, such as walls, beams or a ground layer: \
+                     source kinds, or `@` a selector parameter of the rule.",
+                    "Die Objekte, in denen das Bauteil verlaufen kann, etwa Wände, Balken oder \
+                     eine Bodenschicht: Quellarten oder mit `@` ein Selektorparameter der Regel.",
+                ),
+            )
+        }],
+        dimension: None,
+        services: &["member-axis", "proximity", "type-hierarchy"],
+        exactness: MeasuredExactness::Measured,
+        subject: MeasuredSubject::Object,
+        not_evaluated: &[
+            "the body is not swept along a line, or its line cannot be read",
+            "a body of the others the member may run in is not measured",
+            "the member runs along the very surface of another (`inside`)",
+        ],
+        label: &en_de("Embedded stretches", "Eingebettete Abschnitte"),
+        help: &en_de(
+            "For every other object the member's axis runs through, each stretch of the axis \
+             inside it and each outside, in order: how long it is, where it begins and ends and \
+             how far it reaches away from the object. A bar bent in it counts along its axis. \
+             Objects the axis does not enter have no stretches.",
+            "Für jedes andere Objekt, durch das die Achse des Bauteils verläuft, jeder Abschnitt \
+             der Achse darin und jeder außerhalb, der Reihe nach: wie lang er ist, wo er beginnt \
+             und endet und wie weit er vom Objekt weg reicht. Ein darin gebogener Stab zählt \
+             entlang seiner Achse. Objekte, in die die Achse nicht eintritt, haben keine \
+             Abschnitte.",
+        ),
+    },
+    fields: &[
+        field(
+            "other",
+            MemberFieldKind::Objects,
+            &en_de("Other object", "Anderes Objekt"),
+            &en_de(
+                "The object it runs in or beside.",
+                "Das Objekt, in dem oder neben dem er verläuft.",
+            ),
+        ),
+        field(
+            "inside",
+            MemberFieldKind::Truth,
+            &en_de("Inside", "Darin"),
+            &en_de(
+                "Whether it runs inside the object.",
+                "Ob er in dem Objekt verläuft.",
+            ),
+        ),
+        field(
+            "axis",
+            RATIO,
+            &en_de("Axis", "Achse"),
+            &en_de(
+                "Which of the member's axes it is on, from 1.",
+                "Auf welcher der Achsen des Bauteils er liegt, ab 1.",
+            ),
+        ),
+        metres(
+            "length",
+            &en_de("Length", "Länge"),
+            &en_de(
+                "How long it is, along the axis.",
+                "Wie lang er ist, entlang der Achse.",
+            ),
+        ),
+        metres(
+            "before",
+            &en_de("Before", "Davor"),
+            &en_de(
+                "How far along the axis it begins.",
+                "Wie weit entlang der Achse er beginnt.",
+            ),
+        ),
+        metres(
+            "after",
+            &en_de("After", "Danach"),
+            &en_de(
+                "How far the axis runs on beyond it.",
+                "Wie weit die Achse danach weiterläuft.",
+            ),
+        ),
+        metres(
+            "reach",
+            &en_de("Reach", "Reichweite"),
+            &en_de(
+                "How far the farther of its ends lies from the object's surface: how far a pipe \
+                 reaches out square to an oblique wall, or how deep the tip of a bar lies.",
+                "Wie weit das fernere seiner Enden von der Oberfläche des Objekts liegt: wie weit \
+                 ein Rohr rechtwinklig aus einer schrägen Wand ragt oder wie tief die Spitze \
+                 eines Stabs liegt.",
+            ),
+        ),
+        field(
+            "first",
+            MemberFieldKind::Truth,
+            &en_de("First", "Erster"),
+            &en_de(
+                "Whether the member begins with it.",
+                "Ob das Bauteil mit ihm beginnt.",
+            ),
+        ),
+        field(
+            "last",
+            MemberFieldKind::Truth,
+            &en_de("Last", "Letzter"),
+            &en_de(
+                "Whether the member ends with it. A stretch inside that is neither passes through.",
+                "Ob das Bauteil mit ihm endet. Ein Abschnitt darin, der weder das eine noch das \
+                 andere ist, geht hindurch.",
+            ),
+        ),
+        START_X,
+        START_Y,
+        START_Z,
+        END_X,
+        END_Y,
+        END_Z,
     ],
 };

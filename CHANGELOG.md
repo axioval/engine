@@ -43,6 +43,10 @@ All notable changes are documented here. This project follows Semantic Versionin
   Hosts answer `TerrainService::measure_gap`, which refuses by default (#637).
 - `bends` lists the bends and corners of a pipe, a cable or a bar with their radius,
   angle and the straight lengths beside them (#657).
+- `embedded_stretches` tells how long a bar, a pipe or a pile runs inside other
+  objects and beside them, along its own axis (#638).
+- The axis of a beam, a pile or a post of any section with stated measures is known,
+  not only that of round ones; `parallel_runs` reads them too (#638).
 - **Breaking.** `MemberAxis` states its whole `course` and its `bends`;
   `MemberAxis::straight` makes one without any (#636, #657).
 - `narrowest_width` measures the least clear width of the way over a corridor, a

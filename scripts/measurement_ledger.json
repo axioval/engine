@@ -209,6 +209,18 @@
         "counterpart_uncovered_share"
       ]
     },
+    "line_in_body::norm::sqrt": {
+      "count": 1,
+      "providedBy": [
+        "embedded_stretches"
+      ]
+    },
+    "line_in_body::winding::atan2": {
+      "count": 1,
+      "providedBy": [
+        "embedded_stretches"
+      ]
+    },
     "near::bounds::bounds": {
       "count": 1,
       "searchOnly": "candidate-filter",

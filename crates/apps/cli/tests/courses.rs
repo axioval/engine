@@ -212,15 +212,125 @@ fn a_bend_is_no_tighter_than_asked_and_a_corner_is_one() {
         check("corner", false, &no_tighter("radius", 0.001)),
         ["broken"]
     );
-    // A wall is swept along no line of a round section.
-    let mut wall = Drawing::new();
-    wall.element("IFCWALL", [[0.0, 3.0], [0.0, 0.1], [0.0, 2.5]]);
-    let found = outcomes(
-        "bend-wall",
-        &wall,
-        "IfcWall",
-        &no_tighter("radius", 0.5),
-        &[],
+    // A body given by its faces is swept along no line.
+    let mut lump = Drawing::new();
+    lump.meshed(
+        "IFCPIPESEGMENT",
+        &[
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+        ],
+        &[[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]],
+        "$,$",
     );
+    let rule = no_tighter("radius", 0.5);
+    let found = outcomes("bend-lump", &lump, "IfcPipeSegment", &rule, &[]);
     assert!(found.len() == 1 && found[0] != "broken", "{found:?}");
+}
+
+/// The longest stretch of a member inside what `within` names is at least so
+/// long.
+fn reaches_in(within: &str, field: &str, least: f64) -> Value {
+    let deep = compared(&member(field), "greaterThanOrEquals", &metres(least));
+    let list = format!("embedded_stretches;in={within}");
+    let any = over(
+        &list,
+        "any",
+        &json!({"kind": "and", "operands": [member("inside"), deep]}),
+    );
+    json!({"kind": "coalesce", "operands": [any, truth(false)]})
+}
+
+/// A bar 16 mm thick reaching 0.3 m into a support, straight and with a bend
+/// up in it, along its axis.
+#[test]
+fn a_bar_is_anchored_along_its_axis() {
+    let check = |name: &str, hook: bool, least: f64| {
+        let mut drawing = Drawing::new();
+        drawing.element("IFCCOLUMN", [[0.0, 0.4], [-0.2, 0.2], [0.0, 3.0]]);
+        let part = 0.1 * FRAC_1_SQRT_2;
+        let points = [
+            [2.0, 0.0, 1.0],
+            [0.1 + 0.1, 0.0, 1.0],
+            [0.2 - part, 0.0, 1.1 - part],
+            [0.1, 0.0, 1.1],
+            [0.1, 0.0, 1.5],
+        ];
+        let sweep: (&[[f64; 3]], &str) = if hook {
+            (
+                &points,
+                "IFCLINEINDEX((1,2)),IFCARCINDEX((2,3,4)),IFCLINEINDEX((4,5))",
+            )
+        } else {
+            (&[[2.0, 0.0, 1.0], [0.1, 0.0, 1.0]], "IFCLINEINDEX((1,2))")
+        };
+        let tail = "$,$,$,$,$,$,$";
+        drawing.swept("IFCREINFORCINGBAR", sweep, 0.008, tail);
+        let rule = reaches_in("IfcColumn", "length", least);
+        outcomes(name, &drawing, "IfcReinforcingBar", &rule, &[])
+    };
+    assert_eq!(check("bar", false, 0.3), held());
+    assert_eq!(check("bar-2", false, 0.31), ["broken"]);
+    // 0.2 m straight, a quarter of a circle, 0.4 m up.
+    assert_eq!(check("bar-3", true, 0.757), held());
+    assert_eq!(check("bar-4", true, 0.758), ["broken"]);
+}
+
+/// A pipe square to its own axis but at 60 degrees to the wall: along itself it
+/// runs twice as far out of the wall as it reaches away from it.
+#[test]
+fn a_pipe_through_an_oblique_wall_reaches_out_on_both_sides() {
+    let (sin, cos) = 60.0_f64.to_radians().sin_cos();
+    let mut drawing = Drawing::new();
+    drawing.element("IFCWALL", [[0.0, 0.2], [-5.0, 5.0], [0.0, 3.0]]);
+    let at = |along: f64| [0.1 + along * cos, along * sin, 1.0];
+    drawing.swept(
+        "IFCPIPESEGMENT",
+        (&[at(-1.2), at(1.7)], "IFCLINEINDEX((1,2))"),
+        0.05,
+        "$,$",
+    );
+    // The wall takes 0.4 m of it, 1 m is left before and 1.5 m after.
+    let out = |field: &str, least: f64| {
+        let far = compared(&member(field), "greaterThanOrEquals", &metres(least));
+        over(
+            "embedded_stretches;in=IfcWall",
+            "all",
+            &json!({"kind": "or", "operands": [member("inside"), far]}),
+        )
+    };
+    let check = |name: &str, rule: &Value| outcomes(name, &drawing, "IfcPipeSegment", rule, &[]);
+    assert_eq!(check("pipe", &out("length", 0.999)), held());
+    assert_eq!(check("pipe-2", &out("length", 1.001)), ["broken"]);
+    assert_eq!(check("pipe-3", &out("reach", 0.499)), held());
+    assert_eq!(check("pipe-4", &out("reach", 0.501)), ["broken"]);
+    let through = json!({"kind": "or", "operands": [
+        {"kind": "not", "operand": member("inside")},
+        {"kind": "not", "operand": {"kind": "or", "operands": [member("first"), member("last")]}}]});
+    let through = over("embedded_stretches;in=IfcWall", "all", &through);
+    assert_eq!(check("pipe-5", &through), held());
+}
+
+/// A square pile through soft ground into the bearing layer, and a beam's own
+/// axis through the middle of its section.
+#[test]
+fn a_pile_of_any_section_is_measured_in_each_layer() {
+    let mut drawing = Drawing::new();
+    drawing.element("IFCSLAB", [[-3.0, 3.0], [-3.0, 3.0], [-4.0, 0.0]]);
+    drawing.element(
+        "IFCGEOGRAPHICELEMENT",
+        [[-3.0, 3.0], [-3.0, 3.0], [-9.0, -4.0]],
+    );
+    drawing.boxed("IFCPILE", [[0.0, 0.4], [0.0, 0.4], [-6.5, 0.2]], "$,$,$");
+    let check = |name: &str, layer: &str, least: f64| {
+        let rule = reaches_in(layer, "length", least);
+        outcomes(name, &drawing, "IfcPile", &rule, &[])
+    };
+    assert_eq!(check("pile", "IfcGeographicElement", 2.5), held());
+    assert_eq!(check("pile-2", "IfcGeographicElement", 2.51), ["broken"]);
+    assert_eq!(check("pile-3", "IfcSlab", 4.0), held());
+    // An object it does not meet has no stretches.
+    assert_eq!(check("pile-4", "IfcWall", 0.1), ["broken"]);
 }

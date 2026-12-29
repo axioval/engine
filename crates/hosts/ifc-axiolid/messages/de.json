@@ -158,7 +158,7 @@
   "its-heights-are-in-epsg-those-of-in": "die Höhen sind in EPSG:{own} angegeben, die von `{reference}` in EPSG:{other}",
   "its-heights-cannot-be-compared": "die Höhen sind nicht vergleichbar: {why}",
   "its-horizontal-layout-holds-no-segment-of-positive": "ihr horizontaler Verlauf enthält kein Segment positiver Länge",
-  "its-item-is-neither-a-swept-disk-nor": "sein Element {label} ({type_name}) ist weder ein gezogener Kreis noch ein extrudierter Kreis",
+  "its-item-is-neither-a-swept-disk-nor-2": "sein Element {label} ({type_name}) ist weder eine gezogene Scheibe noch ein extrudierter Querschnitt, dessen Mitte angegeben ist",
   "its-item-is-scaled-by-a-mapping": "sein Element {label} wird durch eine Abbildung skaliert",
   "its-layout-cannot-be-read": "ihr Verlauf ({which}) ist nicht lesbar ({error})",
   "its-layout-cannot-be-read-2": "ihr Verlauf {entity} ({which}) ist nicht lesbar: {error}",

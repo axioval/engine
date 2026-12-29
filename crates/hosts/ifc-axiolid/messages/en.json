@@ -158,7 +158,7 @@
   "its-heights-are-in-epsg-those-of-in": "its heights are in EPSG:{own}, those of `{reference}` in EPSG:{other}",
   "its-heights-cannot-be-compared": "its heights cannot be compared: {why}",
   "its-horizontal-layout-holds-no-segment-of-positive": "its horizontal layout holds no segment of positive length",
-  "its-item-is-neither-a-swept-disk-nor": "its item {label} ({type_name}) is neither a swept disk nor an extruded circle",
+  "its-item-is-neither-a-swept-disk-nor-2": "its item {label} ({type_name}) is neither a swept disk nor an extruded section whose middle is stated",
   "its-item-is-scaled-by-a-mapping": "its item {label} is scaled by a mapping",
   "its-layout-cannot-be-read": "its {which} layout cannot be read ({error})",
   "its-layout-cannot-be-read-2": "its {which} layout {entity} cannot be read: {error}",

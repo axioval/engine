@@ -53,6 +53,7 @@ mod door_swing_direction;
 mod drainage;
 mod drivable_targets;
 mod effective_coverage;
+mod embedding;
 mod empty_host;
 mod envelope_area;
 mod escape_route;
@@ -76,6 +77,7 @@ mod levels;
 mod light_area;
 mod light_well;
 mod limits;
+mod line_in_body;
 mod line_spacing;
 mod local_circulation;
 mod location;
@@ -432,6 +434,7 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
         .and_then(|registry| registry.register_measured(narrow_way::NarrowWayMeasures))
         .and_then(|registry| registry.register_measured(route_legs::RouteLegMeasures))
         .and_then(|registry| registry.register_measured(bends::BendMeasures))
+        .and_then(|registry| registry.register_measured(embedding::EmbeddingMeasures))
         .and_then(|registry| registry.register_measured(alignment_pieces::AlignmentPieceMeasures))
         .and_then(|registry| registry.register_measured(barrier::BarrierMeasures))
         .and_then(|registry| registry.register_measured(cover::CoverMeasures))

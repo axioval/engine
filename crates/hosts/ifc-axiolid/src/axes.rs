@@ -2,8 +2,9 @@
 //! round posts, one per geometric item of the body.
 //!
 //! The axis of a swept disk is its directrix, trimmed as the sweep trims it
-//! and placed in the model; that of an extruded circle runs from the circle's
-//! centre along the extrusion. A body holding any other item states no axis:
+//! and placed in the model; that of an extruded parametric section runs from
+//! where the section is placed, which is the middle of the box about it, along
+//! the extrusion. A body holding any other item states no axis:
 //! where the middle of its section lies is not guessed.
 //!
 //! The kernel samples a directrix as a polyline. A straight part of it is one
@@ -148,8 +149,7 @@ fn item_axis(model: &Model, item: &BodyItem) -> Result<(MemberAxis, bool), Strin
             depth,
             ..
         } = &swept.path
-        && let ProfileParameters::Circle { radius, .. }
-        | ProfileParameters::CircleHollow { radius, .. } = &swept.profile.parameters
+        && let Some(radius) = middle(&swept.profile.parameters)
         && swept.end_profile.is_none()
     {
         let [x, y] = swept
@@ -159,13 +159,36 @@ fn item_axis(model: &Model, item: &BodyItem) -> Result<(MemberAxis, bool), Strin
             .map_or([0.0, 0.0], |position| position.origin);
         let from = swept.placement_world.apply([x, y, 0.0]);
         let to = [0, 1, 2].map(|axis| depth.mul_add(direction_world[axis], from[axis]));
-        return Ok((MemberAxis::straight(from, to, Some(*radius)), false));
+        return Ok((MemberAxis::straight(from, to, radius), false));
     }
     Err(message!(
-        "its item {label} ({type_name}) is neither a swept disk nor an extruded circle",
+        "its item {label} ({type_name}) is neither a swept disk nor an extruded section whose middle is stated",
         label,
         type_name = item.type_name.clone()
     ))
+}
+
+/// The radius of a round section, or none of another whose middle its own
+/// position states, as that of every parametric one does; `None` for a section
+/// drawn freely, where the middle would be a guess.
+#[allow(clippy::option_option)] // No middle is not a middle without a radius.
+fn middle(section: &ProfileParameters) -> Option<Option<f64>> {
+    match section {
+        ProfileParameters::Circle { radius, .. }
+        | ProfileParameters::CircleHollow { radius, .. } => Some(Some(*radius)),
+        ProfileParameters::Rectangle { .. }
+        | ProfileParameters::RoundedRectangle { .. }
+        | ProfileParameters::RectangleHollow { .. }
+        | ProfileParameters::Ellipse { .. }
+        | ProfileParameters::IShape { .. }
+        | ProfileParameters::AsymmetricIShape { .. }
+        | ProfileParameters::LShape { .. }
+        | ProfileParameters::TShape { .. }
+        | ProfileParameters::UShape { .. }
+        | ProfileParameters::CShape { .. }
+        | ProfileParameters::ZShape { .. } => Some(None),
+        _ => None,
+    }
 }
 
 fn apart(a: &Point3, b: &Point3) -> f64 {

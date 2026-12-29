@@ -1735,6 +1735,7 @@ sites that cite a value exact:
 | `route_verdicts` (members) | the snapshot and every width a block rests on are exact | nothing; a width known only as an interval decides only where it cannot change the verdict |
 | `route_legs` (members) | the walk is | nothing: a door's leaf nobody measured leaves its `entrance_width` an interval, and an undecided target `one_way` |
 | `bends` (members) | always: an axis that is not exact is refused | nothing |
+| `embedded_stretches` (members) | the other object's body is | its deviation, more where the axis meets it at a flat angle |
 | `terrain_distances` (members) | the body is exact and the terrain's accuracy is zero | the terrain's accuracy, and the body's deviation along the steepest ground |
 | `escape_verdicts` (members) | every walk, area and width an answer rests on is exact (a walk over a tessellation decides nothing) | nothing |
 | `circulation_verdicts` (members) | the circulation map and every placement an answer rests on are exact (a map on inexact evidence decides nothing) | nothing |
@@ -1957,6 +1958,7 @@ and declare their parameters and typed fields:
 | `reach_overlaps` (`counterparts`, `reach`, `elevation`, `elevation_property`) | each counterpart whose reach, the disc of the radius it states about its placement point, may overlap the object's in plan ([Overlapping reaches](./capabilities.md#overlapping-reaches)) | `counterpart`, `overlaps` (undecided where the radii, the selection or an unreadable value leave it open), `doubt` (why), `depth`, `difference` (of the two elevations; `null` where none is asked for), `rounding`, `reason` |
 | `line_spacing` (`members`, `member_path`, `direction` or `along`, `together`, `gap`) | the members the object reaches along a straight line through it, its outline or its axis, ordered by station ([Spacing along a line](#spacing-along-a-line)) | `member`, `what`, `station`, `from`, `to`, `gap` (`null` on the first), `start_gap`, `end_gap` (`null` but on the first and the last), `first`, `last`, `x`, `y` |
 | `bends` | the bends of a swept body ([Bends of a swept body](#bends-of-a-swept-body)) | `index`, `axis`, `radius`, `inside_radius`, `section_radius`, `angle`, `length`, `station`, `before`, `after`, `x`, `y`, `z` |
+| `embedded_stretches` (`in`) | the stretches of a member's axis inside other objects and outside them ([A member inside and beside others](#a-member-inside-and-beside-others)) | `other`, `inside`, `axis`, `length`, `before`, `after`, `reach`, `first`, `last`, `start_x` … `end_z` |
 | `roof_features` (`feature`, `tolerance`, `level_path`) | the lines where a roof body's upper faces meet or end, classified ([Roof feature lines](#roof-feature-lines)) | `feature` (undecided where it cannot be told), `what`, `length`, `low`, `high` |
 | `swing_spaces` (`path`, `kinds`) | the spaces a door opens onto, probed as `door-swing` probes them | `into`, `away` |
 | `connected_spaces` (`host_path`, `host_selector`, `external_property`, `space_path`, `space_selector`) | one item: an element's host walls and their exposure, how many spaces it relates to against how many the exposure needs, and whether the derived adjacency places them on the faces it needs, as `opening-spaces` reads them | `relates`, `count`, `possible`, `expected`, `known`, `sides`, `placed`, `wall`, `hosts`, `requirement`, `related` |
@@ -2756,9 +2758,44 @@ at, how long the body runs straight `before` and `after` it, and where its middl
 
 A corner without a bend has radius zero, a straight body has no bends, and two arcs
 running into one another are two bends. A curve bending ever tighter is one bend whose
-radii are not evaluated. So is every body that is no swept disk or extruded circle.
+radii are not evaluated. So is every body that is no swept disk or extruded section with stated measures.
 The axes come from `MemberAxisServiceHandle`
 (see [Typed host services](./services.md)).
+
+### A member inside and beside others
+
+How deep a bar is anchored, how far a pipe is continued beyond a wall and how long a
+pile stands in the bearing layer are lengths along the member's own axis.
+`embedded_stretches;in=<objects>` lists, for every object of `in` that the axis runs
+through, each stretch of the axis inside it and each outside, in order. "A bar
+reaches 0.3 m into the column":
+
+```json
+{"kind": "aggregate", "function": "any",
+ "over": {"kind": "measured", "name": "embedded_stretches;in=IfcColumn"},
+ "value": {"kind": "and", "operands": [
+   {"kind": "property", "propertySet": "axioval:member", "property": "inside"},
+   {"kind": "compare", "operator": "greaterThanOrEquals",
+    "left": {"kind": "property", "propertySet": "axioval:member", "property": "length"},
+    "right": {"kind": "literal", "value": {"type": "quantity", "value": 0.3, "unit": "m"}}}]}}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `other`, `inside` | the object, and whether the stretch runs inside it |
+| `length` | how long it is along the axis; a bent bar counts round its bends |
+| `before`, `after` | how far along the axis it begins, and how far the axis runs on beyond it |
+| `reach` | how far the farther of its ends lies from the object's surface: how far a pipe reaches square out of an oblique wall, or how deep the tip of a bar lies |
+| `first`, `last` | whether the member begins or ends with it; a stretch inside that is neither passes through |
+| `axis`, `start_x` … `end_z` | which of the member's axes, and where the stretch starts and ends |
+
+An object the axis does not enter has no stretches, so a rule asking for one is
+`null` there; `coalesce` with false makes it fail. The axis is that of a swept disk, or
+of an extruded section with stated measures (a circle, a rectangle, an I, L, T, U, C
+or Z), through the middle of the box about it. A section drawn freely has none, and
+the member is not evaluated. A stretch running along the very surface of the object is
+neither inside nor outside, and `inside` is not evaluated. A tessellated object moves
+each place the axis meets it by its deviation, more where they meet at a flat angle.
 
 ### Roof feature lines
 

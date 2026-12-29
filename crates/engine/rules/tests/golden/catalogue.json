@@ -109215,6 +109215,467 @@
       "available": true
     },
     {
+      "name": "embedded_stretches",
+      "parameters": [
+        {
+          "key": "in",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The objects the member may run in, such as walls, beams or a ground layer: source kinds, or `@` a selector parameter of the rule."
+            },
+            {
+              "language": "de",
+              "text": "Die Objekte, in denen das Bauteil verlaufen kann, etwa Wände, Balken oder eine Bodenschicht: Quellarten oder mit `@` ein Selektorparameter der Regel."
+            }
+          ],
+          "references": "selector"
+        }
+      ],
+      "services": [
+        "member-axis",
+        "proximity",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the body is not swept along a line, or its line cannot be read",
+        "a body of the others the member may run in is not measured",
+        "the member runs along the very surface of another (`inside`)"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Embedded stretches"
+        },
+        {
+          "language": "de",
+          "text": "Eingebettete Abschnitte"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "For every other object the member's axis runs through, each stretch of the axis inside it and each outside, in order: how long it is, where it begins and ends and how far it reaches away from the object. A bar bent in it counts along its axis. Objects the axis does not enter have no stretches."
+        },
+        {
+          "language": "de",
+          "text": "Für jedes andere Objekt, durch das die Achse des Bauteils verläuft, jeder Abschnitt der Achse darin und jeder außerhalb, der Reihe nach: wie lang er ist, wo er beginnt und endet und wie weit er vom Objekt weg reicht. Ein darin gebogener Stab zählt entlang seiner Achse. Objekte, in die die Achse nicht eintritt, haben keine Abschnitte."
+        }
+      ],
+      "fields": [
+        {
+          "name": "other",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Other object"
+            },
+            {
+              "language": "de",
+              "text": "Anderes Objekt"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The object it runs in or beside."
+            },
+            {
+              "language": "de",
+              "text": "Das Objekt, in dem oder neben dem er verläuft."
+            }
+          ]
+        },
+        {
+          "name": "inside",
+          "kind": {
+            "type": "truth"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Inside"
+            },
+            {
+              "language": "de",
+              "text": "Darin"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether it runs inside the object."
+            },
+            {
+              "language": "de",
+              "text": "Ob er in dem Objekt verläuft."
+            }
+          ]
+        },
+        {
+          "name": "axis",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Axis"
+            },
+            {
+              "language": "de",
+              "text": "Achse"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Which of the member's axes it is on, from 1."
+            },
+            {
+              "language": "de",
+              "text": "Auf welcher der Achsen des Bauteils er liegt, ab 1."
+            }
+          ]
+        },
+        {
+          "name": "length",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Length"
+            },
+            {
+              "language": "de",
+              "text": "Länge"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How long it is, along the axis."
+            },
+            {
+              "language": "de",
+              "text": "Wie lang er ist, entlang der Achse."
+            }
+          ]
+        },
+        {
+          "name": "before",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Before"
+            },
+            {
+              "language": "de",
+              "text": "Davor"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How far along the axis it begins."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit entlang der Achse er beginnt."
+            }
+          ]
+        },
+        {
+          "name": "after",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "After"
+            },
+            {
+              "language": "de",
+              "text": "Danach"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How far the axis runs on beyond it."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit die Achse danach weiterläuft."
+            }
+          ]
+        },
+        {
+          "name": "reach",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Reach"
+            },
+            {
+              "language": "de",
+              "text": "Reichweite"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How far the farther of its ends lies from the object's surface: how far a pipe reaches out square to an oblique wall, or how deep the tip of a bar lies."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit das fernere seiner Enden von der Oberfläche des Objekts liegt: wie weit ein Rohr rechtwinklig aus einer schrägen Wand ragt oder wie tief die Spitze eines Stabs liegt."
+            }
+          ]
+        },
+        {
+          "name": "first",
+          "kind": {
+            "type": "truth"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "First"
+            },
+            {
+              "language": "de",
+              "text": "Erster"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether the member begins with it."
+            },
+            {
+              "language": "de",
+              "text": "Ob das Bauteil mit ihm beginnt."
+            }
+          ]
+        },
+        {
+          "name": "last",
+          "kind": {
+            "type": "truth"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Last"
+            },
+            {
+              "language": "de",
+              "text": "Letzter"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether the member ends with it. A stretch inside that is neither passes through."
+            },
+            {
+              "language": "de",
+              "text": "Ob das Bauteil mit ihm endet. Ein Abschnitt darin, der weder das eine noch das andere ist, geht hindurch."
+            }
+          ]
+        },
+        {
+          "name": "start_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, x"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "start_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, y"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "start_z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, z"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The height of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die Höhe des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, x"
+            },
+            {
+              "language": "de",
+              "text": "Ende, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate des Endes im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, y"
+            },
+            {
+              "language": "de",
+              "text": "Ende, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate des Endes im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, z"
+            },
+            {
+              "language": "de",
+              "text": "Ende, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The height of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die Höhe des Endes im Modell."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "lastingKey": null,
+      "available": true
+    },
+    {
       "name": "end_spaces",
       "parameters": [
         {

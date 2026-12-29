@@ -2592,6 +2592,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             ),
         ],
     },
+    courses::EMBEDDED,
     walking::END_SPACES,
     MemberDescriptor {
         list: MeasuredDescriptor {

@@ -380,6 +380,11 @@ const COVERED: &[(&str, &str, &str)] = &[
         "the_distances_are_as_exact_as_the_body_and_the_terrain",
     ),
     (
+        "embedded_stretches",
+        "tests/embedded_stretches.rs",
+        "the_stretches_are_as_exact_as_the_surface_they_meet",
+    ),
+    (
         "route_legs",
         "tests/route_legs.rs",
         "each_leg_states_what_it_passes_as_exactly_as_the_walk",

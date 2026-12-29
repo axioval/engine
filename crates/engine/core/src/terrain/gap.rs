@@ -12,7 +12,7 @@ use crate::terrain::tin::{Grid, ROUNDING, TerrainSurface, cross, cuts_of, plane_
 
 /// Pieces with less plan area than this, in square metres, are none: what
 /// rounding leaves along the edges of triangles that share one.
-const NO_AREA: f64 = 1.0e-10;
+pub(super) const NO_AREA: f64 = 1.0e-10;
 
 /// How far inside a body's outline its side is read along it, in metres: on
 /// the outline itself rounding decides whether the body is there.
@@ -104,7 +104,7 @@ impl Extremes {
     }
 }
 
-fn area(piece: &[P2]) -> f64 {
+pub(super) fn area(piece: &[P2]) -> f64 {
     let Some(&first) = piece.first() else {
         return 0.0;
     };
@@ -147,7 +147,11 @@ fn divided(piece: &[P2], a: P2, b: P2) -> [Vec<P2>; 2] {
 
 /// What `piece` shares with the counter-clockwise `triangle`, and, in
 /// `outside`, the convex pieces of what it does not.
-fn shared(piece: &[P2], triangle: [P2; 3], mut outside: Option<&mut Vec<Vec<P2>>>) -> Vec<P2> {
+pub(super) fn shared(
+    piece: &[P2],
+    triangle: [P2; 3],
+    mut outside: Option<&mut Vec<Vec<P2>>>,
+) -> Vec<P2> {
     let mut left = piece.to_vec();
     for edge in 0..3 {
         let [inside, beyond] = divided(&left, triangle[edge], triangle[(edge + 1) % 3]);
@@ -265,7 +269,7 @@ fn height(points: &[[f64; 3]], triangle: [u32; 3], at: P2) -> f64 {
     weights[0].mul_add(z[0], weights[1].mul_add(z[1], weights[2] * z[2]))
 }
 
-fn bounds(points: &[P2]) -> (P2, P2) {
+pub(super) fn bounds(points: &[P2]) -> (P2, P2) {
     points.iter().fold(
         ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]),
         |(low, high), p| {
@@ -277,8 +281,20 @@ fn bounds(points: &[P2]) -> (P2, P2) {
     )
 }
 
+/// What is seen of a body from one side, as convex pieces of its plan about
+/// `centre` that share no area.
+pub(super) fn seen_of(triangles: &[[[f64; 3]; 3]], centre: P2, side: BodySide) -> Vec<Vec<P2>> {
+    let Some(body) = Body::new(triangles, centre) else {
+        return Vec::new();
+    };
+    #[allow(clippy::cast_possible_truncation)] // Numbered so when built.
+    (0..body.triangles.len() as u32)
+        .flat_map(|triangle| body.seen(triangle, side))
+        .collect()
+}
+
 /// The middle of the corners of a convex piece.
-fn middle(piece: &[P2]) -> P2 {
+pub(super) fn middle(piece: &[P2]) -> P2 {
     #[allow(clippy::cast_precision_loss)] // A few corners.
     let count = piece.len() as f64;
     let sum = piece

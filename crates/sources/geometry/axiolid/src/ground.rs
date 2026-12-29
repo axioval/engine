@@ -14,7 +14,7 @@ use axiolid_mesh::audit_mesh;
 use axioval_engine::{
     LocalOrigin, TerrainElevation, TerrainError, TerrainFrame, TerrainGap, TerrainGapRequest,
     TerrainKind, TerrainOutlineRequest, TerrainPointRequest, TerrainService, TerrainSurface,
-    TerrainSurfaceStatement, TinTerrain,
+    TerrainSurfaceStatement, TerrainVolume, TerrainVolumeRequest, TinTerrain,
 };
 use axioval_ir::ObjectId;
 use axioval_ir::wording::Listed as _;
@@ -165,6 +165,23 @@ impl TerrainService for AxiolidGroundService {
         request: &TerrainOutlineRequest,
     ) -> Result<TerrainElevation, TerrainError> {
         self.cited(&self.built()?.0.measure_mean_elevation(request)?)
+    }
+
+    fn measure_volume(
+        &self,
+        request: &TerrainVolumeRequest,
+    ) -> Result<TerrainVolume, TerrainError> {
+        let mut found = self.built()?.0.measure_volume(request)?;
+        found.locator = self.locator();
+        Ok(found)
+    }
+
+    fn surface_over(
+        &self,
+        kind: TerrainKind,
+        triangles: &[[[f64; 3]; 3]],
+    ) -> Result<Vec<[[f64; 3]; 3]>, TerrainError> {
+        self.built()?.0.surface_over(kind, triangles)
     }
 
     fn measure_gap(&self, request: &TerrainGapRequest) -> Result<TerrainGap, TerrainError> {

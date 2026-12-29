@@ -20,6 +20,7 @@
 use std::collections::BTreeMap;
 
 use super::gap::{TerrainGap, TerrainGapRequest};
+use super::volume::{TerrainVolume, TerrainVolumeRequest};
 use super::{
     TERRAIN_LOCATOR_PREFIX, TerrainElevation, TerrainError, TerrainFrame, TerrainKind,
     TerrainOutlineRequest, TerrainPointRequest, TerrainService, TerrainSurfaceStatement,
@@ -753,6 +754,21 @@ impl TerrainService for TinTerrain {
             accuracy == 0.0 && deviation == 0.0,
             format!("{};mean-along={}", surface.locator(), request.rings().len()),
         )
+    }
+
+    fn measure_volume(
+        &self,
+        request: &TerrainVolumeRequest,
+    ) -> Result<TerrainVolume, TerrainError> {
+        self.held(request.kind)?.volume(request)
+    }
+
+    fn surface_over(
+        &self,
+        kind: TerrainKind,
+        triangles: &[[[f64; 3]; 3]],
+    ) -> Result<Vec<[[f64; 3]; 3]>, TerrainError> {
+        self.held(kind)?.over(triangles)
     }
 
     fn measure_gap(&self, request: &TerrainGapRequest) -> Result<TerrainGap, TerrainError> {

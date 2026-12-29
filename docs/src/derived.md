@@ -538,6 +538,9 @@ ignoring ASCII case):
 | `bottom`, `top` | the elevation of its lowest and highest point, a length | `VerticalExtentService` |
 | `area` | its footprint area, overlaps counted once | `PlanAreaService::measure_footprint` |
 | `volume` | its enclosed volume, of the union of its closed items or parts | `ProximityService::measure_body_volume` |
+| `volume_between[;from=<m>][;to=<m>]` | how much of its volume lies between two heights of the model | built in, over the body |
+| `volume_below_ground;terrain=original\|finished`, `volume_above_ground;terrain=…` | how much of its volume lies below the supplied terrain and above it ([Volumes above and below a height or the ground](#volumes-above-and-below-a-height-or-the-ground)) | `TerrainService::measure_volume` |
+| `earthwork_volume;side=cut\|fill` | what is dug or filled between the original and the finished terrain over the object's footprint | `TerrainServiceHandle::measure_earthworks` |
 | `x`, `y`, `z` | the world coordinates of its placement origin, a length, always exact | `ObjectFrameService` |
 | `bottom_above_level;path=<steps>` | its bottom above the one level the path reaches | `RelationshipSelectionService`, `ObjectFrameService`, `VerticalExtentService` |
 | `boundary_area;kind=<kind>[;plane=<m>]` | a space's summed boundary area against elements of one kind | `BoundaryCoverageService`, `TypeHierarchyService` |
@@ -1759,6 +1762,7 @@ sites that cite a value exact:
 | `ladder_rungs`, `member_ends` (members) | every body read is, and so the axis | the deviations of the bodies a length lies between |
 | `overhangs` (members) | both outlines are, and the zone is stated exactly | both outlines' deviations, the zone's accuracy, and more on a slanting edge |
 | `terrain_distances` (members) | the body is exact and the terrain's accuracy is zero | the terrain's accuracy, and the body's deviation along the steepest ground |
+| `volume_between`, `volume_below_ground`, `volume_above_ground`, `earthwork_volume` | the body is and the terrain's accuracy is zero | what the body's volume is known within, and the terrain's accuracy over its footprint |
 | `escape_verdicts` (members) | every walk, area and width an answer rests on is exact (a walk over a tessellation decides nothing) | nothing |
 | `circulation_verdicts` (members) | the circulation map and every placement an answer rests on are exact (a map on inexact evidence decides nothing) | nothing |
 | `clearance_checks` (members) | the component's placement, extents and every service answer a finding rests on are exact | the volume's positions, from the union to the common part |
@@ -2699,6 +2703,35 @@ whose rungs and stiles are objects of their own is read along `pieces`
 | `depth` | its extent in the direction one climbs from, of a round one its diameter |
 | `above` | how far the ladder reaches above it: at the last one, what there is to hold on to |
 | `x`, `y`, `z` | the middle of its top |
+
+### Volumes above and below a height or the ground
+
+`volume_between[;from=<m>][;to=<m>]` is how much of the object's body lies between two
+heights of the model, either of which may be left out: what a flood up to a height
+takes in. `volume_below_ground;terrain=original|finished` and `volume_above_ground`
+split it where the supplied [terrain](./terrain.md) meets it, whatever way the ground
+falls; together they are the whole. "At most a third of the building lies below
+ground":
+
+```json
+{"kind": "compare", "operator": "lessThanOrEquals",
+ "left": {"kind": "divide",
+          "left": {"kind": "property", "propertySet": "axioval:measured",
+                   "property": "volume_below_ground;terrain=finished"},
+          "right": {"kind": "property", "propertySet": "axioval:measured", "property": "volume"}},
+ "right": {"kind": "literal", "value": {"type": "number", "value": 0.333}}}
+```
+
+A building is as many bodies as it is modelled in; sum the values over them, or over
+its rooms. `earthwork_volume;side=cut|fill` is what is dug or filled between the
+original and the finished terrain over the footprint of the object: a building, a road
+body or a slab drawn as the plot.
+
+Nothing is sampled: a body and the ground are cut along each other's edges. A
+terrain's accuracy widens each volume by as much as the ground may lie higher or
+lower, over the whole footprint. Where the terrain does not reach under all of the
+object nothing is evaluated. The ground measurements come from
+`TerrainServiceHandle::measure_volume` and `measure_earthworks`.
 
 ### Several objects as one
 

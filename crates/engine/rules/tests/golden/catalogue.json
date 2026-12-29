@@ -76417,6 +76417,69 @@
       "available": true
     },
     {
+      "name": "earthwork_volume",
+      "parameters": [
+        {
+          "key": "side",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "cut",
+              "fill"
+            ]
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "`cut`: what is dug where the finished terrain lies lower; `fill`: what is filled where it lies higher."
+            },
+            {
+              "language": "de",
+              "text": "`cut`: der Abtrag, wo das fertige Gelände tiefer liegt; `fill`: der Auftrag, wo es höher liegt."
+            }
+          ],
+          "references": "string"
+        }
+      ],
+      "dimension": "volume",
+      "services": [
+        "coordinate-system",
+        "proximity",
+        "terrain"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the original or the finished terrain is not supplied, or does not reach under all of the object",
+        "the object has no body the service can measure"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Cut and fill"
+        },
+        {
+          "language": "de",
+          "text": "Abtrag und Auftrag"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "How much is dug or filled between the original and the finished terrain, over the footprint of the object."
+        },
+        {
+          "language": "de",
+          "text": "Wie viel zwischen dem ursprünglichen und dem fertigen Gelände über dem Grundriss des Objekts ab- oder aufgetragen wird."
+        }
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "unit": "m3",
+      "available": true
+    },
+    {
       "name": "effect_covered_area",
       "parameters": [
         {
@@ -93751,6 +93814,211 @@
         {
           "language": "de",
           "text": "Das vom Körper des Objekts umschlossene Volumen."
+        }
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "unit": "m3",
+      "available": true
+    },
+    {
+      "name": "volume_above_ground",
+      "parameters": [
+        {
+          "key": "terrain",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "original",
+              "finished"
+            ]
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The ground measured against: the `original` terrain before construction or the `finished` terrain after it, as supplied beside the model."
+            },
+            {
+              "language": "de",
+              "text": "Das Gelände, gegen das gemessen wird: das `original` Gelände vor dem Bau oder das `finished` Gelände danach, wie neben dem Modell geliefert."
+            }
+          ],
+          "references": "string"
+        }
+      ],
+      "dimension": "volume",
+      "services": [
+        "coordinate-system",
+        "proximity",
+        "terrain"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "no such terrain is supplied, or it does not reach under all of the object",
+        "the object has no body the service can measure",
+        "the object's body is not closed"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Volume above ground"
+        },
+        {
+          "language": "de",
+          "text": "Volumen über Gelände"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "How much of the object's body lies above the supplied terrain. With `volume_below_ground` it makes up the whole."
+        },
+        {
+          "language": "de",
+          "text": "Wie viel vom Körper des Objekts über dem gelieferten Gelände liegt. Mit `volume_below_ground` ergibt es das Ganze."
+        }
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "unit": "m3",
+      "available": true
+    },
+    {
+      "name": "volume_below_ground",
+      "parameters": [
+        {
+          "key": "terrain",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "original",
+              "finished"
+            ]
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The ground measured against: the `original` terrain before construction or the `finished` terrain after it, as supplied beside the model."
+            },
+            {
+              "language": "de",
+              "text": "Das Gelände, gegen das gemessen wird: das `original` Gelände vor dem Bau oder das `finished` Gelände danach, wie neben dem Modell geliefert."
+            }
+          ],
+          "references": "string"
+        }
+      ],
+      "dimension": "volume",
+      "services": [
+        "coordinate-system",
+        "proximity",
+        "terrain"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "no such terrain is supplied, or it does not reach under all of the object",
+        "the object has no body the service can measure",
+        "the object's body is not closed"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Volume below ground"
+        },
+        {
+          "language": "de",
+          "text": "Volumen unter Gelände"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "How much of the object's body lies below the supplied terrain, whatever its slope."
+        },
+        {
+          "language": "de",
+          "text": "Wie viel vom Körper des Objekts unter dem gelieferten Gelände liegt, gleich wie es geneigt ist."
+        }
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "unit": "m3",
+      "available": true
+    },
+    {
+      "name": "volume_between",
+      "parameters": [
+        {
+          "key": "from",
+          "kind": {
+            "type": "length",
+            "minimum": -100000.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Only what lies above this height of the model counts, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Nur was über dieser Höhe im Modell liegt, zählt, in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "to",
+          "kind": {
+            "type": "length",
+            "minimum": -100000.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Only what lies below this height of the model counts, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Nur was unter dieser Höhe im Modell liegt, zählt, in Metern."
+            }
+          ],
+          "references": "length"
+        }
+      ],
+      "dimension": "volume",
+      "services": [
+        "proximity"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the object has no body the service can measure",
+        "the object's body is not closed"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Volume between heights"
+        },
+        {
+          "language": "de",
+          "text": "Volumen zwischen Höhen"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "How much of the object's body lies above `from` and below `to`: what a flood up to a height takes in."
+        },
+        {
+          "language": "de",
+          "text": "Wie viel vom Körper des Objekts über `from` und unter `to` liegt: was ein Hochwasser bis zu einer Höhe einnimmt."
         }
       ],
       "definedFor": [

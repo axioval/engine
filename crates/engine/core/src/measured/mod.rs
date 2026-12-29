@@ -47,6 +47,7 @@ mod space;
 mod surface;
 mod terrain;
 pub(crate) mod terrain_gap;
+pub(crate) mod terrain_volume;
 
 use own_axes::BodyAxis;
 

@@ -375,6 +375,26 @@ const COVERED: &[(&str, &str, &str)] = &[
         "a_bend_states_its_radii_and_a_free_one_only_its_angle",
     ),
     (
+        "earthwork_volume",
+        "tests/ground_volumes.rs",
+        "what_is_dug_is_as_exact_as_both_grounds",
+    ),
+    (
+        "volume_above_ground",
+        "tests/ground_volumes.rs",
+        "volumes_beside_the_ground_are_as_exact_as_it_and_the_body",
+    ),
+    (
+        "volume_below_ground",
+        "tests/ground_volumes.rs",
+        "volumes_beside_the_ground_are_as_exact_as_it_and_the_body",
+    ),
+    (
+        "volume_between",
+        "tests/ground_volumes.rs",
+        "a_volume_between_heights_is_as_exact_as_the_body",
+    ),
+    (
         "terrain_distances",
         "tests/terrain_distances.rs",
         "the_distances_are_as_exact_as_the_body_and_the_terrain",

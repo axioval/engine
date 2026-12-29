@@ -1527,6 +1527,7 @@ pub use measured::provider::{
     measured_members_without,
 };
 pub use measured::terrain_gap::TerrainDistanceMeasures;
+pub use measured::terrain_volume::TerrainVolumeMeasures;
 pub use measured::{BoundRead, MeasuredRead, MeasuredValues, PreparedRead, measured_value};
 pub use memory::MemoryBudget;
 pub use metric_routing::{
@@ -1657,7 +1658,7 @@ pub use terrain::{
     BodySide, TERRAIN_FILE_LIMIT_BYTES, TERRAIN_LOCATOR_PREFIX, TerrainElevation, TerrainError,
     TerrainFrame, TerrainGap, TerrainGapRequest, TerrainKind, TerrainOutlineRequest,
     TerrainPointRequest, TerrainService, TerrainServiceHandle, TerrainSurface,
-    TerrainSurfaceStatement, TinTerrain, terrain_kinds_read,
+    TerrainSurfaceStatement, TerrainVolume, TerrainVolumeRequest, TinTerrain, terrain_kinds_read,
 };
 pub use topology::{
     CompleteTopologyEvidence, ConnectivityGraph, RouteOutcome, TopologyError, VerifiedConnection,

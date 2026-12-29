@@ -43,6 +43,11 @@ All notable changes are documented here. This project follows Semantic Versionin
   Hosts answer `TerrainService::measure_gap`, which refuses by default (#637).
 - `bends` lists the bends and corners of a pipe, a cable or a bar with their radius,
   angle and the straight lengths beside them (#657).
+- `volume_between` measures how much of a body lies between two heights,
+  `volume_below_ground` and `volume_above_ground` split it at the supplied terrain, and
+  `earthwork_volume` is what is dug or filled between the original and the finished
+  one. Hosts answer `TerrainService::measure_volume` and `surface_over`, which refuse
+  by default (#645).
 - `scan_flatness` and `scan_lean` read from a point cloud how large the gap beneath a
   straight edge laid on a side is and how far the side leans out of plumb. Hosts answer
   `PointCloudService::measure_scanned_shape`, which refuses by default (#658).

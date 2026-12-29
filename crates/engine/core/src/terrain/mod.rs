@@ -33,9 +33,11 @@ use thiserror::Error;
 mod gap;
 mod landxml;
 mod tin;
+mod volume;
 
 pub use gap::{BodySide, TerrainGap, TerrainGapRequest};
 pub use tin::{TERRAIN_FILE_LIMIT_BYTES, TerrainSurface, TinTerrain};
+pub use volume::{TerrainVolume, TerrainVolumeRequest, volume_below};
 
 /// The prefix of every terrain locator:
 /// `axioval:terrain;kind=<kind>;sha256=<digest>#surface=<name>`.
@@ -441,9 +443,30 @@ pub trait TerrainService: Send + Sync + 'static {
         ))
     }
 
-    /// How far a body's upper or lower side lies above the request's surface at
-    /// every place of its plan (#637). Refused by default, never answered from
-    /// a few points.
+    /// What of a body lies below the ground and above it: refused unless the
+    /// service states how.
+    // gate: measures volume
+    fn measure_volume(&self, _: &TerrainVolumeRequest) -> Result<TerrainVolume, TerrainError> {
+        Err(TerrainError::Unavailable(message!(
+            "this terrain service measures no volumes"
+        )))
+    }
+
+    /// Its surface of `kind` over the plan of the body `triangles` bound, as
+    /// faces looking up. Refused unless the service states how.
+    // gate: reads
+    fn surface_over(
+        &self,
+        _: TerrainKind,
+        _: &[[[f64; 3]; 3]],
+    ) -> Result<Vec<[[f64; 3]; 3]>, TerrainError> {
+        Err(TerrainError::Unavailable(message!(
+            "this terrain service hands out no surface"
+        )))
+    }
+
+    /// How far a body's side lies above the ground: refused unless the service
+    /// states how.
     // gate: measures length
     fn measure_gap(&self, _: &TerrainGapRequest) -> Result<TerrainGap, TerrainError> {
         Err(TerrainError::Unavailable(message!(
@@ -552,6 +575,21 @@ impl TerrainService for Layered {
             .measure_mean_elevation(request)
     }
 
+    fn measure_volume(
+        &self,
+        request: &TerrainVolumeRequest,
+    ) -> Result<TerrainVolume, TerrainError> {
+        self.serving(request.kind).0.measure_volume(request)
+    }
+
+    fn surface_over(
+        &self,
+        kind: TerrainKind,
+        triangles: &[[[f64; 3]; 3]],
+    ) -> Result<Vec<[[f64; 3]; 3]>, TerrainError> {
+        self.serving(kind).0.surface_over(kind, triangles)
+    }
+
     fn measure_gap(&self, request: &TerrainGapRequest) -> Result<TerrainGap, TerrainError> {
         self.serving(request.kind).0.measure_gap(request)
     }
@@ -655,6 +693,69 @@ impl TerrainServiceHandle {
             return Err(TerrainError::InvalidMeasurement);
         }
         Ok(answer)
+    }
+
+    /// What of the request's faces lies below its surface and above it. An
+    /// answer about another surface, with another accuracy or with bounds that
+    /// are none is refused.
+    ///
+    /// # Errors
+    ///
+    /// [`TerrainError::InvalidMeasurement`] for faces or a slack that are none,
+    /// and whatever the service refuses.
+    pub fn measure_volume(
+        &self,
+        request: &TerrainVolumeRequest,
+    ) -> Result<TerrainVolume, TerrainError> {
+        let finite = request
+            .triangles
+            .iter()
+            .flatten()
+            .flatten()
+            .all(|v| v.is_finite());
+        if request.triangles.is_empty()
+            || !finite
+            || !(request.within.is_finite() && request.within >= 0.0)
+        {
+            return Err(TerrainError::InvalidMeasurement);
+        }
+        let surface = self.surface(request.kind)?;
+        let answer = crate::timing::host("terrain", || self.0.measure_volume(request))?;
+        #[allow(clippy::float_cmp)] // The accuracy is stated, never computed.
+        if answer.kind != surface.kind() || answer.accuracy_metres != surface.accuracy_metres() {
+            return Err(TerrainError::ResponseRequestMismatch);
+        }
+        let sound = |(low, high): (f64, f64)| low.is_finite() && high.is_finite() && low <= high;
+        if !sound(answer.below) || !sound(answer.above) || answer.locator.trim().is_empty() {
+            return Err(TerrainError::InvalidMeasurement);
+        }
+        Ok(answer)
+    }
+
+    /// What is dug and what is filled between two of the surfaces over the plan
+    /// of a body, `(least, greatest)` each, in cubic metres.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::measure_volume`], and where either surface does not reach
+    /// under all of the plan.
+    pub fn measure_earthworks(
+        &self,
+        (from, to): (TerrainKind, TerrainKind),
+        triangles: &[[[f64; 3]; 3]],
+    ) -> Result<[(f64, f64); 2], TerrainError> {
+        let within = self.surface(to)?.accuracy_metres();
+        let surface = crate::timing::host("terrain", || self.0.surface_over(to, triangles))?;
+        let found = self.measure_volume(&TerrainVolumeRequest {
+            kind: from,
+            triangles: surface,
+            within,
+        })?;
+        let positive = |(low, high): (f64, f64)| (low.max(0.0), high.max(0.0));
+        Ok([
+            positive((-found.below.1, -found.below.0)),
+            positive(found.above),
+        ])
     }
 
     fn check(

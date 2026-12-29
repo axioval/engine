@@ -4923,6 +4923,7 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
             "Wie viele andere Räume denselben Körper wie der Raum haben."
         )
     ),
+    super::members::volumes::EARTHWORK_VOLUME,
     MeasuredDescriptor {
         name: "effect_covered_area",
         parameters: &EFFECT,
@@ -8757,6 +8758,9 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
             "Das vom Körper des Objekts umschlossene Volumen."
         )
     ),
+    super::members::volumes::VOLUME_ABOVE_GROUND,
+    super::members::volumes::VOLUME_BELOW_GROUND,
+    super::members::volumes::VOLUME_BETWEEN,
     MeasuredDescriptor {
         name: "walking_line_turns",
         parameters: &[],

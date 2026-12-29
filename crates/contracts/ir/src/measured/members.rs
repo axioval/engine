@@ -44,6 +44,7 @@ mod runs;
 pub(super) mod scans;
 mod searches;
 mod tracks;
+pub(super) mod volumes;
 mod walking;
 pub(super) mod ways;
 mod zones;

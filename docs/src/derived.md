@@ -1752,6 +1752,7 @@ sites that cite a value exact:
 | `bends` (members) | always: an axis that is not exact is refused | nothing |
 | `body_quality` (members) | the mesh is the body's exact shape | what faces drawn in chords leave open |
 | `embedded_stretches` (members) | the other object's body is | its deviation, more where the axis meets it at a flat angle |
+| `facing_gaps` (members) | both bodies are | both bodies' deviations |
 | `farthest_distance`, `farthest_place` (members) | every footprint read is | twice the greatest deviation; round `blockers` also half the spacing of the places a way may end at |
 | `joined_outline` (members), `centroid`, `centre_distance` | every footprint or body read is | what the greatest deviation can move each measure by |
 | `ladder_rungs`, `member_ends` (members) | every body read is, and so the axis | the deviations of the bodies a length lies between |
@@ -1984,6 +1985,7 @@ and declare their parameters and typed fields:
 | `bends` | the bends of a swept body ([Bends of a swept body](#bends-of-a-swept-body)) | `index`, `axis`, `radius`, `inside_radius`, `section_radius`, `angle`, `length`, `station`, `before`, `after`, `x`, `y`, `z` |
 | `body_quality` | whether the body is closed and in one piece ([Stacks, shelving, extents and meshes](#stacks-shelving-extents-and-meshes)) | `closed`, `open_edges`, `pieces`, `crossings`, `flat_faces` |
 | `embedded_stretches` (`in`) | the stretches of a member's axis inside other objects and outside them ([A member inside and beside others](#a-member-inside-and-beside-others)) | `other`, `inside`, `axis`, `length`, `before`, `after`, `reach`, `first`, `last`, `start_x` … `end_z` |
+| `facing_gaps` (`to`, `reach`, `from`) | how far apart the object and others stand where they face each other ([Gaps between facing faces](#gaps-between-facing-faces)) | `other`, `least`, `greatest`, `length`, `area`, `x`, `y`, `z` |
 | `farthest_place` (`from`, `blockers`) | the place of the object's footprint farthest from the nearest of others ([The farthest place of a room](#the-farthest-place-of-a-room)) | `distance`, `x`, `y` |
 | `joined_outline` (`of`, `path`) | what several objects measure as one ([Several objects as one](#several-objects-as-one)) | `length`, `width`, `diagonal`, `perimeter`, `outer_area`, `convex_area`, `pieces`, `bottom`, `top`, `height` |
 | `ladder_rungs` (`pieces`) | the rungs of a ladder from below ([Rungs of a ladder](#rungs-of-a-ladder)) | `rung`, `height`, `spacing`, `clear_width`, `depth`, `above`, `last`, `x`, `y`, `z` |
@@ -2627,6 +2629,30 @@ distance in plan from a place of the alignment to the nearest of the other, each
 with a station where it is so. Both come from
 `AlignmentServiceHandle::measure_alignment_pair`, which bounds them everywhere
 between the stations, not at sampled ones.
+
+### Gaps between facing faces
+
+`distance` tells the nearest place alone: two parts 10 mm apart at one end and 60 mm
+at the other are 10 mm apart. `facing_gaps;to=<objects>;reach=<m>[;from=<m>]` lists,
+for each plane face of the object and each other body it faces within `reach`, the
+`least` and the `greatest` gap between them, square to the face, whatever way it
+looks. "A joint is 20 mm wide at most, everywhere":
+
+```json
+{"kind": "compare", "operator": "lessThanOrEquals",
+ "left": {"kind": "aggregate", "function": "max",
+          "over": {"kind": "measured", "name": "facing_gaps;to=@facade;reach=0.2"},
+          "value": {"kind": "property", "propertySet": "axioval:member", "property": "greatest"}},
+ "right": {"kind": "literal", "value": {"type": "quantity", "value": 0.02, "unit": "m"}}}
+```
+
+`length` and `area` say over how much of the face the two face each other, `x`, `y`
+and `z` where the gap is widest. With `from` only the part counts where the gap is at
+least that wide. Faces turned more than 60 degrees from opposite do not face each
+other, and neither do those with something of either body in between. A curved face has
+one member for each chord it is drawn in, so a ring round a pipe has as many as its
+opening has sides. A gap wider than `reach` is no member: state one well beyond what
+is allowed.
 
 ### Ends of a member
 

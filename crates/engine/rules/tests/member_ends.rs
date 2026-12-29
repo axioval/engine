@@ -1,5 +1,5 @@
-//! `member_ends` (#655) and `ladder_rungs` (#648) over bodies known within a
-//! stated bound.
+//! `member_ends` (#655), `ladder_rungs` (#648) and `facing_gaps` (#649) over
+//! bodies known within a stated bound.
 #![allow(missing_docs)]
 
 mod common;
@@ -7,11 +7,12 @@ mod common;
 use std::sync::Arc;
 
 use axioval_engine::{
-    BodySurface, Bounds3, CapabilityRegistry, ElevationInterval, GeometryFidelity, MeasuredMember,
-    Measurement, MemberValue, ObjectBounds, PlanLength, PlanRectangle, PlanSpan, PlanSpanError,
-    PlanSpanService, PlanSpanServiceHandle, ProximityError, ProximityEvidence, ProximityRequest,
-    ProximityService, ProximityServiceHandle, RectangleOrientation, VerticalExtent,
-    VerticalExtentError, VerticalExtentService, VerticalExtentServiceHandle, measured_members,
+    BodySurface, BodyVolume, Bounds3, CapabilityRegistry, ElevationInterval, GeometryFidelity,
+    MeasuredMember, Measurement, MemberValue, ObjectBounds, PlanLength, PlanRectangle, PlanSpan,
+    PlanSpanError, PlanSpanService, PlanSpanServiceHandle, ProximityError, ProximityEvidence,
+    ProximityRequest, ProximityService, ProximityServiceHandle, RectangleOrientation,
+    VerticalExtent, VerticalExtentError, VerticalExtentService, VerticalExtentServiceHandle,
+    VolumeInterval, measured_members,
 };
 use axioval_ir::{Evidence, ObjectId};
 use common::{Model, id, source};
@@ -75,6 +76,13 @@ impl ProximityService for Bodies {
 
     fn measure_proximity(&self, _: &ProximityRequest) -> Result<ProximityEvidence, ProximityError> {
         unreachable!("no proximity is asked for")
+    }
+
+    fn measure_body_volume(&self, object: &ObjectId) -> Result<BodyVolume, ProximityError> {
+        let mut evidence = Evidence::exact(source(), "volume");
+        evidence.exact = self.0 <= 0.0;
+        let volume = VolumeInterval::try_new(1.0, 1.0)?;
+        BodyVolume::try_new(object.clone(), volume, self.fidelity(), evidence)
     }
 
     fn body_surface(&self, object: &ObjectId) -> Result<BodySurface, ProximityError> {
@@ -198,5 +206,19 @@ fn rungs_are_as_exact_as_the_body() {
                 "{spacing:?}"
             );
         }
+    }
+}
+
+#[test]
+fn a_gap_is_as_exact_as_both_bodies() {
+    for off in [0.0, 0.001] {
+        let gaps = ask(off, "beam", "facing_gaps;to=wall;reach=0.1");
+        let [gap] = &gaps[..] else { panic!("{gaps:?}") };
+        assert_eq!(gap.exact, off <= 0.0);
+        let widest = bounds(gap, "greatest");
+        assert!(
+            near(widest, 0.01 - 2.0 * off, 0.01 + 2.0 * off),
+            "{widest:?}"
+        );
     }
 }

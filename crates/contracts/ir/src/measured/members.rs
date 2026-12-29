@@ -28,6 +28,7 @@ pub(super) mod depths;
 mod documents;
 mod driving;
 mod ends;
+mod facings;
 pub(super) mod grids;
 mod grounds;
 pub(super) mod joined;
@@ -3073,6 +3074,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             ),
         ],
     },
+    facings::FACING_GAPS,
     depths::FARTHEST_PLACE,
     walking::FLIGHTS_ITEM,
     barriers::FOOTHOLDS,

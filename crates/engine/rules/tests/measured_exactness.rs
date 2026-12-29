@@ -430,6 +430,11 @@ const COVERED: &[(&str, &str, &str)] = &[
         "two_alignments_are_as_exact_as_compared",
     ),
     (
+        "facing_gaps",
+        "tests/member_ends.rs",
+        "a_gap_is_as_exact_as_both_bodies",
+    ),
+    (
         "ladder_rungs",
         "tests/member_ends.rs",
         "rungs_are_as_exact_as_the_body",

@@ -492,6 +492,7 @@ const DOMAINS: &[(MeasuredDomain, &[&str])] = &[
             "face_area",
             "face_pieces",
             "facade_area",
+            "facing_gaps",
             "farthest_distance",
             "farthest_place",
             "footholds",

@@ -113622,6 +113622,318 @@
       "available": true
     },
     {
+      "name": "facing_gaps",
+      "parameters": [
+        {
+          "key": "to",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "What the object faces: source kinds, or `@` a selector parameter of the rule. The object itself is none."
+            },
+            {
+              "language": "de",
+              "text": "Was dem Objekt gegenübersteht: Quellarten oder mit `@` ein Selektorparameter der Regel. Das Objekt selbst zählt nicht."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "reach",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0001
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The widest gap looked across, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Die größte Fuge, über die hinweg gesucht wird, in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "from",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0",
+          "help": [
+            {
+              "language": "en",
+              "text": "Only where the gap is at least this wide, in metres: how much of a joint is wider than allowed."
+            },
+            {
+              "language": "de",
+              "text": "Nur wo die Fuge mindestens so breit ist, in Metern: wie viel einer Fuge breiter ist als erlaubt."
+            }
+          ],
+          "references": "length"
+        }
+      ],
+      "services": [
+        "proximity"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the object, or something named within reach, has no closed body that can be measured",
+        "whether something within reach is selected is undecided"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Gaps between facing faces"
+        },
+        {
+          "language": "de",
+          "text": "Fugen zwischen Gegenflächen"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "For each plane face of the object and each other body it faces within `reach`: how far apart the two stand, square to the face, at the narrowest and at the widest place, whatever way the face looks. Of a curved face, one member for each of its chords."
+        },
+        {
+          "language": "de",
+          "text": "Zu jeder ebenen Fläche des Objekts und jedem anderen Körper, dem sie innerhalb von `reach` gegenübersteht: wie weit beide rechtwinklig zur Fläche auseinanderstehen, an der engsten und an der weitesten Stelle, gleich wohin die Fläche weist. Bei gekrümmten Flächen ein Element je Sehne."
+        }
+      ],
+      "fields": [
+        {
+          "name": "other",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Other"
+            },
+            {
+              "language": "de",
+              "text": "Gegenüber"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The body faced."
+            },
+            {
+              "language": "de",
+              "text": "Der gegenüberstehende Körper."
+            }
+          ]
+        },
+        {
+          "name": "least",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Least gap"
+            },
+            {
+              "language": "de",
+              "text": "Kleinste Fuge"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The gap at the narrowest place."
+            },
+            {
+              "language": "de",
+              "text": "Die Fuge an der engsten Stelle."
+            }
+          ]
+        },
+        {
+          "name": "greatest",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Greatest gap"
+            },
+            {
+              "language": "de",
+              "text": "Größte Fuge"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The gap at the widest place, the one `x`, `y` and `z` tell."
+            },
+            {
+              "language": "de",
+              "text": "Die Fuge an der weitesten Stelle, die `x`, `y` und `z` nennen."
+            }
+          ]
+        },
+        {
+          "name": "length",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Length"
+            },
+            {
+              "language": "de",
+              "text": "Länge"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How long the two face each other: the longer side of the rectangle about that part of the face."
+            },
+            {
+              "language": "de",
+              "text": "Über welche Länge sich beide gegenüberstehen: die längere Seite des Rechtecks um diesen Teil der Fläche."
+            }
+          ]
+        },
+        {
+          "name": "area",
+          "kind": {
+            "type": "number",
+            "dimension": "area"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Area"
+            },
+            {
+              "language": "de",
+              "text": "Fläche"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How much of the face faces the other."
+            },
+            {
+              "language": "de",
+              "text": "Wie viel der Fläche der anderen gegenübersteht."
+            }
+          ]
+        },
+        {
+          "name": "x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, x"
+            },
+            {
+              "language": "de",
+              "text": "Lage, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its x coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine x-Koordinate im Modell."
+            }
+          ]
+        },
+        {
+          "name": "y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, y"
+            },
+            {
+              "language": "de",
+              "text": "Lage, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its y coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine y-Koordinate im Modell."
+            }
+          ]
+        },
+        {
+          "name": "z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, z"
+            },
+            {
+              "language": "de",
+              "text": "Lage, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its height in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine Höhe im Modell."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "lastingKey": null,
+      "available": true
+    },
+    {
       "name": "farthest_place",
       "parameters": [
         {

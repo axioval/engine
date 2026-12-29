@@ -84,6 +84,8 @@ Every expression node spends the expression evaluation budget the runtime entere
 
 `joined.rs` measures `joined_outline`, `centroid` and `centre_distance` (#647, #652). Members a selection leaves open are settled every way (at most six): sides, perimeter and centres may move either way with one object more, so never bound them from the most and the fewest alone. The figures come from `axioval_engine::PlanFigure::of` an outline.
 
+`facings.rs` measures `facing_gaps` (#649) with `axioval_engine::facing`: over two plane faces the gap changes evenly, so only corners of the part they share are looked at; what stands between is cut out of it.
+
 `member_ends.rs` measures `member_ends` (#655) and `ladders.rs` `ladder_rungs` (#648), both from body surfaces with the geometry in `axioval_engine` (`MemberEnd`, `Ladder`). An object flush with an end is beside it, never ahead: keep the cap's own plane as the border between the two.
 
 `tracks.rs` measures `alignment_crossings` and `alignment_spacing` (#653) from one `AlignmentPair` per other alignment and range.

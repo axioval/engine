@@ -43,6 +43,24 @@ fn dot(a: P2, b: P2) -> f64 {
     a[0] * b[0] + a[1] * b[1]
 }
 
+/// The longer side of the rectangle of least area about `points`.
+pub(crate) fn long_side(points: &[P2]) -> f64 {
+    let Some((axes, _)) = rectangle(points) else {
+        return 0.0;
+    };
+    axes.iter()
+        .map(|axis| {
+            let (low, high) = points
+                .iter()
+                .map(|p| dot(*p, *axis))
+                .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), at| {
+                    (low.min(at), high.max(at))
+                });
+            high - low
+        })
+        .fold(0.0, f64::max)
+}
+
 /// The two directions of the rectangle of least area about `points`, and its
 /// middle.
 fn rectangle(points: &[P2]) -> Option<([P2; 2], P2)> {

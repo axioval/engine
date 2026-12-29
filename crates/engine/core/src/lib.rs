@@ -302,6 +302,7 @@ pub use driving::{
     Drive, DrivenSide, DrivingError, DrivingOutcome, DrivingRequest, DrivingService,
     DrivingServiceHandle,
 };
+pub use facing::{FacingPart, facing};
 pub use farthest_place::{FarthestPlace, FarthestPlaceRequest};
 pub use ladder::{Ladder, Rung};
 pub use member_axis::{
@@ -1320,6 +1321,7 @@ pub mod edge_curves;
 mod envelope_membership;
 mod expression_binding;
 mod facade_area;
+mod facing;
 mod farthest_place;
 mod federation;
 mod format;

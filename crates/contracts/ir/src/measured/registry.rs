@@ -546,7 +546,7 @@ const SEVERAL_DIRECTIONS: &str =
 const NO_TRUE_NORTH: &str = "the source states no true north";
 
 /// `reference`: north as the plan states it or as the source states it.
-const NORTH_REFERENCE: MeasuredParameter = MeasuredParameter {
+pub(super) const NORTH_REFERENCE: MeasuredParameter = MeasuredParameter {
     key: "reference",
     kind: MeasuredParameterKind::Choice {
         options: &["true_north", "project_north"],

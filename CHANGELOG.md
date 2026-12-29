@@ -43,6 +43,9 @@ All notable changes are documented here. This project follows Semantic Versionin
   Hosts answer `TerrainService::measure_gap`, which refuses by default (#637).
 - `bends` lists the bends and corners of a pipe, a cable or a bar with their radius,
   angle and the straight lengths beside them (#657).
+- `overhangs` lists how far an object reaches beyond each side of others or of a
+  context zone, or stays behind it: eaves, stepped-back storeys, hoods, bays across a
+  building line (#651).
 - The `effective_…` values know devices that do not reach all round: with
   `field_angle` (or `field_angle_property`), `field_axis`, `field_turn_property` and
   `least_range` a camera, a sidewall sprinkler or a motion detector covers a field in

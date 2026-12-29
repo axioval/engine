@@ -33,6 +33,7 @@ pub(super) mod joined;
 mod legs;
 mod materials;
 pub(super) mod network;
+mod overhangs;
 mod pieces;
 mod places;
 mod quality;
@@ -4576,6 +4577,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             ),
         ],
     },
+    overhangs::OVERHANGS,
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "parallel_pairs",

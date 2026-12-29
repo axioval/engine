@@ -57,6 +57,7 @@ const ONE_OF: &[(&[&str], Alternatives)] = &[
         ZONE,
     ),
     (&["count_within"], &[&["radius"], &["zone"]]),
+    (&["overhangs"], &[&["over"], &["zone"], &["stands_in"]]),
     (
         &["max_within", "mean_within", "min_within", "sum_within"],
         REACH,

@@ -1753,6 +1753,7 @@ sites that cite a value exact:
 | `embedded_stretches` (members) | the other object's body is | its deviation, more where the axis meets it at a flat angle |
 | `farthest_distance`, `farthest_place` (members) | every footprint read is | twice the greatest deviation; round `blockers` also half the spacing of the places a way may end at |
 | `joined_outline` (members), `centroid`, `centre_distance` | every footprint or body read is | what the greatest deviation can move each measure by |
+| `overhangs` (members) | both outlines are, and the zone is stated exactly | both outlines' deviations, the zone's accuracy, and more on a slanting edge |
 | `terrain_distances` (members) | the body is exact and the terrain's accuracy is zero | the terrain's accuracy, and the body's deviation along the steepest ground |
 | `escape_verdicts` (members) | every walk, area and width an answer rests on is exact (a walk over a tessellation decides nothing) | nothing |
 | `circulation_verdicts` (members) | the circulation map and every placement an answer rests on are exact (a map on inexact evidence decides nothing) | nothing |
@@ -1979,6 +1980,7 @@ and declare their parameters and typed fields:
 | `embedded_stretches` (`in`) | the stretches of a member's axis inside other objects and outside them ([A member inside and beside others](#a-member-inside-and-beside-others)) | `other`, `inside`, `axis`, `length`, `before`, `after`, `reach`, `first`, `last`, `start_x` … `end_z` |
 | `farthest_place` (`from`, `blockers`) | the place of the object's footprint farthest from the nearest of others ([The farthest place of a room](#the-farthest-place-of-a-room)) | `distance`, `x`, `y` |
 | `joined_outline` (`of`, `path`) | what several objects measure as one ([Several objects as one](#several-objects-as-one)) | `length`, `width`, `diagonal`, `perimeter`, `outer_area`, `convex_area`, `pieces`, `bottom`, `top`, `height` |
+| `overhangs` (`over` or `zone` or `stands_in`, `reference`) | how far the object reaches beyond each side of others or a zone ([How far it reaches beyond a side](#how-far-it-reaches-beyond-a-side)) | `least`, `greatest`, `along`, `beyond`, `azimuth`, `start_x`, `start_y`, `end_x`, `end_y` |
 | `roof_features` (`feature`, `tolerance`, `level_path`) | the lines where a roof body's upper faces meet or end, classified ([Roof feature lines](#roof-feature-lines)) | `feature` (undecided where it cannot be told), `what`, `length`, `low`, `high` |
 | `swing_spaces` (`path`, `kinds`) | the spaces a door opens onto, probed as `door-swing` probes them | `into`, `away` |
 | `connected_spaces` (`host_path`, `host_selector`, `external_property`, `space_path`, `space_selector`) | one item: an element's host walls and their exposure, how many spaces it relates to against how many the exposure needs, and whether the derived adjacency places them on the faces it needs, as `opening-spaces` reads them | `relates`, `count`, `possible`, `expected`, `known`, `sides`, `placed`, `wall`, `hosts`, `requirement`, `related` |
@@ -2606,6 +2608,32 @@ material; `x`, `y` and `z` are its placement's, which may lie anywhere.
 centre lies in plan from the nearest or farthest other's, so a column stands off the
 middle of its footing by `centre_distance;to=IfcFooting`. A curved body in chords
 has its centre within a bound; one that is not closed has none.
+
+### How far it reaches beyond a side
+
+`overhangs;over=<objects>`, or `;zone=<id>` or `;stands_in=<kind>` for a
+[context zone](./context-zones.md) such as a building window, lists each straight
+side of the others' outline, taken as one, that the object stands at: how far a roof
+reaches beyond the walls, a hood beyond the stoves, a bay beyond the building line.
+The depth is measured square to the side, `least` and `greatest` along it, and is
+negative where the object stays behind, as a top storey stepping back does. "The top
+storey steps back by a metre and a half on every side":
+
+```json
+{"kind": "aggregate", "function": "all",
+ "over": {"kind": "measured", "name": "overhangs;over=@storey-below"},
+ "value": {"kind": "compare", "operator": "lessThanOrEquals",
+           "left": {"kind": "property", "propertySet": "axioval:member", "property": "greatest"},
+           "right": {"kind": "literal", "value": {"type": "quantity", "value": -1.5, "unit": "m"}}}}
+```
+
+`along` is how much of the side the object stands at and `beyond` how much of it it
+reaches beyond. `azimuth` is where the side faces, clockwise from north
+(`reference=true_north` or `project_north`), so a rule can ask for the weather side
+alone. A side the object does not stand at is not listed, a hole in the others'
+outline has none, and a zone that is a line has no outside. A curved outline is told
+chord by chord, and stretches shorter than four times what the outlines are known
+within are left out.
 
 ### Barriers and local distances
 

@@ -415,6 +415,11 @@ const COVERED: &[(&str, &str, &str)] = &[
         "a_body_s_quality_is_as_exact_as_its_mesh",
     ),
     (
+        "overhangs",
+        "tests/joined.rs",
+        "an_overhang_is_as_exact_as_both_outlines",
+    ),
+    (
         "route_legs",
         "tests/route_legs.rs",
         "each_leg_states_what_it_passes_as_exactly_as_the_walk",

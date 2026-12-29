@@ -1,4 +1,5 @@
-//! `joined_outline`, `centroid` and `centre_distance` (#647, #652) over a
+//! `joined_outline`, `centroid`, `centre_distance` (#647, #652) and
+//! `overhangs` (#651) over a
 //! service that knows its bodies within a stated bound: what is exact and what
 //! is not.
 #![allow(missing_docs)]
@@ -159,6 +160,28 @@ fn a_joined_outline_is_as_exact_as_what_it_joins() {
     // Alone without anything named.
     let (low, high, _) = bounds(&together(0.0, "joined_outline"), "length");
     assert!((low - 10.0).abs() < 1e-9 && (high - 10.0).abs() < 1e-9);
+}
+
+/// The first house reaches 10 m out from the side of the next it stands at.
+#[test]
+fn an_overhang_is_as_exact_as_both_outlines() {
+    for (off, exact) in [(0.0, true), (0.01, false)] {
+        let side = together(off, "overhangs;over=house");
+        assert_eq!(side.exact, exact);
+        let (low, high, rounded) = bounds(&side, "greatest");
+        assert_eq!(rounded, exact);
+        assert!(
+            (low - (10.0 - 2.0 * off)).abs() < 1e-9 && (high - (10.0 + 2.0 * off)).abs() < 1e-9
+        );
+        // No coordinate system states where north is.
+        assert!(matches!(
+            &side.fields["azimuth"],
+            MemberValue::Undecided { .. }
+        ));
+    }
+    let side = together(0.0, "overhangs;over=house;reference=project_north");
+    let (west, ..) = bounds(&side, "azimuth");
+    assert!((west - 270.0_f64.to_radians()).abs() < 1e-9);
 }
 
 /// The numbers `name` may have at the first house, and whether its evidence

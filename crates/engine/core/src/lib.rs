@@ -307,6 +307,7 @@ pub use member_axis::{
     MemberAxisServiceHandle,
 };
 pub use narrow_way::{NarrowPlace, NarrowWayRequest, NarrowWays};
+pub use overhang::{Overhang, overhangs};
 pub use plan_figure::PlanFigure;
 pub use schema::ColumnKind;
 
@@ -1334,6 +1335,7 @@ mod metric_routing;
 mod narrow_way;
 mod network;
 mod object_frame;
+mod overhang;
 mod pairwise;
 pub mod parallel;
 mod path;

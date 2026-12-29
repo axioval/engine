@@ -99,6 +99,7 @@ mod opening_area;
 mod opening_spaces;
 mod opening_zone;
 mod orientation;
+mod overhangs;
 mod pairs;
 mod parallel_run;
 pub mod parity;
@@ -438,6 +439,7 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
         .and_then(|registry| registry.register_measured(bends::BendMeasures))
         .and_then(|registry| registry.register_measured(farthest::FarthestMeasures))
         .and_then(|registry| registry.register_measured(joined::JoinedMeasures))
+        .and_then(|registry| registry.register_measured(overhangs::OverhangMeasures))
         .and_then(|registry| registry.register_measured(embedding::EmbeddingMeasures))
         .and_then(|registry| registry.register_measured(alignment_pieces::AlignmentPieceMeasures))
         .and_then(|registry| registry.register_measured(barrier::BarrierMeasures))

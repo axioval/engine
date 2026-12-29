@@ -123701,6 +123701,381 @@
       "available": true
     },
     {
+      "name": "overhangs",
+      "parameters": [
+        {
+          "key": "over",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "What the object reaches beyond, taken as one: source kinds, or `@` a selector parameter of the rule."
+            },
+            {
+              "language": "de",
+              "text": "Worüber das Objekt hinausragt, zusammengenommen: Quellarten oder mit `@` ein Selektorparameter der Regel."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "zone",
+          "kind": {
+            "type": "text"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The id of the context zone, among the zones supplied beside the model (`check --zones`), or `@` a text parameter of the rule naming it; either it or `stands_in`."
+            },
+            {
+              "language": "de",
+              "text": "Die Kennung der Kontextzone unter den neben dem Modell gelieferten Zonen (`check --zones`), oder mit `@` ein Textparameter der Regel, der sie nennt; entweder sie oder `stands_in`."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "stands_in",
+          "kind": {
+            "type": "text"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "In place of `zone`: the kind of the zone the object stands in, such as `parcel`, or `@` a text parameter of the rule naming it. Of the supplied areas of that kind, it is the one the object's footprint surely lies in (by its placement point where it has no footprint of any area); an object that may lie in several, straddles a boundary within its accuracy, or lies in none is not evaluated, never given one."
+            },
+            {
+              "language": "de",
+              "text": "Anstelle von `zone`: die Art der Zone, in der das Objekt steht, etwa `parcel`, oder mit `@` ein Textparameter der Regel, der sie nennt. Von den gelieferten Flächen dieser Art ist es die, in der die Grundfläche des Objekts sicher liegt (mit seinem Platzierungspunkt, wo es keine Grundfläche mit Fläche hat); ein Objekt, das in mehreren liegen kann, eine Grenze innerhalb ihrer Genauigkeit überschreitet oder in keiner liegt, wird nicht ausgewertet, nie einer zugeordnet."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "reference",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "true_north",
+              "project_north"
+            ]
+          },
+          "required": false,
+          "default": "true_north",
+          "help": [
+            {
+              "language": "en",
+              "text": "`true_north` as the source states it, or `project_north`, the plan y axis."
+            },
+            {
+              "language": "de",
+              "text": "`true_north`, wie die Quelle sie angibt, oder `project_north`, die y-Achse des Plans."
+            }
+          ],
+          "references": "string"
+        }
+      ],
+      "services": [
+        "coordinate-system",
+        "object-frame",
+        "plan-area",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the object, or something named, has no footprint",
+        "whether something is among what it reaches beyond is undecided",
+        "the zone is not supplied, cannot be placed or is a line"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Overhangs"
+        },
+        {
+          "language": "de",
+          "text": "Überstände"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "For each straight side of the outline of others or of a context zone that the object stands at, how far it reaches beyond it, square to it: a roof beyond the walls, a bay beyond the building line. Where it stays behind the side the depth is negative. Holes in the others' outline have no side."
+        },
+        {
+          "language": "de",
+          "text": "Zu jeder geraden Seite des Umrisses anderer Objekte oder einer Kontextzone, an der das Objekt steht, wie weit es rechtwinklig dazu darüber hinausragt: ein Dach über die Wände, ein Erker über die Baugrenze. Bleibt es dahinter zurück, ist die Tiefe negativ. Löcher im Umriss der anderen haben keine Seite."
+        }
+      ],
+      "fields": [
+        {
+          "name": "least",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Least depth"
+            },
+            {
+              "language": "de",
+              "text": "Geringste Tiefe"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The least depth along the side; negative where the object stays behind it."
+            },
+            {
+              "language": "de",
+              "text": "Die geringste Tiefe entlang der Seite; negativ, wo das Objekt zurückbleibt."
+            }
+          ]
+        },
+        {
+          "name": "greatest",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Greatest depth"
+            },
+            {
+              "language": "de",
+              "text": "Größte Tiefe"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The greatest depth along the side."
+            },
+            {
+              "language": "de",
+              "text": "Die größte Tiefe entlang der Seite."
+            }
+          ]
+        },
+        {
+          "name": "along",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Length along the side"
+            },
+            {
+              "language": "de",
+              "text": "Länge entlang der Seite"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How much of the side the object stands at."
+            },
+            {
+              "language": "de",
+              "text": "An welcher Länge der Seite das Objekt steht."
+            }
+          ]
+        },
+        {
+          "name": "beyond",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Length beyond"
+            },
+            {
+              "language": "de",
+              "text": "Überstehende Länge"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How much of the side it reaches beyond."
+            },
+            {
+              "language": "de",
+              "text": "Über welche Länge der Seite es hinausragt."
+            }
+          ]
+        },
+        {
+          "name": "azimuth",
+          "kind": {
+            "type": "number",
+            "dimension": "plane_angle"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Azimuth"
+            },
+            {
+              "language": "de",
+              "text": "Azimut"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The compass direction the side faces, clockwise from north in `[0, 2π)`; not evaluated where the source states no north."
+            },
+            {
+              "language": "de",
+              "text": "Die Himmelsrichtung, in die die Seite weist, im Uhrzeigersinn von Norden in `[0, 2π)`; nicht ausgewertet, wo die Quelle keinen Norden angibt."
+            }
+          ]
+        },
+        {
+          "name": "start_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, x"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "start_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start, y"
+            },
+            {
+              "language": "de",
+              "text": "Anfang, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate of its start in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate des Anfangs im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, x"
+            },
+            {
+              "language": "de",
+              "text": "Ende, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate des Endes im Modell."
+            }
+          ]
+        },
+        {
+          "name": "end_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End, y"
+            },
+            {
+              "language": "de",
+              "text": "Ende, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate of its end in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate des Endes im Modell."
+            }
+          ]
+        }
+      ],
+      "oneOf": [
+        [
+          "over"
+        ],
+        [
+          "zone"
+        ],
+        [
+          "stands_in"
+        ]
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "lastingKey": null,
+      "available": true
+    },
+    {
       "name": "parallel_pairs",
       "parameters": [
         {

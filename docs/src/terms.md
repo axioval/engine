@@ -6,7 +6,7 @@ make molecules.
 | Term | Also called | What it is | In the picture |
 | --- | --- | --- | --- |
 | **Primitive** | building block | The smallest part a rule is composed of: it reads, measures, picks or combines, and judges nothing by itself. `slope`, `steps`, `lookup` | particle |
-| **Composite** | capability | A reusable check with an id and typed parameters. `axioval:capability.accessible-route` | atom |
+| **Composite** | capability | A reusable check with typed parameters, built into the engine or published in a package. `axioval:capability.accessible-route` | atom |
 | **Rule template** | rule definition | A composite with its parameters named and explained, some with defaults or [fixed](./capabilities.md#fixed-parameters), the values left open | a formula |
 | **Rule** | rule instance | A template with its values, the objects it applies to and a severity | molecule |
 | **Ruleset** | rulebook | Rules that belong together, published as a package | material |
@@ -36,8 +36,9 @@ Most composites are primitives put together as data, a
 rule template. A few run as code of their own, such as `model-comparison`.
 
 One composite is open: `expression` takes any composition of primitives as its
-`requirement`. A rule template that fixes that requirement is a reusable check
-too, and it needs no new engine: a package can publish it.
+`requirement`. A rule template that fixes that requirement is a composite too. It
+needs no new engine: a package such as the
+[library](https://github.com/axioval/library) publishes it.
 
 ## From composites to a rule
 

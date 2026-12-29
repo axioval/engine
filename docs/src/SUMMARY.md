@@ -33,6 +33,7 @@
 - [Expressions](./expressions.md)
 - [Capability templates](./templates.md)
 - [Requirement coverage](./requirement-coverage.md)
+  - [Third sample](./requirement-sample-3.md)
 - [Gated rules](./gates.md)
 - [Refining outcomes](./refinement.md)
 - [Connectivity and routes](./topology.md)

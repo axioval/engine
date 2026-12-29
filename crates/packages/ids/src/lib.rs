@@ -680,6 +680,7 @@ fn translate_parts(
             properties: concepts.properties,
             property_sets: concepts.property_sets,
             definitions: writer.definitions,
+            measurements: BTreeMap::new(),
         },
         ruleset: RuleSetPackage {
             schema_version: SCHEMA_VERSION.to_owned(),

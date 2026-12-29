@@ -16,7 +16,9 @@ use std::{
 };
 
 use axioval_ir::SourceId;
-use axioval_ir::contract::{ClassTree, ClassificationProperty, ExternalName, PropertyValueKind};
+use axioval_ir::contract::{
+    ClassTree, ClassificationProperty, ExternalName, MeasurementDefinition, PropertyValueKind,
+};
 use axioval_ir::measured::ObjectKind;
 use thiserror::Error;
 
@@ -105,7 +107,7 @@ pub enum BindingError {
 }
 
 /// Canonical concepts of every definition package a ruleset loaded.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct ConceptCatalog {
     entries: BTreeMap<(ConceptKind, String), Vec<ExternalName>>,
     /// The classifications the ruleset derives, by id, with their classes.
@@ -118,6 +120,8 @@ pub struct ConceptCatalog {
     relations: std::collections::BTreeSet<String>,
     /// The kind of value each declared property states.
     value_kinds: BTreeMap<String, PropertyValueKind>,
+    /// The measurements the packages declare, by id.
+    measurements: BTreeMap<String, MeasurementDefinition>,
 }
 
 impl ConceptCatalog {
@@ -168,6 +172,28 @@ impl ConceptCatalog {
         self.value_kinds.insert(id.to_owned(), kind.clone());
     }
 
+    /// Declares the measurement `definition`; one of its id already
+    /// declared is refused.
+    pub(crate) fn declare_measurement(
+        &mut self,
+        definition: &MeasurementDefinition,
+    ) -> Result<(), ()> {
+        self.measurements
+            .insert(definition.id.clone(), definition.clone())
+            .map_or(Ok(()), |_| Err(()))
+    }
+
+    /// The measurement `id` a definition package declares.
+    #[must_use]
+    pub fn measurement(&self, id: &str) -> Option<&MeasurementDefinition> {
+        self.measurements.get(id)
+    }
+
+    /// Every measurement the definition packages declare, by id.
+    pub fn measurements(&self) -> impl Iterator<Item = &MeasurementDefinition> {
+        self.measurements.values()
+    }
+
     /// Whether the ruleset declares the relation `id`.
     #[must_use]
     pub fn relation(&self, id: &str) -> bool {
@@ -202,6 +228,13 @@ impl ConceptCatalog {
                     PropertyValueKind::Number
                 })
             }
+            Some(axioval_ir::SUPPLIED_SET) => self.measurements.get(property).map(|definition| {
+                if definition.dimension.is_some() {
+                    PropertyValueKind::Quantity
+                } else {
+                    PropertyValueKind::Number
+                }
+            }),
             Some(set) if axioval_ir::is_derived_set(set) => None,
             _ => self.value_kinds.get(property).cloned(),
         }
@@ -228,6 +261,9 @@ impl ConceptCatalog {
         }
         if set == axioval_ir::VALUE_SET {
             return Some(self.values.contains(name));
+        }
+        if set == axioval_ir::SUPPLIED_SET {
+            return Some(self.measurements.contains_key(name));
         }
         if set == axioval_ir::GROUP_SET {
             return Some(name == axioval_ir::GROUP_KEY || name == axioval_ir::GROUP_MEMBERS);

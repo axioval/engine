@@ -269,6 +269,8 @@ pub enum InputRole {
     Requirements,
     /// Entries supplied to a catalogue.
     Catalogue,
+    /// Results supplied of a measurement the engine does not make.
+    Measurement,
     /// Pairs supplied to a relation.
     Relation,
     /// Context zones beside the model.

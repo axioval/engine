@@ -438,6 +438,7 @@ fn concepts(definitions: &[DefinitionPackage]) -> impl Iterator<Item = &str> {
             .keys()
             .chain(package.properties.keys())
             .chain(package.property_sets.keys())
+            .chain(package.measurements.keys())
             .map(String::as_str)
     })
 }

@@ -42,6 +42,7 @@ pub fn compile(
     let catalog = definition_catalog(ruleset, &packages)?;
     let concepts = declared_concepts(ruleset, &packages)?;
     components_once(packages.values().copied())?;
+    check_measurements(registry, &concepts)?;
     let (classifications, groupings, relations) = derivations(registry, &concepts, ruleset)?;
     let properties = vocabulary_properties(ruleset, &packages);
     let catalogues = catalogues(ruleset)?;
@@ -120,6 +121,8 @@ pub fn compile(
     deferred.sort_by(|left, right| left.id.cmp(&right.id));
     let rules = ordered(registry, rules, &dependencies, &recorded)?;
     let package = checked_ruleset(ruleset, &used)?;
+    let read = read_measurements(&concepts, ruleset, &used);
+    let measurements = declared_measurements(&concepts, read);
     Ok(ExecutionPlan {
         packages: vec![package],
         rules,
@@ -136,6 +139,7 @@ pub fn compile(
         relations,
         supplied: BTreeMap::new(),
         catalogues: crate::Catalogues::declared(&catalogues),
+        measurements,
         zones: crate::SuppliedZones::default(),
         values: Arc::new(values),
         dependencies,
@@ -918,6 +922,7 @@ pub fn compile_rulesets(
     let mut values: BTreeMap<String, axioval_ir::contract::Expression> = BTreeMap::new();
     let mut types = crate::expression::DeclaredTypes::default();
     let mut catalogues: Vec<CatalogueDefinition> = Vec::new();
+    let mut measurements_read = BTreeSet::new();
     for ruleset in rulesets {
         let package = &ruleset.package.id;
         if !packages_seen.insert(package.as_str()) {
@@ -979,6 +984,7 @@ pub fn compile_rulesets(
         )?;
         merge_values(&mut values, &plan.values)?;
         merge_catalogues(&mut catalogues, &plan.catalogues)?;
+        measurements_read.extend(plan.measurements.read().iter().cloned());
         types.extend(&plan.types);
         for mut rule in plan.deferred {
             rule.id = qualify(&rule.id)?;
@@ -999,6 +1005,7 @@ pub fn compile_rulesets(
     concepts.declare_groupings(groupings.iter().map(|definition| definition.id.clone()));
     concepts.declare_relations(relations.iter().map(|definition| definition.id.clone()));
     concepts.declare_values(values.keys().cloned());
+    let measurements = declared_measurements(&concepts, measurements_read);
     Ok(ExecutionPlan {
         packages,
         rules,
@@ -1014,6 +1021,7 @@ pub fn compile_rulesets(
         relations,
         supplied: BTreeMap::new(),
         catalogues: crate::Catalogues::declared(&catalogues),
+        measurements,
         zones: crate::SuppliedZones::default(),
         values: Arc::new(values),
         types: Arc::new(types),
@@ -1502,6 +1510,11 @@ fn concepts_of<'a>(
         for (id, property) in &package.properties {
             catalog.declare_value_kind(id, &property.value_kind);
         }
+        for definition in package.measurements.values() {
+            if catalog.declare_measurement(definition).is_err() {
+                return Err(EngineError::DuplicateConcept(definition.id.clone()));
+            }
+        }
     }
     Ok(catalog)
 }
@@ -1703,6 +1716,92 @@ fn declared_concepts(
     concepts.declare_values(ruleset.values.keys().cloned());
     concepts.declare_relations(ruleset.relations.keys().cloned());
     Ok(concepts)
+}
+
+/// Checks what the packages say of the measurements they declare: a dimension
+/// the engine reads, and objects told apart before any rule runs, by nothing
+/// that is supplied itself.
+fn check_measurements(
+    registry: &CapabilityRegistry,
+    concepts: &ConceptCatalog,
+) -> Result<(), EngineError> {
+    for definition in concepts.measurements() {
+        let invalid = |detail: String| EngineError::InvalidMeasurement {
+            measurement: definition.id.clone(),
+            detail,
+        };
+        crate::supplied::unit_of(definition).map_err(invalid)?;
+        for (name, value) in &definition.arguments {
+            crate::expression::Value::from_literal(value)
+                .map_err(|why| invalid(message!("its argument `{name}`: {why}", name, why)))?;
+        }
+        if registry.refiner().is_none() {
+            return Err(invalid(
+                "the host registered no outcome refiner to select the objects it is defined for"
+                    .into(),
+            ));
+        }
+        validate_selector_concepts(concepts, &definition.id, &definition.defined_for)?;
+        let mut rules = BTreeSet::new();
+        rule_outcomes::selector_references(&definition.defined_for, &mut rules);
+        let reads_supplied = serde_json::to_string(&definition.defined_for).is_ok_and(|text| {
+            text.contains(axioval_ir::SUPPLIED_SET) || text.contains(axioval_ir::VALUE_SET)
+        });
+        if !rules.is_empty() || reads_supplied {
+            return Err(invalid(
+                "the objects it is defined for are told by a rule's outcome, a derived value or \
+                 a supplied measurement; they are told before any of these"
+                    .into(),
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The measurements the packages declare, none supplied yet, `read` of them
+/// named by a ruleset.
+fn declared_measurements(
+    concepts: &ConceptCatalog,
+    read: BTreeSet<String>,
+) -> crate::SuppliedMeasurements {
+    crate::SuppliedMeasurements::declared(
+        concepts
+            .measurements()
+            .map(|definition| (definition.id.clone(), definition.clone())),
+        read,
+    )
+}
+
+/// The declared measurements `ruleset` names, itself or in a rule definition
+/// it uses: what a host warns about where nobody supplies them.
+fn read_measurements(
+    concepts: &ConceptCatalog,
+    ruleset: &RuleSetPackage,
+    used: &[UsedPackage<'_>],
+) -> BTreeSet<String> {
+    if concepts.measurements().next().is_none() {
+        return BTreeSet::new();
+    }
+    // Every reference states the set beside the name, as members of one
+    // object or as `set/name` within a measured name.
+    let mut named = String::new();
+    let mut state = |text: Result<String, serde_json::Error>| {
+        if let Ok(text) = text
+            && text.contains(axioval_ir::SUPPLIED_SET)
+        {
+            named.push_str(&text);
+        }
+    };
+    state(serde_json::to_string(ruleset));
+    for package in used {
+        state(serde_json::to_string(&package.package.definitions));
+    }
+    concepts
+        .measurements()
+        .map(|definition| &definition.id)
+        .filter(|id| named.contains(id.as_str()))
+        .cloned()
+        .collect()
 }
 
 /// Adds `more` to the values merged from earlier rulesets; a name two
@@ -1977,7 +2076,8 @@ fn components_once<'a>(
             .keys()
             .chain(package.object_types.keys())
             .chain(package.properties.keys())
-            .chain(package.property_sets.keys());
+            .chain(package.property_sets.keys())
+            .chain(package.measurements.keys());
         for id in ids {
             if !seen.insert(id) {
                 return Err(EngineError::DuplicateConcept(id.clone()));

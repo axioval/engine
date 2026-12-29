@@ -1,0 +1,82 @@
+{
+  "schemaVersion": "0.3.0",
+  "package": {
+    "id": "axioval:example.sunlight-definitions",
+    "name": {
+      "default": "Sunlight, definitions",
+      "translations": {
+        "de": "Besonnung, Definitionen"
+      }
+    },
+    "version": "0.1.0"
+  },
+  "objectTypes": {
+    "axioval:example.window": {
+      "id": "axioval:example.window",
+      "name": {
+        "default": "Window",
+        "translations": {
+          "de": "Fenster"
+        }
+      },
+      "externalNames": [
+        {
+          "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4",
+          "name": "IfcWindow"
+        }
+      ]
+    }
+  },
+  "definitions": {
+    "axioval:example.sunlight-requirement": {
+      "id": "axioval:example.sunlight-requirement",
+      "name": {
+        "default": "Requirement",
+        "translations": {
+          "de": "Anforderung"
+        }
+      },
+      "capability": "axioval:capability.expression",
+      "parameters": {
+        "requirement": {
+          "id": "requirement",
+          "name": {
+            "default": "Requirement",
+            "translations": {
+              "de": "Anforderung"
+            }
+          },
+          "kind": "expression"
+        }
+      }
+    }
+  },
+  "measurements": {
+    "axioval:example.sunlight-hours": {
+      "id": "axioval:example.sunlight-hours",
+      "name": {
+        "default": "Hours of sunlight on 17 January",
+        "translations": {
+          "de": "Sonnenstunden am 17. Januar"
+        }
+      },
+      "description": {
+        "default": "How long the sun reaches the middle of the window.",
+        "translations": {
+          "de": "Wie lange die Sonne die Mitte des Fensters erreicht."
+        }
+      },
+      "dimension": "time",
+      "definedFor": {
+        "kind": "entityType",
+        "objectType": "axioval:example.window"
+      },
+      "arguments": {
+        "day": {
+          "type": "string",
+          "value": "01-17"
+        }
+      }
+    }
+  }
+}

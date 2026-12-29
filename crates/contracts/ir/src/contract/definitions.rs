@@ -1,5 +1,8 @@
 #![allow(missing_docs)]
-use super::{Citation, ExternalName, LocalizedText, PackageMetadata, ParameterValue, Source};
+use super::{
+    Citation, ExternalName, LocalizedText, PackageMetadata, ParameterValue, ScalarValue, Selector,
+    Source,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -141,6 +144,33 @@ pub struct RuleDefinition {
     #[serde(default)]
     pub citations: Vec<Citation>,
 }
+/// A measurement the engine does not make: whoever checks supplies its
+/// results, which another program computed, as a file beside the model. The
+/// declaration says what is measured and never how. Rules read it as a
+/// property of the set `axioval:supplied`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MeasurementDefinition {
+    pub id: String,
+    pub name: LocalizedText,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<LocalizedText>,
+    /// What its values are: `length`, `area`, `volume`, `plane_angle`,
+    /// `time`, `level` or a unit such as `W/(m2.K)`; a plain number without
+    /// it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dimension: Option<String>,
+    /// The objects it is defined for. Reading it on another is not
+    /// evaluated.
+    pub defined_for: Selector,
+    /// What it is computed with, by name. Results computed with anything
+    /// else are not read.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub arguments: BTreeMap<String, ScalarValue>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub citations: Vec<Citation>,
+}
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -157,6 +187,9 @@ pub struct DefinitionPackage {
     pub property_sets: BTreeMap<String, PropertySetDefinition>,
     #[serde(default)]
     pub definitions: BTreeMap<String, RuleDefinition>,
+    /// The measurements whoever checks supplies, by id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub measurements: BTreeMap<String, MeasurementDefinition>,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]

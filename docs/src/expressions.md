@@ -736,6 +736,10 @@ reimplement them; a check reads their results, computed by an external
 tool, as values that calculation states: the R'w of a partition, a
 building's primary energy demand, a member's utilisation ratio.
 
+Where the result is one number per object, a
+[measurement you supply](./supplied-measurements.md) says more: how far off it may
+be, and why an object has none.
+
 Such results are a catalogue whose declaration adds `results`, naming the
 columns that trace each entry to the calculation that computed it:
 

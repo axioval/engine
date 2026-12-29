@@ -43,6 +43,14 @@ impl TypeEnvironment for RuleEnvironment<'_> {
         }
         crate::compiler::require_property(self.concepts, self.rule, set, name)
             .map_err(|error| error.to_string())?;
+        if set == Some(axioval_ir::SUPPLIED_SET) {
+            return self
+                .concepts
+                .measurement(name)
+                .ok_or_else(|| message!("no measurement `{name}` is declared", name))
+                .and_then(crate::supplied::unit_of)
+                .map(Type::Number);
+        }
         if set.is_some_and(axioval_ir::is_derived_set) {
             return Ok(Type::Any);
         }
@@ -266,10 +274,10 @@ fn references(name: &str, parameters: &BTreeMap<String, ParameterValue>) -> Resu
 }
 
 /// The unit a declared `unitDimension` names (`length`, `area`, `volume`,
-/// `plane_angle`, `level`, a unit such as `W/m2K`, or the QUDT quantity kind
+/// `plane_angle`, `level`, `time`, a unit such as `W/m2K`, or the QUDT quantity kind
 /// of one of the first four), if it names one. Any other quantity kind is
 /// known when a value is read.
-fn dimension_unit(dimension: Option<&str>) -> Option<Unit> {
+pub(crate) fn dimension_unit(dimension: Option<&str>) -> Option<Unit> {
     let dimension = dimension?.trim();
     let quantity_kind = ["https://", "http://"]
         .iter()
@@ -281,6 +289,7 @@ fn dimension_unit(dimension: Option<&str>) -> Option<Unit> {
         "volume" | "Volume" => Some(QuantityDimension::Volume),
         "plane_angle" | "planeAngle" | "PlaneAngle" => Some(QuantityDimension::PlaneAngle),
         "level" => Some(QuantityDimension::Level),
+        "time" | "Time" => return parse_whole_unit("s").ok().map(|unit| unit.unit().clone()),
         _ => None,
     };
     named.map_or_else(

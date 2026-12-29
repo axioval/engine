@@ -594,6 +594,19 @@
           "type": "object",
           "x-keyed-by": "id"
         },
+        "measurements": {
+          "additionalProperties": {
+            "$ref": "#/$defs/MeasurementDefinition"
+          },
+          "default": {},
+          "description": "The measurements an engine does not make and whoever checks supplies, by id.",
+          "propertyNames": {
+            "$ref": "#/$defs/QualifiedId"
+          },
+          "type": "object",
+          "x-keyed-by": "id",
+          "x-since": "0.3.0"
+        },
         "objectTypes": {
           "additionalProperties": {
             "$ref": "#/$defs/ObjectTypeDefinition"
@@ -3412,6 +3425,73 @@
       ],
       "type": "string"
     },
+    "MeasurementDefinition": {
+      "additionalProperties": false,
+      "description": "A measurement an engine does not make: whoever checks supplies its results, which another program computed, as a file beside the model. The declaration says what is measured and never how. Rules read it as a property of the set `axioval:supplied`.",
+      "properties": {
+        "arguments": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ScalarValue"
+          },
+          "default": {},
+          "description": "What it is computed with, by name. Results computed with anything else are not read.",
+          "propertyNames": {
+            "$ref": "#/$defs/NonBlankText"
+          },
+          "type": "object"
+        },
+        "citations": {
+          "default": [],
+          "description": "Where it comes from. Citations never change a result.",
+          "items": {
+            "$ref": "#/$defs/Citation"
+          },
+          "type": "array",
+          "x-unique-by": "id"
+        },
+        "definedFor": {
+          "$ref": "#/$defs/Selector",
+          "description": "The objects it is defined for. Reading it on another is not evaluated."
+        },
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What it is, in more words."
+        },
+        "dimension": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NonBlankText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What its values are: `length`, `area`, `volume`, `plane_angle`, `time`, `level` or a unit such as `W/(m2.K)`. Without it they are plain numbers."
+        },
+        "id": {
+          "$ref": "#/$defs/QualifiedId",
+          "description": "Its id."
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Its name."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "definedFor"
+      ],
+      "type": "object",
+      "x-since": "0.3.0"
+    },
     "NonBlankText": {
       "description": "Text that is not blank.",
       "pattern": "\\S",
@@ -6221,5 +6301,8 @@
     }
   ],
   "title": "Axioval Model Checking Specification",
+  "x-reserved-sets": {
+    "axioval:supplied": "0.3.0"
+  },
   "x-version": "0.3.0"
 }

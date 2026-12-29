@@ -24,8 +24,8 @@ use axioval_ir::catalogue::{
     SourceKind, VALUE_TYPES, ValueTypeEntry,
 };
 use axioval_ir::contract::{
-    Expression, LocalizedText as PackageText, ObjectTypeDefinition, PropertyDefinition,
-    PropertySetDefinition, RuleDefinition,
+    Expression, LocalizedText as PackageText, MeasurementDefinition, ObjectTypeDefinition,
+    PropertyDefinition, PropertySetDefinition, RuleDefinition,
 };
 use axioval_ir::measured::{
     ANY_BODY, ANY_OBJECT, DomainWith, LocalizedText, MEASURED_MEMBERS, MEASURED_VALUES,
@@ -529,6 +529,19 @@ pub struct Concepts {
     pub property_sets: BTreeMap<String, PropertySetDefinition>,
     pub properties: BTreeMap<String, PropertyDefinition>,
     pub definitions: BTreeMap<String, DefinitionEntry>,
+    /// The measurements whoever checks supplies, read in the set
+    /// `axioval:supplied` (since 1.13.0).
+    pub measurements: BTreeMap<String, MeasurementEntry>,
+}
+
+/// A measurement a package declares and the engine does not make.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MeasurementEntry {
+    #[serde(flatten)]
+    pub definition: MeasurementDefinition,
+    /// Always `supplied`: where its values come from.
+    pub origin: &'static str,
 }
 
 /// A package's rule definition and whether a rule of it can compile
@@ -905,6 +918,17 @@ pub fn catalogue(
                     .iter()
                     .map(|(id, definition)| {
                         (id.clone(), DefinitionEntry::of(registry, id, definition))
+                    })
+                    .collect(),
+                measurements: package
+                    .measurements
+                    .iter()
+                    .map(|(id, definition)| {
+                        let entry = MeasurementEntry {
+                            definition: definition.clone(),
+                            origin: "supplied",
+                        };
+                        (id.clone(), entry)
                     })
                     .collect(),
             })

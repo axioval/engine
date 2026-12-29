@@ -81,6 +81,11 @@ pub struct CheckOutput {
     /// argument order, so the run can be reproduced. Absent otherwise.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub catalogue_files: Vec<CatalogueFileRecord>,
+    /// The results `check --measurements` supplied of measurements the
+    /// engine does not make, in argument order, so a reader sees which
+    /// program they came from. Absent otherwise.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub measurement_files: Vec<MeasurementFileRecord>,
     /// The context zones `check --zones` supplied beside the model, in
     /// argument order, so the run can be reproduced. Absent otherwise.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -104,6 +109,30 @@ pub struct CatalogueFileRecord {
     /// The lowercase hex SHA-256 of the file's bytes.
     pub sha256: String,
     /// How many entries it lists.
+    pub entries: usize,
+}
+
+/// One file of results supplied of a measurement the engine does not make.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct MeasurementFileRecord {
+    /// The measurement's id, as its definition package declares it.
+    pub measurement: String,
+    /// The file's name.
+    pub file: String,
+    /// The lowercase hex SHA-256 of the file's bytes.
+    pub sha256: String,
+    /// The program the file says computed the results, and its version.
+    pub program: String,
+    pub version: String,
+    /// The program's own SHA-256, where the file states one. Recorded, not
+    /// checked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub program_sha256: Option<String>,
+    /// The day the file says they were computed.
+    pub date: String,
+    /// The revisions of the models the file says they were computed on.
+    pub models: Vec<String>,
+    /// How many objects it states an answer for.
     pub entries: usize,
 }
 
@@ -782,6 +811,7 @@ impl CheckOutput {
             unmatched_topics: Vec::new(),
             relation_files: Vec::new(),
             catalogue_files: Vec::new(),
+            measurement_files: Vec::new(),
             zone_files: Vec::new(),
             terrain_files: Vec::new(),
         }
@@ -834,6 +864,13 @@ impl CheckOutput {
     #[must_use]
     pub fn with_catalogue_files(mut self, files: Vec<CatalogueFileRecord>) -> Self {
         self.catalogue_files = files;
+        self
+    }
+
+    /// The same result recording the files of measurements supplied.
+    #[must_use]
+    pub fn with_measurement_files(mut self, files: Vec<MeasurementFileRecord>) -> Self {
+        self.measurement_files = files;
         self
     }
 

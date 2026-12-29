@@ -561,7 +561,7 @@ fn provenance(results: &CalculationResults, row: &TableRow) -> Result<Provenance
 
 /// `text` safe in a locator's field: `%`, `;`, `#`, `=` and control
 /// characters percent-encoded.
-fn locator_text(text: &str) -> String {
+pub(crate) fn locator_text(text: &str) -> String {
     let mut encoded = String::with_capacity(text.len());
     for c in text.chars() {
         if matches!(c, '%' | ';' | '#' | '=') || c.is_control() {
@@ -752,6 +752,11 @@ impl Catalogues {
         }
         self.revisions.insert(source, revision);
         Ok(())
+    }
+
+    /// The revisions of the checked models.
+    pub(crate) fn revisions(&self) -> impl Iterator<Item = &ModelRevision> {
+        self.revisions.values()
     }
 
     /// The revision supplied for the checked model `source`, if any.

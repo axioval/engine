@@ -107,6 +107,7 @@ axioval check --model building.ifc[:DISCIPLINE] [--model other.ifc[:DISCIPLINE] 
   (--definitions definitions.json --ruleset ruleset.json [--ruleset other.json ...] \
    | --ids rules.ids [--ids-filter selector.json]) \
   [--relations RELATION=FILE[#SHEET] ...] [--catalogue CATALOGUE[@VERSION]=FILE[#SHEET] ...] \
+  [--measurements FILE ...] \
   [--zones [ACCURACY=]FILE ...] \
   [--terrain KIND@ACCURACY=FILE[#SURFACE] ... --terrain-in model|map] \
   [--geometry [--no-exact-boundaries] [--mesh-all]] [--locate storeys|containers|geometry] \
@@ -256,6 +257,26 @@ Every value read cites the catalogue, the version and the entry (see
 "catalogue_files": [
   { "catalogue": "materials", "version": "2026-1", "file": "materials.csv",
     "sha256": "4be1…", "entries": 3 }
+]
+```
+
+### Measurements supplied beside the model
+
+A definition package may declare a [measurement](./supplied-measurements.md) the
+engine does not make. `--measurements sunlight.json` supplies the results another
+program computed of it; the file names the measurement. A file that is refused, of
+a measurement no package declares, or in a unit of another dimension stops the check
+with status 1 before any model is read. `integrity` warns `measurement-not-supplied`
+of one a rule reads and no file supplies, and `measurement-not-read` of results
+computed on another model or with other arguments. The result's additive
+`measurement_files` records each file, its program and its models:
+
+```json
+"measurement_files": [
+  { "measurement": "axioval:example.sunlight-hours", "file": "sunlight.json",
+    "sha256": "6432…", "program": "sunlight.py", "version": "1.0.0",
+    "program_sha256": "45d4…", "date": "2026-12-29",
+    "models": ["sha256:18d6…"], "entries": 4 }
 ]
 ```
 

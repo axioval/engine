@@ -179,6 +179,12 @@ pub(crate) fn check_definitions(package: &DefinitionPackage) -> Result<(), Forma
                 .property_sets
                 .iter()
                 .map(|(id, concept)| (format!("propertySets[{id}]"), &concept.citations)),
+        )
+        .chain(
+            package
+                .measurements
+                .iter()
+                .map(|(id, concept)| (format!("measurements[{id}]"), &concept.citations)),
         );
     for (at, citations) in components {
         Cited::of(&package.sources).check(citations, &at)?;

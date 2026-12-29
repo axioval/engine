@@ -500,6 +500,13 @@ fn bind_definitions(definitions: &[DefinitionPackage]) -> Result<(), McsError> {
                 .flat_map(|package| package.property_sets.keys())
                 .collect(),
         ),
+        (
+            "measurement",
+            definitions
+                .iter()
+                .flat_map(|package| package.measurements.keys())
+                .collect(),
+        ),
     ] {
         for id in ids {
             if let Some(known) = kinds.insert(id, kind) {

@@ -1,0 +1,681 @@
+{
+  "about": "Measurements whoever checks supplies: their declaration in a definition package, and the rules reading them.",
+  "cases": [
+    {
+      "id": "measurements-01",
+      "title": "A measurement whoever checks supplies, read by a rule",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {"op": "replace", "path": "/definitions/0/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "add",
+          "path": "/definitions/0/sources",
+          "value": {
+            "axioval:example.sunlight-standard": {
+              "id": "axioval:example.sunlight-standard",
+              "kind": "standard",
+              "designation": "Example 1",
+              "title": {"default": "Daylight, an example"}
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/measurements",
+          "value": {
+            "axioval:example.sunlight-hours": {
+              "id": "axioval:example.sunlight-hours",
+              "name": {"default": "Hours of sunlight", "translations": {"de": "Sonnenstunden"}},
+              "description": {"default": "How long the sun reaches the ramp on the day given."},
+              "dimension": "time",
+              "definedFor": {"kind": "entityType", "objectType": "axioval:example.expressions.ramp"},
+              "arguments": {"day": {"type": "string", "value": "01-17"}},
+              "citations": [{"id": "sun", "sourceId": "axioval:example.sunlight-standard"}]
+            }
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "greaterThanOrEquals",
+            "left": {
+              "kind": "property",
+              "propertySet": "axioval:supplied",
+              "property": "axioval:example.sunlight-hours"
+            },
+            "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "h"}}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:daf4a259a9c3c4d4c24990f0f2941b337446e6d6f8571b32eb7ef0d52ef548af",
+        "sha256:a863ce9b07facf398f0f6db0f37fbbfbca26e0a5134ddfe01cee133517a70925"
+      ]
+    },
+    {
+      "id": "measurements-02",
+      "title": "A measurement without a dimension is a plain number",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {"op": "replace", "path": "/definitions/0/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "add",
+          "path": "/definitions/0/sources",
+          "value": {
+            "axioval:example.sunlight-standard": {
+              "id": "axioval:example.sunlight-standard",
+              "kind": "standard",
+              "designation": "Example 1",
+              "title": {"default": "Daylight, an example"}
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/measurements",
+          "value": {
+            "axioval:example.sunlight-hours": {
+              "id": "axioval:example.sunlight-hours",
+              "name": {"default": "Hours of sunlight", "translations": {"de": "Sonnenstunden"}},
+              "definedFor": {"kind": "entityType", "objectType": "axioval:example.expressions.ramp"}
+            }
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "greaterThanOrEquals",
+            "left": {
+              "kind": "property",
+              "propertySet": "axioval:supplied",
+              "property": "axioval:example.sunlight-hours"
+            },
+            "right": {"kind": "literal", "value": {"type": "number", "value": 3.0}}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:816b29c042c4052faa40999651dfd4a3ec932925db01aee74df7d1f762f54c8b",
+        "sha256:d62001d0adad600d4d069858f47f16aa40a428b0a03969631e50e8bd00ad5817"
+      ]
+    },
+    {
+      "id": "measurements-03",
+      "title": "Declaring a measurement needs format 0.3.0",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {"op": "replace", "path": "/definitions/0/schemaVersion", "value": "0.2.0"},
+        {
+          "op": "add",
+          "path": "/definitions/0/sources",
+          "value": {
+            "axioval:example.sunlight-standard": {
+              "id": "axioval:example.sunlight-standard",
+              "kind": "standard",
+              "designation": "Example 1",
+              "title": {"default": "Daylight, an example"}
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/measurements",
+          "value": {
+            "axioval:example.sunlight-hours": {
+              "id": "axioval:example.sunlight-hours",
+              "name": {"default": "Hours of sunlight", "translations": {"de": "Sonnenstunden"}},
+              "description": {"default": "How long the sun reaches the ramp on the day given."},
+              "dimension": "time",
+              "definedFor": {"kind": "entityType", "objectType": "axioval:example.expressions.ramp"},
+              "arguments": {"day": {"type": "string", "value": "01-17"}},
+              "citations": [{"id": "sun", "sourceId": "axioval:example.sunlight-standard"}]
+            }
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "greaterThanOrEquals",
+            "left": {
+              "kind": "property",
+              "propertySet": "axioval:supplied",
+              "property": "axioval:example.sunlight-hours"
+            },
+            "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "h"}}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "measurements-04",
+      "title": "Reading a supplied measurement needs format 0.3.0",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.2.0"},
+        {"op": "replace", "path": "/definitions/0/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "add",
+          "path": "/definitions/0/sources",
+          "value": {
+            "axioval:example.sunlight-standard": {
+              "id": "axioval:example.sunlight-standard",
+              "kind": "standard",
+              "designation": "Example 1",
+              "title": {"default": "Daylight, an example"}
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/measurements",
+          "value": {
+            "axioval:example.sunlight-hours": {
+              "id": "axioval:example.sunlight-hours",
+              "name": {"default": "Hours of sunlight", "translations": {"de": "Sonnenstunden"}},
+              "description": {"default": "How long the sun reaches the ramp on the day given."},
+              "dimension": "time",
+              "definedFor": {"kind": "entityType", "objectType": "axioval:example.expressions.ramp"},
+              "arguments": {"day": {"type": "string", "value": "01-17"}},
+              "citations": [{"id": "sun", "sourceId": "axioval:example.sunlight-standard"}]
+            }
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "greaterThanOrEquals",
+            "left": {
+              "kind": "property",
+              "propertySet": "axioval:supplied",
+              "property": "axioval:example.sunlight-hours"
+            },
+            "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "h"}}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "measurements-05",
+      "title": "A measurement says which objects it is defined for",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {"op": "replace", "path": "/definitions/0/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "add",
+          "path": "/definitions/0/sources",
+          "value": {
+            "axioval:example.sunlight-standard": {
+              "id": "axioval:example.sunlight-standard",
+              "kind": "standard",
+              "designation": "Example 1",
+              "title": {"default": "Daylight, an example"}
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/measurements",
+          "value": {
+            "axioval:example.sunlight-hours": {
+              "id": "axioval:example.sunlight-hours",
+              "name": {"default": "Hours of sunlight", "translations": {"de": "Sonnenstunden"}},
+              "description": {"default": "How long the sun reaches the ramp on the day given."},
+              "dimension": "time",
+              "arguments": {"day": {"type": "string", "value": "01-17"}},
+              "citations": [{"id": "sun", "sourceId": "axioval:example.sunlight-standard"}]
+            }
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "greaterThanOrEquals",
+            "left": {
+              "kind": "property",
+              "propertySet": "axioval:supplied",
+              "property": "axioval:example.sunlight-hours"
+            },
+            "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "h"}}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "measurements-06",
+      "title": "A measurement is declared under its id",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {"op": "replace", "path": "/definitions/0/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "add",
+          "path": "/definitions/0/sources",
+          "value": {
+            "axioval:example.sunlight-standard": {
+              "id": "axioval:example.sunlight-standard",
+              "kind": "standard",
+              "designation": "Example 1",
+              "title": {"default": "Daylight, an example"}
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/measurements",
+          "value": {
+            "axioval:example.sunlight-hours": {
+              "id": "axioval:example.other",
+              "name": {"default": "Hours of sunlight", "translations": {"de": "Sonnenstunden"}},
+              "description": {"default": "How long the sun reaches the ramp on the day given."},
+              "dimension": "time",
+              "definedFor": {"kind": "entityType", "objectType": "axioval:example.expressions.ramp"},
+              "arguments": {"day": {"type": "string", "value": "01-17"}},
+              "citations": [{"id": "sun", "sourceId": "axioval:example.sunlight-standard"}]
+            }
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "greaterThanOrEquals",
+            "left": {
+              "kind": "property",
+              "propertySet": "axioval:supplied",
+              "property": "axioval:example.sunlight-hours"
+            },
+            "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "h"}}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "measurements-07",
+      "title": "A measurement does not say how it is computed",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {"op": "replace", "path": "/definitions/0/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "add",
+          "path": "/definitions/0/sources",
+          "value": {
+            "axioval:example.sunlight-standard": {
+              "id": "axioval:example.sunlight-standard",
+              "kind": "standard",
+              "designation": "Example 1",
+              "title": {"default": "Daylight, an example"}
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/measurements",
+          "value": {
+            "axioval:example.sunlight-hours": {
+              "id": "axioval:example.sunlight-hours",
+              "name": {"default": "Hours of sunlight", "translations": {"de": "Sonnenstunden"}},
+              "description": {"default": "How long the sun reaches the ramp on the day given."},
+              "dimension": "time",
+              "definedFor": {"kind": "entityType", "objectType": "axioval:example.expressions.ramp"},
+              "arguments": {"day": {"type": "string", "value": "01-17"}},
+              "citations": [{"id": "sun", "sourceId": "axioval:example.sunlight-standard"}],
+              "program": "sunpath"
+            }
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "greaterThanOrEquals",
+            "left": {
+              "kind": "property",
+              "propertySet": "axioval:supplied",
+              "property": "axioval:example.sunlight-hours"
+            },
+            "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "h"}}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "measurements-08",
+      "title": "The dimension of a measurement is one there is",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {"op": "replace", "path": "/definitions/0/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "add",
+          "path": "/definitions/0/sources",
+          "value": {
+            "axioval:example.sunlight-standard": {
+              "id": "axioval:example.sunlight-standard",
+              "kind": "standard",
+              "designation": "Example 1",
+              "title": {"default": "Daylight, an example"}
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/measurements",
+          "value": {
+            "axioval:example.sunlight-hours": {
+              "id": "axioval:example.sunlight-hours",
+              "name": {"default": "Hours of sunlight", "translations": {"de": "Sonnenstunden"}},
+              "description": {"default": "How long the sun reaches the ramp on the day given."},
+              "dimension": "brightness",
+              "definedFor": {"kind": "entityType", "objectType": "axioval:example.expressions.ramp"},
+              "arguments": {"day": {"type": "string", "value": "01-17"}},
+              "citations": [{"id": "sun", "sourceId": "axioval:example.sunlight-standard"}]
+            }
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "greaterThanOrEquals",
+            "left": {
+              "kind": "property",
+              "propertySet": "axioval:supplied",
+              "property": "axioval:example.sunlight-hours"
+            },
+            "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "h"}}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measurements-09",
+      "title": "The objects a measurement is defined for are declared",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {"op": "replace", "path": "/definitions/0/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "add",
+          "path": "/definitions/0/sources",
+          "value": {
+            "axioval:example.sunlight-standard": {
+              "id": "axioval:example.sunlight-standard",
+              "kind": "standard",
+              "designation": "Example 1",
+              "title": {"default": "Daylight, an example"}
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/measurements",
+          "value": {
+            "axioval:example.sunlight-hours": {
+              "id": "axioval:example.sunlight-hours",
+              "name": {"default": "Hours of sunlight", "translations": {"de": "Sonnenstunden"}},
+              "description": {"default": "How long the sun reaches the ramp on the day given."},
+              "dimension": "time",
+              "definedFor": {"kind": "entityType", "objectType": "axioval:example.window"},
+              "arguments": {"day": {"type": "string", "value": "01-17"}},
+              "citations": [{"id": "sun", "sourceId": "axioval:example.sunlight-standard"}]
+            }
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "greaterThanOrEquals",
+            "left": {
+              "kind": "property",
+              "propertySet": "axioval:supplied",
+              "property": "axioval:example.sunlight-hours"
+            },
+            "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "h"}}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measurements-10",
+      "title": "The objects a measurement is defined for are told without a rule's outcome",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {"op": "replace", "path": "/definitions/0/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "add",
+          "path": "/definitions/0/sources",
+          "value": {
+            "axioval:example.sunlight-standard": {
+              "id": "axioval:example.sunlight-standard",
+              "kind": "standard",
+              "designation": "Example 1",
+              "title": {"default": "Daylight, an example"}
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/measurements",
+          "value": {
+            "axioval:example.sunlight-hours": {
+              "id": "axioval:example.sunlight-hours",
+              "name": {"default": "Hours of sunlight", "translations": {"de": "Sonnenstunden"}},
+              "description": {"default": "How long the sun reaches the ramp on the day given."},
+              "dimension": "time",
+              "definedFor": {"kind": "ruleOutcome", "rule": "ramp-slope", "outcome": "passed"},
+              "arguments": {"day": {"type": "string", "value": "01-17"}},
+              "citations": [{"id": "sun", "sourceId": "axioval:example.sunlight-standard"}]
+            }
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "greaterThanOrEquals",
+            "left": {
+              "kind": "property",
+              "propertySet": "axioval:supplied",
+              "property": "axioval:example.sunlight-hours"
+            },
+            "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "h"}}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measurements-11",
+      "title": "A supplied measurement a rule reads is declared",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {"op": "replace", "path": "/definitions/0/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "add",
+          "path": "/definitions/0/sources",
+          "value": {
+            "axioval:example.sunlight-standard": {
+              "id": "axioval:example.sunlight-standard",
+              "kind": "standard",
+              "designation": "Example 1",
+              "title": {"default": "Daylight, an example"}
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/measurements",
+          "value": {
+            "axioval:example.sunlight-hours": {
+              "id": "axioval:example.sunlight-hours",
+              "name": {"default": "Hours of sunlight", "translations": {"de": "Sonnenstunden"}},
+              "description": {"default": "How long the sun reaches the ramp on the day given."},
+              "dimension": "time",
+              "definedFor": {"kind": "entityType", "objectType": "axioval:example.expressions.ramp"},
+              "arguments": {"day": {"type": "string", "value": "01-17"}},
+              "citations": [{"id": "sun", "sourceId": "axioval:example.sunlight-standard"}]
+            }
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "greaterThanOrEquals",
+            "left": {"kind": "property", "propertySet": "axioval:supplied", "property": "axioval:example.noise"},
+            "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "h"}}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measurements-12",
+      "title": "A supplied measurement is compared in its dimension",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {"op": "replace", "path": "/definitions/0/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "add",
+          "path": "/definitions/0/sources",
+          "value": {
+            "axioval:example.sunlight-standard": {
+              "id": "axioval:example.sunlight-standard",
+              "kind": "standard",
+              "designation": "Example 1",
+              "title": {"default": "Daylight, an example"}
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/measurements",
+          "value": {
+            "axioval:example.sunlight-hours": {
+              "id": "axioval:example.sunlight-hours",
+              "name": {"default": "Hours of sunlight", "translations": {"de": "Sonnenstunden"}},
+              "description": {"default": "How long the sun reaches the ramp on the day given."},
+              "dimension": "time",
+              "definedFor": {"kind": "entityType", "objectType": "axioval:example.expressions.ramp"},
+              "arguments": {"day": {"type": "string", "value": "01-17"}},
+              "citations": [{"id": "sun", "sourceId": "axioval:example.sunlight-standard"}]
+            }
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "greaterThanOrEquals",
+            "left": {
+              "kind": "property",
+              "propertySet": "axioval:supplied",
+              "property": "axioval:example.sunlight-hours"
+            },
+            "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measurements-13",
+      "title": "A measurement cites a source the package declares",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {"op": "replace", "path": "/definitions/0/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "add",
+          "path": "/definitions/0/sources",
+          "value": {
+            "axioval:example.sunlight-standard": {
+              "id": "axioval:example.sunlight-standard",
+              "kind": "standard",
+              "designation": "Example 1",
+              "title": {"default": "Daylight, an example"}
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/0/measurements",
+          "value": {
+            "axioval:example.sunlight-hours": {
+              "id": "axioval:example.sunlight-hours",
+              "name": {"default": "Hours of sunlight", "translations": {"de": "Sonnenstunden"}},
+              "description": {"default": "How long the sun reaches the ramp on the day given."},
+              "dimension": "time",
+              "definedFor": {"kind": "entityType", "objectType": "axioval:example.expressions.ramp"},
+              "arguments": {"day": {"type": "string", "value": "01-17"}},
+              "citations": [{"id": "sun", "sourceId": "axioval:example.elsewhere"}]
+            }
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "greaterThanOrEquals",
+            "left": {
+              "kind": "property",
+              "propertySet": "axioval:supplied",
+              "property": "axioval:example.sunlight-hours"
+            },
+            "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "h"}}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    }
+  ]
+}

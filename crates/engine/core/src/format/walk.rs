@@ -30,6 +30,8 @@ struct Contract {
     checks: BTreeMap<String, Since>,
     values: BTreeMap<String, Since>,
     members: BTreeMap<String, Since>,
+    /// The reserved property sets that came after the first version.
+    sets: BTreeMap<String, FormatVersion>,
 }
 
 #[derive(Deserialize)]
@@ -407,6 +409,11 @@ impl Walk {
                     && let Some(call) = text("property")
                 {
                     self.measured(call, &CONTRACT.values, &At::Member(at, "property"));
+                }
+                if let Some(set) = text("propertySet")
+                    && let Some(since) = CONTRACT.sets.get(set)
+                {
+                    self.came_with(Some(*since), &At::Member(at, "propertySet"), Some(set));
                 }
                 if text("kind") == Some("measured")
                     && let Some(call) = text("name")

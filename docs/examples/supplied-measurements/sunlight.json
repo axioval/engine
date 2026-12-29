@@ -1,0 +1,37 @@
+{
+  "format": "axioval.measurements",
+  "formatVersion": "0.1.0",
+  "measurement": "axioval:example.sunlight-hours",
+  "arguments": {
+    "day": {
+      "type": "string",
+      "value": "01-17"
+    }
+  },
+  "computedBy": {
+    "name": "sunlight.py",
+    "version": "1.0.0",
+    "sha256": "45d481b08b77d5425660f848b5e369b28c89265080c7e1500fc59341ac1bda87"
+  },
+  "date": "2026-12-29",
+  "models": [
+    "sha256:18d675810c6f1d2d0cea081a52821eb28030f2fdfc9cc88bda20c87ab1bd5c04"
+  ],
+  "unit": "h",
+  "results": {
+    "2sT9YdqDn0sPwvPN2dGk15": {
+      "lower": 5.3333,
+      "upper": 5.5
+    },
+    "2sT9YdqDn0sPwvPN2dGk19": {
+      "lower": 1.4167,
+      "upper": 1.5833
+    },
+    "2sT9YdqDn0sPwvPN2dGk23": {
+      "value": 0.0
+    },
+    "2sT9YdqDn0sPwvPN2dGk25": {
+      "notMeasured": "the window fills no opening of a wall"
+    }
+  }
+}

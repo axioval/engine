@@ -494,6 +494,9 @@ pub(crate) struct DerivedProperties {
     pub(crate) classifications: Arc<Classifications>,
     pub(crate) groups: Arc<DerivedGroups>,
     pub(crate) values: Arc<DerivedValues>,
+    pub(crate) supplied: crate::supplied::SuppliedReads,
+    /// The catalogues know the checked models' revisions.
+    pub(crate) catalogues: Option<Arc<crate::Catalogues>>,
     pub(crate) snapshots: Vec<SourceSnapshot>,
 }
 
@@ -527,6 +530,13 @@ impl PropertyResolutionService for DerivedProperties {
         }
         if request.property_set() == Some(axioval_ir::SOURCE_SET) {
             return self.sources.resolve(request);
+        }
+        if request.property_set() == Some(axioval_ir::SUPPLIED_SET) {
+            return self.supplied.resolve(
+                request,
+                self.catalogues.as_deref(),
+                self.measures.context().as_ref(),
+            );
         }
         if request.property_set() == Some(axioval_ir::MEMBER_SET) {
             return Err(PropertyResolutionError::InvalidRequest);
@@ -635,6 +645,11 @@ pub(crate) fn install(
         inner: host.cloned(),
         measures,
         sources: SourceFacts::of(services),
+        supplied: services
+            .get::<crate::supplied::SuppliedReads>()
+            .cloned()
+            .unwrap_or_default(),
+        catalogues: services.get::<Arc<crate::Catalogues>>().cloned(),
         classifications,
         groups,
         values,

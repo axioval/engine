@@ -789,6 +789,15 @@ pub const DERIVED_GROUP_KIND: &str = "axioval:group";
 /// concept. Reserved like [`ATTRIBUTE_SET`].
 pub const VALUE_SET: &str = "axioval:value";
 
+/// Property set holding the measurements a definition package declares and
+/// whoever checks supplies (`contract::MeasurementDefinition`), by their ids.
+///
+/// The engine answers it from the results files supplied to the check, never
+/// a source: a [`PropertyValue::Measured`] interval, a point included, whose
+/// evidence is never exact and names the program and the file. Reserved like
+/// [`ATTRIBUTE_SET`].
+pub const SUPPLIED_SET: &str = "axioval:supplied";
+
 /// Property set holding what a session knows about an object's source: its
 /// declared `discipline` and the source metadata the `source` selector reads
 /// ([`contract::SourceField`]), as text (a file's size a whole number),
@@ -934,6 +943,7 @@ pub fn is_derived_set(set: &str) -> bool {
         || set == MEASURED_SET
         || set == GROUP_SET
         || set == VALUE_SET
+        || set == SUPPLIED_SET
         || set == SOURCE_SET
         || set == MEMBER_SET
 }

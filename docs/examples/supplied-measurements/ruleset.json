@@ -1,0 +1,65 @@
+{
+  "schemaVersion": "0.3.0",
+  "package": {
+    "id": "axioval:example.sunlight",
+    "name": {
+      "default": "Sunlight",
+      "translations": {
+        "de": "Besonnung"
+      }
+    },
+    "version": "0.1.0"
+  },
+  "definitionPackages": [
+    "axioval:example.sunlight-definitions"
+  ],
+  "root": {
+    "id": "root",
+    "name": {
+      "default": "Sunlight",
+      "translations": {
+        "de": "Besonnung"
+      }
+    },
+    "rules": [
+      {
+        "id": "sunlight",
+        "definitionId": "axioval:example.sunlight-requirement",
+        "name": {
+          "default": "Windows have an hour and a half of sun on 17 January",
+          "translations": {
+            "de": "Fenster haben am 17. Januar anderthalb Stunden Sonne"
+          }
+        },
+        "severity": "error",
+        "parameters": {
+          "requirement": {
+            "type": "expression",
+            "value": {
+              "kind": "compare",
+              "operator": "greaterThanOrEquals",
+              "left": {
+                "kind": "property",
+                "propertySet": "axioval:supplied",
+                "property": "axioval:example.sunlight-hours",
+                "label": "hours of sunlight"
+              },
+              "right": {
+                "kind": "literal",
+                "value": {
+                  "type": "quantity",
+                  "value": 1.5,
+                  "unit": "h"
+                }
+              }
+            }
+          }
+        },
+        "applicability": {
+          "kind": "entityType",
+          "objectType": "axioval:example.window"
+        }
+      }
+    ]
+  }
+}

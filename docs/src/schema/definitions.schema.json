@@ -2245,6 +2245,58 @@
       ],
       "type": "object"
     },
+    "MeasurementDefinition": {
+      "additionalProperties": false,
+      "description": "A measurement the engine does not make: whoever checks supplies its\nresults, which another program computed, as a file beside the model. The\ndeclaration says what is measured and never how. Rules read it as a\nproperty of the set `axioval:supplied`.",
+      "properties": {
+        "arguments": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ScalarValue"
+          },
+          "description": "What it is computed with, by name. Results computed with anything\nelse are not read.",
+          "type": "object"
+        },
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/Citation"
+          },
+          "type": "array"
+        },
+        "definedFor": {
+          "$ref": "#/$defs/Selector",
+          "description": "The objects it is defined for. Reading it on another is not\nevaluated."
+        },
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "dimension": {
+          "description": "What its values are: `length`, `area`, `volume`, `plane_angle`,\n`time`, `level` or a unit such as `W/(m2.K)`; a plain number without\nit.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "definedFor"
+      ],
+      "type": "object"
+    },
     "ObjectTypeDefinition": {
       "additionalProperties": false,
       "properties": {
@@ -3872,6 +3924,13 @@
         "$ref": "#/$defs/RuleDefinition"
       },
       "default": {},
+      "type": "object"
+    },
+    "measurements": {
+      "additionalProperties": {
+        "$ref": "#/$defs/MeasurementDefinition"
+      },
+      "description": "The measurements whoever checks supplies, by id.",
       "type": "object"
     },
     "objectTypes": {

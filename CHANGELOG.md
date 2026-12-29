@@ -23,6 +23,15 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Added
 
+- A definition package declares measurements the engine does not make
+  (`measurements`), and `check --measurements FILE` supplies the results another
+  program computed: per object a value, an interval or why there is none. Rules read
+  them in the set `axioval:supplied`. Results on another revision of the model, or
+  with other arguments than declared, leave the object not evaluated. The result
+  records each file and its program, the evidence is never exact, and the authoring
+  catalogue marks the declaration as supplied. The engine starts no program. Hosts
+  supply them with `ExecutionPlan::supply_measurements` (ADR 0009, #627).
+- `unitDimension` may be `time`.
 - `narrowest_width` measures the least clear width of the way over a corridor, a
   pavement or any other surface one walks on, between what stands in it and doors
   standing open, and `narrow_places` lists every place narrower than asked with how

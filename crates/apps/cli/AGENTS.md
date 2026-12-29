@@ -128,6 +128,12 @@ CLI output and exit codes are public automation contracts. Parse packages fail c
   catalogue given no file the integrity warning `catalogue-not-supplied`
   (locator `axioval:catalogue;id=<id>`); the objects reading it are not
   evaluated, never defaulted.
+- `check --measurements FILE` (`src/measurements.rs`, #627, ADR 0009) supplies
+  the results of a declared measurement, read by `MeasurementResults::read`
+  before any model is; each file is recorded in the additive
+  `measurement_files` (`digest::MeasurementFileRecord`), one a rule reads and
+  nobody supplies is the warning `measurement-not-supplied`, one no checked
+  object can read `measurement-not-read`. Never start a program here.
 - `check --model-revision [DOCUMENT=]REVISION` (`src/results.rs`, #323):
   once the models are read, and only when a ruleset declares a results
   catalogue, each model's revision (`ModelRevision`: the SHA-256 of its

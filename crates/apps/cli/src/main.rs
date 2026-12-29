@@ -34,6 +34,7 @@ mod draft;
 mod export;
 mod icdd;
 mod ids;
+mod measurements;
 mod package_tests;
 mod results;
 mod server;
@@ -260,6 +261,18 @@ struct CheckArgs {
         value_parser = catalogue_arg
     )]
     catalogues: Vec<CatalogueArg>,
+    /// Supply the results of a measurement the engine does not make, which
+    /// another program computed on the checked model: a JSON file naming the
+    /// measurement a definition package declares, the program, and for each
+    /// object a value, an interval or why it was not measured. Repeat for
+    /// several measurements or models. A file that is refused, of a
+    /// measurement no package declares or in a unit of another dimension stops
+    /// the check before anything runs; an object no result is supplied for, or
+    /// one of another revision of the model (`--model-revision`), is not
+    /// evaluated. No program is started, and the result records each file's
+    /// SHA-256 and the program it names.
+    #[arg(long = "measurements", value_name = "FILE")]
+    measurements: Vec<PathBuf>,
     /// State the revision of a checked model, for the results of external
     /// calculations a results catalogue holds: `DOCUMENT=REVISION` names
     /// the model by its file name, and a bare `REVISION` the one model
@@ -1561,6 +1574,7 @@ fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
         .unsupplied
         .extend(models_apart(&args, &session, &demand));
     supplied.unsupplied.extend(stale);
+    supplied.unsupplied.extend(measurements::unread(&plan));
     // Keyed as the BCF sink keys its topics, so a decision recorded against
     // either is the same.
     result.identify_findings(session.project(), bcf::IFC_GLOBAL_ID_SCHEME)?;
@@ -1842,6 +1856,7 @@ fn named_bounds(
 struct Supplied {
     relation_files: Vec<digest::RelationFileRecord>,
     catalogue_files: Vec<digest::CatalogueFileRecord>,
+    measurement_files: Vec<digest::MeasurementFileRecord>,
     zone_files: Vec<digest::ZoneFileRecord>,
     terrain_files: Vec<digest::TerrainFileRecord>,
     /// The terrain the run measures against, `None` without any.
@@ -1855,6 +1870,7 @@ impl Supplied {
         output
             .with_relation_files(self.relation_files)
             .with_catalogue_files(self.catalogue_files)
+            .with_measurement_files(self.measurement_files)
             .with_zone_files(self.zone_files)
             .with_terrain_files(self.terrain_files)
     }
@@ -1872,9 +1888,11 @@ impl Supplied {
 fn supply_inputs(plan: &mut ExecutionPlan, args: &CheckArgs) -> Result<Supplied, Box<dyn Error>> {
     let relation_files = supply_relations(plan, &args.relations)?;
     let catalogue_files = supply_catalogues(plan, &args.catalogues)?;
+    let measurement_files = measurements::supply(plan, &args.measurements)?;
     let (zone_files, unsupplied_zones) = zones::supply(plan, &args.zones)?;
     let mut unsupplied = unsupplied_relations(plan);
     unsupplied.extend(unsupplied_catalogues(plan));
+    unsupplied.extend(measurements::unsupplied(plan));
     unsupplied.extend(unsupplied_zones);
     unsupplied.extend(cloud::supplied(plan, args));
     let terrain = terrain::read_terrains(&args.terrains, args.terrain_in, plan)?;
@@ -1882,6 +1900,7 @@ fn supply_inputs(plan: &mut ExecutionPlan, args: &CheckArgs) -> Result<Supplied,
     Ok(Supplied {
         relation_files,
         catalogue_files,
+        measurement_files,
         zone_files,
         terrain_files: terrain.files,
         terrain: terrain.service,
@@ -2398,6 +2417,17 @@ fn html_inputs(output: &CheckOutput) -> Vec<html::Input> {
             html::InputRole::Catalogue,
             format!("{}: {}", record.catalogue, record.file),
             record.version.as_ref(),
+            &record.sha256,
+        )
+    }));
+    inputs.extend(output.measurement_files.iter().map(|record| {
+        file(
+            html::InputRole::Measurement,
+            format!(
+                "{}: {}, {} {}",
+                record.measurement, record.file, record.program, record.version
+            ),
+            None,
             &record.sha256,
         )
     }));

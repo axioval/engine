@@ -282,6 +282,11 @@ pub enum EngineError {
     /// rows its declaration refuses.
     #[error("{}", message!("catalogue `{catalogue}`: {detail}", catalogue, detail))]
     InvalidCatalogue { catalogue: String, detail: String },
+    /// A definition package declares a measurement the engine cannot read
+    /// results of, or the host supplied results of one no package declares,
+    /// in a unit of another dimension or twice for one model.
+    #[error("{}", message!("measurement `{measurement}`: {detail}", measurement, detail))]
+    InvalidMeasurement { measurement: String, detail: String },
     /// The host supplied context zones whose id another supplied file
     /// already states.
     #[error("{}", message!("context zones `{origin}`: {detail}", origin, detail))]
@@ -982,6 +987,9 @@ pub struct ExecutionPlan {
     /// The catalogues the rulesets declare, with the entries the host
     /// supplied for them.
     catalogues: Catalogues,
+    /// The measurements the definition packages declare, with the results the
+    /// host supplied for them.
+    measurements: SuppliedMeasurements,
     /// The context zones the host supplied beside the model.
     zones: SuppliedZones,
     /// The values the ruleset derives, by name.
@@ -1105,11 +1113,57 @@ impl ExecutionPlan {
                 detail,
             })
     }
+    /// The measurements the definition packages declare for whoever checks to
+    /// supply, by id.
+    pub fn measurements(&self) -> Vec<&schema::MeasurementDefinition> {
+        self.measurements.definitions().collect()
+    }
+    /// The declared measurements a rule names and no file supplies: every
+    /// object it reads one of is not evaluated.
+    pub fn unsupplied_measurements(&self) -> Vec<&schema::MeasurementDefinition> {
+        self.measurements
+            .definitions()
+            .filter(|definition| self.measurements.read().contains(&definition.id))
+            .filter(|definition| self.measurements.supplied(&definition.id).is_empty())
+            .collect()
+    }
+    /// The results the host supplied for the measurement `id`, one entry per
+    /// file.
+    pub fn supplied_measurements(&self, id: &str) -> &[MeasurementResults] {
+        self.measurements.supplied(id)
+    }
+    /// Supplies the results of one measurement for this run. An object no
+    /// supplied file answers for is not evaluated where a rule reads the
+    /// measurement of it.
+    ///
+    /// # Errors
+    ///
+    /// [`EngineError::InvalidMeasurement`] when no definition package
+    /// declares the measurement, the results are stated in a unit of another
+    /// dimension, or an earlier file states results on one of their models.
+    pub fn supply_measurements(&mut self, results: MeasurementResults) -> Result<(), EngineError> {
+        let measurement = results.measurement().to_owned();
+        self.measurements
+            .supply(results)
+            .map_err(|detail| EngineError::InvalidMeasurement {
+                measurement,
+                detail,
+            })
+    }
+    /// The supplied files of results no checked object can read, with why:
+    /// computed with other arguments than declared, or on no checked model.
+    /// Ask once the models' revisions are supplied; a host reports them as
+    /// integrity warnings.
+    pub fn unread_measurements(&self) -> Vec<UnreadResults> {
+        let revisions: Vec<&ModelRevision> = self.catalogues.revisions().collect();
+        self.measurements.unread(&revisions)
+    }
     /// Whether a catalogue the rulesets declare holds the results of an
-    /// external calculation, whose reads need the checked models'
+    /// external calculation, or a definition package declares a measurement
+    /// to be supplied, whose reads need the checked models'
     /// revisions ([`Self::supply_model_revision`]).
     pub fn reads_calculation_results(&self) -> bool {
-        self.catalogues.has_results()
+        self.catalogues.has_results() || !self.measurements.read().is_empty()
     }
     /// States the revision of the checked model `source` (#323): a result
     /// of an external calculation is read for its objects only where it
@@ -1308,6 +1362,7 @@ mod source_metadata;
 mod space;
 mod station_profile;
 mod structural_grid;
+mod supplied;
 mod table_files;
 pub mod template;
 mod terrain;
@@ -1567,6 +1622,11 @@ pub use station_profile::{
 pub use structural_grid::{
     AgainstAxis, Crossing, GridAxis, GridCurve, GridError, StructuralGrid, StructuralGridService,
     StructuralGridServiceHandle,
+};
+pub use supplied::{
+    ComputedBy, MEASUREMENTS_FORMAT, MEASUREMENTS_FORMAT_VERSION, MEASUREMENTS_LIMIT_BYTES,
+    MEASUREMENTS_LIMIT_ENTRIES, MeasurementResults, SUPPLIED_LOCATOR_PREFIX, SuppliedMeasurements,
+    UnreadResults,
 };
 pub use table_files::{
     PackageDirectory, PackageFiles, TABLE_FILE_LIMIT_BYTES, TableFileError,
@@ -2297,6 +2357,11 @@ impl Runtime {
         // The catalogues are the plan's: a host copy could state entries it
         // never supplied through the plan.
         services.replace(Arc::new(plan.catalogues.clone()));
+        // So are the supplied measurements.
+        services.replace(supplied::SuppliedReads {
+            measurements: Arc::new(plan.measurements.clone()),
+            refiner: self.registry.refiner().cloned(),
+        });
         // The context zones are the plan's: a host copy could state zones
         // it never supplied through the plan.
         services.replace(plan.zones.clone());

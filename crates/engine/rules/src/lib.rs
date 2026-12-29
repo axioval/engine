@@ -63,6 +63,7 @@ mod expression_requirement;
 mod external_wall_validation;
 mod facade_orientation;
 mod fall_in_flow;
+mod farthest;
 mod free_floor;
 mod free_floor_circle;
 mod free_floor_rectangle;
@@ -434,6 +435,7 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
         .and_then(|registry| registry.register_measured(narrow_way::NarrowWayMeasures))
         .and_then(|registry| registry.register_measured(route_legs::RouteLegMeasures))
         .and_then(|registry| registry.register_measured(bends::BendMeasures))
+        .and_then(|registry| registry.register_measured(farthest::FarthestMeasures))
         .and_then(|registry| registry.register_measured(embedding::EmbeddingMeasures))
         .and_then(|registry| registry.register_measured(alignment_pieces::AlignmentPieceMeasures))
         .and_then(|registry| registry.register_measured(barrier::BarrierMeasures))

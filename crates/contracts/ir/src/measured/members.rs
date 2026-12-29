@@ -24,6 +24,7 @@ mod barriers;
 mod clash;
 mod courses;
 mod curves;
+pub(super) mod depths;
 mod documents;
 mod driving;
 pub(super) mod grids;
@@ -3063,6 +3064,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             ),
         ],
     },
+    depths::FARTHEST_PLACE,
     walking::FLIGHTS_ITEM,
     barriers::FOOTHOLDS,
     searches::FREE_FLOOR_FIT,

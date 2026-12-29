@@ -79,6 +79,7 @@ use axioval_engine::{
 };
 use axioval_ir::{Evidence, ObjectId, SourceId};
 
+mod farthest;
 mod kept;
 mod recesses;
 mod section;
@@ -1096,6 +1097,13 @@ impl PlanSpanService for AxiolidPlanSpanService {
             evidence,
         )
     }
+    fn measure_farthest_place(
+        &self,
+        request: &axioval_engine::FarthestPlaceRequest,
+    ) -> Result<axioval_engine::FarthestPlace, PlanSpanError> {
+        self.farthest_place(request)
+    }
+
     fn measure_outline(&self, object: &ObjectId) -> Result<PlanOutline, PlanSpanError> {
         let about = self.footprints.origin_of(object);
         let footprint = self.known(object, about)?;

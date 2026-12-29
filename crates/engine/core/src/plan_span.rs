@@ -25,6 +25,7 @@
 
 use std::sync::Arc;
 
+use crate::farthest_place::{FarthestPlace, FarthestPlaceRequest};
 use axioval_ir::{Evidence, ObjectId};
 use thiserror::Error;
 
@@ -764,6 +765,18 @@ pub trait PlanSpanService: Send + Sync + 'static {
             object
         )))
     }
+    /// How far the farthest point of a plan lies from the nearest of several
+    /// others (#639). Refused by default, never answered from a few points.
+    // gate: measures length
+    fn measure_farthest_place(
+        &self,
+        request: &FarthestPlaceRequest,
+    ) -> Result<FarthestPlace, PlanSpanError> {
+        Err(PlanSpanError::Unavailable(message!(
+            "this plan-span service does not find the farthest place of {object}",
+            object = request.object
+        )))
+    }
     /// The plan section `objects` share: the intersection of their
     /// footprints, its area and its minimum-area rectangle. A service that
     /// does not intersect footprints refuses by default.
@@ -893,6 +906,17 @@ impl PlanSpanServiceHandle {
             )));
         }
         Ok(recesses)
+    }
+    /// How far the farthest point of a plan lies from the nearest of several
+    /// others; an answer to another request is refused.
+    pub fn measure_farthest_place(
+        &self,
+        request: FarthestPlaceRequest,
+    ) -> Result<FarthestPlace, PlanSpanError> {
+        let request = request.tidied()?;
+        let found = crate::timing::host("plan-span", || self.0.measure_farthest_place(&request))?;
+        found.answers(&request)?;
+        Ok(found)
     }
 
     /// The outline of `object`'s footprint; one naming another object is

@@ -3290,6 +3290,7 @@
   "whether-is-an-obstacle-is-undecided": "whether {object} is an obstacle is undecided: {why}",
   "whether-is-closed-is-not-measured": "whether {items} is closed is not measured",
   "whether-is-covered-is-not-decided": "whether {what} is covered is not decided: {why}",
+  "whether-is-in-the-way-is-undecided": "whether {blocker} is in the way is undecided",
   "whether-is-is-undecided": "whether {object} is {what} is undecided: {object_2}",
   "whether-is-near-is-unknown": "whether {aisle} is near is unknown: {message}",
   "whether-is-near-is-unknown-2": "whether {other} is near is unknown: {message}",

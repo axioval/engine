@@ -43,6 +43,10 @@ All notable changes are documented here. This project follows Semantic Versionin
   Hosts answer `TerrainService::measure_gap`, which refuses by default (#637).
 - `bends` lists the bends and corners of a pipe, a cable or a bar with their radius,
   angle and the straight lengths beside them (#657).
+- `farthest_distance` measures how far the farthest place of a room lies from the
+  nearest window, exit or sign, straight or round what stands in the way, and
+  `farthest_place` where that is. Hosts answer
+  `PlanSpanService::measure_farthest_place`, which refuses by default (#639).
 - `embedded_stretches` tells how long a bar, a pipe or a pile runs inside other
   objects and beside them, along its own axis (#638).
 - The axis of a beam, a pile or a post of any section with stated measures is known,

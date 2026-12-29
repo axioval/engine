@@ -3290,6 +3290,7 @@
   "whether-is-an-obstacle-is-undecided": "nicht entscheidbar, ob {object} ein Hindernis ist: {why}",
   "whether-is-closed-is-not-measured": "ob geschlossen, ist nicht gemessen: {items}",
   "whether-is-covered-is-not-decided": "{what}: ob es abgedeckt ist, ist nicht entscheidbar: {why}",
+  "whether-is-in-the-way-is-undecided": "ob {blocker} im Weg steht, ist unentschieden",
   "whether-is-is-undecided": "ob {object} {what} ist, ist nicht entscheidbar: {object_2}",
   "whether-is-near-is-unknown": "ob {aisle} in der Nähe liegt, ist unbekannt: {message}",
   "whether-is-near-is-unknown-2": "ob {other} in der Nähe liegt, ist unbekannt: {message}",

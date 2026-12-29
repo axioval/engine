@@ -1966,6 +1966,58 @@ impl Routing {
     }
 }
 
+/// The greatest distance within `region` from a place of it to the nearest of
+/// `seeds`, each starting at its weight: bounds, and the place the lower one is
+/// found at.
+pub(crate) fn farthest_from_points(
+    region: &Plan,
+    seeds: &[(Point2, f64)],
+    tolerance: f64,
+) -> Result<((f64, f64), Point2), String> {
+    let refused = |error: String| {
+        message!(
+            "the ways through its free plan could not be measured: {error}",
+            error
+        )
+    };
+    // A place on the region's edge may be a rounding off it: moved in, or left
+    // out where others beside it hold.
+    let mut off = 0.0_f64;
+    let seeds: Vec<(Point2, f64)> = seeds
+        .iter()
+        .filter_map(|&(seed, weight)| {
+            let (seed, moved) = sliver::inward([region, region], seed);
+            off = off.max(moved);
+            contains(region, seed).then_some((seed, weight))
+        })
+        .collect();
+    let seeds = &seeds[..];
+    let map =
+        axiolid_route::distance_map_within_weighted(region.polygons(), &[], seeds, ROUTE_BUDGET)
+            .map_err(|error| refused(axioval_ir::wording::debugged(&error)))?;
+    let map = weighted::Map::Plain(Arc::new(map));
+    let (mut best, mut upper): (Option<(f64, Point2)>, f64) = (None, 0.0);
+    for piece in region.polygons() {
+        let found =
+            sliver::farthest(&map, (region, &[], seeds), piece, tolerance).map_err(|error| {
+                match error {
+                    FarthestError::Unreachable { .. } => {
+                        message!("part of its plan is cut off by what stands in the way")
+                    }
+                    other => refused(axioval_ir::wording::debugged(&other)),
+                }
+            })?;
+        upper = upper.max(found.upper);
+        if let Some(witness) = found.witness
+            && best.is_none_or(|(least, _)| found.lower > least)
+        {
+            best = Some((found.lower, witness));
+        }
+    }
+    let (lower, at) = best.ok_or_else(|| message!("it has no free plan"))?;
+    Ok((((lower - off).max(0.0), upper + off), at))
+}
+
 /// The level's floor holding a plan point.
 fn holder<'p>(prepared: &'p Prepared, level: &Level, point: Point2) -> Option<&'p Floor> {
     level

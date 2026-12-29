@@ -79435,6 +79435,84 @@
       "available": true
     },
     {
+      "name": "farthest_distance",
+      "parameters": [
+        {
+          "key": "from",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "What the distance is taken to, the nearest of them for each place: source kinds, `@` a selector parameter of the rule, or `@anchor`."
+            },
+            {
+              "language": "de",
+              "text": "Wohin der Abstand gemessen wird, für jede Stelle das Nächste davon: Quellarten, mit `@` ein Selektorparameter der Regel oder `@anchor`."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "blockers",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "What the way leads round, whatever its height; straight on without any."
+            },
+            {
+              "language": "de",
+              "text": "Worum der Weg herumführt, gleich in welcher Höhe; ohne Angabe geradeaus."
+            }
+          ],
+          "references": "selector"
+        }
+      ],
+      "dimension": "length",
+      "services": [
+        "plan-span",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the object, or something named, has no footprint",
+        "nothing is surely selected to measure from",
+        "whether something is in the way is undecided",
+        "what stands in the way cuts a part of the object off"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Farthest distance"
+        },
+        {
+          "language": "de",
+          "text": "Größte Entfernung"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "How far the farthest place of the object's footprint lies, in plan, from the nearest of the objects `from` names: how deep a room is from its windows, or from how far away a sign is read."
+        },
+        {
+          "language": "de",
+          "text": "Wie weit die fernste Stelle des Grundrisses im Grundriss vom Nächsten der mit `from` genannten Objekte liegt: wie tief ein Raum ab seinen Fenstern ist oder aus welcher Entfernung ein Schild gelesen wird."
+        }
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "unit": "m",
+      "available": true
+    },
+    {
       "name": "flight_rise",
       "parameters": [
         {
@@ -111898,6 +111976,166 @@
             {
               "language": "de",
               "text": "Die Grundrissrichtung des steilsten Gefälles des Teils, im Uhrzeigersinn von Plannord; `null` für ein waagerechtes Teil, unentschieden, wo es waagerecht sein oder senkrecht stehen kann."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "lastingKey": null,
+      "available": true
+    },
+    {
+      "name": "farthest_place",
+      "parameters": [
+        {
+          "key": "from",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "What the distance is taken to, the nearest of them for each place: source kinds, `@` a selector parameter of the rule, or `@anchor`."
+            },
+            {
+              "language": "de",
+              "text": "Wohin der Abstand gemessen wird, für jede Stelle das Nächste davon: Quellarten, mit `@` ein Selektorparameter der Regel oder `@anchor`."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "blockers",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "What the way leads round, whatever its height; straight on without any."
+            },
+            {
+              "language": "de",
+              "text": "Worum der Weg herumführt, gleich in welcher Höhe; ohne Angabe geradeaus."
+            }
+          ],
+          "references": "selector"
+        }
+      ],
+      "services": [
+        "plan-span",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the object, or something named, has no footprint",
+        "nothing is surely selected to measure from",
+        "whether something is in the way is undecided",
+        "what stands in the way cuts a part of the object off"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Farthest place"
+        },
+        {
+          "language": "de",
+          "text": "Fernste Stelle"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The place of the object's footprint farthest from the nearest of the objects `from` names, as one member. Of several as far, one is told."
+        },
+        {
+          "language": "de",
+          "text": "Die Stelle des Grundrisses, die vom Nächsten der mit `from` genannten Objekte am weitesten entfernt liegt, als ein Element. Von mehreren gleich fernen wird eine genannt."
+        }
+      ],
+      "fields": [
+        {
+          "name": "distance",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Distance"
+            },
+            {
+              "language": "de",
+              "text": "Entfernung"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How far it lies from the nearest of them, as `farthest_distance`."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit sie vom Nächsten davon liegt, wie `farthest_distance`."
+            }
+          ]
+        },
+        {
+          "name": "x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, x"
+            },
+            {
+              "language": "de",
+              "text": "Lage, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its x coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine x-Koordinate im Modell."
+            }
+          ]
+        },
+        {
+          "name": "y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, y"
+            },
+            {
+              "language": "de",
+              "text": "Lage, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its y coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine y-Koordinate im Modell."
             }
           ]
         }

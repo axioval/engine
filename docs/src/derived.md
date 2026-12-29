@@ -551,6 +551,7 @@ ignoring ASCII case):
 | `length[;axis=own_x\|own_y\|own_z\|along\|across]` | a member's extent along its own sweep axis (`own_x` by default) or along or across its footprint, a length | as `extent`, `PlanSpanService::measure_rectangle` for `along` and `across` |
 | `thickness;direction=across\|along\|own_x\|own_y\|own_z\|x\|y\|z` or `thickness;face=top\|bottom` | every local thickness along an axis or square to a planar face, a length; across a straight wall that between its two long faces, a mitred end left out | `VerticalExtentService::measure_thickness`, `PlanSpanService::measure_rectangle` for `across` and `along` |
 | `perimeter` | the length of the footprint's boundary, holes included | `PlanAreaService::measure_footprint_perimeter` |
+| `farthest_distance;from=<objects>[;blockers=<objects>]` | how far the farthest place of the footprint lies from the nearest of others, straight or round what is in the way | `PlanSpanService::measure_farthest_place` |
 | `headroom;obstacles=<kinds>` | the least vertical clearance above a walking surface | `WalkingSurfaceService::measure_headroom` |
 | `clearance_below;spaces=<kinds>` | the least clearance below a flight or ramp over the floors beneath | `WalkingSurfaceService::measure_clearance_below` |
 | `clear_width;obstacles=<kinds>;band_to=<m>[;band_from=<m>][;along=flight\|runs]` | the narrowest clear width along a flight or a ramp's runs | `WalkingSurfaceService::measure_clear_width` |
@@ -1736,6 +1737,7 @@ sites that cite a value exact:
 | `route_legs` (members) | the walk is | nothing: a door's leaf nobody measured leaves its `entrance_width` an interval, and an undecided target `one_way` |
 | `bends` (members) | always: an axis that is not exact is refused | nothing |
 | `embedded_stretches` (members) | the other object's body is | its deviation, more where the axis meets it at a flat angle |
+| `farthest_distance`, `farthest_place` (members) | every footprint read is | twice the greatest deviation; round `blockers` also half the spacing of the places a way may end at |
 | `terrain_distances` (members) | the body is exact and the terrain's accuracy is zero | the terrain's accuracy, and the body's deviation along the steepest ground |
 | `escape_verdicts` (members) | every walk, area and width an answer rests on is exact (a walk over a tessellation decides nothing) | nothing |
 | `circulation_verdicts` (members) | the circulation map and every placement an answer rests on are exact (a map on inexact evidence decides nothing) | nothing |
@@ -1959,6 +1961,7 @@ and declare their parameters and typed fields:
 | `line_spacing` (`members`, `member_path`, `direction` or `along`, `together`, `gap`) | the members the object reaches along a straight line through it, its outline or its axis, ordered by station ([Spacing along a line](#spacing-along-a-line)) | `member`, `what`, `station`, `from`, `to`, `gap` (`null` on the first), `start_gap`, `end_gap` (`null` but on the first and the last), `first`, `last`, `x`, `y` |
 | `bends` | the bends of a swept body ([Bends of a swept body](#bends-of-a-swept-body)) | `index`, `axis`, `radius`, `inside_radius`, `section_radius`, `angle`, `length`, `station`, `before`, `after`, `x`, `y`, `z` |
 | `embedded_stretches` (`in`) | the stretches of a member's axis inside other objects and outside them ([A member inside and beside others](#a-member-inside-and-beside-others)) | `other`, `inside`, `axis`, `length`, `before`, `after`, `reach`, `first`, `last`, `start_x` … `end_z` |
+| `farthest_place` (`from`, `blockers`) | the place of the object's footprint farthest from the nearest of others ([The farthest place of a room](#the-farthest-place-of-a-room)) | `distance`, `x`, `y` |
 | `roof_features` (`feature`, `tolerance`, `level_path`) | the lines where a roof body's upper faces meet or end, classified ([Roof feature lines](#roof-feature-lines)) | `feature` (undecided where it cannot be told), `what`, `length`, `low`, `high` |
 | `swing_spaces` (`path`, `kinds`) | the spaces a door opens onto, probed as `door-swing` probes them | `into`, `away` |
 | `connected_spaces` (`host_path`, `host_selector`, `external_property`, `space_path`, `space_selector`) | one item: an element's host walls and their exposure, how many spaces it relates to against how many the exposure needs, and whether the derived adjacency places them on the faces it needs, as `opening-spaces` reads them | `relates`, `count`, `possible`, `expected`, `known`, `sides`, `placed`, `wall`, `hosts`, `requirement`, `related` |
@@ -2500,6 +2503,34 @@ centimetre, and where whether a nearer target, a door or a stair is selected is
 undecided. An undecided target farther away leaves only `one_way` open, between its
 length with it and without. The legs come from `MetricRoutingServiceHandle::route_legs`
 (see [Metric routing](./metric-routing.md#the-legs-of-a-walk)).
+
+### The farthest place of a room
+
+`farthest_distance;from=<objects>[;blockers=<objects>]` is how far, in plan, the
+farthest place of an object's footprint lies from the nearest of the objects `from`
+names: how deep a room is from its windows, or, with `from=@anchor` read at the room
+a sign hangs in, from how far away the sign is read. "A room aired from one side is
+no deeper than 2.5 times its height":
+
+```json
+{"kind": "compare", "operator": "lessThanOrEquals",
+ "left": {"kind": "property", "propertySet": "axioval:measured",
+          "property": "farthest_distance;from=IfcWindow"},
+ "right": {"kind": "multiply",
+           "left": {"kind": "property", "propertySet": "axioval:measured", "property": "clear_height"},
+           "right": {"kind": "literal", "value": {"type": "number", "value": 2.5}}}}
+```
+
+Every place of the footprint counts, not only its corners, and the distance runs
+straight, walls or not. With `blockers` it leads round their footprints, whatever
+their height, to where the free floor comes nearest to a window and straight on to
+it; it is then known within about a centimetre. Where a blocker cuts a part of the
+room off, nothing is evaluated. An object of `from` that a selection leaves open
+widens the distance to both answers, an open one of `blockers` refuses it. The
+member list `farthest_place`, with the same parameters, has one member with that
+`distance` and the place (`x`, `y`). The measurement comes from
+`PlanSpanServiceHandle::measure_farthest_place`
+(see [Typed host services](./services.md)).
 
 ### Barriers and local distances
 

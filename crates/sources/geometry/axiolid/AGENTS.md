@@ -195,6 +195,11 @@ Geometry evidence for any source, measured with the Axiolid kernel.
 - `src/local_height.rs` answers `measure_local_heights` (#623): the overlay of
   the upper faces and those beneath, linear over each piece, so its bounds are
   read at corners. Tessellated bodies are refused.
+- `src/plan_span/farthest.rs` answers `measure_farthest_place` (#639): over a
+  triangle the distance to one convex piece is greatest at a corner, so the least
+  of those over the pieces bounds it from above; never sample a region for its
+  farthest place. Round blockers the map's starts stand on each source's front
+  and widen the lower bound by half their spacing.
 - `src/narrow_way.rs` answers `narrow_ways` of the driving service (#633): the
   free plan is built twice, from what is sure and from what may be, and once
   more for every set of the possible objects; never answer from one of them where

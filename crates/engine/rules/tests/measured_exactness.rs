@@ -385,6 +385,16 @@ const COVERED: &[(&str, &str, &str)] = &[
         "the_stretches_are_as_exact_as_the_surface_they_meet",
     ),
     (
+        "farthest_distance",
+        "tests/farthest_distance.rs",
+        "the_distance_is_as_exact_as_measured_and_a_bracket_is_no_rounding",
+    ),
+    (
+        "farthest_place",
+        "tests/farthest_distance.rs",
+        "the_distance_is_as_exact_as_measured_and_a_bracket_is_no_rounding",
+    ),
+    (
         "route_legs",
         "tests/route_legs.rs",
         "each_leg_states_what_it_passes_as_exactly_as_the_walk",

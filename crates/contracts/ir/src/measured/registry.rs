@@ -5344,6 +5344,7 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
              die Fließrichtung verlegt ist.",
         ),
     },
+    super::members::depths::FARTHEST_DISTANCE,
     MeasuredDescriptor {
         name: "flight_rise",
         parameters: &[super::members::WALKING_LINE_OFFSET],

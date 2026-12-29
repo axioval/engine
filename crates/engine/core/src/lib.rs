@@ -300,6 +300,7 @@ pub use driving::{
     Drive, DrivenSide, DrivingError, DrivingOutcome, DrivingRequest, DrivingService,
     DrivingServiceHandle,
 };
+pub use farthest_place::{FarthestPlace, FarthestPlaceRequest};
 pub use member_axis::{
     AxisBend, AxisStretch, Beside, MemberAxes, MemberAxis, MemberAxisError, MemberAxisService,
     MemberAxisServiceHandle,
@@ -1311,6 +1312,7 @@ pub mod edge_curves;
 mod envelope_membership;
 mod expression_binding;
 mod facade_area;
+mod farthest_place;
 mod federation;
 mod format;
 mod free_space;

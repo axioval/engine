@@ -82,6 +82,15 @@ impl Mesh {
         whole / (4.0 * std::f64::consts::PI)
     }
 
+    /// Whether `p` lies in the body; `None` where that is not told. On a face
+    /// the winding is whichever side rounding puts it on, and a body curved off
+    /// its triangles may still hold a point near them.
+    pub(crate) fn holds(&self, p: P3) -> Option<bool> {
+        let winding = self.winding(p).abs();
+        ((winding - 0.5).abs() > ON_SURFACE && self.distance(p) > self.deviation.max(NOTHING))
+            .then_some(winding > 0.5)
+    }
+
     /// The parts of the piece from `from` to `to`, in order.
     pub(crate) fn parts(&self, from: P3, to: P3) -> Vec<Part> {
         let along = less(to, from);
@@ -132,12 +141,7 @@ impl Mesh {
         for pair in cuts.windows(2) {
             let middle = f64::midpoint(pair[0].at, pair[1].at);
             let p = [0, 1, 2].map(|axis| middle.mul_add(direction[axis], from[axis]));
-            let winding = self.winding(p).abs();
-            // On a face the winding is whichever side rounding puts it on, and
-            // a body curved off its triangles may still hold the middle.
-            let inside = ((winding - 0.5).abs() > ON_SURFACE
-                && self.distance(p) > self.deviation.max(NOTHING))
-            .then_some(winding > 0.5);
+            let inside = self.holds(p);
             match parts.last_mut() {
                 Some(last) if last.inside == inside => last.to = pair[1],
                 _ => parts.push(Part {

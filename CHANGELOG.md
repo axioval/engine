@@ -43,6 +43,11 @@ All notable changes are documented here. This project follows Semantic Versionin
   Hosts answer `TerrainService::measure_gap`, which refuses by default (#637).
 - `bends` lists the bends and corners of a pipe, a cable or a bar with their radius,
   angle and the straight lengths beside them (#657).
+- `member_ends` lists both ends of a wall, a beam, a barrier or a pipe with what each
+  meets straight on and beside it and how large the gap is, as `handrail_ends` does for
+  handrails (#655).
+- `ladder_rungs` lists the rungs of a ladder with their spacing, clear width and depth,
+  read from one body or from its parts (#648).
 - `passing_routes` lists at a space, a door or a stair the walks of other spaces that
   pass it, so that a rule tells where two kinds of ways meet (#662).
 - `alignment_crossings` lists where alignments cross in plan, at which stations and

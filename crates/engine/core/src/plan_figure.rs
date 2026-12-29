@@ -62,7 +62,7 @@ fn area_of(ring: &[P2]) -> f64 {
 }
 
 /// The convex hull, anticlockwise.
-fn hull(mut points: Vec<P2>) -> Vec<P2> {
+pub(crate) fn hull(mut points: Vec<P2>) -> Vec<P2> {
     points.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
     points.dedup();
     if points.len() < 3 {

@@ -1645,9 +1645,9 @@ fn a_measured_value_reads_the_rules_parameters() {
             "names `@openings`, which the rule does not state",
         ),
         (
-            "@label",
             "@depth",
-            "names `@label`, which is not a selector",
+            "@depth",
+            "names `@depth`, which is not a selector",
         ),
         (
             "@door_selector",

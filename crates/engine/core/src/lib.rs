@@ -303,10 +303,12 @@ pub use driving::{
     DrivingServiceHandle,
 };
 pub use farthest_place::{FarthestPlace, FarthestPlaceRequest};
+pub use ladder::{Ladder, Rung};
 pub use member_axis::{
     AxisBend, AxisStretch, Beside, MemberAxes, MemberAxis, MemberAxisError, MemberAxisService,
     MemberAxisServiceHandle,
 };
+pub use member_end::{EndGaps, MemberEnd, farthest_from_line, pointing, rise_angle};
 pub use narrow_way::{NarrowPlace, NarrowWayRequest, NarrowWays};
 pub use overhang::{Overhang, overhangs};
 pub use plan_figure::PlanFigure;
@@ -1326,12 +1328,14 @@ mod geometry_demand;
 mod groupings;
 mod guard;
 mod integrity;
+mod ladder;
 mod leaf_glazing;
 mod linear_quantity;
 mod local_height;
 mod local_origin;
 mod material_layers;
 mod measured;
+mod member_end;
 pub mod memory;
 mod metric_routing;
 mod narrow_way;

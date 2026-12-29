@@ -253,9 +253,12 @@ fn bars_end_to_end_apart_and_bent_are_told_apart() {
 /// that.
 #[test]
 fn a_bar_without_a_known_axis_leaves_its_neighbours_open() {
-    let block = "#@3=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,0.016,0.016);\n\
-                 #@6=IFCDIRECTION((0.,0.,1.));\n\
-                 #@9=IFCEXTRUDEDAREASOLID(#@3,#2,#@6,3.);\n"
+    // Only its faces are stated.
+    let block = "#@3=IFCCARTESIANPOINTLIST3D(((-0.008,-0.008,0.),(0.008,-0.008,0.),\
+                 (0.008,0.008,0.),(-0.008,0.008,0.),(-0.008,-0.008,3.),(0.008,-0.008,3.),\
+                 (0.008,0.008,3.),(-0.008,0.008,3.)));\n\
+                 #@9=IFCTRIANGULATEDFACESET(#@3,$,$,((1,3,2),(1,4,3),(5,6,7),(5,7,8),(1,2,6),\
+                 (1,6,5),(2,3,7),(2,7,6),(3,4,8),(3,8,7),(4,1,5),(4,5,8)),$);\n"
         .to_owned();
     let model = model(&[
         block,
@@ -269,7 +272,7 @@ fn a_bar_without_a_known_axis_leaves_its_neighbours_open() {
     assert!(
         open[1]
             .1
-            .contains("neither a swept disk nor an extruded circle"),
+            .contains("neither a swept disk nor an extruded section"),
         "{open:?}"
     );
 }

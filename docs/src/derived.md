@@ -1754,6 +1754,7 @@ sites that cite a value exact:
 | `embedded_stretches` (members) | the other object's body is | its deviation, more where the axis meets it at a flat angle |
 | `farthest_distance`, `farthest_place` (members) | every footprint read is | twice the greatest deviation; round `blockers` also half the spacing of the places a way may end at |
 | `joined_outline` (members), `centroid`, `centre_distance` | every footprint or body read is | what the greatest deviation can move each measure by |
+| `ladder_rungs`, `member_ends` (members) | every body read is, and so the axis | the deviations of the bodies a length lies between |
 | `overhangs` (members) | both outlines are, and the zone is stated exactly | both outlines' deviations, the zone's accuracy, and more on a slanting edge |
 | `terrain_distances` (members) | the body is exact and the terrain's accuracy is zero | the terrain's accuracy, and the body's deviation along the steepest ground |
 | `escape_verdicts` (members) | every walk, area and width an answer rests on is exact (a walk over a tessellation decides nothing) | nothing |
@@ -1985,6 +1986,8 @@ and declare their parameters and typed fields:
 | `embedded_stretches` (`in`) | the stretches of a member's axis inside other objects and outside them ([A member inside and beside others](#a-member-inside-and-beside-others)) | `other`, `inside`, `axis`, `length`, `before`, `after`, `reach`, `first`, `last`, `start_x` … `end_z` |
 | `farthest_place` (`from`, `blockers`) | the place of the object's footprint farthest from the nearest of others ([The farthest place of a room](#the-farthest-place-of-a-room)) | `distance`, `x`, `y` |
 | `joined_outline` (`of`, `path`) | what several objects measure as one ([Several objects as one](#several-objects-as-one)) | `length`, `width`, `diagonal`, `perimeter`, `outer_area`, `convex_area`, `pieces`, `bottom`, `top`, `height` |
+| `ladder_rungs` (`pieces`) | the rungs of a ladder from below ([Rungs of a ladder](#rungs-of-a-ladder)) | `rung`, `height`, `spacing`, `clear_width`, `depth`, `above`, `last`, `x`, `y`, `z` |
+| `member_ends` (`with`, `along`, `reach`) | both ends of a wall, beam, barrier or pipe ([Ends of a member](#ends-of-a-member)) | `end`, `ahead`, `ahead_gap`, `beside`, `beside_gap`, `free`, `slope`, `x`, `y`, `z` |
 | `overhangs` (`over` or `zone` or `stands_in`, `reference`) | how far the object reaches beyond each side of others or a zone ([How far it reaches beyond a side](#how-far-it-reaches-beyond-a-side)) | `least`, `greatest`, `along`, `beyond`, `azimuth`, `start_x`, `start_y`, `end_x`, `end_y` |
 | `roof_features` (`feature`, `tolerance`, `level_path`) | the lines where a roof body's upper faces meet or end, classified ([Roof feature lines](#roof-feature-lines)) | `feature` (undecided where it cannot be told), `what`, `length`, `low`, `high` |
 | `swing_spaces` (`path`, `kinds`) | the spaces a door opens onto, probed as `door-swing` probes them | `into`, `away` |
@@ -2624,6 +2627,51 @@ distance in plan from a place of the alignment to the nearest of the other, each
 with a station where it is so. Both come from
 `AlignmentServiceHandle::measure_alignment_pair`, which bounds them everywhere
 between the stations, not at sampled ones.
+
+### Ends of a member
+
+`member_ends;with=<objects>[;along=long|axis][;reach=<m>]` lists both ends of a wall, a
+beam, a barrier or a pipe: where each lies and what it meets. `along=long` runs along
+the longer side of the footprint, `along=axis` along the line the section is swept
+along, as of a column, a sloping beam or a rail with bends. "No end of a
+beam stops short of what it is meant to reach by a gap of up to a decimetre":
+
+```json
+{"kind": "aggregate", "function": "all",
+ "over": {"kind": "measured", "name": "member_ends;with=IfcWall;reach=0.1"},
+ "value": {"kind": "or", "operands": [
+   {"kind": "property", "propertySet": "axioval:member", "property": "free"},
+   {"kind": "not", "operand": {"kind": "isDefined",
+     "operand": {"kind": "property", "propertySet": "axioval:member", "property": "ahead_gap"}}},
+   {"kind": "compare", "operator": "lessThanOrEquals",
+    "left": {"kind": "property", "propertySet": "axioval:member", "property": "ahead_gap"},
+    "right": {"kind": "literal", "value": {"type": "quantity", "value": 0.001, "unit": "m"}}}]}}
+```
+
+An end is the last stretch of the member, as long as it is thick, so a mitre is all of
+it. The nearest object beyond its face is `ahead`, with the gap to it, zero where it
+touches or the end stands in it; the nearest one before the face is `beside`: a wall
+that ends on its side there, a bracket under a beam. A wall touched by two others at
+one corner has one end `free`. `slope` is the angle an end points up by, negative
+where a barrier is led down.
+
+### Rungs of a ladder
+
+`ladder_rungs[;pieces=<steps>]` lists the rungs, steps or treads of a ladder from
+below, read from its body: the plane down the middle between its stiles cuts nothing
+but rungs, whether it stands upright or leans and whichever way it is turned. A ladder
+whose rungs and stiles are objects of their own is read along `pieces`
+(`IfcRelAggregates:forward`).
+
+| Field | Meaning |
+| --- | --- |
+| `rung`, `last` | its number from 1, and whether it is the highest |
+| `height` | its top above the foot of the ladder |
+| `spacing` | its top above that of the rung below, or of the first above the foot |
+| `clear_width` | how far the stiles stand apart just above it; `null` without two |
+| `depth` | its extent in the direction one climbs from, of a round one its diameter |
+| `above` | how far the ladder reaches above it: at the last one, what there is to hold on to |
+| `x`, `y`, `z` | the middle of its top |
 
 ### Several objects as one
 

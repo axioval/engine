@@ -4065,6 +4065,7 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
              `reach`, wo eine Wand liegen kann, aber nicht muss, keiner, wo keine liegen kann.",
         ),
     },
+    super::members::joined::CENTROID,
     plain!(
         CLEAR_HEIGHT,
         Some(QuantityDimension::Length),
@@ -4079,7 +4080,6 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
              `space-validation` misst."
         )
     ),
-    super::members::joined::CENTROID,
     MeasuredDescriptor {
         name: CLEAR_WIDTH,
         parameters: &[

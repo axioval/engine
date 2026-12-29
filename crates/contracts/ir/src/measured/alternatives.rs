@@ -577,9 +577,9 @@ mod tests {
         for descriptor in descriptors() {
             if descriptor.parameter("zone").is_some() && descriptor.parameter("stands_in").is_some()
             {
-                assert_eq!(
-                    descriptor.one_of(),
-                    Some(super::ZONE),
+                let groups = descriptor.one_of().unwrap_or_default();
+                assert!(
+                    super::ZONE.iter().all(|group| groups.contains(group)),
                     "{}",
                     descriptor.name
                 );

@@ -74,6 +74,7 @@ mod height_above;
 mod horizontal_guard;
 mod joined;
 mod keyed_limit;
+mod ladders;
 mod level_spacing;
 mod levels;
 mod light_area;
@@ -88,6 +89,7 @@ mod measured_arguments;
 mod measured_kinds;
 mod measured_openings;
 mod measured_plan;
+mod member_ends;
 mod name_sequence;
 mod narrow_way;
 mod near;
@@ -441,6 +443,8 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
         .and_then(|registry| registry.register_measured(farthest::FarthestMeasures))
         .and_then(|registry| registry.register_measured(joined::JoinedMeasures))
         .and_then(|registry| registry.register_measured(overhangs::OverhangMeasures))
+        .and_then(|registry| registry.register_measured(member_ends::EndMeasures))
+        .and_then(|registry| registry.register_measured(ladders::LadderMeasures))
         .and_then(|registry| registry.register_measured(embedding::EmbeddingMeasures))
         .and_then(|registry| registry.register_measured(alignment_pieces::AlignmentPieceMeasures))
         .and_then(|registry| registry.register_measured(tracks::TrackMeasures))

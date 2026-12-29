@@ -217,6 +217,6 @@ fn the_catalogues_groups_are_what_measuring_refuses() {
         }
     }
     assert!(grouped >= 20, "{grouped}");
-    assert_eq!(needing, 18);
+    assert_eq!(needing, 36);
     assert_eq!(failures, [""; 0], "{}", failures.join("\n"));
 }

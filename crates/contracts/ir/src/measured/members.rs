@@ -27,9 +27,11 @@ mod curves;
 pub(super) mod depths;
 mod documents;
 mod driving;
+mod ends;
 pub(super) mod grids;
 mod grounds;
 pub(super) mod joined;
+mod ladders;
 mod legs;
 mod materials;
 pub(super) mod network;
@@ -3610,10 +3612,11 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             ),
         ],
     },
+    joined::JOINED_OUTLINE,
+    ladders::LADDER_RUNGS,
     walking::LANDING_DOORS,
     walking::LANDING_SWINGS,
     walking::LANDINGS,
-    joined::JOINED_OUTLINE,
     materials::LAYERS,
     MemberDescriptor {
         list: MeasuredDescriptor {
@@ -4069,6 +4072,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             places::Y,
         ],
     },
+    ends::MEMBER_ENDS,
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "name_sequence",
@@ -5019,12 +5023,12 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             ),
         ],
     },
+    legs::PASSING_ROUTES,
     walking::RAIL_CONTINUITY,
     walking::RAIL_EXTENSIONS,
     walking::RAIL_GAPS,
     walking::RAIL_HEIGHTS,
     walking::RAIL_OBSTRUCTIONS,
-    legs::PASSING_ROUTES,
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "reach_overlaps",

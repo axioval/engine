@@ -1758,6 +1758,7 @@ sites that cite a value exact:
 | `embedded_stretches` (members) | the other object's body is | its deviation, more where the axis meets it at a flat angle |
 | `facing_gaps` (members) | both bodies are | both bodies' deviations |
 | `water_basins` (members) | every body named is | the bodies' deviation over the water's area and round its edge |
+| `reached_spaces` (members) | always; a door known only roughly refuses the list | `doors` is a range where a shorter way may be open |
 | `farthest_distance`, `farthest_place` (members) | every footprint read is | twice the greatest deviation; round `blockers` also half the spacing of the places a way may end at |
 | `joined_outline` (members), `centroid`, `centre_distance` | every footprint or body read is | what the greatest deviation can move each measure by |
 | `ladder_rungs`, `member_ends` (members) | every body read is, and so the axis | the deviations of the bodies a length lies between |
@@ -1995,6 +1996,7 @@ and declare their parameters and typed fields:
 | `embedded_stretches` (`in`) | the stretches of a member's axis inside other objects and outside them ([A member inside and beside others](#a-member-inside-and-beside-others)) | `other`, `inside`, `axis`, `length`, `before`, `after`, `reach`, `first`, `last`, `start_x` … `end_z` |
 | `facing_gaps` (`to`, `reach`, `from`) | how far apart the object and others stand where they face each other ([Gaps between facing faces](#gaps-between-facing-faces)) | `other`, `least`, `greatest`, `length`, `area`, `x`, `y`, `z` |
 | `water_basins` (`with`, `level`, `joint`) | the water standing on the object with what stands round it ([Water a surface holds](#water-a-surface-holds)) | `volume`, `depth`, `level`, `area`, `runs_over`, `x`, `y` |
+| `reached_spaces` (`through`, `spaces`, `stop`, `path`, `from`, `storey`) | the spaces one gets to from the object through doors and openings ([Spaces reached through doors](#spaces-reached-through-doors)) | `space`, `doors`, `last`, `stops`, `storeys` |
 | `farthest_place` (`from`, `blockers`) | the place of the object's footprint farthest from the nearest of others ([The farthest place of a room](#the-farthest-place-of-a-room)) | `distance`, `x`, `y` |
 | `joined_outline` (`of`, `path`) | what several objects measure as one ([Several objects as one](#several-objects-as-one)) | `length`, `width`, `diagonal`, `perimeter`, `outer_area`, `convex_area`, `pieces`, `bottom`, `top`, `height` |
 | `ladder_rungs` (`pieces`) | the rungs of a ladder from below ([Rungs of a ladder](#rungs-of-a-ladder)) | `rung`, `height`, `spacing`, `clear_width`, `depth`, `above`, `last`, `x`, `y`, `z` |
@@ -2692,6 +2694,39 @@ other, and neither do those with something of either body in between. A curved f
 one member for each chord it is drawn in, so a ring round a pipe has as many as its
 opening has sides. A gap wider than `reach` is no member: state one well beyond what
 is allowed.
+
+### Spaces reached through doors
+
+`reached_spaces;through=<doors>[;spaces=<spaces>][;stop=<objects>][;storey=<path>][;from=<path>][;path=<path>]`
+lists every space one gets to from a space, a door, a stair or a lift through doors and
+openings, however many: what a stair or a lift serves. A space starts in itself, a door
+on either side, and `from` leads from any other object to where it starts, as from a
+stair to its stairwell with `axioval:derived.contained-in-space`. `path` leads from a
+door to the spaces it joins, `axioval:derived.adjacent-space` unless stated.
+
+`stop` ends the way: a door it names is not passed, a space it names is reached but not
+walked on from. With `storey`, the steps from a space to its storeys, the way stays in
+spaces that share one with where it starts. "A stairwell leads to no more than four
+flats' front rooms on a storey":
+
+```json
+{"kind": "compare", "operator": "lessThanOrEquals",
+ "left": {"kind": "aggregate", "function": "sum",
+          "over": {"kind": "measured",
+                   "name": "reached_spaces;through=@doors;stop=@front_rooms;storey=axioval:derived.spans-level"},
+          "value": {"kind": "if",
+                    "branches": [{"when": {"kind": "property", "propertySet": "axioval:member",
+                                           "property": "stops"},
+                                  "then": {"kind": "literal", "value": {"type": "number", "value": 1}}}],
+                    "else": {"kind": "literal", "value": {"type": "number", "value": 0}}}},
+ "right": {"kind": "literal", "value": {"type": "number", "value": 4}}}
+```
+
+Each member names its `space`, the fewest `doors` passed on the way, the `last` of
+them, whether it `stops` the way and its `storeys`. Two stairs reaching one corridor
+both reach its rooms. What only lies past a door that may not be one, or may be a
+`stop`, is a possible member. A door whose spaces cannot be read may lead anywhere, so
+nothing is evaluated; name it in `stop` to leave it out.
 
 ### Water a surface holds
 

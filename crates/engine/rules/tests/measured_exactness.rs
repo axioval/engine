@@ -445,6 +445,11 @@ const COVERED: &[(&str, &str, &str)] = &[
         "two_alignments_are_as_exact_as_compared",
     ),
     (
+        "reached_spaces",
+        "tests/reached_spaces.rs",
+        "a_space_is_reached_only_through_doors_known_exactly",
+    ),
+    (
         "sections_along",
         "tests/alignment_pieces.rs",
         "a_body_is_followed_as_exactly_as_it_is_drawn",

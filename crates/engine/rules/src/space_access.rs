@@ -412,6 +412,33 @@ impl<'a> AccessDeclaration<'a> {
 }
 
 impl AccessIndex {
+    /// The spaces the door or opening `element` joins, or why they cannot be
+    /// read; `None` where it is no door or opening.
+    pub(crate) fn spaces_of(
+        &self,
+        element: &ObjectId,
+    ) -> Option<Result<std::collections::BTreeSet<ObjectId>, String>> {
+        let element = self.elements.iter().find(|its| its.id == *element)?;
+        Some(match &element.reach {
+            Ok(reach) => Ok(reach
+                .spaces
+                .iter()
+                .map(|(space, _)| space.clone())
+                .collect()),
+            Err(why) => Err(why.clone()),
+        })
+    }
+
+    /// Why the spaces of some door or opening cannot be read, those left out
+    /// by `aside` not asked about.
+    pub(crate) fn unread(&self, aside: &dyn Fn(&ObjectId) -> bool) -> Option<&str> {
+        self.elements
+            .iter()
+            .filter(|element| !aside(&element.id))
+            .find_map(|element| element.reach.as_ref().err())
+            .map(String::as_str)
+    }
+
     /// The relationship evidence of every element that reaches `space`: what
     /// a finding of a missing link rests on.
     pub(crate) fn cited(&self, space: &ObjectId) -> (Vec<ObjectId>, Vec<Evidence>) {

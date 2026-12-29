@@ -41,6 +41,7 @@ mod overhangs;
 mod pieces;
 mod places;
 mod quality;
+mod reached;
 mod runs;
 pub(super) mod scans;
 mod searches;
@@ -5181,6 +5182,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             ),
         ],
     },
+    reached::REACHED_SPACES,
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "recesses",

@@ -43,6 +43,9 @@ All notable changes are documented here. This project follows Semantic Versionin
   Hosts answer `TerrainService::measure_gap`, which refuses by default (#637).
 - `bends` lists the bends and corners of a pipe, a cable or a bar with their radius,
   angle and the straight lengths beside them (#657).
+- `reached_spaces` lists every space one gets to from a space, a door, a stair or a lift
+  through doors and openings, ending at what `stop` names and, on request, staying on
+  its storeys (#643).
 - `sections_along` follows a body in every section along an alignment: its least and
   greatest width, height, area and underside, and where. Hosts answer
   `AlignmentService::measure_alignment_body`, which refuses by default (#642).

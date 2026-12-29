@@ -517,6 +517,7 @@ const DOMAINS: &[(MeasuredDomain, &[&str])] = &[
             "plan_coverage",
             "plan_diameter",
             "plan_overlap",
+            "reached_spaces",
             "volume_above_ground",
             "volume_below_ground",
             "volume_between",

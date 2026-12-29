@@ -120,6 +120,7 @@ mod quantity_takeoff;
 pub mod reach;
 mod reach_disc;
 mod reach_overlap;
+mod reached;
 mod recess_width;
 mod refine;
 mod related_count;
@@ -446,6 +447,7 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
         .and_then(|registry| registry.register_measured(bends::BendMeasures))
         .and_then(|registry| registry.register_measured(facings::FacingMeasures))
         .and_then(|registry| registry.register_measured(water::WaterMeasures))
+        .and_then(|registry| registry.register_measured(reached::ReachedMeasures))
         .and_then(|registry| registry.register_measured(stretches::StretchMeasures))
         .and_then(|registry| registry.register_measured(farthest::FarthestMeasures))
         .and_then(|registry| registry.register_measured(joined::JoinedMeasures))

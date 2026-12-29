@@ -130131,6 +130131,285 @@
       "available": true
     },
     {
+      "name": "reached_spaces",
+      "parameters": [
+        {
+          "key": "through",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The doors and openings one passes: source kinds, or `@` a selector parameter of the rule."
+            },
+            {
+              "language": "de",
+              "text": "Die Türen und Öffnungen, durch die man geht: Quellarten oder mit `@` ein Selektorparameter der Regel."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "spaces",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The spaces that count; every object the doors lead to without it."
+            },
+            {
+              "language": "de",
+              "text": "Die Räume, die zählen; ohne Angabe jedes Objekt, zu dem die Türen führen."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "stop",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where the way ends: a door or opening named here is not passed, and a space named here is reached but not walked on from."
+            },
+            {
+              "language": "de",
+              "text": "Wo der Weg endet: Eine hier genannte Tür oder Öffnung wird nicht passiert, ein hier genannter Raum erreicht, aber nicht weiter durchquert."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "path",
+          "kind": {
+            "type": "path"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The relationship steps from a door or opening to the spaces it joins; `axioval:derived.adjacent-space` without it."
+            },
+            {
+              "language": "de",
+              "text": "Die Beziehungsschritte von einer Tür oder Öffnung zu den Räumen, die sie verbindet; ohne Angabe `axioval:derived.adjacent-space`."
+            }
+          ],
+          "references": "stringList"
+        },
+        {
+          "key": "from",
+          "kind": {
+            "type": "path"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The relationship steps from the object to the spaces the way starts in, as from a stair to its stairwell. Without it a space starts in itself, and a door or opening on either side."
+            },
+            {
+              "language": "de",
+              "text": "Die Beziehungsschritte vom Objekt zu den Räumen, in denen der Weg beginnt, etwa von einer Treppe zu ihrem Treppenraum. Ohne Angabe beginnt er bei einem Raum in ihm selbst, bei einer Tür oder Öffnung zu beiden Seiten."
+            }
+          ],
+          "references": "stringList"
+        },
+        {
+          "key": "storey",
+          "kind": {
+            "type": "path"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The relationship steps from a space to its storeys. With it the way stays in spaces that share a storey with where it starts."
+            },
+            {
+              "language": "de",
+              "text": "Die Beziehungsschritte von einem Raum zu seinen Geschossen. Mit Angabe bleibt der Weg in Räumen, die ein Geschoss mit seinem Anfang teilen."
+            }
+          ],
+          "references": "stringList"
+        }
+      ],
+      "services": [
+        "relationship-selection",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the spaces a door or opening joins cannot be read",
+        "the spaces the way starts in cannot be read, or their storeys"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Reached spaces"
+        },
+        {
+          "language": "de",
+          "text": "Erreichte Räume"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "Every space one gets to from the object, a space, a door, a stair or a lift, through doors and openings, however many: what a stair or a lift serves. A space only reached past something undecided may be one."
+        },
+        {
+          "language": "de",
+          "text": "Jeder Raum, zu dem man vom Objekt aus, einem Raum, einer Tür, einer Treppe oder einem Aufzug, durch Türen und Öffnungen kommt, gleich wie viele: was eine Treppe oder ein Aufzug erschließt. Ein Raum, den man nur an etwas Unentschiedenem vorbei erreicht, ist vielleicht einer."
+        }
+      ],
+      "fields": [
+        {
+          "name": "space",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Space"
+            },
+            {
+              "language": "de",
+              "text": "Raum"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The space."
+            },
+            {
+              "language": "de",
+              "text": "Der Raum."
+            }
+          ]
+        },
+        {
+          "name": "doors",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Doors passed"
+            },
+            {
+              "language": "de",
+              "text": "Passierte Türen"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The fewest doors and openings one passes on the way; none in the spaces the way starts in."
+            },
+            {
+              "language": "de",
+              "text": "Durch wie viele Türen und Öffnungen man mindestens geht; keine in den Räumen, in denen der Weg beginnt."
+            }
+          ]
+        },
+        {
+          "name": "last",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Last door"
+            },
+            {
+              "language": "de",
+              "text": "Letzte Tür"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The door or opening one enters it by on such a way; none where the way starts."
+            },
+            {
+              "language": "de",
+              "text": "Die Tür oder Öffnung, durch die man ihn auf einem solchen Weg betritt; keine, wo der Weg beginnt."
+            }
+          ]
+        },
+        {
+          "name": "stops",
+          "kind": {
+            "type": "truth"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Way ends"
+            },
+            {
+              "language": "de",
+              "text": "Weg endet"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether `stop` names the space, so the way ends there."
+            },
+            {
+              "language": "de",
+              "text": "Ob `stop` den Raum nennt und der Weg dort endet."
+            }
+          ]
+        },
+        {
+          "name": "storeys",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Storeys"
+            },
+            {
+              "language": "de",
+              "text": "Geschosse"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The storeys it lies on, where `storey` is stated."
+            },
+            {
+              "language": "de",
+              "text": "Die Geschosse, in denen er liegt, sofern `storey` angegeben ist."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "lastingKey": null,
+      "available": true
+    },
+    {
       "name": "recesses",
       "parameters": [
         {

@@ -1697,6 +1697,7 @@ sites that cite a value exact:
 | `distance_rows` (members) | every measurement the bounding destination's distance rests on is exact, and so is what qualified it (storeys, direct access) | the destinations that might qualify, down to zero for one unmeasured; up to infinity where no sure destination bounds it |
 | `route_verdicts` (members) | the snapshot and every width a block rests on are exact | nothing; a width known only as an interval decides only where it cannot change the verdict |
 | `route_legs` (members) | the walk is | nothing: a door's leaf nobody measured leaves its `entrance_width` an interval, and an undecided target `one_way` |
+| `bends` (members) | always: an axis that is not exact is refused | nothing |
 | `escape_verdicts` (members) | every walk, area and width an answer rests on is exact (a walk over a tessellation decides nothing) | nothing |
 | `circulation_verdicts` (members) | the circulation map and every placement an answer rests on are exact (a map on inexact evidence decides nothing) | nothing |
 | `clearance_checks` (members) | the component's placement, extents and every service answer a finding rests on are exact | the volume's positions, from the union to the common part |
@@ -1915,7 +1916,8 @@ and declare their parameters and typed fields:
 | `layers` (`spaces`) | an element's material layers as its source states them, inside first where the inside is decided ([Material layers](#material-layers)) | `layer`, `index`, `position` (not evaluated where the inside is not decided), `material` (`null` for none), `layer_name`, `layer_category`, `thickness`, `from_inside` (not evaluated where the inside is not decided), `ventilated`, `priority` |
 | `zone_neighbours` (`zone` or `stands_in`, `kinds`) | the supplied areas beside a [context zone](./context-zones.md#neighbouring-zones), in the order supplied: sure where their stated boundaries share a stretch, uncertain where they only come within their accuracies | `zone`, `kind`, `area` |
 | `reach_overlaps` (`counterparts`, `reach`, `elevation`, `elevation_property`) | each counterpart whose reach, the disc of the radius it states about its placement point, may overlap the object's in plan ([Overlapping reaches](./capabilities.md#overlapping-reaches)) | `counterpart`, `overlaps` (undecided where the radii, the selection or an unreadable value leave it open), `doubt` (why), `depth`, `difference` (of the two elevations; `null` where none is asked for), `rounding`, `reason` |
-| `line_spacing` (`members`, `member_path`, `direction`, `gap`) | the members the object reaches along a straight line through it, ordered by station ([Spacing along a line](#spacing-along-a-line)) | `member`, `what`, `station`, `from`, `to`, `gap` (`null` on the first), `start_gap`, `end_gap` (`null` but on the first and the last), `first`, `last` |
+| `line_spacing` (`members`, `member_path`, `direction` or `along`, `gap`) | the members the object reaches along a straight line through it, its outline or its axis, ordered by station ([Spacing along a line](#spacing-along-a-line)) | `member`, `what`, `station`, `from`, `to`, `gap` (`null` on the first), `start_gap`, `end_gap` (`null` but on the first and the last), `first`, `last`, `x`, `y` |
+| `bends` | the bends of a swept body ([Bends of a swept body](#bends-of-a-swept-body)) | `index`, `axis`, `radius`, `inside_radius`, `section_radius`, `angle`, `length`, `station`, `before`, `after`, `x`, `y`, `z` |
 | `roof_features` (`feature`, `tolerance`, `level_path`) | the lines where a roof body's upper faces meet or end, classified ([Roof feature lines](#roof-feature-lines)) | `feature` (undecided where it cannot be told), `what`, `length`, `low`, `high` |
 | `swing_spaces` (`path`, `kinds`) | the spaces a door opens onto, probed as `door-swing` probes them | `into`, `away` |
 | `connected_spaces` (`host_path`, `host_selector`, `external_property`, `space_path`, `space_selector`) | one item: an element's host walls and their exposure, how many spaces it relates to against how many the exposure needs, and whether the derived adjacency places them on the faces it needs, as `opening-spaces` reads them | `relates`, `count`, `possible`, `expected`, `known`, `sides`, `placed`, `wall`, `hosts`, `requirement`, `related` |
@@ -2628,7 +2630,7 @@ spacing and coverage verdicts on its fixtures.
 
 ### Spacing along a line
 
-`line_spacing;members=<kinds>;member_path=<steps>;direction=<x,y,z>[;gap=centre|clear]`
+`line_spacing;members=<kinds>;member_path=<steps>;direction=<x,y,z>|along=<line>[;gap=centre|clear]`
 lists the members of the source kinds `members` an object (a fence, a
 kerb, a wall, a rafter plate) reaches along `member_path`, placed along a
 straight line through it in `direction` by the vertical-extent service's
@@ -2669,6 +2671,51 @@ whose extent cannot be measured, or a path the source cannot answer,
 refuses the list. Along a curved alignment, read the `station` measured
 value of each member ([Alignments](#alignments)) as the `by` of a
 `pairs` instead; its gaps are station differences between centres.
+
+**Along the object itself.** In place of `direction`, `along` names a line of the
+object's own, so one rule serves walls at any angle:
+
+- `own_x`, `own_y`, `own_z`: an axis of its placement;
+- `long`: the longer side of the rectangle about its footprint; not evaluated where
+  neither side surely is;
+- `outline`: the outline of its footprint, all round. It has no ends: the first
+  member listed follows the last, `start_gap` and `end_gap` are `null`, `first` and
+  `last` are false. Stations run counter-clockwise from the outline's westernmost
+  corner. A footprint in several parts has no one outline, and a hole is left out;
+- `axis`: the axis a pipe, a cable or a bar is swept along, round its bends.
+
+On an outline or an axis a member's station is the foot of its centre, the nearest
+place of the line; as near to two walls of an inner corner, it may be either. `from`,
+`to` and clear gaps are told where the line runs straight past all of the member, and
+not evaluated where it turns beside it. "Down conductors stand no more than 20 m
+apart round the building":
+
+```json
+{"kind": "aggregate", "function": "all",
+ "over": {"kind": "measured", "name": "line_spacing;along=outline;members=IfcMember;member_path=IfcRelAggregates:forward"},
+ "value": {"kind": "compare", "operator": "lessThanOrEquals",
+           "left": {"kind": "property", "propertySet": "axioval:member", "property": "gap"},
+           "right": {"kind": "literal", "value": {"type": "quantity", "value": 20, "unit": "m"}}}}
+```
+
+`x` and `y` are where a member stands: on a straight line its centre in plan, on an
+outline or an axis the place of the line beside it.
+
+### Bends of a swept body
+
+`bends` lists every bend of a pipe, a cable, a conduit or a reinforcing bar along the
+axis it is swept along, and every corner of it: the `radius` of the axis, the
+`inside_radius` (less that of the round section, `section_radius`; a bar is bent round
+a mandrel of twice this), the `angle` it turns by, its `length`, the `station` it begins
+at, how long the body runs straight `before` and `after` it, and where its middle lies
+(`x`, `y`, `z`). "Cables bend no tighter than eight times their diameter" compares
+`radius` with 16 times `section_radius` for all of them.
+
+A corner without a bend has radius zero, a straight body has no bends, and two arcs
+running into one another are two bends. A curve bending ever tighter is one bend whose
+radii are not evaluated. So is every body that is no swept disk or extruded circle.
+The axes come from `MemberAxisServiceHandle`
+(see [Typed host services](./services.md)).
 
 ### Roof feature lines
 

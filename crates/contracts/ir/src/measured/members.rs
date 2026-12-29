@@ -22,6 +22,7 @@ use crate::QuantityDimension;
 mod along;
 mod barriers;
 mod clash;
+mod courses;
 mod curves;
 mod documents;
 mod driving;
@@ -843,6 +844,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
         ],
     },
     barriers::BARRIER_OPENINGS,
+    courses::BENDS,
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "centre_line_sides",
@@ -3895,7 +3897,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
                 MeasuredParameter {
                     key: "direction",
                     kind: MeasuredParameterKind::Vector,
-                    required: true,
+                    required: false,
                     default: None,
                     help: &en_de(
                         "The direction of the line, `x,y,z` in world coordinates: stations \
@@ -3904,6 +3906,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
                          laufen entlang ihr ab dem Anfang des Objekts.",
                     ),
                 },
+                courses::ALONG,
                 MeasuredParameter {
                     key: "gap",
                     kind: MeasuredParameterKind::Choice {
@@ -3926,6 +3929,9 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
                 "vertical-extent",
                 "relationship-selection",
                 "type-hierarchy",
+                "object-frame",
+                "plan-span",
+                "member-axis",
             ],
             exactness: MeasuredExactness::Measured,
             subject: MeasuredSubject::Object,
@@ -3934,14 +3940,19 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
                 "the path to the members cannot be read",
                 "the object's or a member's extent along the direction cannot be measured",
                 "which of two members comes first along the line is undecided",
+                "the object has no such line: no side longer than the other, several outlines or \
+                 axes, or a body not swept along a line",
+                "the line turns beside a member (where it begins and ends)",
             ],
             label: &en_de("Spacing along a line", "Abstände entlang einer Linie"),
             help: &en_de(
-                "The members the object reaches along a straight line through it, ordered by \
+                "The members the object reaches along a straight line through it, along its \
+                 outline or along the axis it is swept along, ordered by \
                  station: each with its station, where it begins and ends along the line, the \
                  gap from the member before it, and on the first and the last the gap from the \
                  object's ends. Relate consecutive gaps with `pairs` by `station`.",
-                "Die Glieder, die das Objekt erreicht, entlang einer Geraden durch es, nach \
+                "Die Glieder, die das Objekt erreicht, entlang einer Geraden durch es, entlang \
+                 seines Umrisses oder der Achse, entlang der es gezogen ist, nach \
                  Station geordnet: jedes mit seiner Station, wo es entlang der Linie beginnt \
                  und endet, dem Abstand vom Glied davor, und am ersten und letzten dem Abstand \
                  von den Enden des Objekts. Aufeinanderfolgende Abstände verknüpft `pairs` nach \
@@ -4041,6 +4052,8 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
                     "Ob das Glied entlang der Linie zuletzt kommt.",
                 ),
             ),
+            places::X,
+            places::Y,
         ],
     },
     MemberDescriptor {

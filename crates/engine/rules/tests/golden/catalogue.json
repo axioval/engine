@@ -96768,6 +96768,394 @@
       "available": true
     },
     {
+      "name": "bends",
+      "parameters": [],
+      "services": [
+        "member-axis"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the body is not swept along a line, or its line cannot be read",
+        "the bend is no arc of a circle (its radii)"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Bends"
+        },
+        {
+          "language": "de",
+          "text": "Bögen"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "Every bend of a pipe, a cable or a bar along the axis it is swept along, in order: its radius, the angle it turns by and how long the body runs straight before and after it. A corner is a bend of radius zero; a straight body has none."
+        },
+        {
+          "language": "de",
+          "text": "Jeder Bogen eines Rohrs, eines Kabels oder eines Stabs entlang der Achse, entlang der er gezogen ist, der Reihe nach: sein Radius, der Winkel, um den er abbiegt, und wie lang der Körper davor und danach gerade verläuft. Eine Ecke ist ein Bogen mit dem Radius null; ein gerader Körper hat keinen."
+        }
+      ],
+      "fields": [
+        {
+          "name": "index",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Index"
+            },
+            {
+              "language": "de",
+              "text": "Nummer"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its place along the axis, from 1."
+            },
+            {
+              "language": "de",
+              "text": "Sein Platz entlang der Achse, ab 1."
+            }
+          ]
+        },
+        {
+          "name": "axis",
+          "kind": {
+            "type": "number"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Axis"
+            },
+            {
+              "language": "de",
+              "text": "Achse"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Which of the object's axes it is on, from 1: a layer of bars drawn as one object has several."
+            },
+            {
+              "language": "de",
+              "text": "Auf welcher der Achsen des Objekts er liegt, ab 1: Eine als ein Objekt gezeichnete Lage von Stäben hat mehrere."
+            }
+          ]
+        },
+        {
+          "name": "radius",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Radius"
+            },
+            {
+              "language": "de",
+              "text": "Radius"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The radius of the axis; zero at a corner."
+            },
+            {
+              "language": "de",
+              "text": "Der Radius der Achse; null an einer Ecke."
+            }
+          ]
+        },
+        {
+          "name": "inside_radius",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Radius inside"
+            },
+            {
+              "language": "de",
+              "text": "Innerer Radius"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The radius on the inside of the bend: that of the axis less that of the round section, and no less than zero. A bar is bent round a mandrel of twice this."
+            },
+            {
+              "language": "de",
+              "text": "Der Radius auf der Innenseite des Bogens: der der Achse abzüglich dessen des runden Querschnitts, mindestens null. Ein Stab wird um eine Biegerolle mit dem doppelten Maß gebogen."
+            }
+          ]
+        },
+        {
+          "name": "section_radius",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Radius of the section"
+            },
+            {
+              "language": "de",
+              "text": "Radius des Querschnitts"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The radius of the body's round section; `null` where it has another."
+            },
+            {
+              "language": "de",
+              "text": "Der Radius des runden Querschnitts des Körpers; `null`, wo er einen anderen hat."
+            }
+          ]
+        },
+        {
+          "name": "angle",
+          "kind": {
+            "type": "number",
+            "dimension": "plane_angle"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Angle"
+            },
+            {
+              "language": "de",
+              "text": "Winkel"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "By how much the axis turns in it."
+            },
+            {
+              "language": "de",
+              "text": "Um wie viel die Achse darin abbiegt."
+            }
+          ]
+        },
+        {
+          "name": "length",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Length"
+            },
+            {
+              "language": "de",
+              "text": "Länge"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How long the bend is along the axis."
+            },
+            {
+              "language": "de",
+              "text": "Wie lang der Bogen entlang der Achse ist."
+            }
+          ]
+        },
+        {
+          "name": "station",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Station"
+            },
+            {
+              "language": "de",
+              "text": "Station"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Where it begins, along the axis from the body's beginning."
+            },
+            {
+              "language": "de",
+              "text": "Wo er beginnt, entlang der Achse ab dem Anfang des Körpers."
+            }
+          ]
+        },
+        {
+          "name": "before",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Straight before"
+            },
+            {
+              "language": "de",
+              "text": "Gerade davor"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How long the body runs straight before it."
+            },
+            {
+              "language": "de",
+              "text": "Wie lang der Körper davor gerade verläuft."
+            }
+          ]
+        },
+        {
+          "name": "after",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Straight after"
+            },
+            {
+              "language": "de",
+              "text": "Gerade danach"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How long the body runs straight after it."
+            },
+            {
+              "language": "de",
+              "text": "Wie lang der Körper danach gerade verläuft."
+            }
+          ]
+        },
+        {
+          "name": "x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, x"
+            },
+            {
+              "language": "de",
+              "text": "Lage, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its x coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine x-Koordinate im Modell."
+            }
+          ]
+        },
+        {
+          "name": "y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, y"
+            },
+            {
+              "language": "de",
+              "text": "Lage, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its y coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine y-Koordinate im Modell."
+            }
+          ]
+        },
+        {
+          "name": "z",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, z"
+            },
+            {
+              "language": "de",
+              "text": "Lage, z"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its height in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine Höhe im Modell."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "lastingKey": null,
+      "available": true
+    },
+    {
       "name": "centre_line_sides",
       "parameters": [
         {
@@ -118575,7 +118963,7 @@
           "kind": {
             "type": "vector"
           },
-          "required": true,
+          "required": false,
           "help": [
             {
               "language": "en",
@@ -118586,6 +118974,32 @@
               "text": "Die Richtung der Linie, `x,y,z` in Weltkoordinaten: die Stationen laufen entlang ihr ab dem Anfang des Objekts."
             }
           ]
+        },
+        {
+          "key": "along",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "own_x",
+              "own_y",
+              "own_z",
+              "long",
+              "outline",
+              "axis"
+            ]
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The line, instead of `direction`: an axis of the object's own placement (`own_x`, `own_y`, `own_z`), the longer side of the rectangle about its footprint (`long`), the outline of its footprint all round (`outline`), or the axis it is swept along with its bends (`axis`)."
+            },
+            {
+              "language": "de",
+              "text": "Die Linie anstelle von `direction`: eine Achse der eigenen Platzierung des Objekts (`own_x`, `own_y`, `own_z`), die längere Seite des Rechtecks um seinen Grundriss (`long`), der Umriss seines Grundrisses ringsum (`outline`) oder die Achse, entlang der es gezogen ist, mit ihren Bögen (`axis`)."
+            }
+          ],
+          "references": "string"
         },
         {
           "key": "gap",
@@ -118614,14 +119028,19 @@
       "services": [
         "vertical-extent",
         "relationship-selection",
-        "type-hierarchy"
+        "type-hierarchy",
+        "object-frame",
+        "plan-span",
+        "member-axis"
       ],
       "exactness": "measured",
       "notEvaluated": [
         "a service is not registered",
         "the path to the members cannot be read",
         "the object's or a member's extent along the direction cannot be measured",
-        "which of two members comes first along the line is undecided"
+        "which of two members comes first along the line is undecided",
+        "the object has no such line: no side longer than the other, several outlines or axes, or a body not swept along a line",
+        "the line turns beside a member (where it begins and ends)"
       ],
       "label": [
         {
@@ -118636,11 +119055,11 @@
       "help": [
         {
           "language": "en",
-          "text": "The members the object reaches along a straight line through it, ordered by station: each with its station, where it begins and ends along the line, the gap from the member before it, and on the first and the last the gap from the object's ends. Relate consecutive gaps with `pairs` by `station`."
+          "text": "The members the object reaches along a straight line through it, along its outline or along the axis it is swept along, ordered by station: each with its station, where it begins and ends along the line, the gap from the member before it, and on the first and the last the gap from the object's ends. Relate consecutive gaps with `pairs` by `station`."
         },
         {
           "language": "de",
-          "text": "Die Glieder, die das Objekt erreicht, entlang einer Geraden durch es, nach Station geordnet: jedes mit seiner Station, wo es entlang der Linie beginnt und endet, dem Abstand vom Glied davor, und am ersten und letzten dem Abstand von den Enden des Objekts. Aufeinanderfolgende Abstände verknüpft `pairs` nach `station`."
+          "text": "Die Glieder, die das Objekt erreicht, entlang einer Geraden durch es, entlang seines Umrisses oder der Achse, entlang der es gezogen ist, nach Station geordnet: jedes mit seiner Station, wo es entlang der Linie beginnt und endet, dem Abstand vom Glied davor, und am ersten und letzten dem Abstand von den Enden des Objekts. Aufeinanderfolgende Abstände verknüpft `pairs` nach `station`."
         }
       ],
       "fields": [
@@ -118907,6 +119326,60 @@
             {
               "language": "de",
               "text": "Ob das Glied entlang der Linie zuletzt kommt."
+            }
+          ]
+        },
+        {
+          "name": "x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, x"
+            },
+            {
+              "language": "de",
+              "text": "Lage, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its x coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine x-Koordinate im Modell."
+            }
+          ]
+        },
+        {
+          "name": "y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, y"
+            },
+            {
+              "language": "de",
+              "text": "Lage, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its y coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine y-Koordinate im Modell."
             }
           ]
         }

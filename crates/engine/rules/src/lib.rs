@@ -21,6 +21,7 @@ mod alignment_pieces;
 mod allowed_profile;
 mod area_ratio;
 mod barrier;
+mod bends;
 mod body_extent;
 mod body_facts;
 pub mod catalogue;
@@ -44,6 +45,7 @@ mod coordinate_consistency;
 mod corridor_end_openings;
 mod counterpart_coverage;
 mod counts;
+mod course;
 mod cover;
 mod distance;
 mod door_swing;
@@ -428,6 +430,7 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
         .and_then(|registry| registry.register_measured(drivable_targets::DrivingMeasures))
         .and_then(|registry| registry.register_measured(narrow_way::NarrowWayMeasures))
         .and_then(|registry| registry.register_measured(route_legs::RouteLegMeasures))
+        .and_then(|registry| registry.register_measured(bends::BendMeasures))
         .and_then(|registry| registry.register_measured(alignment_pieces::AlignmentPieceMeasures))
         .and_then(|registry| registry.register_measured(barrier::BarrierMeasures))
         .and_then(|registry| registry.register_measured(cover::CoverMeasures))

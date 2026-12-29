@@ -32,6 +32,14 @@ All notable changes are documented here. This project follows Semantic Versionin
   catalogue marks the declaration as supplied. The engine starts no program. Hosts
   supply them with `ExecutionPlan::supply_measurements` (ADR 0009, #627).
 - `unitDimension` may be `time`.
+- `line_spacing` places members along the object itself with `along`: an axis of its
+  placement, the longer side of its footprint, its outline all round or the axis it
+  is swept along; and states where each stands (`x`, `y`). `direction` alone took one
+  direction of the model, so walls at different angles needed a rule each (#636).
+- `bends` lists the bends and corners of a pipe, a cable or a bar with their radius,
+  angle and the straight lengths beside them (#657).
+- **Breaking.** `MemberAxis` states its whole `course` and its `bends`;
+  `MemberAxis::straight` makes one without any (#636, #657).
 - `narrowest_width` measures the least clear width of the way over a corridor, a
   pavement or any other surface one walks on, between what stands in it and doors
   standing open, and `narrow_places` lists every place narrower than asked with how

@@ -121,6 +121,41 @@ impl Drawing {
         ));
     }
 
+    /// Says that `whole` is made up of `parts`.
+    pub fn holds(&mut self, whole: usize, parts: &[usize]) {
+        let parts: Vec<String> = parts.iter().map(|part| format!("#{part}")).collect();
+        self.raw(&format!(
+            "{{0}}=IFCRELAGGREGATES('{:022}',$,$,$,#{whole},({}));",
+            self.next,
+            parts.join(",")
+        ));
+    }
+
+    /// A round bar or pipe of `kind` swept along `points`, `course` stating by
+    /// index which of them lines and arcs run through.
+    pub fn swept(
+        &mut self,
+        kind: &str,
+        (points, course): (&[[f64; 3]], &str),
+        radius: f64,
+        tail: &str,
+    ) -> usize {
+        let base = self.next;
+        let points: Vec<String> = points
+            .iter()
+            .map(|[x, y, z]| format!("({x:?},{y:?},{z:?})"))
+            .collect();
+        self.raw(&format!(
+            "{{1}}=IFCCARTESIANPOINTLIST3D(({}));\n\
+             {{2}}=IFCINDEXEDPOLYCURVE({{1}},({course}),.F.);\n\
+             {{3}}=IFCSWEPTDISKSOLID({{2}},{radius:?},$,$,$);\n\
+             {{5}}=IFCSHAPEREPRESENTATION(#5,'Body','AdvancedSweptSolid',({{3}}));\n\
+             {{6}}=IFCPRODUCTDEFINITIONSHAPE($,$,({{5}}));\n\
+             {{0}}={kind}('{base:022}',$,'{base}',$,$,#13,{{6}},{tail});",
+            points.join(",")
+        ))
+    }
+
     pub fn door(&mut self, x: [f64; 2], y: [f64; 2]) -> usize {
         let width = (x[1] - x[0]).max(y[1] - y[0]);
         self.boxed(

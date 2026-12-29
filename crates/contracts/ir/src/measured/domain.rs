@@ -446,6 +446,7 @@ const DOMAINS: &[(MeasuredDomain, &[&str])] = &[
             "axes_within",
             "azimuth",
             "barrier_openings",
+            "bends",
             "body_extent",
             "body_position",
             "body_station",

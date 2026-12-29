@@ -7,8 +7,8 @@ mod common;
 use std::sync::Arc;
 
 use axioval_engine::{
-    AxisStretch, CapabilityRegistry, MeasuredMember, Measurement, MemberAxes, MemberAxis,
-    MemberAxisError, MemberAxisService, MemberAxisServiceHandle, MemberValue, measured_members,
+    CapabilityRegistry, MeasuredMember, Measurement, MemberAxes, MemberAxis, MemberAxisError,
+    MemberAxisService, MemberAxisServiceHandle, MemberValue, measured_members,
 };
 use axioval_ir::{Evidence, ObjectId};
 use common::{Model, id, source};
@@ -29,10 +29,7 @@ impl MemberAxisService for Bars {
                 });
             }
         };
-        let axis = MemberAxis {
-            stretches: vec![AxisStretch { from, to, at: 0.0 }],
-            radius: Some(0.008),
-        };
+        let axis = MemberAxis::straight(from, to, Some(0.008));
         MemberAxes::try_new(
             object.clone(),
             vec![axis],

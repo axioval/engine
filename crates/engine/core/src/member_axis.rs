@@ -3,8 +3,9 @@
 //! A bar, a pipe or a round post follows a line through the middle of its
 //! section; a member may hold several (a layer of reinforcement drawn as one
 //! object). An axis is stated by its straight stretches, in order, each with
-//! where on the axis it begins; what lies between them is a bend. Coordinates
-//! are the source's model coordinates, in metres.
+//! where on the axis it begins; what lies between them is a bend
+//! ([`AxisBend`]), and the course of all of it is a polyline ([`MemberAxis::course`]).
+//! Coordinates are the source's model coordinates, in metres.
 //!
 //! Two axes run side by side where a straight stretch of each points the same
 //! way, or the opposite, within an angle, and the points beside one another lie
@@ -50,9 +51,31 @@ pub struct AxisStretch {
     pub at: f64,
 }
 
+/// One bend of an axis, or a corner without any.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct AxisBend {
+    /// How far along the axis it begins, and how long it is; a corner has no
+    /// length.
+    pub at: f64,
+    pub length: f64,
+    /// By how much it turns, in radians.
+    pub angle: f64,
+    /// The radius of the axis, zero at a corner; `None` where the bend is no
+    /// one arc of a circle.
+    pub radius: Option<f64>,
+    /// The middle of it.
+    pub middle: P3,
+}
+
 /// One axis of a member.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MemberAxis {
+    /// The points it runs through from its beginning to its end; straight
+    /// between two of them but for the chords of a bend, which lie off it by no
+    /// more than the axes' coordinates do.
+    pub course: Vec<P3>,
+    /// Its bends and corners, in order.
+    pub bends: Vec<AxisBend>,
     /// Its straight stretches, in order; none where it bends all along.
     pub stretches: Vec<AxisStretch>,
     /// The radius of the round section about it, where it has one.
@@ -179,6 +202,26 @@ impl AxisStretch {
 }
 
 impl MemberAxis {
+    /// An axis straight between two points.
+    #[must_use]
+    pub fn straight(from: P3, to: P3, radius: Option<f64>) -> Self {
+        Self {
+            course: vec![from, to],
+            bends: Vec::new(),
+            stretches: vec![AxisStretch { from, to, at: 0.0 }],
+            radius,
+        }
+    }
+
+    /// How long it is, along its course.
+    #[must_use]
+    pub fn length(&self) -> f64 {
+        self.course
+            .windows(2)
+            .map(|pair| norm(less(pair[1], pair[0])))
+            .sum()
+    }
+
     /// How far `other` runs beside this axis, pointing the same way or the
     /// opposite within `angle` radians and lying within `reach`, where the
     /// coordinates may round by `off`; `None` where the two come nowhere so
@@ -248,6 +291,12 @@ impl MemberAxes {
         let sound = |axis: &MemberAxis| {
             axis.radius
                 .is_none_or(|radius| radius.is_finite() && radius > 0.0)
+                && axis.course.len() > 1
+                && axis.course.iter().flatten().all(|value| value.is_finite())
+                && axis.bends.iter().all(|bend| {
+                    let known = [bend.at, bend.length, bend.angle, bend.radius.unwrap_or(0.0)];
+                    known.iter().all(|value| value.is_finite() && *value >= 0.0)
+                })
                 && axis.stretches.iter().all(|stretch| {
                     stretch.at.is_finite()
                         && stretch.at >= 0.0
@@ -353,6 +402,8 @@ mod tests {
             })
             .collect();
         MemberAxis {
+            course: points.to_vec(),
+            bends: Vec::new(),
             stretches,
             radius: Some(0.008),
         }

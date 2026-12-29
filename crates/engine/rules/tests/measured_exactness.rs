@@ -368,6 +368,12 @@ const COVERED: &[(&str, &str, &str)] = &[
         "tests/alignment_pieces.rs",
         "every_place_of_the_road_is_looked_from_and_a_refused_sight_stays_open",
     ),
+    // A course that is not exact is refused by the service's own contract.
+    (
+        "bends",
+        "tests/bends.rs",
+        "a_bend_states_its_radii_and_a_free_one_only_its_angle",
+    ),
     (
         "route_legs",
         "tests/route_legs.rs",

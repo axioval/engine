@@ -11,6 +11,13 @@
 //! extents bound. Every value is an interval holding the exact one, rounded
 //! outward, and exact only as every extent it comes from is.
 //!
+//! The line may also follow the object itself (`along`, #636): an axis of its
+//! own placement or the longer side of its footprint, which are straight lines
+//! as before, or the outline of its footprint all round or the axis it is swept
+//! along ([`Course`]). On these a member's station is the foot of its centre;
+//! its ends are told only where the course runs straight past the whole of it.
+//! An outline has no ends: its first member follows its last.
+//!
 //! The order is never guessed: two neighbours in the listing by station
 //! are consecutive only where every order the station intervals allow
 //! keeps them so (as `pairs` decides it), otherwise the later's `gap` is
@@ -18,16 +25,19 @@
 //! member is not surely the end one.
 
 use axioval_engine::{
-    DirectionalExtent, MeasuredMember, MeasuredProvider, Measurement, MemberFields, MemberValue,
-    MetricDirection, NotEvaluatedReason, PropertyResolutionError, RuleContext,
-    VerticalExtentServiceHandle,
+    DirectionalExtent, MeasuredMember, MeasuredProvider, Measurement, MemberAxisServiceHandle,
+    MemberFields, MemberValue, MetricDirection, NotEvaluatedReason, ObjectFrameServiceHandle,
+    PlanSpanServiceHandle, PropertyResolutionError, RuleContext, VerticalExtentServiceHandle,
+    edge_curves::outermost,
 };
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall};
 use axioval_ir::{Evidence, ObjectId, QuantityDimension};
 
 use crate::body_extent::extent_error;
+use crate::course::Course;
 use crate::measured_kinds::{interval, objects_of_kinds, refused};
-use crate::support::{Traversal, Unavailable, invalid};
+use crate::places::{POINT, Place};
+use crate::support::{Traversal, Unavailable, invalid, local_origin};
 
 /// Measures `line_spacing`.
 pub(crate) struct LineSpacingMeasures;
@@ -50,55 +60,286 @@ fn middle(low: Span, high: Span) -> Span {
     )
 }
 
-/// One body along the direction: where it begins, ends and its centre.
+/// One body along the line: where it begins and ends and its centre.
 struct Placed {
     object: ObjectId,
-    low: Span,
-    high: Span,
+    /// Where it begins and ends, or why that is not told.
+    ends: Result<(Span, Span), String>,
     centre: Span,
-    evidence: Evidence,
+    /// The point of the line at its centre and how far the true one may lie
+    /// from it, where it is known.
+    at: Option<([f64; 2], f64)>,
+    evidence: Vec<Evidence>,
 }
 
 impl Placed {
-    fn of(object: ObjectId, extent: &DirectionalExtent) -> Self {
-        let end = |end: axioval_engine::ElevationInterval| (end.lower_metres(), end.upper_metres());
+    /// `spread` is how much more any end may be off than `extent` says.
+    fn of(object: ObjectId, extent: &DirectionalExtent, spread: f64) -> Self {
+        let end = |end: axioval_engine::ElevationInterval| {
+            (end.lower_metres() - spread, end.upper_metres() + spread)
+        };
         let (low, high) = (end(extent.lower()), end(extent.upper()));
+        let mut evidence = extent.evidence().clone();
+        evidence.exact &= spread <= 0.0;
         Self {
             object,
-            low,
-            high,
+            ends: Ok((low, high)),
             centre: middle(low, high),
-            evidence: extent.evidence().clone(),
+            at: None,
+            evidence: vec![evidence],
+        }
+    }
+
+    fn exact(&self) -> bool {
+        self.evidence.iter().all(|evidence| evidence.exact)
+    }
+}
+
+/// The line the members lie along: from where to where, whether it closes on
+/// itself, and what it rests on.
+struct Line {
+    from: Span,
+    to: Span,
+    closed: bool,
+    evidence: Vec<Evidence>,
+}
+
+impl Line {
+    fn exact(&self) -> bool {
+        self.evidence.iter().all(|evidence| evidence.exact)
+    }
+
+    /// How long a closed line is.
+    fn round(&self) -> f64 {
+        self.to.1 - self.from.0
+    }
+}
+
+fn missing(service: &str) -> Unavailable {
+    (
+        NotEvaluatedReason::MissingService,
+        message!("the {service} service is not registered", service),
+    )
+}
+
+fn incomplete(why: String) -> Unavailable {
+    (NotEvaluatedReason::IncompleteEvidence, why)
+}
+
+fn extents<'c>(context: &RuleContext<'c>) -> Result<&'c VerticalExtentServiceHandle, Unavailable> {
+    context
+        .services
+        .get()
+        .ok_or_else(|| missing("vertical-extent"))
+}
+
+fn spans<'c>(context: &RuleContext<'c>) -> Result<&'c PlanSpanServiceHandle, Unavailable> {
+    context.services.get().ok_or_else(|| missing("plan-span"))
+}
+
+/// What the members are placed along.
+enum Along {
+    /// A direction, off by no more than an angle.
+    Straight(MetricDirection, f64, Vec<Evidence>),
+    /// A course, in plan or in space.
+    Course(Course, bool, Vec<Evidence>),
+}
+
+#[allow(clippy::too_many_lines)] // One arm per kind of line.
+fn along(
+    call: &MeasuredCall,
+    object: &ObjectId,
+    context: &RuleContext<'_>,
+) -> Result<Along, Unavailable> {
+    let direction = |vector: [f64; 3]| {
+        MetricDirection::try_new(vector).map_err(|_| invalid("`direction` is no direction"))
+    };
+    let choice = match (call.argument("direction"), call.choice("along")) {
+        (Some(MeasuredArgument::Vector(vector)), None) => {
+            return Ok(Along::Straight(direction(*vector)?, 0.0, Vec::new()));
+        }
+        (None, Some(choice)) => choice,
+        _ => return Err(invalid("either `direction` or `along` is required")),
+    };
+    match choice {
+        "own_x" | "own_y" | "own_z" => {
+            let own = context
+                .services
+                .get::<ObjectFrameServiceHandle>()
+                .ok_or_else(|| missing("object-frame"))?
+                .object_frame(object)
+                .map_err(|error| incomplete(error.to_string()))?;
+            let axis = match choice {
+                "own_x" => own.frame().right(),
+                "own_y" => own.frame().forward(),
+                _ => own.frame().up(),
+            };
+            Ok(Along::Straight(axis, 0.0, vec![own.evidence().clone()]))
+        }
+        "long" => {
+            let rectangle = spans(context)?
+                .measure_rectangle(object)
+                .map_err(|error| incomplete(message!("{object}: {error}", object, error)))?;
+            let [first, second] = rectangle.half_extents_metres();
+            let longer = if first.0 > second.1 {
+                0
+            } else if second.0 > first.1 {
+                1
+            } else {
+                return Err(incomplete(message!(
+                    "neither side of the rectangle about {object} is surely the longer",
+                    object
+                )));
+            };
+            let [x, y] = rectangle.axes()[longer];
+            let off = rectangle.axis_error_radians();
+            let mut evidence = rectangle.evidence().clone();
+            evidence.exact = off <= 0.0;
+            Ok(Along::Straight(
+                direction([x, y, 0.0])?,
+                off,
+                vec![evidence],
+            ))
+        }
+        "outline" => {
+            let outline = spans(context)?
+                .measure_outline(object)
+                .map_err(|error| incomplete(message!("{object}: {error}", object, error)))?;
+            let mut outer = outline.rings().iter().filter(|ring| area(ring) > 0.0);
+            let (Some(ring), None) = (outer.next(), outer.next()) else {
+                return Err(incomplete(message!(
+                    "the footprint of {object} has not one outline",
+                    object
+                )));
+            };
+            // Begun at a point another delivery begins at, too.
+            let first = outermost(ring);
+            let points = ring[first..]
+                .iter()
+                .chain(&ring[..first])
+                .map(|[x, y]| [*x, *y, 0.0])
+                .collect();
+            // The grid a plan is united on moves the corner of an exact body by
+            // less than a micrometre, which is rounding; the outline of a
+            // tessellated one lies as far off as its chords do.
+            let off = if outline.evidence().exact {
+                0.0
+            } else {
+                outline.within_metres()
+            };
+            let course = Course::new(points, true, off)
+                .ok_or_else(|| incomplete(message!("{object} has no outline", object)))?;
+            Ok(Along::Course(
+                course,
+                true,
+                vec![outline.evidence().clone()],
+            ))
+        }
+        _ => {
+            let followed = context
+                .services
+                .get::<MemberAxisServiceHandle>()
+                .ok_or_else(|| missing("member-axis"))?
+                .member_axes(object)
+                .map_err(|error| incomplete(error.to_string()))?;
+            let [axis] = followed.axes() else {
+                return Err(incomplete(message!(
+                    "{object} follows {count} axes, not one",
+                    object,
+                    count = followed.axes().len()
+                )));
+            };
+            let course = Course::new(axis.course.clone(), false, followed.off())
+                .ok_or_else(|| incomplete(message!("{object} has no axis", object)))?;
+            Ok(Along::Course(
+                course,
+                false,
+                vec![followed.evidence().clone()],
+            ))
         }
     }
 }
 
-fn direction(call: &MeasuredCall) -> Result<MetricDirection, Unavailable> {
-    match call.argument("direction") {
-        Some(MeasuredArgument::Vector(vector)) => {
-            MetricDirection::try_new(*vector).map_err(|_| invalid("`direction` is no direction"))
-        }
-        _ => Err(invalid("`direction` is required")),
-    }
+/// Twice the area of a ring, positive where it runs counter-clockwise.
+fn area(ring: &[[f64; 2]]) -> f64 {
+    let first = ring.first().copied().unwrap_or_default();
+    ring.windows(2)
+        .map(|pair| {
+            let [a, b] = [pair[0], pair[1]].map(|p| [p[0] - first[0], p[1] - first[1]]);
+            a[0] * b[1] - a[1] * b[0]
+        })
+        .sum()
 }
 
-/// The members `object` reaches, placed along the direction, and the
-/// object itself.
+/// `member` along `course`: the foot of its centre, and its ends where the
+/// course runs straight past all of it.
+fn on_course(
+    (course, plan): (&Course, bool),
+    member: &ObjectId,
+    context: &RuleContext<'_>,
+) -> Result<Placed, Unavailable> {
+    let centre = spans(context)?
+        .measure_centre(member)
+        .map_err(|error| incomplete(message!("{member}: {error}", member, error)))?;
+    let extents = extents(context)?;
+    let because = |error: &axioval_engine::VerticalExtentError| {
+        let (reason, why) = extent_error(error);
+        (reason, message!("{id}: {why}", id = member, why))
+    };
+    let mut evidence = vec![centre.evidence().clone()];
+    let [x, y] = centre.point();
+    let (mut at, mut within) = ([x, y, 0.0], centre.radius_metres());
+    if !plan {
+        let height = extents
+            .measure_vertical_extent(member)
+            .map_err(|error| because(&error))?;
+        let end = |end: axioval_engine::ElevationInterval| (end.lower_metres(), end.upper_metres());
+        let (low, high) = middle(end(height.bottom()), end(height.top()));
+        at[2] = f64::midpoint(low, high);
+        within += (high - low) / 2.0;
+        evidence.push(height.evidence().clone());
+    }
+    let foot = course.foot(at, within);
+    let turned = || message!("the line turns beside {member}", member);
+    let ends = MetricDirection::try_new(foot.direction)
+        .map_err(|_| turned())
+        .and_then(|direction| {
+            let extent = extents
+                .measure_directional_extent(member, direction)
+                .map_err(|error| because(&error).1)?;
+            let reach = Placed::of(member.clone(), &extent, course.off);
+            evidence.push(extent.evidence().clone());
+            // From the model's origin to the course's own place there.
+            let foot_along: f64 = foot.at.iter().zip(foot.direction).map(|(p, d)| p * d).sum();
+            let middle = f64::midpoint(foot.station.0, foot.station.1);
+            let shifted = |span: Span| {
+                let by = middle - foot_along;
+                ((span.0 + by).next_down(), (span.1 + by).next_up())
+            };
+            let (low, high) = reach.ends?;
+            let (low, high) = (shifted(low), shifted(high));
+            let (from, to) = foot.straight;
+            if low.0 < from - 1.0e-9 || high.1 > to + 1.0e-9 {
+                return Err(turned());
+            }
+            Ok((low, high))
+        });
+    Ok(Placed {
+        object: member.clone(),
+        ends,
+        centre: foot.station,
+        at: Some(([foot.at[0], foot.at[1]], within + course.off)),
+        evidence,
+    })
+}
+
+/// The members `object` reaches, placed along the line, and the line itself.
 fn placed(
     call: &MeasuredCall,
     object: &ObjectId,
     context: &RuleContext<'_>,
-) -> Result<(Placed, Vec<Placed>), Unavailable> {
-    let along = direction(call)?;
-    let extents = context
-        .services
-        .get::<VerticalExtentServiceHandle>()
-        .ok_or_else(|| {
-            (
-                NotEvaluatedReason::MissingService,
-                "the vertical-extent service is not registered".to_owned(),
-            )
-        })?;
+) -> Result<(Line, Vec<Placed>), Unavailable> {
+    let along = along(call, object, context)?;
     let Some(MeasuredArgument::Path(steps)) = call.argument("member_path") else {
         return Err(invalid("`member_path` is required"));
     };
@@ -110,20 +351,70 @@ fn placed(
         .filter(|candidate| kinds.contains(&candidate.id))
         .collect();
     let (reached, _) = Traversal::path(steps)?.related(context, object, &universe)?;
-    let measure = |id: &ObjectId| {
-        extents
-            .measure_directional_extent(id, along)
-            .map(|extent| Placed::of(id.clone(), &extent))
-            .map_err(|error| {
-                let (reason, why) = extent_error(&error);
-                (reason, message!("{id}: {why}", id, why))
-            })
+    let (line, mut members) = match &along {
+        Along::Straight(direction, off, evidence) => {
+            let extents = extents(context)?;
+            let extent = |id: &ObjectId| {
+                extents
+                    .measure_directional_extent(id, *direction)
+                    .map_err(|error| {
+                        let (reason, why) = extent_error(&error);
+                        (reason, message!("{id}: {why}", id, why))
+                    })
+            };
+            let own = extent(object)?;
+            // A direction off by an angle moves an end by no more than that
+            // angle times how far the bodies reach.
+            let mut found = vec![(object.clone(), own)];
+            for id in &reached {
+                found.push((id.clone(), extent(id)?));
+            }
+            let far = found
+                .iter()
+                .flat_map(|(_, extent)| {
+                    [extent.lower().lower_metres(), extent.upper().upper_metres()]
+                })
+                .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), at| {
+                    (low.min(at), high.max(at))
+                });
+            let spread = 2.0 * off * (far.1 - far.0);
+            let mut placed = found
+                .iter()
+                .map(|(id, extent)| Placed::of(id.clone(), extent, spread));
+            let own = placed.next().ok_or_else(|| invalid("no line"))?;
+            let (from, to) = own.ends.map_err(incomplete)?;
+            let line = Line {
+                from,
+                to,
+                closed: false,
+                evidence: own.evidence.into_iter().chain(evidence.clone()).collect(),
+            };
+            let mut members: Vec<Placed> = placed.collect();
+            // Where a member stands in plan, as far as that is known.
+            if let Some(spans) = context.services.get::<PlanSpanServiceHandle>() {
+                for member in &mut members {
+                    member.at = spans
+                        .measure_centre(&member.object)
+                        .ok()
+                        .map(|centre| (centre.point(), centre.radius_metres()));
+                }
+            }
+            (line, members)
+        }
+        Along::Course(course, plan, evidence) => {
+            let members = reached
+                .iter()
+                .map(|member| on_course((course, *plan), member, context))
+                .collect::<Result<Vec<_>, _>>()?;
+            let line = Line {
+                from: (0.0, 0.0),
+                to: (course.length(), course.length()),
+                closed: course.closed,
+                evidence: evidence.clone(),
+            };
+            (line, members)
+        }
     };
-    let line = measure(object)?;
-    let mut members = reached
-        .iter()
-        .map(&measure)
-        .collect::<Result<Vec<_>, _>>()?;
     members.sort_by(|left, right| {
         left.centre
             .0
@@ -131,7 +422,32 @@ fn placed(
             .then(left.centre.1.total_cmp(&right.centre.1))
             .then(left.object.cmp(&right.object))
     });
+    if line.closed {
+        begin_past_the_widest_gap(&mut members, line.round());
+    }
     Ok((line, members))
+}
+
+/// Puts the members of a closed line `round` long in the order they follow one
+/// another in from the far side of the widest gap, stations past the line's
+/// end counting on: the order is then that along a line with two ends.
+fn begin_past_the_widest_gap(members: &mut [Placed], round: f64) {
+    let count = members.len();
+    let after = |index: usize| {
+        let next = members[(index + 1) % count].centre.0;
+        let on = if index + 1 == count { round } else { 0.0 };
+        next + on - members[index].centre.0
+    };
+    let widest = (0..count).max_by(|&a, &b| after(a).total_cmp(&after(b)));
+    let first = widest.map_or(0, |index| (index + 1) % count);
+    for member in &mut members[..first] {
+        let on = |span: Span| (span.0 + round, span.1 + round);
+        member.centre = on(member.centre);
+        if let Ok((low, high)) = &mut member.ends {
+            (*low, *high) = (on(*low), on(*high));
+        }
+    }
+    members.rotate_left(first);
 }
 
 /// Whether a member is the first (or the last): surely, surely not, or
@@ -199,6 +515,17 @@ fn decided(members: &[Placed]) -> (Vec<bool>, Vec<End>, Vec<End>) {
     (follows, first, last)
 }
 
+/// How far apart two members, or a member and an end, are: clear or between
+/// centres.
+fn apart(clear: bool, earlier: &Placed, later: &Placed) -> Result<Span, String> {
+    if !clear {
+        return Ok(minus(later.centre, earlier.centre));
+    }
+    let (low, _) = later.ends.clone()?;
+    let (_, high) = earlier.ends.clone()?;
+    Ok(minus(low, high))
+}
+
 /// The items of one object: its members in order along the line.
 #[allow(clippy::too_many_lines)] // One field after another, each worded.
 fn items(
@@ -211,19 +538,40 @@ fn items(
     let (follows, first, last) = decided(&members);
     let count = members.len();
     let length = Some(QuantityDimension::Length);
+    let origin = local_origin(context, &object.source);
     let mut items = Vec::with_capacity(count);
     for (place, member) in members.iter().enumerate() {
-        let exact = line.evidence.exact
-            && member.evidence.exact
-            && (place == 0 || members[place - 1].evidence.exact);
+        // The member before it: on a closed line, the first's is the last.
+        let round = line.round();
+        let before = match place.checked_sub(1) {
+            Some(before) => Some((&members[before], 0.0, follows[place])),
+            None if line.closed => {
+                let last_one = &members[count - 1];
+                let surely = first[0] == Some(true) && last[count - 1] == Some(true);
+                Some((last_one, round, surely))
+            }
+            None => None,
+        };
+        let exact =
+            line.exact() && member.exact() && before.is_none_or(|(before, _, _)| before.exact());
         let locator = |field: &str| format!("{LIST}:{object}:{}:{field}", member.object);
-        let along = |span: Span, field: &str| {
-            MemberValue::Measured(interval(
-                minus(span, line.low),
-                length,
-                line.evidence.exact && member.evidence.exact,
-                locator(field),
-            ))
+        let end_exact = line.exact() && member.exact();
+        let told = |span: Result<Span, String>, exact: bool, field: &str| match span {
+            Ok(span) => MemberValue::Measured(interval(span, length, exact, locator(field))),
+            Err(why) => MemberValue::Undecided { why },
+        };
+        let along = |span: Result<Span, String>, field: &str| {
+            let station = span.map(|span| {
+                let (low, high) = minus(span, line.from);
+                // Counted on past the end of a closed line, back on it.
+                let back = if line.closed && f64::midpoint(low, high) >= round {
+                    round
+                } else {
+                    0.0
+                };
+                (low - back, high - back)
+            });
+            told(station, end_exact, field)
         };
         let undecided = |what: &str| MemberValue::Undecided {
             why: message!(
@@ -237,85 +585,96 @@ fn items(
                 locator: locator(field),
             })
         };
-        let gap = if first[place] == Some(true) {
-            absent("gap")
-        } else if place > 0 && follows[place] {
-            let earlier = &members[place - 1];
-            let span = if clear {
-                minus(member.low, earlier.high)
-            } else {
-                minus(member.centre, earlier.centre)
-            };
-            MemberValue::Measured(interval(span, length, exact, locator("gap")))
-        } else {
-            MemberValue::Undecided {
+        let gap = match before {
+            _ if !line.closed && first[place] == Some(true) => absent("gap"),
+            Some((earlier, on, true)) => told(
+                apart(clear, earlier, member).map(|(low, high)| (low + on, high + on)),
+                exact,
+                "gap",
+            ),
+            _ => MemberValue::Undecided {
                 why: message!(
                     "which member {object} follows along the line is undecided by the stations measured",
                     object = member.object
                 ),
-            }
+            },
         };
-        let end_exact = line.evidence.exact && member.evidence.exact;
-        let start_gap = match first[place] {
-            Some(true) => MemberValue::Measured(interval(
-                minus(if clear { member.low } else { member.centre }, line.low),
-                length,
-                end_exact,
-                locator("start_gap"),
-            )),
-            Some(false) => absent("start_gap"),
-            None => undecided("first"),
+        let ends = member.ends.clone();
+        let end_gap = |end: End, field: &str, what: &str, span: Result<Span, String>| match end {
+            _ if line.closed => absent(field),
+            Some(true) => told(span, end_exact, field),
+            Some(false) => absent(field),
+            None => undecided(what),
         };
-        let end_gap = match last[place] {
-            Some(true) => MemberValue::Measured(interval(
-                minus(line.high, if clear { member.high } else { member.centre }),
-                length,
-                end_exact,
-                locator("end_gap"),
-            )),
-            Some(false) => absent("end_gap"),
-            None => undecided("last"),
+        let start = if clear {
+            ends.clone().map(|(low, _)| minus(low, line.from))
+        } else {
+            Ok(minus(member.centre, line.from))
+        };
+        let rest = if clear {
+            ends.clone().map(|(_, high)| minus(line.to, high))
+        } else {
+            Ok(minus(line.to, member.centre))
         };
         let truth = |end: End, what: &str| match end {
+            _ if line.closed => MemberValue::Truth {
+                value: false,
+                locator: locator(what),
+            },
             Some(value) => MemberValue::Truth {
                 value,
                 locator: locator(what),
             },
             None => undecided(what),
         };
+        let mut fields = MemberFields::from([
+            (
+                "member",
+                MemberValue::Objects {
+                    objects: vec![member.object.clone()],
+                },
+            ),
+            (
+                "what",
+                MemberValue::Text {
+                    text: member.object.to_string(),
+                },
+            ),
+            ("station", along(Ok(member.centre), "station")),
+            ("from", along(ends.clone().map(|(low, _)| low), "from")),
+            ("to", along(ends.map(|(_, high)| high), "to")),
+            ("gap", gap),
+            (
+                "start_gap",
+                end_gap(first[place], "start_gap", "first", start),
+            ),
+            ("end_gap", end_gap(last[place], "end_gap", "last", rest)),
+            ("first", truth(first[place], "first")),
+            ("last", truth(last[place], "last")),
+        ]);
+        let lies = member
+            .at
+            .map(|(at, within)| Place::new(origin, at, within, None).fields(POINT, &locator));
+        fields.extend(lies.unwrap_or_else(|| {
+            let unknown = || MemberValue::Undecided {
+                why: message!(
+                    "where {object} stands in plan is not measured",
+                    object = member.object
+                ),
+            };
+            vec![("x", unknown()), ("y", unknown())]
+        }));
         items.push(MeasuredMember {
             certain: true,
             exact,
-            evidence: std::iter::once(member.evidence.clone())
-                .chain(
-                    place
-                        .checked_sub(1)
-                        .map(|before| members[before].evidence.clone()),
-                )
-                .chain(std::iter::once(line.evidence.clone()))
+            evidence: member
+                .evidence
+                .iter()
+                .chain(before.iter().flat_map(|(before, _, _)| &before.evidence))
+                .chain(&line.evidence)
+                .cloned()
                 .collect(),
-            fields: MemberFields::from([
-                (
-                    "member",
-                    MemberValue::Objects {
-                        objects: vec![member.object.clone()],
-                    },
-                ),
-                (
-                    "what",
-                    MemberValue::Text {
-                        text: member.object.to_string(),
-                    },
-                ),
-                ("station", along(member.centre, "station")),
-                ("from", along(member.low, "from")),
-                ("to", along(member.high, "to")),
-                ("gap", gap),
-                ("start_gap", start_gap),
-                ("end_gap", end_gap),
-                ("first", truth(first[place], "first")),
-                ("last", truth(last[place], "last")),
-            ]),
+            fields,
         });
     }
     Ok(items)

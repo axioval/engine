@@ -301,7 +301,7 @@ pub use driving::{
     DrivingServiceHandle,
 };
 pub use member_axis::{
-    AxisStretch, Beside, MemberAxes, MemberAxis, MemberAxisError, MemberAxisService,
+    AxisBend, AxisStretch, Beside, MemberAxes, MemberAxis, MemberAxisError, MemberAxisService,
     MemberAxisServiceHandle,
 };
 pub use narrow_way::{NarrowPlace, NarrowWayRequest, NarrowWays};

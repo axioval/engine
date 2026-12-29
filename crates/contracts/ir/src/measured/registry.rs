@@ -7775,6 +7775,7 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
              der erreichten Objekte abweicht, in `[0, π/2]`: die Schiefe eines Pfeilers.",
         ),
     },
+    super::members::views::SKY_SHARE,
     MeasuredDescriptor {
         name: SLOPE,
         parameters: &[FACE, FACING[0], FACING[1]],
@@ -8772,6 +8773,7 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
              Grenze.",
         ),
     },
+    super::members::views::VIEW_ANGLE,
     plain!(
         MEASURED_VOLUME,
         Some(QuantityDimension::Volume),

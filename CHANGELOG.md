@@ -43,6 +43,9 @@ All notable changes are documented here. This project follows Semantic Versionin
   Hosts answer `TerrainService::measure_gap`, which refuses by default (#637).
 - `bends` lists the bends and corners of a pipe, a cable or a bar with their radius,
   angle and the straight lengths beside them (#657).
+- `view_angle` is the horizontal angle the windows of a space open to an eye, `sky_share`
+  the share of its floor from which some sky is seen, and `window_views` lists how far
+  each window looks (#654).
 - `envelope_intrusions` takes a `widening` table by radius and `cant=true`, so that one
   rule sweeps a clearance gauge through straights, transitions and bends. Hosts say
   with `AlignmentService::envelopes_follow` that they honour it (#659).

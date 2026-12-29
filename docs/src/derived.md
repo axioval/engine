@@ -539,6 +539,8 @@ ignoring ASCII case):
 | `area` | its footprint area, overlaps counted once | `PlanAreaService::measure_footprint` |
 | `volume` | its enclosed volume, of the union of its closed items or parts | `ProximityService::measure_body_volume` |
 | `volume_between[;from=<m>][;to=<m>]` | how much of its volume lies between two heights of the model | built in, over the body |
+| `view_angle;windows=<windows>[;at=<objects>][;height=<m>][;inset=<m>]` | of a space: the horizontal angle its windows open to an eye, at the place where it is the least ([Views through windows](#views-through-windows)) | built in, over the bodies |
+| `sky_share;windows=<windows>[;obstacles=<objects>][;height=<m>]` | of a space: the share of its floor from which some sky is seen through its windows | built in, over the bodies |
 | `volume_below_ground;terrain=original\|finished`, `volume_above_ground;terrain=…` | how much of its volume lies below the supplied terrain and above it ([Volumes above and below a height or the ground](#volumes-above-and-below-a-height-or-the-ground)) | `TerrainService::measure_volume` |
 | `earthwork_volume;side=cut\|fill` | what is dug or filled between the original and the finished terrain over the object's footprint | `TerrainServiceHandle::measure_earthworks` |
 | `x`, `y`, `z` | the world coordinates of its placement origin, a length, always exact | `ObjectFrameService` |
@@ -1758,6 +1760,7 @@ sites that cite a value exact:
 | `embedded_stretches` (members) | the other object's body is | its deviation, more where the axis meets it at a flat angle |
 | `facing_gaps` (members) | both bodies are | both bodies' deviations |
 | `water_basins` (members) | every body named is | the bodies' deviation over the water's area and round its edge |
+| `window_views` (members) | the space, its windows and the obstacles are | the bodies' deviation |
 | `layer_junctions` (members) | both bodies are | both bodies' deviations |
 | `reached_spaces` (members) | always; a door known only roughly refuses the list | `doors` is a range where a shorter way may be open |
 | `farthest_distance`, `farthest_place` (members) | every footprint read is | twice the greatest deviation; round `blockers` also half the spacing of the places a way may end at |
@@ -1766,6 +1769,8 @@ sites that cite a value exact:
 | `overhangs` (members) | both outlines are, and the zone is stated exactly | both outlines' deviations, the zone's accuracy, and more on a slanting edge |
 | `terrain_distances` (members) | the body is exact and the terrain's accuracy is zero | the terrain's accuracy, and the body's deviation along the steepest ground |
 | `volume_between`, `volume_below_ground`, `volume_above_ground`, `earthwork_volume` | the body is and the terrain's accuracy is zero | what the body's volume is known within, and the terrain's accuracy over its footprint |
+| `view_angle` | the space and its windows are | a ten-thousandth of a radian, and the bodies' deviation |
+| `sky_share` | never | the part of the floor left open, at most a hundredth unless many bodies stand outside |
 | `escape_verdicts` (members) | every walk, area and width an answer rests on is exact (a walk over a tessellation decides nothing) | nothing |
 | `circulation_verdicts` (members) | the circulation map and every placement an answer rests on are exact (a map on inexact evidence decides nothing) | nothing |
 | `clearance_checks` (members) | the component's placement, extents and every service answer a finding rests on are exact | the volume's positions, from the union to the common part |
@@ -1999,6 +2004,7 @@ and declare their parameters and typed fields:
 | `embedded_stretches` (`in`) | the stretches of a member's axis inside other objects and outside them ([A member inside and beside others](#a-member-inside-and-beside-others)) | `other`, `inside`, `axis`, `length`, `before`, `after`, `reach`, `first`, `last`, `start_x` … `end_z` |
 | `facing_gaps` (`to`, `reach`, `from`) | how far apart the object and others stand where they face each other ([Gaps between facing faces](#gaps-between-facing-faces)) | `other`, `least`, `greatest`, `length`, `area`, `x`, `y`, `z` |
 | `water_basins` (`with`, `level`, `joint`) | the water standing on the object with what stands round it ([Water a surface holds](#water-a-surface-holds)) | `volume`, `depth`, `level`, `area`, `runs_over`, `x`, `y` |
+| `window_views` (`windows`, `obstacles`, `height`) | the windows of a space and how far off what stands before them is ([Views through windows](#views-through-windows)) | `window`, `distance`, `nearest` |
 | `layer_junctions` (`with`, `layer`, `whole`, `joint`, `reach`) | whether chosen layers of the element run on into each element it meets ([Layers where elements meet](#layers-where-elements-meet)) | `other`, `layer`, `other_layer`, `touches`, `gap`, `length`, `junction` |
 | `reached_spaces` (`through`, `spaces`, `stop`, `path`, `from`, `storey`) | the spaces one gets to from the object through doors and openings ([Spaces reached through doors](#spaces-reached-through-doors)) | `space`, `doors`, `last`, `stops`, `storeys` |
 | `farthest_place` (`from`, `blockers`) | the place of the object's footprint farthest from the nearest of others ([The farthest place of a room](#the-farthest-place-of-a-room)) | `distance`, `x`, `y` |
@@ -2785,6 +2791,48 @@ them, whether it `stops` the way and its `storeys`. Two stairs reaching one corr
 both reach its rooms. What only lies past a door that may not be one, or may be a
 `stop`, is a possible member. A door whose spaces cannot be read may lead anywhere, so
 nothing is evaluated; name it in `stop` to leave it out.
+
+### Views through windows
+
+Three measurements of a space tell what is seen through its windows. A window belongs
+to the space where it stands in one of its walls; one looks through its outline twice,
+in the wall's inner face and at the window's outer one, so a thick wall narrows the
+view from the side. No daylight is simulated.
+
+- `view_angle;windows=<windows>[;at=<objects>][;height=<m>][;inset=<m>]` is the
+  horizontal angle all windows together open to an eye `height` above the floor
+  (1.2 m unless stated), at the place where it is the least: of the middles of the
+  objects `at` names, such as desks, or of every place of the floor at least `inset`
+  (0.5 m) from its walls.
+- `window_views;windows=<windows>[;obstacles=<objects>][;height=<m>]` lists the windows,
+  each with the `distance` in plan to the `nearest` obstacle that can be seen through
+  it at that height, `null` where nothing stands there.
+- `sky_share;windows=<windows>[;obstacles=<objects>][;height=<m>]` is the share of the
+  floor from which some sky is seen past the obstacles, looked for `height` above it
+  (0.85 m).
+
+"The sky is seen from half the floor, and the view reaches 20 m through some window":
+
+```json
+{"kind": "and", "operands": [
+  {"kind": "compare", "operator": "greaterThanOrEquals",
+   "left": {"kind": "property", "propertySet": "axioval:measured",
+            "property": "sky_share;windows=IfcWindow;obstacles=@surroundings"},
+   "right": {"kind": "literal", "value": {"type": "number", "value": 0.5}}},
+  {"kind": "aggregate", "function": "any",
+   "over": {"kind": "measured", "name": "window_views;windows=IfcWindow;obstacles=@surroundings"},
+   "value": {"kind": "compare", "operator": "greaterThanOrEquals",
+             "left": {"kind": "coalesce", "operands": [
+               {"kind": "property", "propertySet": "axioval:member", "property": "distance"},
+               {"kind": "literal", "value": {"type": "quantity", "value": 1000, "unit": "m"}}]},
+             "right": {"kind": "literal", "value": {"type": "quantity", "value": 20, "unit": "m"}}}}]}
+```
+
+The floor is not sampled: it is halved until less than a hundredth of it is left open,
+so `sky_share` is always a small range. Name the building's own walls and balconies
+among the obstacles where they stand before a window; a window looked through is
+never one. A roof window or a slanted one of the space leaves the values not
+evaluated.
 
 ### Water a surface holds
 

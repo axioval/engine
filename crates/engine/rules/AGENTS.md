@@ -96,6 +96,8 @@ Every expression node spends the expression evaluation budget the runtime entere
 
 `sight_fields.rs` lists `sight_field_bodies` (#646) from one `SightField` per other alignment.
 
+`window_views.rs` measures `view_angle`, `sky_share` and `window_views` (#654) with `axioval_engine::RoomFloor`: pieces of the floor told apart by how far a shadow's edge may move over them, never by samples. A place never lies beyond a wall of its room, which tells the side a wall beside it hides.
+
 `member_ends.rs` measures `member_ends` (#655) and `ladders.rs` `ladder_rungs` (#648), both from body surfaces with the geometry in `axioval_engine` (`MemberEnd`, `Ladder`). An object flush with an end is beside it, never ahead: keep the cap's own plane as the border between the two.
 
 `tracks.rs` measures `alignment_crossings` and `alignment_spacing` (#653) from one `AlignmentPair` per other alignment and range.

@@ -49,6 +49,7 @@ pub(super) mod scans;
 mod searches;
 mod stretches;
 mod tracks;
+pub(super) mod views;
 pub(super) mod volumes;
 mod walking;
 pub(super) mod ways;
@@ -6718,6 +6719,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             ),
         ],
     },
+    views::WINDOW_VIEWS,
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "zone_checks",

@@ -460,6 +460,21 @@ const COVERED: &[(&str, &str, &str)] = &[
         "a_sight_field_is_as_exact_as_the_bodies_in_it",
     ),
     (
+        "view_angle",
+        "tests/window_views.rs",
+        "an_angle_of_view_is_as_exact_as_the_room_and_its_windows",
+    ),
+    (
+        "sky_share",
+        "tests/window_views.rs",
+        "the_share_seeing_the_sky_is_told_within_a_hundredth",
+    ),
+    (
+        "window_views",
+        "tests/window_views.rs",
+        "a_view_reaches_as_exactly_as_what_stands_there_is_drawn",
+    ),
+    (
         "sections_along",
         "tests/alignment_pieces.rs",
         "a_body_is_followed_as_exactly_as_it_is_drawn",

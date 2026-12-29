@@ -157,6 +157,7 @@ mod value_classes;
 mod wall_sides;
 mod wall_spacing;
 mod water;
+mod window_views;
 
 pub use accessible_route::AccessibleRoute;
 pub use allowed_profile::AllowedProfile;
@@ -449,6 +450,7 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
         .and_then(|registry| registry.register_measured(bends::BendMeasures))
         .and_then(|registry| registry.register_measured(facings::FacingMeasures))
         .and_then(|registry| registry.register_measured(water::WaterMeasures))
+        .and_then(|registry| registry.register_measured(window_views::WindowMeasures))
         .and_then(|registry| registry.register_measured(sight_fields::SightFieldMeasures))
         .and_then(|registry| registry.register_measured(layer_junctions::JunctionMeasures))
         .and_then(|registry| registry.register_measured(reached::ReachedMeasures))

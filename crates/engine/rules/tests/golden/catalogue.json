@@ -89437,7 +89437,7 @@
         }
       ],
       "definedFor": [
-        "any"
+        "body"
       ],
       "unit": "m",
       "available": true
@@ -89592,7 +89592,7 @@
         }
       ],
       "definedFor": [
-        "any"
+        "body"
       ],
       "unit": "m",
       "available": true
@@ -91004,6 +91004,102 @@
         "body"
       ],
       "unit": "rad",
+      "available": true
+    },
+    {
+      "name": "sky_share",
+      "parameters": [
+        {
+          "key": "windows",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The windows looked through: source kinds, or `@` a selector parameter of the rule. Those in no wall of the room are left out."
+            },
+            {
+              "language": "de",
+              "text": "Die Fenster, durch die geblickt wird: Quellarten oder mit `@` ein Selektorparameter der Regel. Solche in keiner Wand des Raums bleiben außer Betracht."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "obstacles",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "What stands outside: source kinds, or `@` a selector parameter of the rule, never a window looked through; nothing without it."
+            },
+            {
+              "language": "de",
+              "text": "Was draußen steht: Quellarten oder mit `@` ein Selektorparameter der Regel, nie ein Fenster, durch das geblickt wird; ohne Angabe nichts."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "height",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0.85",
+          "help": [
+            {
+              "language": "en",
+              "text": "How high above the floor the sky is looked for from, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Aus welcher Höhe über dem Fußboden nach dem Himmel geblickt wird, in Metern."
+            }
+          ],
+          "references": "length"
+        }
+      ],
+      "services": [
+        "proximity",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the space or a selected body has no surface that can be measured",
+        "a window of the room slants or lies in its ceiling",
+        "whether a window is selected is undecided"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Share of the floor seeing the sky"
+        },
+        {
+          "language": "de",
+          "text": "Anteil des Bodens mit Himmelssicht"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "From what share of the floor of a space, 0 to 1, some sky is seen through its windows past what stands outside: the part before the no-sky line. Told within a hundredth."
+        },
+        {
+          "language": "de",
+          "text": "Von welchem Anteil des Fußbodens eines Raums, 0 bis 1, durch seine Fenster an dem vorbei, was draußen steht, etwas Himmel zu sehen ist. Auf ein Hundertstel bestimmt."
+        }
+      ],
+      "definedFor": [
+        "space"
+      ],
+      "unit": "1",
       "available": true
     },
     {
@@ -93819,6 +93915,123 @@
         "body"
       ],
       "unit": "m2",
+      "available": true
+    },
+    {
+      "name": "view_angle",
+      "parameters": [
+        {
+          "key": "windows",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The windows looked through: source kinds, or `@` a selector parameter of the rule. Those in no wall of the room are left out."
+            },
+            {
+              "language": "de",
+              "text": "Die Fenster, durch die geblickt wird: Quellarten oder mit `@` ein Selektorparameter der Regel. Solche in keiner Wand des Raums bleiben außer Betracht."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "height",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "1.2",
+          "help": [
+            {
+              "language": "en",
+              "text": "How high the eye is above the floor, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Wie hoch das Auge über dem Fußboden ist, in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "at",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The places looked from, by the middle of each: workplaces, a desk. Without it every place of the floor."
+            },
+            {
+              "language": "de",
+              "text": "Die Orte, von denen aus geblickt wird, jeweils ihre Mitte: Arbeitsplätze, ein Tisch. Ohne Angabe jede Stelle des Fußbodens."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "inset",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0.5",
+          "help": [
+            {
+              "language": "en",
+              "text": "How far the places of the floor lie from its walls at least, in metres; not for those `at` names."
+            },
+            {
+              "language": "de",
+              "text": "Wie weit die Stellen des Fußbodens mindestens von seinen Wänden liegen, in Metern; nicht für die Orte aus `at`."
+            }
+          ],
+          "references": "length"
+        }
+      ],
+      "dimension": "plane_angle",
+      "services": [
+        "proximity",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the space or a selected body has no surface that can be measured",
+        "a window of the room slants or lies in its ceiling",
+        "whether a window is selected is undecided"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Angle of view"
+        },
+        {
+          "language": "de",
+          "text": "Sichtwinkel"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The horizontal angle the windows of a space open to an eye in it, all of them together, at the place where it is the least. The wall a window stands in narrows it from the side, and so do the walls of the room."
+        },
+        {
+          "language": "de",
+          "text": "Der waagerechte Winkel, den die Fenster eines Raums einem Auge darin zusammen öffnen, an der Stelle, wo er am kleinsten ist. Die Wand, in der ein Fenster steht, verengt ihn von der Seite, ebenso die Wände des Raums."
+        }
+      ],
+      "definedFor": [
+        "space"
+      ],
+      "unit": "rad",
       "available": true
     },
     {
@@ -140236,6 +140449,183 @@
       ],
       "definedFor": [
         "any"
+      ],
+      "lastingKey": null,
+      "available": true
+    },
+    {
+      "name": "window_views",
+      "parameters": [
+        {
+          "key": "windows",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The windows looked through: source kinds, or `@` a selector parameter of the rule. Those in no wall of the room are left out."
+            },
+            {
+              "language": "de",
+              "text": "Die Fenster, durch die geblickt wird: Quellarten oder mit `@` ein Selektorparameter der Regel. Solche in keiner Wand des Raums bleiben außer Betracht."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "obstacles",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "What stands outside: source kinds, or `@` a selector parameter of the rule, never a window looked through; nothing without it."
+            },
+            {
+              "language": "de",
+              "text": "Was draußen steht: Quellarten oder mit `@` ein Selektorparameter der Regel, nie ein Fenster, durch das geblickt wird; ohne Angabe nichts."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "height",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "1.2",
+          "help": [
+            {
+              "language": "en",
+              "text": "How high the eye is above the floor, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Wie hoch das Auge über dem Fußboden ist, in Metern."
+            }
+          ],
+          "references": "length"
+        }
+      ],
+      "services": [
+        "proximity",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the space or a selected body has no surface that can be measured",
+        "a window of the room slants or lies in its ceiling",
+        "whether a window is selected is undecided"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Views through windows"
+        },
+        {
+          "language": "de",
+          "text": "Ausblicke durch Fenster"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The windows of a space, each with how far off what stands before it is."
+        },
+        {
+          "language": "de",
+          "text": "Die Fenster eines Raums, jeweils mit der Entfernung dessen, was davor steht."
+        }
+      ],
+      "fields": [
+        {
+          "name": "window",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Window"
+            },
+            {
+              "language": "de",
+              "text": "Fenster"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The window."
+            },
+            {
+              "language": "de",
+              "text": "Das Fenster."
+            }
+          ]
+        },
+        {
+          "name": "distance",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Distance outside"
+            },
+            {
+              "language": "de",
+              "text": "Entfernung draußen"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The least distance in plan from its outer face to an obstacle at the height of the eye that can be seen through it from the room; `null` where nothing stands there."
+            },
+            {
+              "language": "de",
+              "text": "Der kleinste Abstand im Grundriss von seiner Außenseite zu einem Hindernis auf Augenhöhe, das vom Raum aus durch es zu sehen ist; `null`, wo nichts steht."
+            }
+          ]
+        },
+        {
+          "name": "nearest",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Nearest obstacle"
+            },
+            {
+              "language": "de",
+              "text": "Nächstes Hindernis"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "That obstacle."
+            },
+            {
+              "language": "de",
+              "text": "Dieses Hindernis."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "space"
       ],
       "lastingKey": null,
       "available": true

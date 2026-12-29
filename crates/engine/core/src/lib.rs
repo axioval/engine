@@ -316,6 +316,7 @@ pub use member_end::{EndGaps, MemberEnd, farthest_from_line, pointing, rise_angl
 pub use narrow_way::{NarrowPlace, NarrowWayRequest, NarrowWays};
 pub use overhang::{Overhang, overhangs};
 pub use plan_figure::PlanFigure;
+pub use room_view::{NoWindow, RoomFloor, RoomWindow};
 pub use schema::ColumnKind;
 pub use sight_field::{SightField, SightFieldBody, SightFieldRequest, SightFieldView};
 
@@ -1373,6 +1374,7 @@ mod release_gaps;
 mod renamed;
 mod resources;
 pub mod revision;
+mod room_view;
 mod route_legs;
 mod rule_outcomes;
 mod section;

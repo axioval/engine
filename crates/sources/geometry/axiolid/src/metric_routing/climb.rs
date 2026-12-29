@@ -238,6 +238,38 @@ pub(super) enum Found {
 }
 
 impl Routing {
+    /// The bodies a walk over the connector `id` may meet: the measured ones,
+    /// but for those known only within bounds, which count with the bounded
+    /// ones near it where the routing [`Self::guards`] against them.
+    fn overhead(
+        &self,
+        id: &ObjectId,
+        obstacles: &[Obstacle<'_>],
+        bounded: &[crate::walkable::BoundedObstacle<'_>],
+        height: f64,
+    ) -> Vec<ObjectId> {
+        let extent = self.geometry.enclosing_extent(id);
+        let near = |other: &crate::geometry::Extent| {
+            extent.is_none_or(|own| {
+                plan_gap(&([own.0[0], own.0[1]], [own.1[0], own.1[1]]), other) <= ON_SURFACE
+                    && other.0[2] < own.1[2] + height
+                    && other.1[2] > own.0[2]
+            })
+        };
+        let guards = self.guards.is_some();
+        obstacles
+            .iter()
+            .filter(|obstacle| guards || !crate::walkable::doubtful(obstacle))
+            .map(|obstacle| obstacle.id.clone())
+            .chain(
+                bounded
+                    .iter()
+                    .filter(|obstacle| guards && near(&obstacle.extent))
+                    .map(|obstacle| obstacle.id.clone()),
+            )
+            .collect()
+    }
+
     /// The requested connectors measured, and the levels reached from
     /// `seeds` through them.
     #[allow(clippy::too_many_lines, clippy::too_many_arguments)]
@@ -254,6 +286,9 @@ impl Routing {
         let (radius, step) = (profile.radius_metres(), profile.maximum_step_metres());
         let mut links = Vec::new();
         let mut unclimbed: Vec<(ObjectId, String)> = Vec::new();
+        // Beside a connector a body known only within bounds may stand in
+        // the way; the headroom above it is then not known.
+        let (_, bounded) = self.bounded_obstacles(prepared)?;
         for connector in routing.connectors() {
             let id = connector.object();
             // An avoided connector obstructs as any avoided body does, and
@@ -278,7 +313,7 @@ impl Routing {
                 let length = climb.length(routing.climb(), radius)?;
                 let passable = climb.passable(
                     &self.geometry,
-                    obstacles.iter().map(|obstacle| obstacle.id.clone()),
+                    self.overhead(id, obstacles, &bounded, profile.height_metres()),
                     2.0 * radius,
                     profile.height_metres(),
                 );
@@ -989,6 +1024,7 @@ impl Routing {
         self: &Arc<Self>,
         request: &FarthestPointRequest,
         routing: &ConnectorRouting,
+        guarded: Option<&Arc<Self>>,
         walks: &Walks,
     ) -> Result<FarthestPointOutcome, String> {
         let profile = request.profile();
@@ -1100,7 +1136,13 @@ impl Routing {
                 sources.push((vec![*point], beyond_lower[index], beyond_upper[index]));
             }
         }
-        let free = intersect(&floor.footprint, &stage.domain)?;
+        let footprint = Self::judged(
+            floor,
+            (&stage.level, &stage.domain),
+            (step, height),
+            guarded,
+        )?;
+        let free = intersect(&footprint, &stage.domain)?;
         if sources.is_empty() {
             if closed {
                 let point = inner_point(&free)
@@ -1158,7 +1200,7 @@ impl Routing {
          -> Result<Result<(f64, f64, Point2), Point2>, String> {
             let mut best: Option<(f64, Point2)> = None;
             let mut upper = 0.0_f64;
-            for piece in floor.footprint.polygons() {
+            for piece in footprint.polygons() {
                 let over = (&*stage.domain, &stage.narrow.barriers[..], seeded);
                 match sliver::farthest(map, over, piece, tolerance) {
                     Ok(found) => {

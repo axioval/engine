@@ -62,6 +62,7 @@
 //!   the nearest target. A part of the region no target reaches is
 //!   reported, with a point of it, only on a closed level.
 
+mod bounded;
 mod climb;
 mod kept;
 mod legs;
@@ -96,9 +97,9 @@ use crate::walkable::{
     BoundedObstacle, Clearance, EROSION_STEPS, Floor, MARGIN, ON_SURFACE, Obstacle, Plan,
     PortalFacts, PortalFrame, REACH, ROUTE_BUDGET, SWEEP_STEPS, Side, body, bounded_obstacles_of,
     bounded_obstructions, contains, corridor, crosses_mid_line, floor, intersect, join,
-    meets_barrier, mid_line, mid_line_barriers, obstacles_of, obstruction, plan_gap, polygon,
-    segment_cover, separated, sides, standing_points, states, subtract, touching, trapezoids,
-    union, witness_through,
+    meets_barrier, mid_line, mid_line_barriers, obstruction, plan_gap, polygon, segment_cover,
+    separated, sides, standing_points, states, subtract, touching, trapezoids, union,
+    witness_through,
 };
 
 use self::kept::{Against, Free};
@@ -187,6 +188,9 @@ pub struct AxiolidMetricRoutingService {
     /// The digest of what is declared in `routing`, taken once
     /// ([`Self::declared`]).
     declared: OnceLock<ContentDigest>,
+    /// `routing` with every body known only within bounds in the way, where
+    /// there is one ([`bounded`]).
+    guarded: OnceLock<Option<Arc<Routing>>>,
 }
 
 /// What a metric-routing service routes over: the geometry and the host's
@@ -201,6 +205,10 @@ pub(crate) struct Routing {
     portals: BTreeSet<ObjectId>,
     connectors: BTreeSet<ObjectId>,
     facts: PortalFacts,
+    /// The state this one guards: the same but for the bodies known only
+    /// within bounds, which stand in the way here and not there
+    /// ([`bounded`]).
+    guards: Option<Arc<Routing>>,
 }
 
 /// What the declarations yield, independent of any request.
@@ -215,6 +223,10 @@ pub(crate) struct Prepared {
     /// The extent enclosing each measured body, which every request reads
     /// of every obstacle.
     extents: HashMap<ObjectId, crate::geometry::Extent>,
+    /// The meshed bodies known only within bounds ([`walkable::doubtful`]).
+    ///
+    /// [`walkable::doubtful`]: crate::walkable::doubtful
+    doubtful: BTreeSet<ObjectId>,
 }
 
 /// Where a point stands: on a surface, or inside a portal's thickness.
@@ -281,8 +293,10 @@ impl AxiolidMetricRoutingService {
                 portals: BTreeSet::new(),
                 connectors: BTreeSet::new(),
                 facts: PortalFacts::default(),
+                guards: None,
             }),
             declared: OnceLock::new(),
+            guarded: OnceLock::new(),
         }
     }
 
@@ -293,7 +307,29 @@ impl AxiolidMetricRoutingService {
         Self {
             routing: Arc::new(declare(routing)),
             declared: OnceLock::new(),
+            guarded: OnceLock::new(),
         }
+    }
+
+    /// The routing with every body known only within bounds in the way; `None`
+    /// where there is none.
+    fn guarded(&self) -> Option<&Arc<Routing>> {
+        self.guarded
+            .get_or_init(|| {
+                let routing = &self.routing;
+                let any = !routing.prepared().doubtful.is_empty()
+                    || routing
+                        .geometry
+                        .unmeasured()
+                        .any(|(id, _)| routing.obstructs(id));
+                any.then(|| {
+                    Arc::new(Routing {
+                        guards: Some(Arc::clone(routing)),
+                        ..(**routing).clone()
+                    })
+                })
+            })
+            .as_ref()
     }
 
     /// The digest of everything the host declared beside the geometry.
@@ -306,6 +342,7 @@ impl AxiolidMetricRoutingService {
                 portals,
                 connectors,
                 facts,
+                guards: _,
             } = &*self.routing;
             ContentDigest::of(&(surfaces, portals, connectors, facts))
         })
@@ -415,6 +452,9 @@ impl Routing {
     /// What the declarations yield: the check's, prepared once for every
     /// request, rule and thread routing over them ([`PreparedRoutes`]).
     fn prepared(self: &Arc<Self>) -> Arc<Prepared> {
+        if let Some(open) = &self.guards {
+            return open.prepared();
+        }
         let key = PreparedKey {
             routing: Over(Arc::clone(self)),
             precision: Precision::Exact,
@@ -480,6 +520,7 @@ impl Routing {
                 .objects()
                 .filter_map(|(id, _)| Some((id.clone(), self.geometry.enclosing_extent(id)?)))
                 .collect(),
+            doubtful: self.doubtful(),
         }
     }
 
@@ -520,35 +561,35 @@ impl Routing {
             .collect()
     }
 
-    /// Every body that obstructs: all but the surfaces and portals and the
-    /// products that state no shape. An unmeasured one leaves free space
-    /// unknown.
-    fn obstacles(&self, prepared: &Prepared) -> Result<Vec<Obstacle<'_>>, String> {
-        if let Some((id, reason)) = self.geometry.unmeasured().find(|(id, _)| {
-            !self.surfaces.contains(*id)
-                && !self.portals.contains(*id)
-                && !self.geometry.is_shapeless(id)
-        }) {
-            return Err(message!(
-                "{id} has a body that was not measured, so free space is unknown: {reason}",
-                id,
-                reason
-            ));
-        }
-        obstacles_of(
-            &self.geometry,
-            self.geometry.objects().map(|(id, _)| id).filter(|id| {
-                !self.surfaces.contains(*id)
-                    && !self.portals.contains(*id)
-                    && !self.geometry.is_shapeless(id)
-            }),
-            |id| prepared.extents.get(id).copied(),
-        )
+    /// Whether a body may obstruct: any but the surfaces and portals and the
+    /// products that state no shape.
+    fn obstructs(&self, id: &ObjectId) -> bool {
+        !self.surfaces.contains(id) && !self.portals.contains(id) && !self.geometry.is_shapeless(id)
     }
 
-    /// As [`Self::obstacles`], except that an unmeasured body the host
-    /// bounds (an enclosure or authored boxes, #430) is returned apart, as
-    /// a possible obstacle. One without a bound still refuses; a product
+    /// The meshed bodies known only within bounds.
+    fn doubtful(&self) -> BTreeSet<ObjectId> {
+        self.geometry
+            .objects()
+            .map(|(id, _)| id)
+            .filter(|id| self.obstructs(id))
+            .filter(|id| {
+                crate::walkable::obstacles(&self.geometry, [*id])
+                    .is_ok_and(|found| found.iter().any(crate::walkable::doubtful))
+            })
+            .cloned()
+            .collect()
+    }
+
+    /// The measured bodies that obstruct, those known only within bounds
+    /// among them. An unmeasured one without a bound leaves free space
+    /// unknown.
+    fn obstacles(&self, prepared: &Prepared) -> Result<Vec<Obstacle<'_>>, String> {
+        Ok(self.bounded_obstacles(prepared)?.0)
+    }
+
+    /// The bodies that obstruct, an unmeasured one the host bounds (an
+    /// enclosure or authored boxes, #430) apart, as a possible obstacle. One without a bound still refuses; a product
     /// that states no shape obstructs nothing (#458).
     fn bounded_obstacles(
         &self,
@@ -584,50 +625,57 @@ impl Routing {
         )
     }
 
-    /// What the bounded obstacles may occupy in the band above any of the
-    /// level's floors and crossings, with their ids. Only the walk avoids
-    /// it: the lower bound and the separation never rest on it.
+    /// What the bodies known only within bounds may occupy in the band above
+    /// any of the `on` floors and `through` portals, with their ids: the
+    /// unmeasured ones the host bounds and the [`Prepared::doubtful`]. Only a
+    /// proven walk avoids it: no lower bound rests on it.
     fn possible(
+        &self,
         prepared: &Prepared,
-        level: &Level,
-        bounded: &[BoundedObstacle<'_>],
-        profile: MobilityProfile,
+        (on, through): (&[usize], &[usize]),
+        (measured, bounded): (&[Obstacle<'_>], &[BoundedObstacle<'_>]),
+        (step, height): (f64, f64),
     ) -> Result<(Plan, BTreeSet<ObjectId>), String> {
-        let (step, height) = (profile.maximum_step_metres(), profile.height_metres());
         let mut region = Plan::empty();
         let mut named = BTreeSet::new();
-        if bounded.is_empty() {
+        let doubtful: Vec<&Obstacle<'_>> = measured
+            .iter()
+            .filter(|obstacle| prepared.doubtful.contains(obstacle.id))
+            .collect();
+        if bounded.is_empty() && doubtful.is_empty() {
             return Ok((region, named));
         }
-        let floors = level
-            .floors
+        let floors = on
             .iter()
             .map(|index| &prepared.floors[*index])
             .map(|floor| (floor.bounds, floor.z0));
-        let crossings = level.crossings.iter().map(|index| {
+        let crossings = through.iter().map(|index| {
             let frame = &prepared.portals[*index].0;
-            let reach = frame.half + REACH;
-            let corners = [
-                frame.point(frame.u0, -reach),
-                frame.point(frame.u1, reach),
-                frame.point(frame.u0, reach),
-                frame.point(frame.u1, -reach),
-            ];
-            let bounds = corners.iter().fold(
-                ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]),
-                |(min, max), p| {
-                    (
-                        [min[0].min(p.x), min[1].min(p.y)],
-                        [max[0].max(p.x), max[1].max(p.y)],
-                    )
-                },
-            );
-            (bounds, frame.z0)
+            (around(frame), frame.z0)
         });
         for (bounds, z0) in floors.chain(crossings) {
-            for blocker in bounded_obstructions(bounded, &bounds, z0 + step, z0 + height)? {
+            let (lo, hi) = (z0 + step, z0 + height);
+            for blocker in bounded_obstructions(bounded, &bounds, lo, hi)? {
                 named.insert(blocker.id.clone());
                 region = join(&region, &blocker.plan)?;
+            }
+            for obstacle in &doubtful {
+                let deviation = self
+                    .geometry
+                    .fidelity(obstacle.id)
+                    .map_or(0.0, |fidelity| fidelity.deviation_metres());
+                let (min, max) = obstacle.extent;
+                if plan_gap(&bounds, &obstacle.extent) > deviation + ON_SURFACE
+                    || max[2] + deviation <= lo + ON_SURFACE
+                    || min[2] - deviation >= hi - ON_SURFACE
+                {
+                    continue;
+                }
+                let plan = crate::walkable::may_occupy(obstacle, deviation, lo, hi)?;
+                if !plan.is_empty() {
+                    named.insert(obstacle.id.clone());
+                    region = join(&region, &plan)?;
+                }
             }
         }
         Ok((region, named))
@@ -829,13 +877,28 @@ impl Routing {
         kept::free(self, level, against, band, ends)
     }
 
-    /// Measures a level's free region ([`Self::domain`]).
-    fn free(&self, prepared: &Prepared, key: &kept::FreeKey) -> Result<Plan, String> {
+    /// Measures a level's free region ([`Self::domain`]). What a body known
+    /// only within bounds may occupy is free here and taken where the
+    /// routing [`Self::guards`] another: that region is this one less it, and
+    /// the very same where nothing is.
+    fn free(&self, prepared: &Prepared, key: &kept::FreeKey) -> Result<Free, String> {
         let (step, height) = key.band();
         let against = key.against();
-        let mut obstacles = self.bounded_obstacles(prepared)?.0;
+        let (mut obstacles, bounded) = self.bounded_obstacles(prepared)?;
         obstacles.retain(|obstacle| Some(obstacle.id) != against.without);
         obstacles.extend(crate::walkable::obstacles(&self.geometry, against.avoided)?);
+        if let Some(open) = &self.guards {
+            let whole = kept::same(open, key)?;
+            let places = (key.floors(), key.opened());
+            let found = (&obstacles[..], &bounded[..]);
+            let (possible, _) = self.possible(prepared, places, found, (step, height))?;
+            return if possible.is_empty() {
+                Ok(whole)
+            } else {
+                subtract(&whole, &possible).map(Arc::new)
+            };
+        }
+        obstacles.retain(|obstacle| !prepared.doubtful.contains(obstacle.id));
         let obstacles = &obstacles;
         let on = |floor: usize| key.floors().contains(&floor);
         let floors = &prepared.floors;
@@ -854,26 +917,11 @@ impl Routing {
                     on(side.floor) && (frame.z0 - floors[side.floor].z0).abs() <= step + ON_SURFACE
                 })
             });
-            let reach = frame.half + REACH;
-            let corners = [
-                frame.point(frame.u0, -reach),
-                frame.point(frame.u1, reach),
-                frame.point(frame.u0, reach),
-                frame.point(frame.u1, -reach),
-            ];
-            let bounds = corners.iter().fold(
-                ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]),
-                |(min, max), p| {
-                    (
-                        [min[0].min(p.x), min[1].min(p.y)],
-                        [max[0].max(p.x), max[1].max(p.y)],
-                    )
-                },
-            );
+            let bounds = around(frame);
             let blocked = obstruction(obstacles, &bounds, frame.z0 + step, frame.z0 + height)?;
             domain = join(&domain, &corridor(frame, &sides, &blocked)?)?;
         }
-        Ok(domain)
+        Ok(Arc::new(domain))
     }
 
     /// Portals too narrow for the body. Their mid-line is a barrier for the
@@ -1137,7 +1185,13 @@ impl Routing {
         // A bounded obstacle (#430) is avoided by the walk alone: `open`,
         // `narrow` and so the lower bound and the separation stay as the
         // measured obstacles leave them.
-        let (possible, named) = Self::possible(prepared, &level, &bounded, profile)?;
+        let on: Vec<usize> = level.floors.iter().copied().collect();
+        let (possible, named) = self.possible(
+            prepared,
+            (&on, &level.crossings),
+            (&obstacles, &bounded),
+            (step, height),
+        )?;
         let walk = if possible.is_empty() {
             domain.clone()
         } else {
@@ -1614,14 +1668,35 @@ impl Routing {
         ))
     }
 
+    /// The part of a floor whose places are judged: all of it, or, beside a
+    /// routing `guarded` against the bodies known only within bounds, what is
+    /// free there. A place such a body may cover is no place to walk from.
+    fn judged(
+        floor: &Floor,
+        (level, domain): (&Level, &Free),
+        band: (f64, f64),
+        guarded: Option<&Arc<Self>>,
+    ) -> Result<Plan, String> {
+        let Some(guarded) = guarded else {
+            return Ok(floor.footprint.clone());
+        };
+        let free = kept::free(guarded, level, Against::default(), band, true)?;
+        if Arc::ptr_eq(&free, domain) {
+            Ok(floor.footprint.clone())
+        } else {
+            intersect(&floor.footprint, &free)
+        }
+    }
+
     #[allow(clippy::too_many_lines)]
     fn farthest(
         self: &Arc<Self>,
         request: &FarthestPointRequest,
+        guarded: Option<&Arc<Self>>,
         walks: &Walks,
     ) -> Result<FarthestPointOutcome, String> {
         if let Some(routing) = request.connectors() {
-            return self.farthest_across(request, routing, walks);
+            return self.farthest_across(request, routing, guarded, walks);
         }
         let profile = request.profile();
         let (radius, step, height) = (
@@ -1705,7 +1780,8 @@ impl Routing {
                 UnreachableRegionEvidence::new(request.clone(), at(point)?, completeness),
             ))
         };
-        let free = intersect(&floor.footprint, &domain)?;
+        let footprint = Self::judged(floor, (&level, &domain), (step, height), guarded)?;
+        let free = intersect(&footprint, &domain)?;
         if sorted.placed.is_empty() {
             if closed {
                 let point = inner_point(&free)
@@ -1741,7 +1817,7 @@ impl Routing {
         let mut best: Option<(f64, f64, Point2)> = None;
         let mut upper = 0.0_f64;
         let mut cells = 0;
-        for piece in floor.footprint.polygons() {
+        for piece in footprint.polygons() {
             match sliver::farthest(&map, (&domain, &[], &seeded), piece, tolerance) {
                 Ok(found) => {
                     cells += found.cells;
@@ -1785,7 +1861,7 @@ impl Routing {
         let Some((bracket, _, witness)) = best else {
             return Err(message!("{region_id} has no free walkable area", region_id));
         };
-        let (witness, moved) = sliver::inward([&floor.footprint, &domain], witness);
+        let (witness, moved) = sliver::inward([&footprint, &domain], witness);
         let bracket = (bracket - moved).max(0.0);
         // Missing free space only lengthens map routes, so the upper bound
         // stands; the lower bound needs every shortcut and target known.
@@ -2089,7 +2165,7 @@ impl MetricRoutingService for AxiolidMetricRoutingService {
         request: &NearestTargetRequest,
     ) -> Result<NearestTargetOutcome, MetricRoutingError> {
         let walks = Walks::new(WALK_STEPS);
-        walks.outcome(self.routing.nearest_within(request, &walks))
+        bounded::nearest(&self.routing, self.guarded(), request, &walks)
     }
 
     fn avoids_objects(&self) -> bool {
@@ -2104,8 +2180,7 @@ impl MetricRoutingService for AxiolidMetricRoutingService {
         &self,
         request: &ForcedWalkRequest,
     ) -> Result<ForcedWalkOutcome, MetricRoutingError> {
-        self.routing
-            .forced_within(request)
+        bounded::forced(&self.routing, self.guarded(), request)
             .map_err(MetricRoutingError::Unavailable)
     }
 
@@ -2129,7 +2204,7 @@ impl MetricRoutingService for AxiolidMetricRoutingService {
 
     fn route_legs(&self, request: &RouteLegsRequest) -> Result<RouteLegs, MetricRoutingError> {
         let walks = Walks::new(WALK_STEPS);
-        walks.outcome(self.routing.legs(request, &walks))
+        bounded::legs(&self.routing, self.guarded(), request, &walks)
     }
 
     fn farthest_point(
@@ -2137,8 +2212,29 @@ impl MetricRoutingService for AxiolidMetricRoutingService {
         request: &FarthestPointRequest,
     ) -> Result<FarthestPointOutcome, MetricRoutingError> {
         let walks = Walks::new(WALK_STEPS);
-        walks.outcome(self.routing.farthest_within(request, &walks))
+        bounded::farthest(&self.routing, self.guarded(), request, &walks)
     }
+}
+
+/// The plan bounds of a portal's corridor.
+fn around(frame: &PortalFrame) -> crate::walkable::Bounds2 {
+    let reach = frame.half + REACH;
+    [
+        frame.point(frame.u0, -reach),
+        frame.point(frame.u1, reach),
+        frame.point(frame.u0, reach),
+        frame.point(frame.u1, -reach),
+    ]
+    .iter()
+    .fold(
+        ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]),
+        |(min, max), p| {
+            (
+                [min[0].min(p.x), min[1].min(p.y)],
+                [max[0].max(p.x), max[1].max(p.y)],
+            )
+        },
+    )
 }
 
 /// The declarations a routing state was prepared from, compared and hashed
@@ -2179,7 +2275,7 @@ impl DerivationKind for PreparedRoutes {
     /// floors, the portal frames, their sides or the touching floors
     /// changing what they return.
     const VERSION: DerivationVersion = DerivationVersion::new(
-        1,
+        2,
         &[
             crate::derivations::AXIOLID_CORE,
             crate::derivations::AXIOLID_MESH,

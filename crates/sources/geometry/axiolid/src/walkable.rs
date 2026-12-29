@@ -1094,6 +1094,62 @@ pub(crate) fn bounded_obstructions(
     Ok(found)
 }
 
+/// Whether what `obstacle` occupies inside a band may only be bounded: a
+/// tessellation lies within its chord deviation of the true body, and a mesh
+/// with an open piece encloses nobody knows what (#661).
+pub(crate) fn doubtful(obstacle: &Obstacle<'_>) -> bool {
+    obstacle.tessellated
+        || crate::shell::pieces(obstacle.mesh)
+            .is_none_or(|pieces| pieces.iter().any(|piece| !piece.closed))
+}
+
+/// A plan region holding whatever a [`doubtful`] obstacle may occupy inside
+/// the band `lo < z < hi`, `deviation` its chord deviation.
+///
+/// # Errors
+///
+/// When the overlay fails; it names the obstacle.
+pub(crate) fn may_occupy(
+    obstacle: &Obstacle<'_>,
+    deviation: f64,
+    lo: f64,
+    hi: f64,
+) -> Result<Plan, String> {
+    let near = band_footprint(obstacle.id, obstacle.mesh, lo - deviation, hi + deviation);
+    if let Ok(plan) = near
+        && let Ok([_, more]) = crate::planar::bracket(
+            plan.polygons(),
+            deviation + BOUND_GROWTH,
+            overlay_tolerance()?,
+        )
+    {
+        return Ok(Plan::of(&more));
+    }
+    let mesh = obstacle.mesh;
+    let boxes = crate::shell::pieces(mesh)
+        .unwrap_or_default()
+        .iter()
+        .filter(|piece| piece.z.1 + deviation > lo && piece.z.0 - deviation < hi)
+        .filter_map(|piece| {
+            let corners = piece
+                .triangles
+                .iter()
+                .flat_map(|face| &mesh.indices[3 * face..3 * face + 3])
+                .map(|at| mesh.positions[*at as usize]);
+            let (mut min, mut max) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
+            for corner in corners {
+                for (axis, value) in corner.to_array().into_iter().enumerate() {
+                    min[axis] = min[axis].min(value);
+                    max[axis] = max[axis].max(value);
+                }
+            }
+            plan_box(&(min, max), deviation + BOUND_GROWTH)
+        })
+        .collect::<Vec<_>>();
+    union(boxes)
+        .map_err(|error| message!("the bound of {id} failed: {error}", id = obstacle.id, error))
+}
+
 pub(crate) fn bounds_gap(a: &Bounds2, b: &Bounds2) -> f64 {
     (0..2)
         .map(|axis| {

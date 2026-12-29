@@ -319,10 +319,11 @@ impl Routing {
     pub(super) fn farthest_within(
         self: &Arc<Self>,
         request: &FarthestPointRequest,
+        guarded: Option<&Arc<Self>>,
         walks: &Walks,
     ) -> Result<FarthestPointOutcome, String> {
         let shift = Shift::of(None, request.targets());
-        let outcome = self.farthest(request, walks)?;
+        let outcome = self.farthest(request, guarded, walks)?;
         let (Some(shift), FarthestPointOutcome::Bounded(bounded)) = (shift, &outcome) else {
             return Ok(outcome);
         };

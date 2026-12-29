@@ -61,14 +61,14 @@ impl DerivationKind for FreeLevels {
     /// obstacles' band footprints, the corridors or the overlay changing
     /// what they return.
     const VERSION: DerivationVersion =
-        DerivationVersion::new(1, &[AXIOLID_CORE, AXIOLID_MESH, AXIOLID_OVERLAY]);
+        DerivationVersion::new(2, &[AXIOLID_CORE, AXIOLID_MESH, AXIOLID_OVERLAY]);
     type Key = FreeKey;
     /// A level whose free region is not known refuses every walk alike.
     type Value = Result<Free, String>;
 
     fn build(key: &FreeKey, _: &Inputs<'_>) -> Result<Self::Value, DerivationError> {
         let routing = &key.routing.0;
-        Ok(routing.free(&routing.prepared(), key).map(Arc::new))
+        Ok(routing.free(&routing.prepared(), key))
     }
 
     fn precision(key: &FreeKey) -> Option<Precision> {
@@ -138,6 +138,17 @@ pub(super) fn free(
         avoided: against.avoided.to_vec(),
         without: against.without.cloned(),
         precision: Precision::Exact,
+    })
+    .map_err(|error| error.to_string())?
+    .as_ref()
+    .clone()
+}
+
+/// The region of `key` as `routing` measures it.
+pub(super) fn same(routing: &Arc<Routing>, key: &FreeKey) -> Result<Free, String> {
+    DerivationStore::derive_current::<FreeLevels>(&FreeKey {
+        routing: Over(Arc::clone(routing)),
+        ..key.clone()
     })
     .map_err(|error| error.to_string())?
     .as_ref()

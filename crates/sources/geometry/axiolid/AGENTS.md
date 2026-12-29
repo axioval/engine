@@ -829,12 +829,16 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   `doubt`. Never hold a width bound, a zone or a separation to it: leaving
   one out would change what is possible.
 - `src/metric_routing.rs` implements `MetricRoutingService` on the origin's
-  level. A single-pair route treats an unmeasured obstacle the host bounds
-  as a possible obstacle (#430, `bounded_obstacles`, the snapshot's
-  machinery): `possible` is subtracted from the walk's domain only, never
-  from `open`, `narrow` or the lower bound, so no `Blocked` or separation
-  rests on it; never let it into them. Every other query (nearest, farthest,
-  forced, weighted, across levels) still refuses any unmeasured body. `Blocked` needs complete evidence (every declared surface and portal
+  level. A body known only within bounds (unmeasured but bounded, #430; a
+  tessellation or a mesh that does not close, #661: `Prepared::doubtful`) is a
+  possible obstacle: `free` leaves it out, and `possible` is what it may
+  occupy. A single-pair route subtracts that from the walk's domain only,
+  never from `open`, `narrow` or the lower bound. Every other query runs
+  twice (`src/metric_routing/bounded.rs`): over the routing as declared, and
+  over its twin that `guards` it, whose free regions are less `possible` (the
+  very same `Arc` where nothing is, so exact answers stay exact). Lower
+  bounds and "unreachable" come from the first, walks and upper bounds from
+  the second; never let one into the other. `Blocked` needs complete evidence (every declared surface and portal
   measured, no connector touching the level) and a separation of the free
   region less the chord-proven bands around narrow portals' mid-lines. The
   `axiolid-route` path is a lower bound only: it can cut across outside gaps
@@ -848,7 +852,7 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   report the bracket for a body with a radius. Avoided objects
   (`avoids_objects` is true) join the obstacles through `obstacles` and
   the band cut, surfaces and portals included; never drop an avoided body
-  that cannot be measured, refuse. `trace_path` measures each object's plan
+  that cannot be measured at all, refuse. `trace_path` measures each object's plan
   footprint (a surface's floor, a body's projected triangles, a
   tessellation's grown plan box as an upper bound only) with
   `walkable::segment_cover`: the upper bound keeps pieces within `MARGIN` of

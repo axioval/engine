@@ -280,5 +280,5 @@ fn a_walk_to_nowhere_is_refused() {
     assert!(why.contains("nothing is selected for the walk"), "{why}");
     let (found, _) = ask(&HOUSE, &format!("route_legs;to=exit;doors=door;{WALK}"));
     let why = found.unwrap_err();
-    assert!(why.contains("go together"), "{why}");
+    assert!(why.contains("only with `door_path`"), "{why}");
 }

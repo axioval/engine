@@ -34,7 +34,8 @@ All notable changes are documented here. This project follows Semantic Versionin
 - `unitDimension` may be `time`.
 - `line_spacing` places members along the object itself with `along`: an axis of its
   placement, the longer side of its footprint, its outline all round or the axis it
-  is swept along; and states where each stands (`x`, `y`). `direction` alone took one
+  is swept along; and states where each stands (`x`, `y`). `together` makes one row of
+  members side by side. `direction` alone took one
   direction of the model, so walls at different angles needed a rule each (#636).
 - `terrain_distances` measures the top or the underside of an object against the
   supplied terrain at every place of its plan, or all round its outline: the least

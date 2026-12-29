@@ -20,15 +20,15 @@ with the texts. Figures are left out. Take none of them for a rule.
 | Document | Requirement | Composed of | Composite | Open |
 |---|---|---|---|---|
 | Model building code | A needed corridor is wide enough for the people it serves | `narrowest_width`, `@lookup` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
-| Model building code | The parts of a corridor behind smoke doors stay below a stated length | route legs | corridor-length-limit | [#634](https://github.com/axioval/engine/issues/634) |
-| Model building code | A corridor with one direction of escape stays below a shorter length | route legs | corridor-length-limit | [#634](https://github.com/axioval/engine/issues/634) |
+| Model building code | The parts of a corridor behind smoke doors stay below a stated length | `route_legs` | corridor-length-limit | since [#634](https://github.com/axioval/engine/issues/634) |
+| Model building code | A corridor with one direction of escape stays below a shorter length | `route_legs` | corridor-length-limit | since [#634](https://github.com/axioval/engine/issues/634) |
 | Model building code | A needed stair runs through all storeys it serves in one stairwell | `@aggregate`, `spans-level` | **related-count** |  |
 | Model building code | Each storey of a stairwell has a window that opens, of a stated size | `light_area`, `@aggregate` | opening-per-storey |  |
 | Model building code | A stairwell has a smoke outlet at its top | `top`, `@aggregate` | position-in-room-height |  |
 | Model building code | Building parts in front of the outer wall reach out no further than stated | `uncovered_area` | projection-limit |  |
 | Model building code | Building parts in front of the wall take up at most a third of its width | united extent | projection-limit | [#647](https://github.com/axioval/engine/issues/647) |
 | Model building code | Bathrooms without a window have a vent | `@aggregate` | **related-count** |  |
-| Model building code | Rooms below ground are habitable only where the ground beside the windows lies low enough | terrain profile | height-to-terrain-at-every-place | [#637](https://github.com/axioval/engine/issues/637) |
+| Model building code | Rooms below ground are habitable only where the ground beside the windows lies low enough | `terrain_distances` | height-to-terrain-at-every-place | since [#637](https://github.com/axioval/engine/issues/637) |
 | Model building code | A light shaft before a cellar window reaches wide enough | `distance`, `extent` | **distance** |  |
 | Model building code | Guards at windows with a low sill | `sill_height`, `@aggregate` | guard-by-fall-height |  |
 | Model building code | The guard height depends on the fall height | `guard_edges`, `@lookup` | guard-by-fall-height | since [#632](https://github.com/axioval/engine/issues/632) |
@@ -40,7 +40,7 @@ with the texts. Figures are left out. Take none of them for a rule.
 | Model building code | A stairwell serves no more than a stated number of flats on a storey | reached spaces, `@aggregate` | units-served | [#643](https://github.com/axioval/engine/issues/643) |
 | Model building code | Bathrooms with a floor-level shower have the free area next to it | `clearance_checks` | **component-clearance** |  |
 | Model hotel regulation | Every guest room lies on two escape routes | `escape_verdicts` | **escape-route** |  |
-| Model hotel regulation | Corridors with a dead end stay below a stated length | route legs | corridor-length-limit | [#634](https://github.com/axioval/engine/issues/634) |
+| Model hotel regulation | Corridors with a dead end stay below a stated length | `route_legs` | corridor-length-limit | since [#634](https://github.com/axioval/engine/issues/634) |
 | Model hotel regulation | Room doors carry a rating and close by themselves | `@property` | **property-requirements** |  |
 | Model hotel regulation | A share of the beds lies in accessible rooms | `@aggregate`, `@divide` | share-of-population |  |
 | School buildings guideline | Classrooms reach two stairwells or one and the outside | `escape_verdicts` | **escape-route** |  |
@@ -62,8 +62,8 @@ with the texts. Figures are left out. Take none of them for a rule.
 | Assembly places guideline | Toilets for visitors by number in steps | `@aggregate`, `@lookup` | count-by-stepped-table | since [#632](https://github.com/axioval/engine/issues/632) |
 | Assembly places guideline | Each part of the audience has its own exits by its size | reached spaces, `@lookup` | route-width | [#643](https://github.com/axioval/engine/issues/643) |
 | Assembly places guideline | Stage and hall are divided by a rated wall | `adjacent-across` | separation-between-uses |  |
-| Assembly places guideline | An escape route leads through at most one other room | route legs | route-through-spaces | [#634](https://github.com/axioval/engine/issues/634) |
-| Assembly places guideline | The way keeps its width in the direction of escape | route legs | route-width | [#634](https://github.com/axioval/engine/issues/634) |
+| Assembly places guideline | An escape route leads through at most one other room | `route_legs` | route-through-spaces | since [#634](https://github.com/axioval/engine/issues/634) |
+| Assembly places guideline | The way keeps its width in the direction of escape | `route_legs` | route-width | since [#634](https://github.com/axioval/engine/issues/634) |
 | Assembly places guideline | Spectators see over the heads of the row in front | `z`, `x`, `@pairs` | sightline-over-rows |  |
 | Sales premises regulation | Main aisles are wide enough | `narrowest_width` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
 | Sales premises regulation | Every point of the sales room lies near a main aisle | `effective_share` | **effective-coverage** |  |
@@ -199,10 +199,10 @@ with the texts. Figures are left out. Take none of them for a rule.
 | DIN EN 12101-6 | Pressurised stairs have an outlet by volume flow | outside the model | | |
 | DIN EN 1838 | Escape signs are seen from every point of the way | `effective_share` | **effective-coverage** |  |
 | DIN EN 1838 | Escape signs are large enough for the viewing distance | farthest point | sign-size-by-distance | [#639](https://github.com/axioval/engine/issues/639) |
-| DIN EN 1838 | Emergency lights lie at each change of direction or level | route legs | device-along-route | [#634](https://github.com/axioval/engine/issues/634) |
+| DIN EN 1838 | Emergency lights lie at each change of direction or level | `route_legs`, distance to anchor | device-along-route | [#644](https://github.com/axioval/engine/issues/644) |
 | DIN VDE 0833-2 | Detectors lie a stated depth below the ceiling by room height | `distance`, `@lookup` | depth-below-ceiling | since [#632](https://github.com/axioval/engine/issues/632) |
 | DIN VDE 0833-2 | Joist bays deeper than stated have a detector each | `parallel_pairs`, `@aggregate` | device-per-bay |  |
-| DIN VDE 0833-2 | Manual call points lie at the exits and at a stated height | route legs, `bottom_above_level` | device-along-route | [#634](https://github.com/axioval/engine/issues/634) |
+| DIN VDE 0833-2 | Manual call points lie at the exits and at a stated height | `route_legs`, `bottom_above_level` | device-along-route | since [#634](https://github.com/axioval/engine/issues/634) |
 | DIN VDE 0833-2 | Raised floors higher than stated have detectors | `extent`, `@aggregate` | device-if-size |  |
 | DIN VDE 0833-2 | Detectors are not placed in the air stream of an outlet | `distance` | **distance** |  |
 | DIN EN 12845 | Sprinklers keep a stated depth below the ceiling | `distance` | depth-below-ceiling |  |
@@ -225,9 +225,9 @@ with the texts. Figures are left out. Take none of them for a rule.
 | ASR A1.7 | Doors in ways of vehicles have a way for people beside them | `distance`, `@aggregate` | device-near-each |  |
 | ASR A1.7 | Swing doors let one see through | `leaf_glazing` | **keyed-limit** |  |
 | ASR A1.8 | Width of ways by the number of people in steps | `narrowest_width`, `@lookup` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
-| ASR A2.3 | Escape width by the number of people in steps | route legs, `@lookup` | route-width | [#634](https://github.com/axioval/engine/issues/634), [#643](https://github.com/axioval/engine/issues/643) |
+| ASR A2.3 | Escape width by the number of people in steps | `route_legs`, `@lookup` | route-width | [#643](https://github.com/axioval/engine/issues/643) |
 | ASR A2.3 | The straight distance to an exit is no more than stated, and the walk no more than a factor of it | `travel_distance`, `distance` | **escape-route** |  |
-| ASR A2.3 | Escape ways have no steps, or slopes, in single places | route legs | route-without-steps | [#634](https://github.com/axioval/engine/issues/634) |
+| ASR A2.3 | Escape ways have no steps, or slopes, in single places | `route_legs` | route-without-steps | since [#634](https://github.com/axioval/engine/issues/634) |
 | ASR A2.3 | A safe place outside is large enough for the people | `area`, `@divide` | area-per-person |  |
 | ASR A3.4 | Glare from windows is avoided at screens | `azimuth`, `bearing` | orientation-to-window |  |
 | ASR A3.4 | A line of sight outside from every work place | `sight_view` | **component-visibility** |  |
@@ -243,7 +243,7 @@ with the texts. Figures are left out. Take none of them for a rule.
 | ASR V3a.2 | Door handles, switches and signs in reach | `bottom_above_level` | mounting-height |  |
 | DGUV Rule 108-003 | Kitchens keep ways between counters | `narrow_places` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
 | TRBS 2121-1 | Scaffolds stand near enough to the wall or have an inner guard | `distance` | **distance** |  |
-| TRBS 2121-1 | Scaffold bays have a way up at stated distances | spacing along | spacing-along-line | [#636](https://github.com/axioval/engine/issues/636) |
+| TRBS 2121-1 | Scaffold bays have a way up at stated distances | `line_spacing` | spacing-along-line | since [#636](https://github.com/axioval/engine/issues/636) |
 | DIN EN 12811-1 | Scaffold decks are wide enough by class | `rectangle_side`, `@lookup` | **keyed-limit** |  |
 | DIN 4420 | Protection scaffolds lie no lower than stated below the edge | `guard_edges` | **horizontal-guard** |  |
 | DGUV Regulation 38 | Ways on the site are wide enough and guarded above a height | `narrowest_width`, `guard_edges` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
@@ -293,10 +293,10 @@ with the texts. Figures are left out. Take none of them for a rule.
 | Land use ordinance | Buildings in open construction are no longer than stated | united extent | extent-of-group | [#647](https://github.com/axioval/engine/issues/647) |
 | Land use ordinance | Building parts may cross the building line by a small depth | projection beyond | projection-limit | [#651](https://github.com/axioval/engine/issues/651) |
 | Land use ordinance | Garages and paved areas count with a share | `zone_footprint_area` | plot-ratio |  |
-| Land use ordinance | Underground parts are covered with a stated depth of soil | terrain profile | height-to-terrain-at-every-place | [#637](https://github.com/axioval/engine/issues/637) |
+| Land use ordinance | Underground parts are covered with a stated depth of soil | `terrain_distances` | height-to-terrain-at-every-place | since [#637](https://github.com/axioval/engine/issues/637) |
 | State building codes | Buildings at the boundary have a stated length and mean height | united extent, `above_terrain` | extent-of-group | [#647](https://github.com/axioval/engine/issues/647) |
 | State building codes | The roof counts towards the height by its pitch | `slope`, `@lookup` | setback-check | since [#632](https://github.com/axioval/engine/issues/632) |
-| State building codes | Fences and walls at the boundary stay below a height at every place | terrain profile | height-to-terrain-at-every-place | [#637](https://github.com/axioval/engine/issues/637) |
+| State building codes | Fences and walls at the boundary stay below a height at every place | `terrain_distances` | height-to-terrain-at-every-place | since [#637](https://github.com/axioval/engine/issues/637) |
 | State building codes | Digging and filling beside the boundary stay below a stated height | terrain, `surface_distances` | cut-and-fill | [#645](https://github.com/axioval/engine/issues/645) |
 | State building codes | Not built areas of a plot are green | `zone_footprint_area` | plot-ratio |  |
 | State building codes | A storey counts as underground where its ceiling lies low over the ground | `above_terrain` | storey-above-ground |  |
@@ -328,12 +328,12 @@ with the texts. Figures are left out. Take none of them for a rule.
 | DIN 1986-100 | Water stands no higher than stated before the emergency overflow works | retained volume | ponding-depth | [#641](https://github.com/axioval/engine/issues/641) |
 | DIN 1986-100 | Rain beyond the design is held on the plot | retained volume | basin-capacity | [#641](https://github.com/axioval/engine/issues/641) |
 | DIN 1986-100 | Emergency overflows let the water fall free | `clearance_below` | **component-clearance** |  |
-| DIN 18533 | Waterproofing ends a stated height above the ground all round | terrain profile | height-to-terrain-at-every-place | [#637](https://github.com/axioval/engine/issues/637) |
+| DIN 18533 | Waterproofing ends a stated height above the ground all round | `terrain_distances` | height-to-terrain-at-every-place | since [#637](https://github.com/axioval/engine/issues/637) |
 | DIN 18533 | Waterproofing under walls joins that of the slab | layer junctions | layer-continuity | [#640](https://github.com/axioval/engine/issues/640) |
 | DIN 18533 | Water exposure class follows from the ground water level | `elevation_above_datum`, `@zone` | exposure-class-by-situation |  |
 | DIN 18534 | Waterproofing in wet rooms rises to a stated height by the shower | `layers`, `distance` | height-above-surface-limit |  |
 | DIN 18535 | The basin's waterproofing rises above the water level | `top` | height-above-surface-limit |  |
-| DIN 68800-2 | Wood keeps a stated height above the ground | terrain profile | height-to-terrain-at-every-place | [#637](https://github.com/axioval/engine/issues/637) |
+| DIN 68800-2 | Wood keeps a stated height above the ground | `terrain_distances` | height-to-terrain-at-every-place | since [#637](https://github.com/axioval/engine/issues/637) |
 | DIN 68800-2 | A roof overhang shelters the wooden wall | projection beyond | projection-limit | [#651](https://github.com/axioval/engine/issues/651) |
 | DIN 68800-2 | Layers let vapour out by their resistance | `layers`, `@catalogue` | layer-material-rule |  |
 | DIN 4108-2 | The R-value of parts reaches a least value | `layers`, `@catalogue` | thermal-transmittance |  |
@@ -358,12 +358,12 @@ with the texts. Figures are left out. Take none of them for a rule.
 | FLL green roof guideline | A strip without plants lies along edges and openings | `distance` | **distance** |  |
 | FLL green roof guideline | The substrate has the depth for the plants | `layers`, `@lookup` | layer-material-rule |  |
 | FLL green roof guideline | Roofs steeper than stated have a hold against sliding | `slope`, `@aggregate` | device-if-size |  |
-| Roofing trade rules | Roof hooks and steps lie at stated intervals | spacing along | spacing-along-line | [#636](https://github.com/axioval/engine/issues/636) |
+| Roofing trade rules | Roof hooks and steps lie at stated intervals | `line_spacing` | spacing-along-line | since [#636](https://github.com/axioval/engine/issues/636) |
 | Roofing trade rules | Snow guards run along the eaves over ways | `parallel_runs`, `roof_features` | line-device-along-edge |  |
 | Roofing trade rules | Underlay by pitch and covering | `slope`, `@lookup` | layer-material-rule | since [#632](https://github.com/axioval/engine/issues/632) |
 | Roofing trade rules | Windows in the roof keep off valleys and ridge | `distance_to_feature` | distance-to-roof-line |  |
 | DIN EN 62305-3 | Air terminals protect every point of the roof | unprotected area | lightning-protection | [#656](https://github.com/axioval/engine/issues/656) |
-| DIN EN 62305-3 | Down conductors stand at stated distances round the building | spacing along | spacing-along-line | [#636](https://github.com/axioval/engine/issues/636) |
+| DIN EN 62305-3 | Down conductors stand at stated distances round the building | `line_spacing` | spacing-along-line | since [#636](https://github.com/axioval/engine/issues/636) |
 | DIN EN 62305-3 | The mesh on the roof is no wider than stated by class | unprotected area | lightning-protection | [#656](https://github.com/axioval/engine/issues/656) |
 | DIN EN 62305-3 | Conductors keep the separation distance from metal parts | `distance`, `@multiply` | distance-by-height |  |
 | DIN 18014 | The foundation earth electrode forms closed loops no larger than stated | `count_within`, `perimeter` | closed-loop |  |
@@ -377,7 +377,7 @@ with the texts. Figures are left out. Take none of them for a rule.
 |---|---|---|---|---|
 | DIN 1988-200 | Cold water pipes lie below hot ones | `parallel_runs`, `z` | order-of-parallel-runs |  |
 | DIN 1988-200 | Water meter, valves and filter follow in their order | `flow`, `network_count` | network-order |  |
-| DIN 1988-200 | Pipes are fixed at stated distances | spacing along | spacing-along-line | [#636](https://github.com/axioval/engine/issues/636) |
+| DIN 1988-200 | Pipes are fixed at stated distances | `line_spacing` | spacing-along-line | since [#636](https://github.com/axioval/engine/issues/636) |
 | DIN 1988-300 | Pipe sizes by the flow they serve | `@aggregate`, `@interpolate` | size-by-served-load |  |
 | DIN EN 806-4 | Pipes in the ground keep off drains and lie above them | `distance` | **distance** |  |
 | DIN EN 1717 | A tap ends above the rim of its basin | `distance` | **distance** |  |
@@ -390,11 +390,11 @@ with the texts. Figures are left out. Take none of them for a rule.
 | DIN EN 12056-2 | Branches joining a stack opposite one another keep a height apart | `z`, `distance` | **distance** |  |
 | DIN EN 12056-2 | Pipes do not get smaller in flow direction | `flow`, `@property` | network-size-monotone |  |
 | DIN EN 12056-2 | Vent pipes end above the roof away from windows | `height_above_surface`, `distance` | terminal-above-roof |  |
-| DIN 1986-100 | Pipes in the ground have at least a stated cover | terrain profile | height-to-terrain-at-every-place | [#637](https://github.com/axioval/engine/issues/637) |
+| DIN 1986-100 | Pipes in the ground have at least a stated cover | `terrain_distances` | height-to-terrain-at-every-place | since [#637](https://github.com/axioval/engine/issues/637) |
 | DIN EN 1610 | Trenches are wide enough by pipe size and depth | `extent`, `@lookup` | trench-width | since [#632](https://github.com/axioval/engine/issues/632) |
 | DIN EN 1610 | Pipes lie on a bed of a stated thickness | `surface_distances` | **distance** |  |
 | DIN EN 752 | Manholes stand at each change and at stated intervals | `network_length`, `angle_to` | network-limit |  |
-| DVGW W 400-1 | Water mains lie below frost depth along their run | terrain profile | height-to-terrain-at-every-place | [#637](https://github.com/axioval/engine/issues/637) |
+| DVGW W 400-1 | Water mains lie below frost depth along their run | `terrain_distances` | height-to-terrain-at-every-place | since [#637](https://github.com/axioval/engine/issues/637) |
 | DVGW W 400-1 | Mains keep a distance from buildings and cables | `distance` | **distance** |  |
 | DVGW W 400-1 | High points have a vent and low points a drain | `flow`, `z` | device-at-high-point |  |
 | DVGW GW 125 | Pipes keep a distance from trees | `distance` | **distance** |  |
@@ -418,10 +418,10 @@ with the texts. Figures are left out. Take none of them for a rule.
 | VDI 2052 | Hoods reach out beyond the kitchen equipment | projection beyond | projection-limit | [#651](https://github.com/axioval/engine/issues/651) |
 | DIN EN 378 | Volume of the smallest room by refrigerant charge | `volume`, `@aggregate` | volume-per-load |  |
 | DIN VDE 0100-701 | Areas around the bath hold only listed devices | `distance`, `z` | **distance** |  |
-| DIN VDE 0100-520 | Cables bend no tighter than a multiple of their size | bends | bend-radius | [#657](https://github.com/axioval/engine/issues/657) |
-| DIN VDE 0100-520 | Cables are fixed at stated distances | spacing along | spacing-along-line | [#636](https://github.com/axioval/engine/issues/636) |
+| DIN VDE 0100-520 | Cables bend no tighter than a multiple of their size | `bends` | bend-radius | since [#657](https://github.com/axioval/engine/issues/657) |
+| DIN VDE 0100-520 | Cables are fixed at stated distances | `line_spacing` | spacing-along-line | since [#636](https://github.com/axioval/engine/issues/636) |
 | DIN VDE 0100-520 | Trays are filled to a share of their section | `section_area`, `@aggregate` | fill-ratio |  |
-| DIN VDE 0100-520 | Cables in the ground lie at a stated depth | terrain profile | height-to-terrain-at-every-place | [#637](https://github.com/axioval/engine/issues/637) |
+| DIN VDE 0100-520 | Cables in the ground lie at a stated depth | `terrain_distances` | height-to-terrain-at-every-place | since [#637](https://github.com/axioval/engine/issues/637) |
 | DIN VDE 0100-710 | Medical rooms have outlets by group | `@aggregate`, `@lookup` | room-fit-out |  |
 | DIN VDE 0100-729 | Ways before switchboards are wide and high enough | `narrowest_width` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
 | DIN VDE 0100-729 | Ways before switchboards longer than stated have two exits | `length`, `@aggregate` | **escape-route** |  |
@@ -454,15 +454,15 @@ with the texts. Figures are left out. Take none of them for a rule.
 | Coordination | Pipes keep room for insulation and fitting | `distance` | **clash** |  |
 | Coordination | Slab openings keep off columns | `distance` | **distance** |  |
 | Coordination | Every unconnected pipe end has a cap | `flow`, `@aggregate` | connected-ends |  |
-| DIN EN 12237 | Supports of ducts keep their spacing | spacing along | spacing-along-line | [#636](https://github.com/axioval/engine/issues/636) |
+| DIN EN 12237 | Supports of ducts keep their spacing | `line_spacing` | spacing-along-line | since [#636](https://github.com/axioval/engine/issues/636) |
 
 ## Structure
 
 | Document | Requirement | Composed of | Composite | Open |
 |---|---|---|---|---|
 | DIN EN 1992-1-1 | Bars reach into the support by the anchorage length | embedded length | run-length-in-and-beside-host | [#638](https://github.com/axioval/engine/issues/638) |
-| DIN EN 1992-1-1 | Bars bend round a mandrel of a stated size | bends | bend-radius | [#657](https://github.com/axioval/engine/issues/657) |
-| DIN EN 1992-1-1 | Stirrups lie closer near the support | spacing along | spacing-along-line | [#636](https://github.com/axioval/engine/issues/636) |
+| DIN EN 1992-1-1 | Bars bend round a mandrel of a stated size | `bends` | bend-radius | since [#657](https://github.com/axioval/engine/issues/657) |
+| DIN EN 1992-1-1 | Stirrups lie closer near the support | `line_spacing` | spacing-along-line | since [#636](https://github.com/axioval/engine/issues/636) |
 | DIN EN 1992-1-1 | A column has a bar in each corner and a least number | `@aggregate` | **related-count** |  |
 | DIN EN 1992-1-1 | Reinforcement of a column lies between shares of its section | `section_area`, `@aggregate` | fill-ratio |  |
 | DIN EN 1992-1-1 | Least dimensions of columns, walls and slabs | `rectangle_side`, `thickness` | **keyed-limit** |  |
@@ -473,11 +473,11 @@ with the texts. Figures are left out. Take none of them for a rule.
 | DIN 1045-3 | Joints of a wall lie at stated distances | `line_spacing` | spacing-along-line |  |
 | Watertight concrete guideline | Walls and slabs have a least thickness by use and exposure | `thickness`, `@lookup` | **keyed-limit** |  |
 | Watertight concrete guideline | Joint tapes run round without an end | `count_within` | closed-loop |  |
-| DIN EN 1993-1-8 | Bolts keep distances along and across the force from edge and next bolt | `opening_placements`, spacing along | placement-in-host | [#636](https://github.com/axioval/engine/issues/636) |
+| DIN EN 1993-1-8 | Bolts keep distances along and across the force from edge and next bolt | `opening_placements`, `line_spacing` | placement-in-host | since [#636](https://github.com/axioval/engine/issues/636) |
 | DIN EN 1993-1-8 | Welds are thick enough for the plates they join | `@property`, `thickness` | share-of-host-size |  |
 | DIN EN 1993-1-8 | Bolt length fits what it clamps | embedded length | run-length-in-and-beside-host | [#638](https://github.com/axioval/engine/issues/638) |
 | DIN EN 1993-1-1 | Members are not more slender than stated | `length`, `@property` | slenderness-limit |  |
-| DIN EN 1995-1-1 | Nails and screws keep distances along and across the grain | `opening_placements`, spacing along | placement-in-host | [#636](https://github.com/axioval/engine/issues/636) |
+| DIN EN 1995-1-1 | Nails and screws keep distances along and across the grain | `opening_placements`, `line_spacing` | placement-in-host | since [#636](https://github.com/axioval/engine/issues/636) |
 | DIN EN 1995-1-1 | Screws reach a stated depth into the second part | embedded length | run-length-in-and-beside-host | [#638](https://github.com/axioval/engine/issues/638) |
 | DIN EN 1995-1-1 | Holes in beams stay small and off supports | `zone_checks` | **opening-zone** |  |
 | DIN EN 1995-1-1 | Notches at a support stay below a share of the height | `recesses` | share-of-host-size |  |
@@ -489,14 +489,14 @@ with the texts. Figures are left out. Take none of them for a rule.
 | DIN EN 1996-1-1 | Upright chases by wall thickness | `recesses`, `@lookup` | **keyed-limit** |  |
 | DIN EN 1996-3 | Simple rules hold below stated spans and heights | `extent_z`, `distance` | **keyed-limit** |  |
 | DIN EN 1996-2 | Ties of a cavity wall by number for each square metre | `@aggregate`, `face_area` | **relative-count** |  |
-| DIN EN 1996-2 | Expansion joints of outer leaves by side and material | spacing along, `azimuth` | spacing-along-line | [#636](https://github.com/axioval/engine/issues/636) |
+| DIN EN 1996-2 | Expansion joints of outer leaves by side and material | `line_spacing`, `azimuth` | spacing-along-line | since [#636](https://github.com/axioval/engine/issues/636) |
 | DIN EN 1998-1 | The plan is regular: pockets stay small beside the whole | hull area | plan-regularity | [#652](https://github.com/axioval/engine/issues/652) |
 | DIN EN 1998-1 | Centre of mass and centre of stiffness lie near one another | centroid | plan-regularity | [#652](https://github.com/axioval/engine/issues/652) |
 | DIN EN 1998-1 | Stiff walls run through all storeys to the foundation | `plan_overlap` | stacked-separation |  |
 | DIN EN 1998-1 | Storeys step back by no more than a share | `uncovered_area` | projection-limit |  |
 | DIN EN 1998-1 | A gap parts neighbouring buildings by their height | `distance`, `@multiply` | distance-by-height |  |
 | DIN EN 1997-1 | A foundation is not undercut by a deeper one beside it | `distance`, `bottom` | foundation-depth-offset | [#644](https://github.com/axioval/engine/issues/644) |
-| DIN EN 1997-1 | Foundations lie below frost depth at every place | terrain profile | height-to-terrain-at-every-place | [#637](https://github.com/axioval/engine/issues/637) |
+| DIN EN 1997-1 | Foundations lie below frost depth at every place | `terrain_distances` | height-to-terrain-at-every-place | since [#637](https://github.com/axioval/engine/issues/637) |
 | DIN EN 1536 | Piles keep axis distances by size | `parallel_runs` | **distance** |  |
 | DIN EN 1536 | Piles reach a stated depth into the bearing ground | embedded length | run-length-in-and-beside-host | [#638](https://github.com/axioval/engine/issues/638) |
 | DIN 1054 | Excentricity of a column on its foundation stays small | centroid | plan-eccentricity | [#652](https://github.com/axioval/engine/issues/652) |
@@ -519,16 +519,16 @@ with the texts. Figures are left out. Take none of them for a rule.
 |---|---|---|---|---|
 | RAL | Roads cross at nearly right angles | alignment crossings | alignment-crossing | [#653](https://github.com/axioval/engine/issues/653) |
 | RAL | The junction keeps an approach sight field free | sight field intrusions | sight-field-free | [#646](https://github.com/axioval/engine/issues/646) |
-| RAL | Crests do not hide the start of a bend | alignment sections | combined-alignment | [#635](https://github.com/axioval/engine/issues/635) |
-| RAL | Where superelevation turns, the lengthwise fall keeps water running | alignment sections | combined-alignment | [#635](https://github.com/axioval/engine/issues/635) |
+| RAL | Crests do not hide the start of a bend | `alignment_pieces` | combined-alignment | since [#635](https://github.com/axioval/engine/issues/635) |
+| RAL | Where superelevation turns, the lengthwise fall keeps water running | `alignment_pieces` | combined-alignment | since [#635](https://github.com/axioval/engine/issues/635) |
 | RAL | Straights have a least and greatest length | `alignment_elements` | alignment-value-limit |  |
 | RAL | Transition curves lead into tight bends | `alignment_elements`, `@pairs` | alignment-element-sequence |  |
-| RAL | Radius and superelevation belong together | alignment sections | combined-alignment | [#635](https://github.com/axioval/engine/issues/635) |
-| RAL | The lane is wider in tight bends | width along | width-along-alignment | [#642](https://github.com/axioval/engine/issues/642), [#635](https://github.com/axioval/engine/issues/635) |
+| RAL | Radius and superelevation belong together | `alignment_pieces` | combined-alignment | since [#635](https://github.com/axioval/engine/issues/635) |
+| RAL | The lane is wider in tight bends | width along, `alignment_pieces` | width-along-alignment | [#642](https://github.com/axioval/engine/issues/642) |
 | RAL | The cross-section has lanes, strips and verges of stated widths | width along | width-along-alignment | [#642](https://github.com/axioval/engine/issues/642) |
 | RAA | Emergency bays lie at stated intervals | `station`, `@pairs` | interval-along-alignment |  |
 | RAA | Ramps of junctions have speed lanes of a stated length | `body_station` | length-along-alignment |  |
-| RAA | The sight distance holds along the whole road | available sight distance along | sight-distance-along | [#635](https://github.com/axioval/engine/issues/635) |
+| RAA | The sight distance holds along the whole road | `sight_distances` | sight-distance-along | since [#635](https://github.com/axioval/engine/issues/635) |
 | RASt | Sight triangles at junctions are free of parking and plants | sight field intrusions | sight-field-free | [#646](https://github.com/axioval/engine/issues/646) |
 | RASt | Bus stops have a stated length and a straight kerb | `body_station`, `alignment_elements` | length-along-alignment |  |
 | RASt | Refuges are deep enough for a wheelchair or bicycle | `rectangle_side` | **keyed-limit** |  |
@@ -552,10 +552,10 @@ with the texts. Figures are left out. Take none of them for a rule.
 | ZTV E-StB | Slopes are no steeper than stated by height | `slope`, `@lookup` | slope-by-class | since [#632](https://github.com/axioval/engine/issues/632) |
 | ZTV E-StB | Cut and fill balance on the site | volume between | cut-and-fill | [#645](https://github.com/axioval/engine/issues/645) |
 | ZTV-ING | Bridge drains stand at stated distances by fall | `station`, `@pairs` | interval-along-alignment |  |
-| ZTV-ING | Joints of the deck do not lie at the lowest point | alignment sections | combined-alignment | [#635](https://github.com/axioval/engine/issues/635) |
+| ZTV-ING | Joints of the deck do not lie at the lowest point | `alignment_pieces` | combined-alignment | since [#635](https://github.com/axioval/engine/issues/635) |
 | RE-ING | Bearings can be reached and changed | `clearance_checks` | **component-clearance** |  |
 | RE-ING | Hollow boxes are high enough to walk in and have hatches | `clear_height`, `line_spacing` | interval-along-alignment |  |
-| RE-ING | Free height below a bridge holds over the whole road beneath | alignment crossings | clearance-gauge | [#653](https://github.com/axioval/engine/issues/653), [#635](https://github.com/axioval/engine/issues/635) |
+| RE-ING | Free height below a bridge holds over the whole road beneath | alignment crossings, `alignment_pieces` | clearance-gauge | [#653](https://github.com/axioval/engine/issues/653) |
 | RE-ING | Deck thickness along the bridge | width along | width-along-alignment | [#642](https://github.com/axioval/engine/issues/642) |
 | RE-ING | Piers keep off the road or are made for impact | `offset`, `distance` | distance-or-rating |  |
 | Road tunnel guideline | Cross passages lie at stated distances | `station`, `@pairs` | interval-along-alignment |  |
@@ -563,11 +563,11 @@ with the texts. Figures are left out. Take none of them for a rule.
 | Road tunnel guideline | Hydrants and niches repeat at stated distances | `station`, `@pairs` | interval-along-alignment |  |
 | Railway regulations | Tracks keep their distance from one another | alignment spacing | alignment-spacing | [#653](https://github.com/axioval/engine/issues/653) |
 | Railway regulations | The clearance gauge widens in bends and tilts with cant | `envelope_intrusions` | clearance-gauge | [#659](https://github.com/axioval/engine/issues/659) |
-| Railway regulations | Speed, radius and cant belong together | alignment sections | combined-alignment | [#635](https://github.com/axioval/engine/issues/635) |
+| Railway regulations | Speed, radius and cant belong together | `alignment_pieces` | combined-alignment | since [#635](https://github.com/axioval/engine/issues/635) |
 | Railway regulations | Platforms are as long as the trains | `body_station` | length-along-alignment |  |
-| Railway regulations | The gap from platform to track widens in bends | alignment sections, `offset` | combined-alignment | [#635](https://github.com/axioval/engine/issues/635) |
+| Railway regulations | The gap from platform to track widens in bends | `alignment_pieces`, `offset` | combined-alignment | since [#635](https://github.com/axioval/engine/issues/635) |
 | Railway regulations | Platforms are wide enough beside stairs | `narrowest_width` | clear-way-width | since [#633](https://github.com/axioval/engine/issues/633) |
-| Railway regulations | Points do not lie in a transition curve or vertical curve | alignment sections | combined-alignment | [#635](https://github.com/axioval/engine/issues/635) |
+| Railway regulations | Points do not lie in a transition curve or vertical curve | `alignment_pieces` | combined-alignment | since [#635](https://github.com/axioval/engine/issues/635) |
 | Railway regulations | Signals are seen from a stated distance | `available_sight_distance` | sight-distance-along |  |
 | Railway regulations | Level crossings meet at a stated angle and have sight fields | alignment crossings | alignment-crossing | [#653](https://github.com/axioval/engine/issues/653), [#646](https://github.com/axioval/engine/issues/646) |
 | Railway regulations | Masts keep a distance from the track axis | `offset` | offset-from-alignment |  |
@@ -616,7 +616,7 @@ with the texts. Figures are left out. Take none of them for a rule.
 | Explosion protection | Zones around sources hold no ignition source | `distance` | **distance** |  |
 | Cold rooms | Doors open from inside and have an alarm | `@property`, `swings_into` | **property-requirements** |  |
 | Prisons and secure rooms | Openings let no person through | `barrier_openings`, `light_size` | barrier-opening-limit |  |
-| DIN 13080 | Clean and unclean ways do not cross | route legs | route-through-spaces | [#634](https://github.com/axioval/engine/issues/634) |
+| DIN 13080 | Clean and unclean ways do not cross | routes passing | route-through-spaces | [#662](https://github.com/axioval/engine/issues/662) |
 | Archives | Shelves are no longer than stated without a cross way | `length` | **keyed-limit** |  |
 
 ## Information

@@ -3908,6 +3908,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
                     ),
                 },
                 courses::ALONG,
+                courses::TOGETHER,
                 MeasuredParameter {
                     key: "gap",
                     kind: MeasuredParameterKind::Choice {

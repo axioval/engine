@@ -34,16 +34,15 @@ sample to find gaps with, not a rule set:
 | Planning law | 17 | 13 | 3 | 0 | 1 | 0 |
 | Roof and envelope | 22 | 15 | 3 | 0 | 4 | 0 |
 | Building services | 32 | 23 | 9 | 0 | 0 | 0 |
-| Structure and civil works | 31 | 24 | 5 | 1 | 1 | 0 |
+| Structure and civil works | 31 | 24 | 6 | 0 | 1 | 0 |
 | Information | 31 | 21 | 10 | 0 | 0 | 0 |
 | Judgement | 6 | 0 | 0 | 0 | 0 | 6 |
-| **All** | 261 | 199 | 44 | 1 | 11 | 6 |
+| **All** | 261 | 199 | 45 | 0 | 11 | 6 |
 
-243 of the 244 requirements of the sample that a model can answer can be composed,
-44 of them only with the blocks added since: in #587 to #593, #597 to #602 and
-[#633](https://github.com/axioval/engine/issues/633). The one left is the depth of a
-foundation under supplied terrain, which is known only against its mean
-([#637](https://github.com/axioval/engine/issues/637)).
+All 244 requirements of the sample that a model can answer can be composed, 45 of
+them only with the blocks added since: in #587 to #593, #597 to #602,
+[#633](https://github.com/axioval/engine/issues/633) and
+[#637](https://github.com/axioval/engine/issues/637).
 
 ## A second sample
 
@@ -75,8 +74,8 @@ The sheet-steel sleeve the document allows instead is a stated value.
 [557 further requirements](./requirement-sample-3.md) were written to look for
 gaps, mostly from standards and guidelines the first two samples hardly touch. 407
 of them could be composed; the others needed one of 29 primitives, each with an
-issue under [#631](https://github.com/axioval/engine/issues/631). Two of these are
-built, and 427 of the requirements can be composed now. As the sample was made to find gaps, that is
+issue under [#631](https://github.com/axioval/engine/issues/631). Seven of these are
+built, and 463 of the requirements can be composed now. As the sample was made to find gaps, that is
 no measure of how much of the standards is covered.
 
 The first and the third sample were also grouped by the
@@ -350,7 +349,7 @@ value, a list or a capability.
 | Structural design | Bearing walls run along grid axes | covered since [#591](https://github.com/axioval/engine/issues/591) | `grid_axes` |
 | Structural design | Columns stand above one another | covered | `plan_overlap`, `stack_distance` |
 | Structural design | Load effects stay below resistance | outside the model | `@catalogue` |
-| DIN 1054 | Foundations lie below frost depth | in part, open [#637](https://github.com/axioval/engine/issues/637) | `above_terrain` |
+| DIN 1054 | Foundations lie below frost depth | covered since [#637](https://github.com/axioval/engine/issues/637) | `terrain_distances` |
 | DIN 4124 | Pits have slopes by soil class | covered | `slope`, `@lookup` |
 | RAL | Curve radii of roads suit the design class | covered | `alignment_radius` |
 | RAL | Consecutive radii stand in a stated ratio | covered | `alignment_elements`, `@pairs` |

@@ -3134,6 +3134,317 @@
       ],
       "valid": false,
       "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-110",
+      "title": "The legs of a walked route",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {
+              "kind": "measured",
+              "name": "route_legs;to=IfcDoor;stairs=IfcStairFlight;turn=45;walking_height=2;walking_step=0.02"
+            },
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "one_way"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:99adcf5bb4e7aed43b52e561d46808191a52814cf1659e2534a0bd252632171d",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-111",
+      "title": "`route_legs` starts at `doors` only by a `door_path`",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {
+              "kind": "measured",
+              "name": "route_legs;to=IfcDoor;doors=IfcDoor;walking_height=2;walking_step=0.02"
+            },
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "one_way"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-112",
+      "title": "An alignment piece by piece",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "alignment_pieces;step=5"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "cant"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:61dc27efeda8871676e2e114913175e4f986e5e0aff2c4eba37eb5c44154eef7",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-113",
+      "title": "The least sight distance over every stretch of a road",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "sight_distances;every=25;eye_height=1;target_height=0.5;range=200"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "distance"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:0411e26c7b6b03eb495da75f79ec737373b2b9db11eaa8ba2abc86dc0c899353",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-114",
+      "title": "`sight_distances` needs `every`",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "sight_distances;eye_height=1;target_height=0.5;range=200"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "distance"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-115",
+      "title": "Members spaced round an outline",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {
+              "kind": "measured",
+              "name": "line_spacing;along=outline;members=IfcMember;member_path=IfcRelAggregates"
+            },
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "gap"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:a743c915d340123ea02c405229c74616a4a694ea1e2c1833e7b9b58578aa1f90",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-116",
+      "title": "`line_spacing` takes one line, not two",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {
+              "kind": "measured",
+              "name": "line_spacing;along=outline;direction=1,0,0;members=IfcMember;member_path=IfcRelAggregates"
+            },
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "gap"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-117",
+      "title": "`line_spacing` needs a line",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "line_spacing;members=IfcMember;member_path=IfcRelAggregates"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "gap"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-118",
+      "title": "The bends of a swept body",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "bends"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "radius"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:50fc78fee37a6bc1f75df39e830aa740753342ebbb5cc0c2f1db14e7557a5f35",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-119",
+      "title": "An object against the terrain at every place",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "terrain_distances;terrain=finished;edge=top;along=outline"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "greatest"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:b373ad1c90bd352cfc021b5adf3076da284b8d84172c38bc87a155da12e76761",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-120",
+      "title": "`terrain_distances` needs the `terrain`",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "terrain_distances;edge=top"},
+            "value": {
+              "kind": "compare",
+              "operator": "lessThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "greatest"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
     }
   ]
 }

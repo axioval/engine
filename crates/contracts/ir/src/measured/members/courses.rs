@@ -29,6 +29,22 @@ pub(super) const ALONG: MeasuredParameter = MeasuredParameter {
     ),
 };
 
+/// Members that stand side by side count as one.
+pub(super) const TOGETHER: MeasuredParameter = MeasuredParameter {
+    key: "together",
+    kind: MeasuredParameterKind::Length { minimum: 0.0 },
+    required: false,
+    default: None,
+    help: &en_de(
+        "Members no farther apart along the line than this, in metres, are one row: the bolts of \
+         a plate beside one another. Without it each counts by itself, and of two at one station \
+         neither comes first.",
+        "Glieder, die entlang der Linie nicht weiter als dieses Maß in Metern auseinanderliegen, \
+         sind eine Reihe: die nebeneinanderliegenden Schrauben eines Blechs. Ohne Angabe zählt \
+         jedes für sich, und von zweien an einer Station kommt keines zuerst.",
+    ),
+};
+
 const ANGLE: MemberFieldKind = MemberFieldKind::Number {
     dimension: Some(crate::QuantityDimension::PlaneAngle),
 };

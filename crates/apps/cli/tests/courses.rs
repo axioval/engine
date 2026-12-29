@@ -58,6 +58,35 @@ fn studs_are_spaced_along_their_own_wall() {
     }
 }
 
+/// Bolts of a plate in three rows of two: rows are spaced, not bolts.
+#[test]
+fn bolts_side_by_side_are_one_row() {
+    let mut drawing = Drawing::new();
+    let plate = drawing.element("IFCPLATE", [[0.0, 0.3], [0.0, 0.2], [0.0, 0.01]]);
+    let bolts: Vec<usize> = [0.05, 0.15, 0.24]
+        .iter()
+        .flat_map(|&x| [(x, 0.05), (x, 0.15)])
+        .map(|(x, y): (f64, f64)| {
+            let at = |c: f64| [c - 0.01, c + 0.01];
+            drawing.element("IFCMECHANICALFASTENER", [at(x), at(y), [-0.02, 0.03]])
+        })
+        .collect();
+    drawing.holds(plate, &bolts);
+    let list = "line_spacing;along=long;members=IfcMechanicalFastener;\
+                member_path=IfcRelAggregates:forward";
+    let least = |list: &str, least: f64| {
+        let wide = compared(&member("gap"), "greaterThanOrEquals", &metres(least));
+        over(list, "all", &chosen(&absent("gap"), &truth(true), &wide))
+    };
+    let check = |name: &str, rule: &Value| outcomes(name, &drawing, "IfcPlate", rule, &[]);
+    let rows = format!("{list};together=0.001");
+    assert_eq!(check("bolts", &least(&rows, 0.089)), held());
+    assert_eq!(check("bolts-2", &least(&rows, 0.091)), ["broken"]);
+    // Bolt by bolt, no order of the two at one station is known.
+    let found = check("bolts-3", &least(list, 0.089));
+    assert!(found.len() == 1 && found[0] != "broken", "{found:?}");
+}
+
 /// Down conductors round a building 20 m by 10 m: 60 m of outline.
 #[test]
 fn conductors_are_spaced_round_the_corners_of_a_building() {

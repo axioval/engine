@@ -40,6 +40,7 @@ const CAPACITY: Alternatives = &[
 /// group's alternatives.
 const ONE_OF: &[(&[&str], Alternatives)] = &[
     (&["extent"], &[&["axis"], &["direction"]]),
+    (&["line_spacing"], &[&["direction"], &["along"]]),
     (&["thickness"], &[&["direction"], &["face"]]),
     (
         &[
@@ -220,6 +221,19 @@ const NEEDS: &[(&[&str], &[ParameterNeed])] = &[
             parameter: "doors",
             needs: "door_kinds",
         }],
+    ),
+    (
+        &["route_legs"],
+        &[
+            ParameterNeed {
+                parameter: "doors",
+                needs: "door_path",
+            },
+            ParameterNeed {
+                parameter: "door_path",
+                needs: "doors",
+            },
+        ],
     ),
 ];
 

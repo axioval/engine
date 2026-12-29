@@ -63,6 +63,8 @@ fn middle(low: Span, high: Span) -> Span {
 /// One body along the line: where it begins and ends and its centre.
 struct Placed {
     object: ObjectId,
+    /// Those standing beside it, in one row with it.
+    beside: Vec<ObjectId>,
     /// Where it begins and ends, or why that is not told.
     ends: Result<(Span, Span), String>,
     centre: Span,
@@ -83,6 +85,7 @@ impl Placed {
         evidence.exact &= spread <= 0.0;
         Self {
             object,
+            beside: Vec::new(),
             ends: Ok((low, high)),
             centre: middle(low, high),
             at: None,
@@ -326,6 +329,7 @@ fn on_course(
         });
     Ok(Placed {
         object: member.clone(),
+        beside: Vec::new(),
         ends,
         centre: foot.station,
         at: Some(([foot.at[0], foot.at[1]], within + course.off)),
@@ -422,10 +426,41 @@ fn placed(
             .then(left.centre.1.total_cmp(&right.centre.1))
             .then(left.object.cmp(&right.object))
     });
+    if let Some(MeasuredArgument::Length(together)) = call.argument("together") {
+        members = in_rows(members, *together);
+    }
     if line.closed {
         begin_past_the_widest_gap(&mut members, line.round());
     }
     Ok((line, members))
+}
+
+/// Members surely standing no more than `together` apart along the line, one
+/// after another in station order, as one: the first with the others beside it,
+/// from where the first of them begins to where the last ends.
+fn in_rows(members: Vec<Placed>, together: f64) -> Vec<Placed> {
+    let mut rows: Vec<Placed> = Vec::with_capacity(members.len());
+    for member in members {
+        match rows.last_mut() {
+            Some(row) if member.centre.1 - row.centre.0 <= together => {
+                row.centre = (
+                    row.centre.0.min(member.centre.0),
+                    row.centre.1.max(member.centre.1),
+                );
+                row.ends = match (row.ends.clone(), member.ends) {
+                    (Ok((low, high)), Ok((its_low, its_high))) => Ok((
+                        (low.0.min(its_low.0), low.1.min(its_low.1)),
+                        (high.0.max(its_high.0), high.1.max(its_high.1)),
+                    )),
+                    (Err(why), _) | (_, Err(why)) => Err(why),
+                };
+                row.evidence.extend(member.evidence);
+                row.beside.push(member.object);
+            }
+            _ => rows.push(member),
+        }
+    }
+    rows
 }
 
 /// Puts the members of a closed line `round` long in the order they follow one
@@ -631,7 +666,10 @@ fn items(
             (
                 "member",
                 MemberValue::Objects {
-                    objects: vec![member.object.clone()],
+                    objects: std::iter::once(&member.object)
+                        .chain(&member.beside)
+                        .cloned()
+                        .collect(),
                 },
             ),
             (

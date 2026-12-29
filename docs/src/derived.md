@@ -1955,7 +1955,7 @@ and declare their parameters and typed fields:
 | `layers` (`spaces`) | an element's material layers as its source states them, inside first where the inside is decided ([Material layers](#material-layers)) | `layer`, `index`, `position` (not evaluated where the inside is not decided), `material` (`null` for none), `layer_name`, `layer_category`, `thickness`, `from_inside` (not evaluated where the inside is not decided), `ventilated`, `priority` |
 | `zone_neighbours` (`zone` or `stands_in`, `kinds`) | the supplied areas beside a [context zone](./context-zones.md#neighbouring-zones), in the order supplied: sure where their stated boundaries share a stretch, uncertain where they only come within their accuracies | `zone`, `kind`, `area` |
 | `reach_overlaps` (`counterparts`, `reach`, `elevation`, `elevation_property`) | each counterpart whose reach, the disc of the radius it states about its placement point, may overlap the object's in plan ([Overlapping reaches](./capabilities.md#overlapping-reaches)) | `counterpart`, `overlaps` (undecided where the radii, the selection or an unreadable value leave it open), `doubt` (why), `depth`, `difference` (of the two elevations; `null` where none is asked for), `rounding`, `reason` |
-| `line_spacing` (`members`, `member_path`, `direction` or `along`, `gap`) | the members the object reaches along a straight line through it, its outline or its axis, ordered by station ([Spacing along a line](#spacing-along-a-line)) | `member`, `what`, `station`, `from`, `to`, `gap` (`null` on the first), `start_gap`, `end_gap` (`null` but on the first and the last), `first`, `last`, `x`, `y` |
+| `line_spacing` (`members`, `member_path`, `direction` or `along`, `together`, `gap`) | the members the object reaches along a straight line through it, its outline or its axis, ordered by station ([Spacing along a line](#spacing-along-a-line)) | `member`, `what`, `station`, `from`, `to`, `gap` (`null` on the first), `start_gap`, `end_gap` (`null` but on the first and the last), `first`, `last`, `x`, `y` |
 | `bends` | the bends of a swept body ([Bends of a swept body](#bends-of-a-swept-body)) | `index`, `axis`, `radius`, `inside_radius`, `section_radius`, `angle`, `length`, `station`, `before`, `after`, `x`, `y`, `z` |
 | `roof_features` (`feature`, `tolerance`, `level_path`) | the lines where a roof body's upper faces meet or end, classified ([Roof feature lines](#roof-feature-lines)) | `feature` (undecided where it cannot be told), `what`, `length`, `low`, `high` |
 | `swing_spaces` (`path`, `kinds`) | the spaces a door opens onto, probed as `door-swing` probes them | `into`, `away` |
@@ -2669,7 +2669,7 @@ spacing and coverage verdicts on its fixtures.
 
 ### Spacing along a line
 
-`line_spacing;members=<kinds>;member_path=<steps>;direction=<x,y,z>|along=<line>[;gap=centre|clear]`
+`line_spacing;members=<kinds>;member_path=<steps>;direction=<x,y,z>|along=<line>[;together=<m>][;gap=centre|clear]`
 lists the members of the source kinds `members` an object (a fence, a
 kerb, a wall, a rafter plate) reaches along `member_path`, placed along a
 straight line through it in `direction` by the vertical-extent service's
@@ -2736,6 +2736,10 @@ apart round the building":
            "left": {"kind": "property", "propertySet": "axioval:member", "property": "gap"},
            "right": {"kind": "literal", "value": {"type": "quantity", "value": 20, "unit": "m"}}}}
 ```
+
+Members standing side by side, such as the bolts of a plate in rows, have no order
+along the line. With `together=<m>`, those no farther apart along it are one row: its
+`member` names all of them, and gaps run from row to row.
 
 `x` and `y` are where a member stands: on a straight line its centre in plan, on an
 outline or an axis the place of the line beside it.

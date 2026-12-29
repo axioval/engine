@@ -237,6 +237,12 @@
         "counterpart_whole"
       ]
     },
+    "course::norm::sqrt": {
+      "count": 1,
+      "providedBy": [
+        "line_spacing"
+      ]
+    },
     "distance::admit::measure_vertical_extent": {
       "count": 1,
       "providedBy": [

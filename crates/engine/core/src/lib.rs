@@ -1431,7 +1431,9 @@ pub use coordinate_system::{
     SitePlacement, SourceCoordinateSystem, same_reference_system,
 };
 pub use corridor_end::{CorridorEnd, CorridorEndRequest, CorridorEnds, EndWall, WallContact};
-pub use coverage::{CoverageEvidence, CoverageRequest, EffectMeets, EffectReach, Participant};
+pub use coverage::{
+    CoverageEvidence, CoverageRequest, EffectField, EffectMeets, EffectReach, Participant,
+};
 pub use derivation::{
     DerivationError, DerivationKind, DerivationStatistics, DerivationStore, DerivationVersion,
     FastBudget, Inputs, Kernel, KeyCompleteness, Precision,

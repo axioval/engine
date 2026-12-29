@@ -28,6 +28,10 @@
 //! Each source has its own range where the request states them: the inner
 //! regions reach its least and the outer its largest.
 //!
+//! A source may have its effect in a field in front of it only
+//! ([`EffectField`]): a disc or a view is then cut to a sector about the centre
+//! and to beyond the least distance ([`within_field`]).
+//!
 //! Travel and sight stay in the free region: the subject's footprint less
 //! the blockers' footprints, all blockers for the inner bounds and only the
 //! certain ones for the outer. A source centre outside the free region
@@ -81,7 +85,8 @@ use axiolid_core::{Point2, Tolerance};
 use axiolid_overlay::{Polygon, Region, Ring};
 use axiolid_route::{Unreachable, distance_map};
 use axioval_engine::{
-    CoverageEvidence, CoverageRequest, EffectMeets, EffectReach, PlanArea, PlanAreaError,
+    CoverageEvidence, CoverageRequest, EffectField, EffectMeets, EffectReach, PlanArea,
+    PlanAreaError,
 };
 use axioval_ir::{Evidence, ObjectId};
 
@@ -249,8 +254,12 @@ pub(crate) fn measure(
                 .ok_or_else(|| message!("the request states no centre of {object}", object))
                 .and_then(|[x, y]| {
                     let centre = Point2::new(x - about[0], y - about[1]);
-                    whole |= source.is_certain() && holds(&footprint.outer, centre, range.0);
-                    disc_about(&footprint.outer, centre, range, tolerance)
+                    let field = request.field_of(object);
+                    whole |= source.is_certain()
+                        && field.is_none()
+                        && holds(&footprint.outer, centre, range.0);
+                    let disc = disc_about(&footprint.outer, centre, range, tolerance)?;
+                    within_field(disc, (centre, 0.0), (field, range.1), tolerance)
                 }),
             reach => centre(service, object, about).and_then(|(centre, off)| {
                 let origin = service.local_origin(&object.source);
@@ -296,7 +305,9 @@ pub(crate) fn measure(
                         _ => visible(region, centre, range, inner, tolerance),
                     }
                 };
-                Ok::<_, String>((one(true)?, one(false)?))
+                let effect = (one(true)?, one(false)?);
+                let field = request.field_of(object);
+                within_field(effect, (centre, off), (field, range.1), tolerance)
             }),
         }
         .and_then(|(inner, outer)| {
@@ -583,6 +594,107 @@ fn disc_about(
         disc(centre, most, false, tolerance)?
     };
     Ok((inner, outer))
+}
+
+/// The part of an effect in its source's field, the source known within `off`
+/// of `centre` and reaching `most` at the farthest.
+///
+/// A place `off` or more within a field is in that of every centre so near;
+/// such places are the field of a centre moved into it along its middle.
+/// Where the field faces is known within half its bounds' spread, by which it
+/// is narrowed inside and widened outside.
+fn within_field(
+    (inner, outer): (Region, Region),
+    (centre, off): (Point2, f64),
+    (field, most): (Option<EffectField>, f64),
+    tolerance: Tolerance,
+) -> Effect {
+    let Some(field) = field else {
+        return Ok((inner, outer));
+    };
+    let refused = |error: PlanarRefusal| {
+        message!(
+            "the field in front of it: {error}",
+            error = error.to_string()
+        )
+    };
+    let reach = 2.0 * (most + off) + 1.0;
+    let (towards, turn) = field
+        .towards
+        .map_or((0.0, std::f64::consts::TAU), |(low, high)| {
+            (f64::midpoint(low, high), (high - low) / 2.0)
+        });
+    let cut = |effect: Region, half: f64, forward: f64| -> Result<Region, String> {
+        if half >= std::f64::consts::PI || effect.is_empty() {
+            return Ok(effect);
+        }
+        if half <= 0.0 {
+            return Ok(Region::empty());
+        }
+        let by = forward / half.sin();
+        let apex = centre + Point2::new(towards.cos(), towards.sin()) * by;
+        let field = sector(apex, towards, half, reach + by.abs(), tolerance)?;
+        planar::intersection(&effect, &field, tolerance).map_err(refused)
+    };
+    // Where it may face anywhere nothing is surely in it.
+    let narrow = if field.opening.0 >= std::f64::consts::TAU {
+        std::f64::consts::PI
+    } else {
+        field.opening.0 / 2.0 - turn - ROUNDED_ANGLE
+    };
+    let wide = field.opening.1 / 2.0 + turn + ROUNDED_ANGLE;
+    let mut inner = cut(inner, narrow, off)?;
+    let mut outer = cut(outer, wide, -off)?;
+    if field.from > 0.0 {
+        let near = disc(centre, field.from + off, false, tolerance)?;
+        inner = planar::difference(&inner, &near, tolerance).map_err(refused)?;
+        if field.from > off {
+            let near = disc(centre, field.from - off, true, tolerance)?;
+            outer = planar::difference(&outer, &near, tolerance).map_err(refused)?;
+        }
+    }
+    Ok((inner, outer))
+}
+
+/// What rounding turns a direction by at most, in radians.
+const ROUNDED_ANGLE: f64 = 1.0e-12;
+
+/// The sector of half an angle less than half a turn to either side of
+/// `towards`, reaching `radius` at least.
+fn sector(
+    apex: Point2,
+    towards: f64,
+    half: f64,
+    radius: f64,
+    tolerance: Tolerance,
+) -> Result<Region, String> {
+    let step = std::f64::consts::TAU / f64::from(DISC_SIDES);
+    let reach = radius / (step / 2.0).cos();
+    let sides = (1..=DISC_SIDES)
+        .find(|sides| f64::from(*sides) * step >= 2.0 * half)
+        .unwrap_or(DISC_SIDES);
+    let arc = (0..=sides).map(|index| {
+        let angle = towards + half * (2.0 * f64::from(index) / f64::from(sides) - 1.0);
+        Point2::new(
+            reach.mul_add(angle.cos(), apex.x),
+            reach.mul_add(angle.sin(), apex.y),
+        )
+    });
+    Region::new(
+        vec![Polygon {
+            outer: Ring {
+                points: std::iter::once(apex).chain(arc).collect(),
+            },
+            holes: Vec::new(),
+        }],
+        tolerance,
+    )
+    .map_err(|error| {
+        message!(
+            "the field in front of it: {error}",
+            error = axioval_ir::wording::debugged(&error)
+        )
+    })
 }
 
 /// The subject's footprint and its connections as one region: from inside

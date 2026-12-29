@@ -34,15 +34,17 @@ use std::sync::Arc;
 
 use axioval_engine::rounding::of_area_share;
 use axioval_engine::{
-    ArgumentsKey, Citation, MeasuredMember, MeasuredMemo, MeasuredProvider, Measurement,
-    MemberValue, NotEvaluatedReason, PropertyResolutionError, RuleContext,
+    ArgumentsKey, Citation, EffectField, MeasuredMember, MeasuredMemo, MeasuredProvider,
+    Measurement, MemberValue, NotEvaluatedReason, ObjectFrameServiceHandle,
+    PropertyResolutionError, RuleContext,
 };
 use axioval_ir::contract::ParameterValue;
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall, MeasuredSelection, SelectionIdentity};
 use axioval_ir::{Object, ObjectId, QuantityDimension};
 
 use super::{
-    Around, Capacity, Centres, Element, Mode, Multiplier, Ranges, Services, Setting, Unmeasured,
+    Around, Capacity, Centres, Element, Field, Fields, Mode, Multiplier, Ranges, Services, Setting,
+    Unmeasured,
 };
 use crate::measured_kinds::{
     interval, property, refused, refused_field, resolution_error, selection,
@@ -119,7 +121,7 @@ fn length(call: &MeasuredCall, key: &str) -> Option<f64> {
 
 /// The bound arguments an element's measurement depends on besides its
 /// sources and blockers, in this order.
-const SETTING: [&str; 12] = [
+const SETTING: [&str; 17] = [
     "mode",
     "range",
     "range_property",
@@ -132,6 +134,11 @@ const SETTING: [&str; 12] = [
     "door_selector",
     "opening_selector",
     "space_selector",
+    "field_angle",
+    "field_angle_property",
+    "field_axis",
+    "field_turn_property",
+    "least_range",
 ];
 
 /// One bound argument as a memo keys it: a number by its bits, a selection
@@ -234,6 +241,200 @@ fn centres(
                     let placed = reach_disc::centre(context, source).ok()?;
                     Some((source.clone(), placed))
                 })
+                .collect(),
+        )
+    })
+}
+
+/// How a call says where each source has its effect: a field of an angle about
+/// an axis of its placement, turned by what it states, and not too near.
+#[derive(Clone, Copy)]
+struct AskedField<'c> {
+    /// How far it opens, in degrees, or where each source states it.
+    opening: Option<Result<f64, PropertyRef<'c>>>,
+    axis: Option<&'static str>,
+    turn: Option<PropertyRef<'c>>,
+    from: f64,
+}
+
+impl<'c> AskedField<'c> {
+    /// `None` where every source reaches all round.
+    fn of(call: &'c MeasuredCall, mode: Mode) -> Result<Option<Self>, Unavailable> {
+        let opening = match (
+            length(call, "field_angle"),
+            property(call, "field_angle_property"),
+        ) {
+            (Some(_), Some(_)) => {
+                return Err(invalid(
+                    "declare field_angle or field_angle_property, not both",
+                ));
+            }
+            (Some(angle), None) => Some(Ok(angle)),
+            (None, own) => own.map(Err),
+        };
+        let asked = Self {
+            opening,
+            axis: call.choice("field_axis"),
+            turn: property(call, "field_turn_property"),
+            from: length(call, "least_range").unwrap_or(0.0),
+        };
+        if asked.opening.is_some() != asked.axis.is_some()
+            || (asked.turn.is_some() && asked.axis.is_none())
+        {
+            return Err(invalid(
+                "a field needs its angle and its axis (`field_axis`), and only a field turns",
+            ));
+        }
+        if asked.opening.is_none() && asked.from <= 0.0 {
+            return Ok(None);
+        }
+        if !matches!(mode, Mode::Disc | Mode::Visible) {
+            return Err(invalid(
+                "a field and a least range need the mode `disc` or `visible`",
+            ));
+        }
+        Ok(Some(asked))
+    }
+
+    /// The field of `source`, and why it is not known, where it is not.
+    fn read(self, context: &RuleContext<'_>, source: &ObjectId) -> Field {
+        let whole = std::f64::consts::TAU;
+        let mut evidence = Vec::new();
+        let Some(opening) = self.opening else {
+            let field = EffectField {
+                towards: None,
+                opening: (whole, whole),
+                from: self.from,
+            };
+            return Field {
+                lies: field,
+                evidence,
+                unread: None,
+            };
+        };
+        let mut unread = None;
+        let mut stated =
+            |property: PropertyRef<'_>| match reach_disc::angle(context, source, property) {
+                Stated::Length(angle, cited) => {
+                    evidence.extend(cited);
+                    Some(angle)
+                }
+                Stated::Missing(_) => {
+                    unread = Some(message!(
+                        "{property} of {source} is not stated",
+                        property,
+                        source
+                    ));
+                    None
+                }
+                Stated::Unknown((_, why)) => {
+                    unread = Some(why);
+                    None
+                }
+            };
+        let opening = match opening {
+            Ok(degrees) => (degrees.to_radians(), degrees.to_radians()),
+            Err(property) => stated(property)
+                .filter(|(least, _)| *least >= 0.0)
+                .unwrap_or((0.0, whole)),
+        };
+        let turn = match self.turn {
+            None => Some((0.0, 0.0)),
+            Some(property) => stated(property),
+        };
+        let facing = match facing(context, source, self.axis.unwrap_or("own_x")) {
+            Ok((angle, cited)) => {
+                evidence.push(cited);
+                Some(angle)
+            }
+            Err(why) => {
+                unread = Some(why);
+                None
+            }
+        };
+        let towards = facing
+            .zip(turn)
+            .map(|(facing, (least, most))| (facing + least, facing + most));
+        Field {
+            lies: EffectField {
+                towards,
+                opening,
+                from: self.from,
+            },
+            evidence,
+            unread: unread
+                .map(|why| message!("{why}, so where {source} reaches is not known", why, source)),
+        }
+    }
+}
+
+/// Where an axis of `source`'s placement points in plan, in radians.
+fn facing(
+    context: &RuleContext<'_>,
+    source: &ObjectId,
+    axis: &str,
+) -> Result<(f64, axioval_ir::Evidence), String> {
+    let frames = context
+        .services
+        .get::<ObjectFrameServiceHandle>()
+        .ok_or_else(|| message!("object-frame service is not registered"))?;
+    let placed = frames
+        .object_frame(source)
+        .map_err(|error| crate::body_extent::frame_error(&error).1)?;
+    let frame = placed.frame();
+    let (own, sign) = match axis {
+        "minus_x" => (frame.right(), -1.0),
+        "own_y" => (frame.forward(), 1.0),
+        "minus_y" => (frame.forward(), -1.0),
+        "own_z" => (frame.up(), 1.0),
+        "minus_z" => (frame.up(), -1.0),
+        _ => (frame.right(), 1.0),
+    };
+    let [x, y, _] = own.components();
+    if x.hypot(y) < UPRIGHT {
+        return Err(message!(
+            "the axis {axis} of {source} points up or down",
+            axis,
+            source
+        ));
+    }
+    Ok(((sign * y).atan2(sign * x), placed.evidence().clone()))
+}
+
+/// The part of an axis that lies in plan below which it points nowhere there.
+const UPRIGHT: f64 = 1.0e-3;
+
+/// The field of each source of a selection, read once per run.
+fn fields(
+    context: &RuleContext<'_>,
+    (sources, named): &(Cow<'_, MeasuredSelection>, Named),
+    asked: AskedField<'_>,
+) -> Arc<Fields> {
+    #[derive(Hash, PartialEq, Eq)]
+    struct Read(
+        Named,
+        [Option<(Option<String>, String)>; 2],
+        [Option<u64>; 2],
+        Option<&'static str>,
+    );
+    let own = |property: Option<PropertyRef<'_>>| {
+        property.map(|property| (property.set.map(str::to_owned), property.name.to_owned()))
+    };
+    let key = Read(
+        named.clone(),
+        [own(asked.opening.and_then(Result::err)), own(asked.turn)],
+        [
+            asked.opening.and_then(Result::ok).map(f64::to_bits),
+            Some(asked.from.to_bits()),
+        ],
+        asked.axis,
+    );
+    MeasuredMemo::of(context.services, key, || {
+        Arc::new(
+            sources
+                .matched
+                .union(&sources.undecided)
+                .map(|source| (source.clone(), asked.read(context, source)))
                 .collect(),
         )
     })
@@ -441,7 +642,7 @@ fn summary(
     object: &Object,
 ) -> Result<Arc<Summary>, Unsummed> {
     #[derive(Hash, PartialEq, Eq)]
-    struct Cached(ObjectId, Named, Option<Named>, [Option<Keyed>; 12]);
+    struct Cached(ObjectId, Named, Option<Named>, [Option<Keyed>; 17]);
     let unavailable = Unsummed::Unavailable;
     let services = Services::of(context).map_err(unavailable)?;
     let sources = named(context, call, "sources")
@@ -453,6 +654,7 @@ fn summary(
         .and_then(Mode::of)
         .unwrap_or(Mode::Grown);
     let (range, own_range) = declared_range(call).map_err(unavailable)?;
+    let asked_field = AskedField::of(call, mode).map_err(unavailable)?;
     let key = Cached(
         object.id.clone(),
         sources.1.clone(),
@@ -461,6 +663,7 @@ fn summary(
     );
     MeasuredMemo::of(context.services, key, || {
         let ranges = own_range.map(|property| ranges(context, &sources, property));
+        let fields = asked_field.map(|asked| fields(context, &sources, asked));
         let placed = placed(context, &services, &sources, blockers.as_ref(), mode);
         let setting = Setting {
             mode,
@@ -473,6 +676,7 @@ fn summary(
             }),
             ranges: ranges.as_deref(),
             centres: placed.centres.as_deref(),
+            fields: fields.as_deref(),
             touch: length(call, "touch_tolerance").unwrap_or(0.0),
             area: property(call, "area_property"),
         };

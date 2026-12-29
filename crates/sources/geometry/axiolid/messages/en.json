@@ -574,6 +574,7 @@
   "the-farthest-point-of-was-bounded-without-sampling": "the farthest point of {region_id} was bounded without sampling any point of it",
   "the-fidelity-of-is-unknown": "the fidelity of {object} is unknown: {error}",
   "the-fidelity-of-is-unknown-2": "the fidelity of {subject} is unknown: {error}",
+  "the-field-in-front-of-it": "the field in front of it: {error}",
   "the-floor": "the floor",
   "the-floor-around-it-is-not-proven-free": "the floor around it is not proven free",
   "the-floor-of-beyond-the-last-tread-slopes": "the floor of {object} beyond the last tread slopes",

@@ -92,6 +92,21 @@ impl Participant {
     }
 }
 
+/// The part of its reach a source has an effect in: a field in front of it,
+/// not all round.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EffectField {
+    /// Where the middle of the field faces in plan, in radians anticlockwise
+    /// from the first axis, `(least, most)`; `None` where that is not known,
+    /// so that it may face anywhere.
+    pub towards: Option<(f64, f64)>,
+    /// How far the field opens in all, in radians, `(least, most)`: a whole
+    /// turn has no limit.
+    pub opening: (f64, f64),
+    /// Nearer than this it has no effect, in metres.
+    pub from: f64,
+}
+
 /// A question about one subject: how much of its footprint the sources'
 /// effect areas cover.
 #[derive(Clone, Debug, PartialEq)]
@@ -105,6 +120,9 @@ pub struct CoverageRequest {
     /// Each source's stated centre, in the sources' order; empty where none
     /// is stated.
     centres: Vec<[f64; 2]>,
+    /// Each source's field, in the sources' order; empty where every one
+    /// reaches all round.
+    fields: Vec<EffectField>,
     sources: Vec<Participant>,
     blockers: Vec<Participant>,
     connected: Vec<Participant>,
@@ -162,6 +180,7 @@ impl CoverageRequest {
             range: range_metres,
             ranges: Vec::new(),
             centres: Vec::new(),
+            fields: Vec::new(),
             sources,
             blockers,
             connected: Vec::new(),
@@ -232,6 +251,43 @@ impl CoverageRequest {
             )));
         }
         self.centres = self.per_source("centre", centres)?;
+        Ok(self)
+    }
+
+    /// Every source's field about its centre, for a [`EffectReach::Disc`] or
+    /// [`EffectReach::Visible`] effect. A service that knows none must refuse
+    /// such a request, never ignore the fields.
+    ///
+    /// # Errors
+    ///
+    /// [`PlanAreaError::Unavailable`] for a reach without a centre to look
+    /// from, a field whose numbers are not finite, negative or reversed, one of
+    /// no source of the request, or a source with none or two.
+    pub fn with_fields(
+        mut self,
+        fields: Vec<(ObjectId, EffectField)>,
+    ) -> Result<Self, PlanAreaError> {
+        if !matches!(self.reach, EffectReach::Disc | EffectReach::Visible) {
+            return Err(PlanAreaError::Unavailable(message!(
+                "a {reach} effect has no field in front of its source",
+                reach = self.reach.as_str()
+            )));
+        }
+        let ordered =
+            |(least, most): (f64, f64)| least.is_finite() && most.is_finite() && least <= most;
+        if let Some((source, _)) = fields.iter().find(|(_, field)| {
+            !(ordered(field.opening)
+                && field.opening.0 >= 0.0
+                && field.towards.is_none_or(ordered)
+                && field.from.is_finite()
+                && field.from >= 0.0)
+        }) {
+            return Err(PlanAreaError::Unavailable(message!(
+                "the field of {source} is not one",
+                source
+            )));
+        }
+        self.fields = self.per_source("field", fields)?;
         Ok(self)
     }
 
@@ -359,6 +415,14 @@ impl CoverageRequest {
     }
 
     /// Where `source` stands among the sources, which are sorted.
+    /// The field of `source`, where the request states fields.
+    #[must_use]
+    pub fn field_of(&self, source: &ObjectId) -> Option<EffectField> {
+        self.place(source)
+            .and_then(|place| self.fields.get(place))
+            .copied()
+    }
+
     fn place(&self, source: &ObjectId) -> Option<usize> {
         self.sources
             .binary_search_by(|participant| participant.object().cmp(source))

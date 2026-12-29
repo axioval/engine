@@ -859,6 +859,68 @@ pub(super) const EFFECTIVE: &[MeasuredParameter] = &[
         ),
     },
     MeasuredParameter {
+        key: "field_angle",
+        kind: MeasuredParameterKind::Angle { below: 360.0 },
+        required: false,
+        default: None,
+        help: &en_de(
+            "With `disc` or `visible`, how far the field opens in all in which a source has its \
+             effect, in degrees, half to either side of `field_axis`; all round without it.",
+            "Mit `disc` oder `visible`, wie weit sich das Feld insgesamt öffnet, in dem eine \
+             Quelle wirkt, in Grad, je zur Hälfte beiderseits von `field_axis`; ohne Angabe \
+             ringsum.",
+        ),
+    },
+    MeasuredParameter {
+        key: "field_angle_property",
+        kind: MeasuredParameterKind::Property,
+        required: false,
+        default: None,
+        help: &en_de(
+            "Where each source states how far its own field opens, an angle, in place of \
+             `field_angle`; one stating none may cover anything within its range.",
+            "Wo jede Quelle angibt, wie weit sich ihr Feld öffnet, ein Winkel, anstelle von \
+             `field_angle`; eine ohne Angabe kann alles in ihrer Reichweite bedecken.",
+        ),
+    },
+    MeasuredParameter {
+        key: "field_axis",
+        kind: MeasuredParameterKind::Choice {
+            options: &["own_x", "own_y", "own_z", "minus_x", "minus_y", "minus_z"],
+        },
+        required: false,
+        default: None,
+        help: &en_de(
+            "The axis of the source's placement the middle of its field follows in plan, or, \
+             with `minus_`, its opposite. One pointing up or down leaves open where it faces.",
+            "Die Achse der Platzierung, der die Mitte des Feldes im Grundriss folgt, mit \
+             `minus_` entgegengesetzt. Zeigt sie nach oben oder unten, bleibt offen, wohin das \
+             Feld weist.",
+        ),
+    },
+    MeasuredParameter {
+        key: "field_turn_property",
+        kind: MeasuredParameterKind::Property,
+        required: false,
+        default: None,
+        help: &en_de(
+            "Where each source states by how much its field is turned from that axis, an angle, \
+             anticlockwise seen from above.",
+            "Wo jede Quelle angibt, um wie viel ihr Feld von dieser Achse weggedreht ist, ein \
+             Winkel, von oben gesehen gegen den Uhrzeigersinn.",
+        ),
+    },
+    MeasuredParameter {
+        key: "least_range",
+        kind: MeasuredParameterKind::Length { minimum: 0.0 },
+        required: false,
+        default: None,
+        help: &en_de(
+            "With `disc` or `visible`, how near to a source it has no effect yet, in metres.",
+            "Mit `disc` oder `visible`, wie nah an einer Quelle sie noch nicht wirkt, in Metern.",
+        ),
+    },
+    MeasuredParameter {
         key: "touch_tolerance",
         kind: MeasuredParameterKind::Length { minimum: 0.0 },
         required: false,

@@ -151,6 +151,32 @@ pub struct ParameterNeed {
 /// states is none, nor is one a chosen option decides (`face=facing` and
 /// its `direction`), which the registry checks by the option.
 const NEEDS: &[(&[&str], &[ParameterNeed])] = &[
+    // Along which axis the field opens or turns.
+    (
+        &[
+            "effective_area",
+            "effective_capacity",
+            "effective_covered",
+            "effective_missing",
+            "effective_reaching",
+            "effective_share",
+            "effective_unread",
+        ],
+        &[
+            ParameterNeed {
+                parameter: "field_angle",
+                needs: "field_axis",
+            },
+            ParameterNeed {
+                parameter: "field_angle_property",
+                needs: "field_axis",
+            },
+            ParameterNeed {
+                parameter: "field_turn_property",
+                needs: "field_axis",
+            },
+        ],
+    ),
     // Which objects bound the outline, reached by a path.
     (
         &["above_terrain", "mean_terrain_height"],

@@ -76756,6 +76756,106 @@
           "references": "property"
         },
         {
+          "key": "field_angle",
+          "kind": {
+            "type": "angle",
+            "below": 360.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "With `disc` or `visible`, how far the field opens in all in which a source has its effect, in degrees, half to either side of `field_axis`; all round without it."
+            },
+            {
+              "language": "de",
+              "text": "Mit `disc` oder `visible`, wie weit sich das Feld insgesamt öffnet, in dem eine Quelle wirkt, in Grad, je zur Hälfte beiderseits von `field_axis`; ohne Angabe ringsum."
+            }
+          ],
+          "references": "angle"
+        },
+        {
+          "key": "field_angle_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where each source states how far its own field opens, an angle, in place of `field_angle`; one stating none may cover anything within its range."
+            },
+            {
+              "language": "de",
+              "text": "Wo jede Quelle angibt, wie weit sich ihr Feld öffnet, ein Winkel, anstelle von `field_angle`; eine ohne Angabe kann alles in ihrer Reichweite bedecken."
+            }
+          ],
+          "references": "property"
+        },
+        {
+          "key": "field_axis",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "own_x",
+              "own_y",
+              "own_z",
+              "minus_x",
+              "minus_y",
+              "minus_z"
+            ]
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The axis of the source's placement the middle of its field follows in plan, or, with `minus_`, its opposite. One pointing up or down leaves open where it faces."
+            },
+            {
+              "language": "de",
+              "text": "Die Achse der Platzierung, der die Mitte des Feldes im Grundriss folgt, mit `minus_` entgegengesetzt. Zeigt sie nach oben oder unten, bleibt offen, wohin das Feld weist."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "field_turn_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where each source states by how much its field is turned from that axis, an angle, anticlockwise seen from above."
+            },
+            {
+              "language": "de",
+              "text": "Wo jede Quelle angibt, um wie viel ihr Feld von dieser Achse weggedreht ist, ein Winkel, von oben gesehen gegen den Uhrzeigersinn."
+            }
+          ],
+          "references": "property"
+        },
+        {
+          "key": "least_range",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "With `disc` or `visible`, how near to a source it has no effect yet, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Mit `disc` oder `visible`, wie nah an einer Quelle sie noch nicht wirkt, in Metern."
+            }
+          ],
+          "references": "length"
+        },
+        {
           "key": "touch_tolerance",
           "kind": {
             "type": "length",
@@ -76963,6 +77063,20 @@
           "range_property"
         ]
       ],
+      "needs": [
+        {
+          "parameter": "field_angle",
+          "needs": "field_axis"
+        },
+        {
+          "parameter": "field_angle_property",
+          "needs": "field_axis"
+        },
+        {
+          "parameter": "field_turn_property",
+          "needs": "field_axis"
+        }
+      ],
       "definedFor": [
         "any"
       ],
@@ -77070,6 +77184,106 @@
             }
           ],
           "references": "property"
+        },
+        {
+          "key": "field_angle",
+          "kind": {
+            "type": "angle",
+            "below": 360.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "With `disc` or `visible`, how far the field opens in all in which a source has its effect, in degrees, half to either side of `field_axis`; all round without it."
+            },
+            {
+              "language": "de",
+              "text": "Mit `disc` oder `visible`, wie weit sich das Feld insgesamt öffnet, in dem eine Quelle wirkt, in Grad, je zur Hälfte beiderseits von `field_axis`; ohne Angabe ringsum."
+            }
+          ],
+          "references": "angle"
+        },
+        {
+          "key": "field_angle_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where each source states how far its own field opens, an angle, in place of `field_angle`; one stating none may cover anything within its range."
+            },
+            {
+              "language": "de",
+              "text": "Wo jede Quelle angibt, wie weit sich ihr Feld öffnet, ein Winkel, anstelle von `field_angle`; eine ohne Angabe kann alles in ihrer Reichweite bedecken."
+            }
+          ],
+          "references": "property"
+        },
+        {
+          "key": "field_axis",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "own_x",
+              "own_y",
+              "own_z",
+              "minus_x",
+              "minus_y",
+              "minus_z"
+            ]
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The axis of the source's placement the middle of its field follows in plan, or, with `minus_`, its opposite. One pointing up or down leaves open where it faces."
+            },
+            {
+              "language": "de",
+              "text": "Die Achse der Platzierung, der die Mitte des Feldes im Grundriss folgt, mit `minus_` entgegengesetzt. Zeigt sie nach oben oder unten, bleibt offen, wohin das Feld weist."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "field_turn_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where each source states by how much its field is turned from that axis, an angle, anticlockwise seen from above."
+            },
+            {
+              "language": "de",
+              "text": "Wo jede Quelle angibt, um wie viel ihr Feld von dieser Achse weggedreht ist, ein Winkel, von oben gesehen gegen den Uhrzeigersinn."
+            }
+          ],
+          "references": "property"
+        },
+        {
+          "key": "least_range",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "With `disc` or `visible`, how near to a source it has no effect yet, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Mit `disc` oder `visible`, wie nah an einer Quelle sie noch nicht wirkt, in Metern."
+            }
+          ],
+          "references": "length"
         },
         {
           "key": "touch_tolerance",
@@ -77293,6 +77507,20 @@
           "capacity_multiplier_property"
         ]
       ],
+      "needs": [
+        {
+          "parameter": "field_angle",
+          "needs": "field_axis"
+        },
+        {
+          "parameter": "field_angle_property",
+          "needs": "field_axis"
+        },
+        {
+          "parameter": "field_turn_property",
+          "needs": "field_axis"
+        }
+      ],
       "definedFor": [
         "any"
       ],
@@ -77400,6 +77628,106 @@
             }
           ],
           "references": "property"
+        },
+        {
+          "key": "field_angle",
+          "kind": {
+            "type": "angle",
+            "below": 360.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "With `disc` or `visible`, how far the field opens in all in which a source has its effect, in degrees, half to either side of `field_axis`; all round without it."
+            },
+            {
+              "language": "de",
+              "text": "Mit `disc` oder `visible`, wie weit sich das Feld insgesamt öffnet, in dem eine Quelle wirkt, in Grad, je zur Hälfte beiderseits von `field_axis`; ohne Angabe ringsum."
+            }
+          ],
+          "references": "angle"
+        },
+        {
+          "key": "field_angle_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where each source states how far its own field opens, an angle, in place of `field_angle`; one stating none may cover anything within its range."
+            },
+            {
+              "language": "de",
+              "text": "Wo jede Quelle angibt, wie weit sich ihr Feld öffnet, ein Winkel, anstelle von `field_angle`; eine ohne Angabe kann alles in ihrer Reichweite bedecken."
+            }
+          ],
+          "references": "property"
+        },
+        {
+          "key": "field_axis",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "own_x",
+              "own_y",
+              "own_z",
+              "minus_x",
+              "minus_y",
+              "minus_z"
+            ]
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The axis of the source's placement the middle of its field follows in plan, or, with `minus_`, its opposite. One pointing up or down leaves open where it faces."
+            },
+            {
+              "language": "de",
+              "text": "Die Achse der Platzierung, der die Mitte des Feldes im Grundriss folgt, mit `minus_` entgegengesetzt. Zeigt sie nach oben oder unten, bleibt offen, wohin das Feld weist."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "field_turn_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where each source states by how much its field is turned from that axis, an angle, anticlockwise seen from above."
+            },
+            {
+              "language": "de",
+              "text": "Wo jede Quelle angibt, um wie viel ihr Feld von dieser Achse weggedreht ist, ein Winkel, von oben gesehen gegen den Uhrzeigersinn."
+            }
+          ],
+          "references": "property"
+        },
+        {
+          "key": "least_range",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "With `disc` or `visible`, how near to a source it has no effect yet, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Mit `disc` oder `visible`, wie nah an einer Quelle sie noch nicht wirkt, in Metern."
+            }
+          ],
+          "references": "length"
         },
         {
           "key": "touch_tolerance",
@@ -77609,6 +77937,20 @@
           "range_property"
         ]
       ],
+      "needs": [
+        {
+          "parameter": "field_angle",
+          "needs": "field_axis"
+        },
+        {
+          "parameter": "field_angle_property",
+          "needs": "field_axis"
+        },
+        {
+          "parameter": "field_turn_property",
+          "needs": "field_axis"
+        }
+      ],
       "definedFor": [
         "any"
       ],
@@ -77716,6 +78058,106 @@
             }
           ],
           "references": "property"
+        },
+        {
+          "key": "field_angle",
+          "kind": {
+            "type": "angle",
+            "below": 360.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "With `disc` or `visible`, how far the field opens in all in which a source has its effect, in degrees, half to either side of `field_axis`; all round without it."
+            },
+            {
+              "language": "de",
+              "text": "Mit `disc` oder `visible`, wie weit sich das Feld insgesamt öffnet, in dem eine Quelle wirkt, in Grad, je zur Hälfte beiderseits von `field_axis`; ohne Angabe ringsum."
+            }
+          ],
+          "references": "angle"
+        },
+        {
+          "key": "field_angle_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where each source states how far its own field opens, an angle, in place of `field_angle`; one stating none may cover anything within its range."
+            },
+            {
+              "language": "de",
+              "text": "Wo jede Quelle angibt, wie weit sich ihr Feld öffnet, ein Winkel, anstelle von `field_angle`; eine ohne Angabe kann alles in ihrer Reichweite bedecken."
+            }
+          ],
+          "references": "property"
+        },
+        {
+          "key": "field_axis",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "own_x",
+              "own_y",
+              "own_z",
+              "minus_x",
+              "minus_y",
+              "minus_z"
+            ]
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The axis of the source's placement the middle of its field follows in plan, or, with `minus_`, its opposite. One pointing up or down leaves open where it faces."
+            },
+            {
+              "language": "de",
+              "text": "Die Achse der Platzierung, der die Mitte des Feldes im Grundriss folgt, mit `minus_` entgegengesetzt. Zeigt sie nach oben oder unten, bleibt offen, wohin das Feld weist."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "field_turn_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where each source states by how much its field is turned from that axis, an angle, anticlockwise seen from above."
+            },
+            {
+              "language": "de",
+              "text": "Wo jede Quelle angibt, um wie viel ihr Feld von dieser Achse weggedreht ist, ein Winkel, von oben gesehen gegen den Uhrzeigersinn."
+            }
+          ],
+          "references": "property"
+        },
+        {
+          "key": "least_range",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "With `disc` or `visible`, how near to a source it has no effect yet, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Mit `disc` oder `visible`, wie nah an einer Quelle sie noch nicht wirkt, in Metern."
+            }
+          ],
+          "references": "length"
         },
         {
           "key": "touch_tolerance",
@@ -77924,6 +78366,20 @@
           "range_property"
         ]
       ],
+      "needs": [
+        {
+          "parameter": "field_angle",
+          "needs": "field_axis"
+        },
+        {
+          "parameter": "field_angle_property",
+          "needs": "field_axis"
+        },
+        {
+          "parameter": "field_turn_property",
+          "needs": "field_axis"
+        }
+      ],
       "definedFor": [
         "any"
       ],
@@ -78031,6 +78487,106 @@
             }
           ],
           "references": "property"
+        },
+        {
+          "key": "field_angle",
+          "kind": {
+            "type": "angle",
+            "below": 360.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "With `disc` or `visible`, how far the field opens in all in which a source has its effect, in degrees, half to either side of `field_axis`; all round without it."
+            },
+            {
+              "language": "de",
+              "text": "Mit `disc` oder `visible`, wie weit sich das Feld insgesamt öffnet, in dem eine Quelle wirkt, in Grad, je zur Hälfte beiderseits von `field_axis`; ohne Angabe ringsum."
+            }
+          ],
+          "references": "angle"
+        },
+        {
+          "key": "field_angle_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where each source states how far its own field opens, an angle, in place of `field_angle`; one stating none may cover anything within its range."
+            },
+            {
+              "language": "de",
+              "text": "Wo jede Quelle angibt, wie weit sich ihr Feld öffnet, ein Winkel, anstelle von `field_angle`; eine ohne Angabe kann alles in ihrer Reichweite bedecken."
+            }
+          ],
+          "references": "property"
+        },
+        {
+          "key": "field_axis",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "own_x",
+              "own_y",
+              "own_z",
+              "minus_x",
+              "minus_y",
+              "minus_z"
+            ]
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The axis of the source's placement the middle of its field follows in plan, or, with `minus_`, its opposite. One pointing up or down leaves open where it faces."
+            },
+            {
+              "language": "de",
+              "text": "Die Achse der Platzierung, der die Mitte des Feldes im Grundriss folgt, mit `minus_` entgegengesetzt. Zeigt sie nach oben oder unten, bleibt offen, wohin das Feld weist."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "field_turn_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where each source states by how much its field is turned from that axis, an angle, anticlockwise seen from above."
+            },
+            {
+              "language": "de",
+              "text": "Wo jede Quelle angibt, um wie viel ihr Feld von dieser Achse weggedreht ist, ein Winkel, von oben gesehen gegen den Uhrzeigersinn."
+            }
+          ],
+          "references": "property"
+        },
+        {
+          "key": "least_range",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "With `disc` or `visible`, how near to a source it has no effect yet, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Mit `disc` oder `visible`, wie nah an einer Quelle sie noch nicht wirkt, in Metern."
+            }
+          ],
+          "references": "length"
         },
         {
           "key": "touch_tolerance",
@@ -78239,6 +78795,20 @@
           "range_property"
         ]
       ],
+      "needs": [
+        {
+          "parameter": "field_angle",
+          "needs": "field_axis"
+        },
+        {
+          "parameter": "field_angle_property",
+          "needs": "field_axis"
+        },
+        {
+          "parameter": "field_turn_property",
+          "needs": "field_axis"
+        }
+      ],
       "definedFor": [
         "any"
       ],
@@ -78346,6 +78916,106 @@
             }
           ],
           "references": "property"
+        },
+        {
+          "key": "field_angle",
+          "kind": {
+            "type": "angle",
+            "below": 360.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "With `disc` or `visible`, how far the field opens in all in which a source has its effect, in degrees, half to either side of `field_axis`; all round without it."
+            },
+            {
+              "language": "de",
+              "text": "Mit `disc` oder `visible`, wie weit sich das Feld insgesamt öffnet, in dem eine Quelle wirkt, in Grad, je zur Hälfte beiderseits von `field_axis`; ohne Angabe ringsum."
+            }
+          ],
+          "references": "angle"
+        },
+        {
+          "key": "field_angle_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where each source states how far its own field opens, an angle, in place of `field_angle`; one stating none may cover anything within its range."
+            },
+            {
+              "language": "de",
+              "text": "Wo jede Quelle angibt, wie weit sich ihr Feld öffnet, ein Winkel, anstelle von `field_angle`; eine ohne Angabe kann alles in ihrer Reichweite bedecken."
+            }
+          ],
+          "references": "property"
+        },
+        {
+          "key": "field_axis",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "own_x",
+              "own_y",
+              "own_z",
+              "minus_x",
+              "minus_y",
+              "minus_z"
+            ]
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The axis of the source's placement the middle of its field follows in plan, or, with `minus_`, its opposite. One pointing up or down leaves open where it faces."
+            },
+            {
+              "language": "de",
+              "text": "Die Achse der Platzierung, der die Mitte des Feldes im Grundriss folgt, mit `minus_` entgegengesetzt. Zeigt sie nach oben oder unten, bleibt offen, wohin das Feld weist."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "field_turn_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where each source states by how much its field is turned from that axis, an angle, anticlockwise seen from above."
+            },
+            {
+              "language": "de",
+              "text": "Wo jede Quelle angibt, um wie viel ihr Feld von dieser Achse weggedreht ist, ein Winkel, von oben gesehen gegen den Uhrzeigersinn."
+            }
+          ],
+          "references": "property"
+        },
+        {
+          "key": "least_range",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "With `disc` or `visible`, how near to a source it has no effect yet, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Mit `disc` oder `visible`, wie nah an einer Quelle sie noch nicht wirkt, in Metern."
+            }
+          ],
+          "references": "length"
         },
         {
           "key": "touch_tolerance",
@@ -78567,6 +79237,20 @@
           "capacity_property",
           "capacity_multiplier_property"
         ]
+      ],
+      "needs": [
+        {
+          "parameter": "field_angle",
+          "needs": "field_axis"
+        },
+        {
+          "parameter": "field_angle_property",
+          "needs": "field_axis"
+        },
+        {
+          "parameter": "field_turn_property",
+          "needs": "field_axis"
+        }
       ],
       "definedFor": [
         "any"
@@ -109165,6 +109849,106 @@
             }
           ],
           "references": "property"
+        },
+        {
+          "key": "field_angle",
+          "kind": {
+            "type": "angle",
+            "below": 360.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "With `disc` or `visible`, how far the field opens in all in which a source has its effect, in degrees, half to either side of `field_axis`; all round without it."
+            },
+            {
+              "language": "de",
+              "text": "Mit `disc` oder `visible`, wie weit sich das Feld insgesamt öffnet, in dem eine Quelle wirkt, in Grad, je zur Hälfte beiderseits von `field_axis`; ohne Angabe ringsum."
+            }
+          ],
+          "references": "angle"
+        },
+        {
+          "key": "field_angle_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where each source states how far its own field opens, an angle, in place of `field_angle`; one stating none may cover anything within its range."
+            },
+            {
+              "language": "de",
+              "text": "Wo jede Quelle angibt, wie weit sich ihr Feld öffnet, ein Winkel, anstelle von `field_angle`; eine ohne Angabe kann alles in ihrer Reichweite bedecken."
+            }
+          ],
+          "references": "property"
+        },
+        {
+          "key": "field_axis",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "own_x",
+              "own_y",
+              "own_z",
+              "minus_x",
+              "minus_y",
+              "minus_z"
+            ]
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The axis of the source's placement the middle of its field follows in plan, or, with `minus_`, its opposite. One pointing up or down leaves open where it faces."
+            },
+            {
+              "language": "de",
+              "text": "Die Achse der Platzierung, der die Mitte des Feldes im Grundriss folgt, mit `minus_` entgegengesetzt. Zeigt sie nach oben oder unten, bleibt offen, wohin das Feld weist."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "field_turn_property",
+          "kind": {
+            "type": "property"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "Where each source states by how much its field is turned from that axis, an angle, anticlockwise seen from above."
+            },
+            {
+              "language": "de",
+              "text": "Wo jede Quelle angibt, um wie viel ihr Feld von dieser Achse weggedreht ist, ein Winkel, von oben gesehen gegen den Uhrzeigersinn."
+            }
+          ],
+          "references": "property"
+        },
+        {
+          "key": "least_range",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "With `disc` or `visible`, how near to a source it has no effect yet, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Mit `disc` oder `visible`, wie nah an einer Quelle sie noch nicht wirkt, in Metern."
+            }
+          ],
+          "references": "length"
         },
         {
           "key": "touch_tolerance",

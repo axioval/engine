@@ -12,9 +12,10 @@ use std::sync::LazyLock;
 
 use axioval_engine::template::Template;
 use axioval_engine::{
-    CapabilityEvaluation, CompiledRule, CoverageEvidence, CoverageRequest, EffectMeets,
-    EffectReach, NotEvaluatedReason, ParameterDescriptor, Participant, PlanAreaServiceHandle,
-    ProximityProjection, ProximityRequest, ProximityServiceHandle, RuleCapability, RuleContext,
+    CapabilityEvaluation, CompiledRule, CoverageEvidence, CoverageRequest, EffectField,
+    EffectMeets, EffectReach, NotEvaluatedReason, ParameterDescriptor, Participant,
+    PlanAreaServiceHandle, ProximityProjection, ProximityRequest, ProximityServiceHandle,
+    RuleCapability, RuleContext,
 };
 use axioval_ir::wording::because_of;
 use axioval_ir::{Evidence, Object, ObjectId, PropertyValue, QuantityDimension};
@@ -199,6 +200,17 @@ pub(crate) struct Ranges {
 /// Each source's placement point, read once per rule.
 pub(crate) type Centres = BTreeMap<ObjectId, ([f64; 2], Evidence)>;
 
+/// The field of each source, read once per rule.
+pub(crate) type Fields = BTreeMap<ObjectId, Field>;
+
+/// Where a source has its effect about it.
+pub(crate) struct Field {
+    pub(crate) lies: EffectField,
+    pub(crate) evidence: Vec<Evidence>,
+    /// Why it is not known, where it is not.
+    pub(crate) unread: Option<String>,
+}
+
 /// How one element's coverage is measured: the reach, its range, the
 /// touch tolerance and where the area is stated.
 pub(crate) struct Setting<'a> {
@@ -209,6 +221,8 @@ pub(crate) struct Setting<'a> {
     pub(crate) ranges: Option<&'a Ranges>,
     /// Where each source's disc lies, for [`Mode::Disc`].
     pub(crate) centres: Option<&'a Centres>,
+    /// Each source's field, where it has no effect all round.
+    pub(crate) fields: Option<&'a Fields>,
     pub(crate) touch: f64,
     pub(crate) area: Option<PropertyRef<'a>>,
 }
@@ -470,6 +484,14 @@ impl Element<'_, '_> {
         .map_err(unavailable)?;
         let mut evidence = Vec::new();
         request = self.own_reach(request, &mut evidence)?;
+        if let Some(fields) = self.setting.fields {
+            notes.extend(
+                self.around
+                    .reaching
+                    .iter()
+                    .filter_map(|source| fields.get(source)?.unread.clone()),
+            );
+        }
         let mut open = !self.around.blind.is_empty() || !self.around.rangeless.is_empty();
         if let Some(index) = self.around.index {
             let (joined, unknown) = index.connections(own);
@@ -536,6 +558,15 @@ impl Element<'_, '_> {
                 evidence.push(cited.clone());
             }
             request = request.with_centres(own).map_err(unavailable)?;
+        }
+        if let Some(fields) = self.setting.fields {
+            let mut own = Vec::with_capacity(asked.len());
+            for source in &asked {
+                let found = fields.get(source).ok_or_else(|| unread(source))?;
+                own.push((source.clone(), found.lies));
+                evidence.extend(found.evidence.iter().cloned());
+            }
+            request = request.with_fields(own).map_err(unavailable)?;
         }
         Ok(request)
     }

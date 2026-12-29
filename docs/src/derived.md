@@ -579,7 +579,7 @@ ignoring ASCII case):
 | `counterpart_uncovered`, `counterpart_whole` (the same arguments) | the part left uncovered and the whole it is a share of: an area in plan and in the elevation, a height for `height` | the same |
 | the same five with `;shared_with=<objects>[;meeting=plan\|face][;gap=<m>][;between=true\|false]` | the same of the region the object shares with those objects, not of the object: where the footprints overlap, or where parallel faces look at each other from within `gap`; with `between`, only what lies between the two covers | built in, over `PlanAreaService`, `ProximityService` |
 | `counterpart_covering` (the same arguments) | how many counterparts cover part of the element, from those surely covering to every one that may, those that cannot be read included | the same |
-| `effective_reaching`, `effective_area`, `effective_covered`, `effective_share`, `effective_capacity`, `effective_unread` `;sources=<objects>[;blockers=<objects>][;mode=grown\|touching\|travel\|visible\|disc];range=<m>\|range_property=<set/name>[;touch_tolerance=<m>][;area_property=<set/name>][;access_path=<steps>;door_selector=…;opening_selector=…;space_selector=…][;capacity_property=<set/name>;capacity_multiplier=<n>\|capacity_multiplier_property=<set/name>]` | as `effective-coverage` measures an element: how many sources reach it (stated absent where it states no area under `area_property`), the area the cover is a share of, the part covered and its share (citing the sources surely contributing, noting why it may be covered more), the summed capacity over the contributions read and how many cannot be read | built in, over `PlanAreaService::measure_coverage`, `ProximityService` and, for `disc`, `ObjectFrameService` |
+| `effective_reaching`, `effective_area`, `effective_covered`, `effective_share`, `effective_capacity`, `effective_unread` `;sources=<objects>[;blockers=<objects>][;mode=grown\|touching\|travel\|visible\|disc];range=<m>\|range_property=<set/name>[;field_angle=<degrees>\|field_angle_property=<set/name>;field_axis=own_x\|…\|minus_z][;field_turn_property=<set/name>][;least_range=<m>][;touch_tolerance=<m>][;area_property=<set/name>][;access_path=<steps>;door_selector=…;opening_selector=…;space_selector=…][;capacity_property=<set/name>;capacity_multiplier=<n>\|capacity_multiplier_property=<set/name>]` | as `effective-coverage` measures an element: how many sources reach it (stated absent where it states no area under `area_property`), the area the cover is a share of, the part covered and its share (citing the sources surely contributing, noting why it may be covered more), the summed capacity over the contributions read and how many cannot be read | built in, over `PlanAreaService::measure_coverage`, `ProximityService` and, for `disc`, `ObjectFrameService` |
 | `distance_items` (every `distance` parameter under its own name, `selection`) | what `distance` judges of a subject: one item | `missing` (true, and nothing else judged, for a subject measured by a disc stating no radius), `missing_words`; `apart_checked`, `apart` (undecided for why it is open, the item's `reason` stating why where not incomplete evidence), `apart_words`, `apart_related`; `reach_checked`, `reach`, `reach_words`, `reach_related`, `none_within`; `count_checked`, `count`, `count_words`, `count_related` |
 | `distance_open` (the same arguments; of the project) | each object `distance`'s selections and broad phase leave open beyond its subjects | `object`; `open` (undecided for why), `reason` |
 | `effective_missing` (members, the same arguments) | each surely contributing source stating no capacity or multiplier: its `source`, the `property` and `missing` | the same |
@@ -2548,6 +2548,28 @@ member list `farthest_place`, with the same parameters, has one member with that
 `distance` and the place (`x`, `y`). The measurement comes from
 `PlanSpanServiceHandle::measure_farthest_place`
 (see [Typed host services](./services.md)).
+
+### Effects in front of a device
+
+A camera, a sidewall sprinkler, a motion detector or a loudspeaker does not reach all
+round. With `mode=disc` or `mode=visible` the effect of each source of the
+`effective_…` values may lie in a field in front of it: `field_angle` is how far it
+opens in all, in degrees, half to either side of `field_axis`, an axis of the
+source's placement seen in plan (`own_x`, `own_y`, `own_z`, or its opposite,
+`minus_x`, `minus_y`, `minus_z`). `field_angle_property` reads the angle on each
+source, and `field_turn_property` by how much it is turned from that axis,
+anticlockwise from above. Nearer than `least_range` a source has no effect. "Every
+place is seen by a camera within 15 m":
+
+```json
+{"kind": "property", "propertySet": "axioval:measured",
+ "property": "effective_share;sources=@cameras;mode=visible;blockers=@walls;range=15;field_angle=80;field_axis=own_x"}
+```
+
+Which axis a device looks along is a convention of whoever modelled it; a model does
+not state one, so the rule must. A source whose axis points up or down, or which does
+not state its angle, may cover any place within its range and surely covers none, and
+the value says why.
 
 ### Several objects as one
 

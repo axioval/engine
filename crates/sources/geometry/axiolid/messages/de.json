@@ -574,6 +574,7 @@
   "the-farthest-point-of-was-bounded-without-sampling": "der entfernteste Punkt von {region_id} wurde eingegrenzt, ohne dass ein Punkt davon abgetastet wurde",
   "the-fidelity-of-is-unknown": "die Genauigkeit von {object} ist unbekannt: {error}",
   "the-fidelity-of-is-unknown-2": "die Genauigkeit von {subject} ist unbekannt: {error}",
+  "the-field-in-front-of-it": "das Feld davor: {error}",
   "the-floor": "die Bodenfläche",
   "the-floor-around-it-is-not-proven-free": "der Boden ringsum ist nicht nachweislich frei",
   "the-floor-of-beyond-the-last-tread-slopes": "der Boden von {object} hinter der letzten Trittstufe ist geneigt",

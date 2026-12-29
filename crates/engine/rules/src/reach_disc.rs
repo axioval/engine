@@ -45,6 +45,25 @@ pub(crate) fn length(
     object: &ObjectId,
     property: PropertyRef<'_>,
 ) -> Stated {
+    stated(context, object, property, QuantityDimension::Length)
+}
+
+/// The angle in radians `object` states under `property`, as
+/// [`Stated::Length`] is a length.
+pub(crate) fn angle(
+    context: &RuleContext<'_>,
+    object: &ObjectId,
+    property: PropertyRef<'_>,
+) -> Stated {
+    stated(context, object, property, QuantityDimension::PlaneAngle)
+}
+
+fn stated(
+    context: &RuleContext<'_>,
+    object: &ObjectId,
+    property: PropertyRef<'_>,
+    dimension: QuantityDimension,
+) -> Stated {
     let Some(found) = object_by_id(context, object) else {
         return Stated::Unknown((
             NotEvaluatedReason::IncompleteEvidence,
@@ -70,8 +89,17 @@ pub(crate) fn length(
     if undefined(value) {
         return Stated::Missing(cited);
     }
-    match value.and_then(metres) {
+    match value.and_then(|value| span(value, dimension)) {
         Some(span) => Stated::Length(span, cited),
+        None if dimension == QuantityDimension::PlaneAngle => Stated::Unknown((
+            NotEvaluatedReason::InvalidEvidence,
+            message!(
+                "{property} of {object} is {value}, not an angle",
+                property,
+                object,
+                value = display(value)
+            ),
+        )),
         None => Stated::Unknown((
             NotEvaluatedReason::InvalidEvidence,
             message!(
@@ -108,19 +136,17 @@ pub(crate) fn radius(
     }
 }
 
-/// A length as the interval it lies in: a length quantity, or a measured
-/// one.
-fn metres(value: &PropertyValue) -> Option<Span> {
+/// A quantity of `asked` as the interval it lies in, stated or measured.
+fn span(value: &PropertyValue, asked: QuantityDimension) -> Option<Span> {
     match value {
-        PropertyValue::Quantity {
-            value,
-            dimension: QuantityDimension::Length,
-        } => Some((*value, *value)),
+        PropertyValue::Quantity { value, dimension } if *dimension == asked => {
+            Some((*value, *value))
+        }
         PropertyValue::Measured {
             lower,
             upper,
-            dimension: Some(QuantityDimension::Length),
-        } => Some((*lower, *upper)),
+            dimension: Some(dimension),
+        } if *dimension == asked => Some((*lower, *upper)),
         _ => None,
     }
     .filter(|(lower, upper)| lower.is_finite() && upper.is_finite() && lower <= upper)

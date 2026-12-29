@@ -43,6 +43,11 @@ All notable changes are documented here. This project follows Semantic Versionin
   Hosts answer `TerrainService::measure_gap`, which refuses by default (#637).
 - `bends` lists the bends and corners of a pipe, a cable or a bar with their radius,
   angle and the straight lengths beside them (#657).
+- The `effective_…` values know devices that do not reach all round: with
+  `field_angle` (or `field_angle_property`), `field_axis`, `field_turn_property` and
+  `least_range` a camera, a sidewall sprinkler or a motion detector covers a field in
+  front of it, in the modes `disc` and `visible`. Hosts are asked through
+  `CoverageRequest::with_fields` and must not ignore it (#650).
 - `body_quality` tells whether a body is closed and in one piece: its open edges, the
   parts that do not touch, faces that cross and faces without area. Until now such a
   body only left other values not evaluated. Hosts answer

@@ -708,6 +708,10 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   the turned-box test fails without them. Curved, unmeasured or bodiless
   spaces and unmeasured boundaries refuse.
 - `src/leaf_glazing.rs` implements `LeafGlazingService` (#205) over items the host supplies per door (`GlazingItems`; `RegisteredGlazingItems` for fixed sets): each item's world mesh, deviation and `ItemMaterial` (glazed, opaque or undecided, a source fact the host decides, never guessed from the shape). Per leaf of the request, each item is taken into the leaf's `(s, z)` frame; an item belongs to the leaf whose `0 ≤ s ≤ width` holds its extent widened by its deviation and projection rounding. A glazed item straddling a leaf's edge, or an undecided one reaching into the leaf, makes the leaf `Undecided`, never zero; opaque items count only towards the height. Glazed area is the union of the leaf's glazed items' shadows (`footprint_measure`) widened by `band`; leaf area is the stated width times the body's height. The rounding of a projection off the coordinate axes is added to every deviation, so only an axis-aligned exact body is exact. `tests/leaf_glazing.rs` pins one glazed leaf of a double door, overlapping panes, undecided items and frames, a pane across the meeting edge, a side light, tessellation, a door off the axes and the refusals.
+- `src/coverage.rs` cuts an effect to a source's field (`within_field`, #650): a centre
+  known within `e` narrows the inner sector by moving its apex forward `e / sin(half
+  angle)` and widens the outer one the other way; a field facing nobody knows where
+  covers nothing surely and the whole disc possibly.
 - `src/body_quality.rs` answers `inspect_body` (#660): faces that only touch never
   count as crossing (items standing on each other are ordinary), and a piece within
   a closed one is a hollow or material of it, not a piece of its own.

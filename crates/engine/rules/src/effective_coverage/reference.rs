@@ -164,6 +164,7 @@ fn parse<'a>(parameters: &Parameters<'a>) -> Result<Config<'a>, Unavailable> {
             range,
             ranges: None,
             centres: None,
+            fields: None,
             touch: touch.unwrap_or(0.0),
             area: None,
         },

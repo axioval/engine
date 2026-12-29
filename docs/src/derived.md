@@ -552,25 +552,25 @@ ignoring ASCII case):
 | `thickness;direction=across\|along\|own_x\|own_y\|own_z\|x\|y\|z` or `thickness;face=top\|bottom` | every local thickness along an axis or square to a planar face, a length; across a straight wall that between its two long faces, a mitred end left out | `VerticalExtentService::measure_thickness`, `PlanSpanService::measure_rectangle` for `across` and `along` |
 | `perimeter` | the length of the footprint's boundary, holes included | `PlanAreaService::measure_footprint_perimeter` |
 | `farthest_distance;from=<objects>[;blockers=<objects>]` | how far the farthest place of the footprint lies from the nearest of others, straight or round what is in the way | `PlanSpanService::measure_farthest_place` |
-| `headroom;obstacles=<kinds>` | the least vertical clearance above a walking surface | `WalkingSurfaceService::measure_headroom` |
-| `clearance_below;spaces=<kinds>` | the least clearance below a flight or ramp over the floors beneath | `WalkingSurfaceService::measure_clearance_below` |
-| `clear_width;obstacles=<kinds>;band_to=<m>[;band_from=<m>][;along=flight\|runs]` | the narrowest clear width along a flight or a ramp's runs | `WalkingSurfaceService::measure_clear_width` |
+| `headroom;obstacles=<objects>` | the least vertical clearance above a walking surface | `WalkingSurfaceService::measure_headroom` |
+| `clearance_below;spaces=<objects>` | the least clearance below a flight or ramp over the floors beneath | `WalkingSurfaceService::measure_clearance_below` |
+| `clear_width;obstacles=<objects>;band_to=<m>[;band_from=<m>][;along=flight\|runs]` | the narrowest clear width along a flight or a ramp's runs | `WalkingSurfaceService::measure_clear_width` |
 | `clear_height` | a space's clear height | `SpaceService::measure_clear_height` |
 | `floor_area_by_height[;from=<m>][;to=<m>]` | the plan area of a space's floor with a clear height from `from` up to, but not at, `to` | `SpaceService::measure_floor_area_by_height` |
-| `distance;to=<kinds>[;mode=nearest\|farthest][;projection=…][;direction=…][;subject_surface=…;counterpart_surface=…][;within=<m>]` | the nearest or farthest counterpart's distance, as `distance` measures it | built in, over `ProximityService` |
+| `distance;to=<objects>[;mode=nearest\|farthest][;projection=…][;direction=…][;subject_surface=…;counterpart_surface=…][;within=<m>]` | the nearest or farthest counterpart's distance, as `distance` measures it | built in, over `ProximityService` |
 | `stated_length;property=<set/name>` | the length the object states under a property; `null` where it is absent, null or blank, not evaluated where it is no length (a bare number states no unit) | built in, over the object's properties |
-| `distance_to_feature;feature=<class>;roofs=<kinds>\|@<selector>[;projection=space\|plan][;tolerance=<degrees>]` | the least distance to the nearest roof feature line of the class on the roofs ([Roof feature lines](#roof-feature-lines)) | built in, over `ProximityService::measure_line_distance` and `VerticalExtentService::measure_face_edges` |
-| `count_within;to=<kinds>;radius=<m>[;from=<m>][;projection=…][;direction=…]` | how many counterparts lie within a radius, a plain number | built in, over `ProximityService` |
-| `sum_within`, `min_within`, `max_within`, `mean_within` `;to=<kinds>;value=<property>;radius=<m>[;from=<m>][;projection=…][;direction=…]` | the sum, least, greatest or mean of a plain number the counterparts within a radius state | built in, over `ProximityService` and the counterparts' properties |
-| the same `;to=<kinds>;value=<property>;radius=<m>[;from=<m>];measure=walking;walking_radius=<m>;walking_height=<m>;walking_step=<m>[;walking_slope=…]` | the same over the counterparts within a walk of `radius` | built in, over `ProximityService` (plan), `PlanSpanService`, `VerticalExtentService` and `MetricRoutingService::route` |
-| the same `;to=<kinds>;value=<property>;group=<grouping>` | the same over the counterparts sharing the object's derived group, or the members of the group it is | built in, over the run's [derived groups](#derived-groups) |
-| `count_within`, `sum_within`, `min_within`, `max_within`, `mean_within` `;to=<kinds>[;value=<property>];zone=<id>` | the count, sum, least, greatest or mean over the counterparts lying in a [context zone](./context-zones.md) | built in, over `PlanAreaService::measure_zone_area`, `ObjectFrameService` for a counterpart without a footprint of any area, `CoordinateSystemService` for a zone stated in a map system |
-| `duplicate_count`, `boundary_gap[;at_least=<m>][;measure=total\|longest][;elements=<kinds>]`, `intersection_count[;tolerance=<m>][;elements=<kinds>]`, `cap_coverage;cap=top\|bottom[;elements=<kinds>]`, `support_count[;of=slabs\|roofs]` | a space's `space-validation` aspects | `SpaceService` |
+| `distance_to_feature;feature=<class>;roofs=<objects>\|@<selector>[;projection=space\|plan][;tolerance=<degrees>]` | the least distance to the nearest roof feature line of the class on the roofs ([Roof feature lines](#roof-feature-lines)) | built in, over `ProximityService::measure_line_distance` and `VerticalExtentService::measure_face_edges` |
+| `count_within;to=<objects>;radius=<m>[;from=<m>][;projection=…][;direction=…]` | how many counterparts lie within a radius, a plain number | built in, over `ProximityService` |
+| `sum_within`, `min_within`, `max_within`, `mean_within` `;to=<objects>;value=<property>;radius=<m>[;from=<m>][;projection=…][;direction=…]` | the sum, least, greatest or mean of a plain number the counterparts within a radius state | built in, over `ProximityService` and the counterparts' properties |
+| the same `;to=<objects>;value=<property>;radius=<m>[;from=<m>];measure=walking;walking_radius=<m>;walking_height=<m>;walking_step=<m>[;walking_slope=…]` | the same over the counterparts within a walk of `radius` | built in, over `ProximityService` (plan), `PlanSpanService`, `VerticalExtentService` and `MetricRoutingService::route` |
+| the same `;to=<objects>;value=<property>;group=<grouping>` | the same over the counterparts sharing the object's derived group, or the members of the group it is | built in, over the run's [derived groups](#derived-groups) |
+| `count_within`, `sum_within`, `min_within`, `max_within`, `mean_within` `;to=<objects>[;value=<property>];zone=<id>` | the count, sum, least, greatest or mean over the counterparts lying in a [context zone](./context-zones.md) | built in, over `PlanAreaService::measure_zone_area`, `ObjectFrameService` for a counterpart without a footprint of any area, `CoordinateSystemService` for a zone stated in a map system |
+| `duplicate_count`, `boundary_gap[;at_least=<m>][;measure=total\|longest][;elements=<objects>]`, `intersection_count[;tolerance=<m>][;elements=<objects>]`, `cap_coverage;cap=top\|bottom[;elements=<objects>]`, `support_count[;of=slabs\|roofs]` | a space's `space-validation` aspects | `SpaceService` |
 | `largest_unallocated_region`, `unallocated_share` | a storey's floor no space covers | `SpaceService::measure_unallocated_regions` |
 | `facade_area`, `face_area` | the facade area, or the largest plane face's area | `FacadeAreaService` |
-| `plan_overlap;with=<kinds>[;measure=largest\|total]`, `uncovered_area;by=<kinds>[;growth=<m>]` | the footprint's overlap with, or the area left uncovered by, objects of kinds | `PlanAreaService` |
+| `plan_overlap;with=<objects>[;measure=largest\|total]`, `uncovered_area;by=<objects>[;growth=<m>]` | the footprint's overlap with, or the area left uncovered by, objects of kinds | `PlanAreaService` |
 | `contact_area`, `contact_share` `[;with=<objects>][;side=below\|above][;gap=…;intersection=…;polygon=…]` | the plan area of the object's upper or lower side lying within `gap` of the facing sides of the objects named, and reaching at most `intersection` into them (kinds or `@` a selector parameter; every other object without `with`), or its share of the object's footprint; objects the selector cannot decide may add contact, up to the whole face | built in, over `ContactService` |
-| `effect_covered_area`, `effect_covered_share` `;sources=<kinds>[;blockers=<kinds>][;reach=grown\|travel\|visible][;range=<m>]` | the part of the footprint the sources' effect areas cover, or its share | `PlanAreaService::measure_coverage` |
+| `effect_covered_area`, `effect_covered_share` `;sources=<objects>[;blockers=<objects>][;reach=grown\|travel\|visible][;range=<m>]` | the part of the footprint the sources' effect areas cover, or its share | `PlanAreaService::measure_coverage` |
 | `boundary_covered_share`, `boundary_uncovered_area`, `boundary_overlap_area` `[;plane=<m>]` | a space's declared boundaries over its body's surface | `BoundaryCoverageService` |
 | `boundary_off_surface_count[;plane=<m>]` | how many of a space's declared boundaries lie on no face of its body, a plain number | `BoundaryCoverageService` |
 | `counterpart_uncovered_share;by=<objects>[;measure=plan\|height\|elevation\|plan_and_height][;horizontal=<m>][;vertical=<m>][;axis_tolerance=<degrees>][;frame=<objects>][;infill_above=<share>]` | the share of the footprint, height or elevation outside every counterpart, as `counterpart-coverage` measures it (kinds, or `@` a selector parameter, whose undecided objects may cover) | built in, over `PlanAreaService`, `ProximityService`, `VerticalExtentService`, `PlanSpanService` |
@@ -583,11 +583,11 @@ ignoring ASCII case):
 | `effective_missing` (members, the same arguments) | each surely contributing source stating no capacity or multiplier: its `source`, the `property` and `missing` | the same |
 | `effective_ranges` (members of the project; `sources`, `range_property`) | each source surely picked whose range is not stated, or cannot be read as a length: its `source`, `missing` (undecided for why it cannot be read) and `reason` | built in, over the sources' properties |
 | `counterpart_infill` (the same arguments) | in the elevation, whether the frame's infill covers: 1, 0, or between where undecided; it cites the frame's members | the same |
-| `opening_area;path=<steps>[;length_axis=…;height_axis=…][;minimum=<m²>][;openings=<kinds>\|@selector]` | the summed section areas of a host's openings on its middle plane (among `openings`, every object where unstated; one reached that they cannot decide leaves it not evaluated), citing every opening reached | built in, over the body facts |
+| `opening_area;path=<steps>[;length_axis=…;height_axis=…][;minimum=<m²>][;openings=<objects>\|@selector]` | the summed section areas of a host's openings on its middle plane (among `openings`, every object where unstated; one reached that they cannot decide leaves it not evaluated), citing every opening reached | built in, over the body facts |
 | `opening_section_area;host_path=<steps>[;length_axis=…;height_axis=…]` | one opening's section area on its host's middle plane | built in, over the body facts |
 | `opening_count;path=<steps>[;length_axis=…;height_axis=…][;minimum=<m²>][;openings=…]`, `middle_face_area[;length_axis=…;height_axis=…]` | how many openings take area from a host's middle plane (citing them), and that face's area, as `empty-host` compares them; both opening values place a host's openings once per run. A host made of several extrusions, its parts' where it has no body of its own, is read as one plate, as [`opening-area`](./capabilities.md) says | built in, over the body facts |
 | `door_clear_width[;stated=<set/name>][;from_leaves=passage\|widest-leaf][;overall=<set/name>;deduction=<m>]`, `door_clear_height[;stated=…][;overall=…][;lining=…][;threshold=…]` | a door's clear width or height, as `keyed-limit` reads it | built in, over the door's properties and leaves |
-| `sill_height;floor_path=<steps>[;measure=greatest\|least]`, `threshold_step;floor_path=<steps>[;threshold=<set/name>][;ramps=<kinds>;ramp_reach=<m>][;measure=…]` | above the floors a path reaches | built in, over `VerticalExtentService` (and `ProximityService` for ramps) |
+| `sill_height;floor_path=<steps>[;measure=greatest\|least]`, `threshold_step;floor_path=<steps>[;threshold=<set/name>][;ramps=<objects>;ramp_reach=<m>][;measure=…]` | above the floors a path reaches | built in, over `VerticalExtentService` (and `ProximityService` for ramps) |
 | `leaf_count`, `leaf_width[;measure=widest\|narrowest\|total]`, `swing_area`, `swings_into;path=<steps>` | a door's or window's leaves and swing | built in, over `ObjectFrameService::leaves` and `FreeSpaceService` |
 | `hinged_leaves` | how many hinged leaves a door or window has; refused for an object with none, so a template guards a check of its swing with it | built in, over `ObjectFrameService::leaves` |
 | `profile_dimension;name=<column>`, `profile_slope;name=<column>` | a dimension or slope of the member's swept profile, by `allowed-profile`'s column names | built in, over the body set |
@@ -603,8 +603,8 @@ ignoring ASCII case):
 | `setback_depth;terrain=<ground>;factor=<n>[;minimum=<m>][;roof=<kinds>;roof_share=<n>]`, `setback_area;…`, `setback_outside_area;…;zone=<id>`, `setback_overlap_area;…;others=<objects>` | a wall's [setback](./setbacks.md): its depth, `factor` × the wall's height above the terrain (with a share of a roof's rise), at least `minimum`; the area its footprint sweeps out along its outward directions by that depth; the part outside a context zone; and the part other walls' setbacks overlap | built in, over `above_terrain` and `top`, `FacadeAreaService::measure_facade_faces` and `PlanAreaService::measure_setback` (and `measure_plan_overlap` for roofs) |
 | `obstruction_angle;obstacles=<objects>[;sector=<degrees>]` | how high the obstacles rise above the horizon in front of the object's outward faces, an angle | built in, over `FacadeAreaService::measure_facade_faces` and `SightService::measure_sky_obstruction` |
 | `rectangle_side;side=width\|length` | the shorter or longer side of the footprint's least-area rectangle, a length | `PlanSpanService::measure_rectangle` |
-| `obstruction_count;obstacles=<kinds>;reach=<m>;at=ends\|sides\|within[;side_zone=<m>]` | how many ends or sides of that rectangle obstacles obstruct, or how many stand within it, a plain number | built in, over `PlanSpanService`, `ProximityService`, `VerticalExtentService` |
-| `band_uncovered_area;members=<kinds>;member_path=<steps>;angle_tolerance=<degrees>;maximum=<m>;footprints=<kinds>;footprint_path=<steps>` | the largest area of a reached footprint outside every band between parallel members at most `maximum` apart | built in, over `PlanSpanService`, `ProximityService`, `VerticalExtentService`, `PlanAreaService::measure_outside_bands` |
+| `obstruction_count;obstacles=<objects>;reach=<m>;at=ends\|sides\|within[;side_zone=<m>]` | how many ends or sides of that rectangle obstacles obstruct, or how many stand within it, a plain number | built in, over `PlanSpanService`, `ProximityService`, `VerticalExtentService` |
+| `band_uncovered_area;members=<objects>;member_path=<steps>;angle_tolerance=<degrees>;maximum=<m>;footprints=<objects>;footprint_path=<steps>` | the largest area of a reached footprint outside every band between parallel members at most `maximum` apart | built in, over `PlanSpanService`, `ProximityService`, `VerticalExtentService`, `PlanAreaService::measure_outside_bands` |
 | `plan_area[;measure=footprint\|facade]` | the object's own area as `plan-area` measures it, an empty footprint refused | built in, over `PlanAreaService` or `FacadeAreaService` |
 | `contact_gap[;with=<objects>][;side=…;gap=…;intersection=…;polygon=…]` | the distance to the nearest object named the contact service reports, none where it reports none; refused while the selection leaves an object undecided | built in, over `ContactService` |
 | `cover;host_path=<steps>[;faces=top,side,bottom]` | the least distance from an embedded object, over its whole body, to the chosen faces of the one host the path reaches; none where it reaches none | built in, over `ProximityService::measure_face_distance` and `RelationshipSelectionService` |
@@ -616,7 +616,7 @@ ignoring ASCII case):
 | `scan_deviation;direction=<axis>;side=front\|back\|both\|seen;reach=<m>;spacing=<m>[;coverage=<share>]`, `scan_coverage;direction=…;side=…;reach=…;spacing=…` | how far a side of the object lies, at most, from the surface a point cloud samples; and the share of the side sampled (see [Point clouds beside a model](./point-clouds.md)) | built in, over `PointCloudService`, `ProximityService::body_surface`, `ObjectFrameService` or `PlanSpanService` for the axis |
 | `scan_distance;reach=<m>[;surroundings_spacing=<m>]` | the least distance between the object's body and anything scanned | built in, over `PointCloudService` and `ProximityService::body_surface` |
 | `level_rise;levels=<kinds>;order=<set/name>[;anchor=<steps>][;path=<steps>][;lowest=…][;highest=…][;contents=<steps>;content_kinds=<kinds>]`, `prevailing_rise;…[;tolerance=<m>]` | a level's rise to the next one up, and the prevailing rise among its anchor's levels, as `level-spacing` measures them | built in, over the order property and `VerticalExtentService` |
-| `prevailing_elevation;side=bottom\|top;spaces=<steps>[;kinds=<kinds>][;tolerance=<m>]` | the prevailing bottom or top elevation among the spaces of the space's level | built in, over `VerticalExtentService` |
+| `prevailing_elevation;side=bottom\|top;spaces=<steps>[;kinds=<objects>][;tolerance=<m>]` | the prevailing bottom or top elevation among the spaces of the space's level | built in, over `VerticalExtentService` |
 | `levels_above`, `levels_below` `;levels=<kinds>;path=<steps>` | how many storeys of the source lie above or below the object's one storey by their `Elevation` attribute | built in, over the property and relationship services |
 | `storey_end;end=top\|bottom;storeys=<objects>[;relationship=…;direction=…\|path=<steps>][;follow_chain=…][;skip_absent_relationship_ends=…]` | 1 where the object's one storey is the highest or lowest of its source by the storeys' `Elevation` attribute, 0 where not, as `slab-contact` leaves it out | built in, over the property and relationship services |
 | `undecided_count[;objects=<objects>]` | how many objects other than this one a selection cannot decide; none without `objects` | built in, over the rule's selection |
@@ -641,8 +641,8 @@ ignoring ASCII case):
 | `max_along`, `min_along` `;of=gradient\|curvature\|cant\|cant_ratio\|vertical_curvature\|height[;from=<m>][;to=<m>][;step=<m>][;rate=true]` | of an alignment: the greatest or least value of `of` (with `rate=true` its rate of change per metre) from station `from` to `to`, the stations where it may be attained in the evidence | `AlignmentService::measure_alignment_profile` |
 | `rate_along;of=…;station=<m>[;over=<m>]` | of an alignment: how fast `of` changes per metre at a station, or over `over` metres from it | `AlignmentService::measure_alignment_profile` |
 | `station_section_area`, `station_section_thickness[;direction=lateral\|up]` `;alignment=<kinds>[;path=<steps>];station=<m>` | the area and the vertical or horizontal reach of the object's own body in the section normal to the alignment at a station | `AlignmentService::measure_section` |
-| `envelope_intrusions;bodies=<kinds>;envelope=<lateral:up,…>;from=<m>;to=<m>;step=<m>` | of an alignment: how many bodies of the kinds reach into a clearance envelope swept along it, a count from the sure to the possible intrusions | `AlignmentService::measure_envelope`, `TypeHierarchyService` |
-| `available_sight_distance;station=<m>;eye_height=<m>;target_height=<m>[;eye_offset=<m>][;target_offset=<m>];range=<m>[;step=<m>][;over=<m>][;obstacles=<kinds>]` | of an alignment: how far ahead, in plan distance up to `range`, a target stays in view from the eye at a station, past the gradient line and the bodies of the kinds, a length | `AlignmentService::measure_sight_distance`, `TypeHierarchyService` |
+| `envelope_intrusions;bodies=<objects>;envelope=<lateral:up,…>;from=<m>;to=<m>;step=<m>` | of an alignment: how many bodies of the kinds reach into a clearance envelope swept along it, a count from the sure to the possible intrusions | `AlignmentService::measure_envelope`, `TypeHierarchyService` |
+| `available_sight_distance;station=<m>;eye_height=<m>;target_height=<m>[;eye_offset=<m>][;target_offset=<m>];range=<m>[;step=<m>][;over=<m>][;obstacles=<objects>]` | of an alignment: how far ahead, in plan distance up to `range`, a target stays in view from the eye at a station, past the gradient line and the bodies of the kinds, a length | `AlignmentService::measure_sight_distance`, `TypeHierarchyService` |
 
 ### Names with parameters
 
@@ -685,7 +685,15 @@ parameter's `references`):
 A `vector` or `polygon` takes none, and only an `objects`
 parameter takes `@anchor`. An `objects` parameter (the objects a value is
 measured against) also still takes source kinds, `,`-separated, all of
-them surely picked.
+them surely picked. The object measured is never counted among its own
+counterparts.
+
+What a selection leaves open leaves the value open, no further than it must:
+`distance` and the values within a radius count such an object as one that may
+be there, and a clear width, a headroom, an overlap, an uncovered area, the
+intrusions into an envelope and the available sight distance lie between what
+they are without it and with it. The other values and the member lists refuse
+it.
 
 **Binding.** The compiler type-checks every reference against the rule's
 parameters (`EngineError::InvalidExpression` at the read: a parameter the
@@ -1359,12 +1367,12 @@ the same request, so its verdict is an expression ratio:
 | `plan-area` | `plan_area` (`measure=facade`), or an `aggregate` `sum` of it over the member path, filtered by the member selector |
 | `area-ratio` | the `divide` of two `aggregate` `sum`s of `area`, `facade_area` or a stated area, each filtered by its selector, or over `plan_area` or a stated area of the anchor |
 | light area | `area-ratio`'s light-area numerator is an expression over the stated sizes: a `lookup` of the light area table, or `W × H − 2(W + H) × frame` |
-| `plan-coverage` | `plan_overlap;with=<kinds>` over `plan_area` |
+| `plan-coverage` | `plan_overlap;with=<objects>` over `plan_area` |
 | `opening-area` | `opening_area;path=…` against the stated gross less net area, or an `aggregate` `sum` of each opening's `opening_section_area` over the path |
 | `empty-host` | `opening_count;path=…` above zero and `opening_area;path=…` not short of `middle_face_area` by more than the tolerance |
-| `slab-contact` | `contact_share;with=<kinds>;side=…` against the minimum ratio, one rule per severity band over `contact_area`, `contact_gap` and the share's part of the minimum, and `levels_above` or `levels_below` 0 for a top or bottom storey left out |
-| `counterpart-coverage` | `counterpart_uncovered_share;by=<kinds>;measure=…` at most each band's threshold, one rule per band at its severity (in plan alone, also `uncovered_area;by=<kinds>;growth=<tolerance>` over `area`) |
-| `effective-coverage` | `effect_covered_share;sources=<kinds>;reach=…;range=…` against the minimum |
+| `slab-contact` | `contact_share;with=<objects>;side=…` against the minimum ratio, one rule per severity band over `contact_area`, `contact_gap` and the share's part of the minimum, and `levels_above` or `levels_below` 0 for a top or bottom storey left out |
+| `counterpart-coverage` | `counterpart_uncovered_share;by=<objects>;measure=…` at most each band's threshold, one rule per band at its severity (in plan alone, also `uncovered_area;by=<objects>;growth=<tolerance>` over `area`) |
+| `effective-coverage` | `effect_covered_share;sources=<objects>;reach=…;range=…` against the minimum |
 | `space-boundary-coverage` | `boundary_covered_share`, `boundary_uncovered_area` and `boundary_overlap_area` against their bounds, and `boundary_off_surface_count = 0` |
 
 The objects a capability selects are named here by source kind. A
@@ -1552,7 +1560,10 @@ In space a solid inside another is 0 m from it, a body in a space or an
 opening as far as from its surface, and either where the source does not say
 which they are ([A body inside another](./clash.md#a-body-inside-another)).
 
-The counterparts are the objects of the source kinds `to` names. The
+The counterparts are the objects `to` names: source kinds, `@` a selector
+parameter, or `@anchor`, the object checked. Read at each neighbour in an
+aggregate over a selector, `distance;to=@anchor` stands beside the neighbour's
+own height or rating. The
 search runs within `within` (default 1000 m) or the `radius`, so a
 counterpart beyond it is proven out of reach, and none within it is an
 exact absence. An undecided counterpart widens the value towards the
@@ -2297,7 +2308,7 @@ two axes that touch without crossing; a grid that is not level.
 ### Members side by side
 
 Reinforcing bars overlap by a lap length, and neighbouring laps keep a
-distance. `parallel_runs;with=<kinds>;distance=<metres>` lists every other
+distance. `parallel_runs;with=<objects>;distance=<metres>` lists every other
 member that comes within `distance` of the object, axis to axis in space, with
 
 - `overlap`: the length along which the two run side by side, whichever way
@@ -2644,7 +2655,7 @@ values and the capability never disagree:
   footprint's least-area rectangle; its height is `extent_z`. A footprint
   with several least-area rectangles, or a tessellated one, is not
   evaluated.
-- `obstruction_count;obstacles=<kinds>;reach=<m>;at=…` counts, among the
+- `obstruction_count;obstacles=<objects>;reach=<m>;at=…` counts, among the
   objects of the kinds within `reach` of the footprint in plan, how many of
   the two `ends` (across the long axis) or the two `sides` (along it) they
   obstruct, or how many obstacles stand `within` the rectangle, past none of
@@ -2680,7 +2691,7 @@ neighbours of a row and of a line are parallel to the bay.
 
 ### Parallel members
 
-`parallel_pairs;members=<kinds>;member_path=<steps>;angle_tolerance=<degrees>;reach=<m>`
+`parallel_pairs;members=<objects>;member_path=<steps>;angle_tolerance=<degrees>;reach=<m>`
 lists the pairs of members a storey reaches along `member_path` whose long
 axes lie within `angle_tolerance` degrees (below 45) of parallel and that
 face each other, exactly as `wall-spacing` pairs them, among the pairs
@@ -2691,7 +2702,7 @@ a member whose extent cannot be read is an undecided member of undecided
 distance, so `none` of the pairs closer than a minimum is a pass only when
 no undecided pair may be.
 
-`band_uncovered_area;…;maximum=<m>;footprints=<kinds>;footprint_path=<steps>`
+`band_uncovered_area;…;maximum=<m>;footprints=<objects>;footprint_path=<steps>`
 takes the same members and the bands between parallel pairs at most
 `maximum` apart, and measures the largest area of a footprint the storey
 reaches along `footprint_path` that lies outside every band: at most what
@@ -2702,7 +2713,7 @@ spacing and coverage verdicts on its fixtures.
 
 ### Spacing along a line
 
-`line_spacing;members=<kinds>;member_path=<steps>;direction=<x,y,z>|along=<line>[;together=<m>][;gap=centre|clear]`
+`line_spacing;members=<objects>;member_path=<steps>;direction=<x,y,z>|along=<line>[;together=<m>][;gap=centre|clear]`
 lists the members of the source kinds `members` an object (a fence, a
 kerb, a wall, a rafter plate) reaches along `member_path`, placed along a
 straight line through it in `direction` by the vertical-extent service's
@@ -2884,7 +2895,7 @@ cheeks, each at its height. A body whose edges cannot be read (an edge of
 a closed body not shared by two faces, an open surface standing vertical)
 refuses the list.
 
-`distance_to_feature;feature=<class>;roofs=<kinds>|@<selector>[;projection=space|plan]`
+`distance_to_feature;feature=<class>;roofs=<objects>|@<selector>[;projection=space|plan]`
 is the least distance from an object (a skylight, a chimney, a dormer) to
 the nearest line of the class on the roofs `roofs` names, classified as
 `roof_features` classifies it under the same `tolerance`: in space
@@ -3446,7 +3457,7 @@ the end. A body that is unmeasured, whose mesh is no closed solid, or that
 is measured through its parts (whose overlaps a cut would count twice) is
 refused with the reason.
 
-`envelope_intrusions;bodies=<kinds>;envelope=<polygon>;from=<m>;to=<m>;step=<m>`
+`envelope_intrusions;bodies=<objects>;envelope=<polygon>;from=<m>;to=<m>;step=<m>`
 is measured on an alignment. The **clearance envelope** is a simple
 polygon in section coordinates (`SectionPolygon`), for example
 `envelope=-2:0,2:0,2:5,-2:5`, and swept from station `from` to station
@@ -3478,7 +3489,7 @@ or clear envelopes.
 
 #### Sight distances along alignments
 
-`available_sight_distance;station=<m>;eye_height=<m>;target_height=<m>[;eye_offset=<m>][;target_offset=<m>];range=<m>[;step=<m>][;obstacles=<kinds>]`
+`available_sight_distance;station=<m>;eye_height=<m>;target_height=<m>[;eye_offset=<m>][;target_offset=<m>];range=<m>[;step=<m>][;obstacles=<objects>]`
 is measured on an alignment (`sight_distance.rs` in the engine). The eye
 stands in the section at `station`, `eye_offset` metres to the left of the
 centreline (negative to the right) and `eye_height` above the gradient

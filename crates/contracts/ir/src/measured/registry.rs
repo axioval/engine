@@ -124,7 +124,7 @@ const UNDECIDED_KIND: &str = "an object's kind cannot be decided";
 const fn kinds(key: &'static str, help: &'static [LocalizedText]) -> MeasuredParameter {
     MeasuredParameter {
         key,
-        kind: MeasuredParameterKind::SourceKind,
+        kind: MeasuredParameterKind::Objects,
         required: true,
         default: None,
         help,
@@ -288,7 +288,7 @@ const PROXIMITY: &[&str] = &["proximity", "type-hierarchy"];
 
 const COUNTERPARTS: MeasuredParameter = MeasuredParameter {
     key: "to",
-    kind: MeasuredParameterKind::SourceKind,
+    kind: MeasuredParameterKind::Objects,
     required: true,
     default: None,
     help: &en_de(
@@ -615,7 +615,7 @@ pub(super) const SPACE_UNDECIDED: &str = "the selection leaves elements undecide
 
 const ELEMENTS: MeasuredParameter = MeasuredParameter {
     key: "elements",
-    kind: MeasuredParameterKind::SourceKind,
+    kind: MeasuredParameterKind::Objects,
     required: false,
     default: None,
     help: &en_de(
@@ -633,7 +633,7 @@ const fn objects(
 ) -> MeasuredParameter {
     MeasuredParameter {
         key,
-        kind: MeasuredParameterKind::SourceKind,
+        kind: MeasuredParameterKind::Objects,
         required,
         default: None,
         help,
@@ -1193,7 +1193,7 @@ pub(super) const NO_GEOMETRY: &str = "the object has no body the service can mea
 /// The members paired as `wall-spacing` pairs them.
 pub(super) const SPACED_MEMBERS: MeasuredParameter = MeasuredParameter {
     key: "members",
-    kind: MeasuredParameterKind::SourceKind,
+    kind: MeasuredParameterKind::Objects,
     required: true,
     default: None,
     help: &en_de(
@@ -2680,7 +2680,7 @@ const STATION_OFF_RANGE: &str = "the station lies before the alignment's start o
 const ENVELOPE_PARAMETERS: &[MeasuredParameter] = &[
     MeasuredParameter {
         key: "bodies",
-        kind: MeasuredParameterKind::SourceKind,
+        kind: MeasuredParameterKind::Objects,
         required: true,
         default: None,
         help: &en_de(
@@ -2745,7 +2745,7 @@ const ENVELOPE_PARAMETERS: &[MeasuredParameter] = &[
 const SIGHT_DISTANCE_PARAMETERS: &[MeasuredParameter] = &[
     MeasuredParameter {
         key: "obstacles",
-        kind: MeasuredParameterKind::SourceKind,
+        kind: MeasuredParameterKind::Objects,
         required: false,
         default: None,
         help: &en_de(

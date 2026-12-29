@@ -621,6 +621,61 @@ enum Answer {
     Absent(String),
 }
 
+/// A value whose selection leaves objects open, asked without them and with
+/// them, where each more can only move it one way; `None` where nothing is open
+/// or that is not so.
+fn split_by_undecided(name: &MeasuredName) -> Option<[MeasuredName; 2]> {
+    let call = name.call()?;
+    let key = call.descriptor.bounded_by_undecided()?;
+    let Some(MeasuredArgument::Objects(selection)) = call.argument(key) else {
+        return None;
+    };
+    if selection.undecided.is_empty() {
+        return None;
+    }
+    let decided = |with: bool| {
+        let mut picked = MeasuredSelection::clone(selection);
+        let open = std::mem::take(&mut picked.undecided);
+        if with {
+            picked.matched.extend(open);
+        }
+        let mut call = call.clone();
+        call.arguments
+            .insert(key, MeasuredArgument::Objects(Arc::new(picked)));
+        of_call(call).ok()
+    };
+    Some([decided(false)?, decided(true)?])
+}
+
+/// The value sure to lie where either answer or anything between them does;
+/// `None` where one of them states none and the other does.
+fn between(without: Answer, with: Answer) -> Option<Answer> {
+    match (without, with) {
+        (Answer::Within(a, own), Answer::Within(b, its)) => {
+            Some(between(*a, *b)?.within(own.max(its)))
+        }
+        (Answer::Within(a, rounding), b) | (b, Answer::Within(a, rounding)) => {
+            Some(between(*a, b)?.within(rounding))
+        }
+        (
+            Answer::Value(low, high, dimension, locator, exact),
+            Answer::Value(its_low, its_high, _, its_locator, its_exact),
+        ) => Some(Answer::Value(
+            low.min(its_low),
+            high.max(its_high),
+            dimension,
+            if locator == its_locator {
+                locator
+            } else {
+                [locator, its_locator].listed("; ")
+            },
+            exact && its_exact,
+        )),
+        (Answer::Absent(locator), Answer::Absent(_)) => Some(Answer::Absent(locator)),
+        _ => None,
+    }
+}
+
 impl Answer {
     /// This answer with the rounding it states.
     fn within(self, rounding: f64) -> Self {
@@ -1014,11 +1069,29 @@ impl Measures {
         objects: &[&ObjectId],
     ) -> Vec<Result<BoundRead, PropertyResolutionError>> {
         let written = &key.parts.0;
+        let answered = |name: &MeasuredName, object: &ObjectId| match name {
+            MeasuredName::Provided(call) => self.provided_cited(call, object),
+            name => Ok((self.measure(name, object)?, provider::Citation::default())),
+        };
+        let split = split_by_undecided(name);
         let measure = |object: &ObjectId| -> Result<BoundRead, PropertyResolutionError> {
             self.defined(name, object)?;
-            let (answer, citation) = match name {
-                MeasuredName::Provided(call) => self.provided_cited(call, object)?,
-                name => (self.measure(name, object)?, provider::Citation::default()),
+            let (answer, citation) = match &split {
+                None => answered(name, object)?,
+                Some([without, with]) => {
+                    let (without, _) = answered(without, object)?;
+                    let (with, citation) = answered(with, object)?;
+                    let whole = between(without, with).ok_or_else(|| {
+                        Self::unavailable(
+                            written,
+                            object,
+                            &message!(
+                                "whether there is any depends on what a selection leaves open"
+                            ),
+                        )
+                    })?;
+                    (whole, citation)
+                }
             };
             Ok((Self::read(object, written, Ok(answer))?, citation))
         };

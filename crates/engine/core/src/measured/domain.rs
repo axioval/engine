@@ -11,7 +11,7 @@
 
 use std::cell::RefCell;
 
-use axioval_ir::measured::{MeasuredDomain, ObjectKind};
+use axioval_ir::measured::{MeasuredCall, MeasuredDomain, ObjectKind};
 use axioval_ir::wording::recording;
 use axioval_ir::{MEASURED_SET, ObjectId};
 
@@ -40,6 +40,27 @@ impl MeasuredName {
             | Self::Terrain(call)
             | Self::Scan(call)
             | Self::Provided(call) => call.defined_for(),
+        }
+    }
+
+    /// The call it is measured by, where it states parameters.
+    pub(super) fn call(&self) -> Option<&MeasuredCall> {
+        match self {
+            Self::Plain(_) | Self::BottomAboveLevel(_) | Self::BoundaryArea { .. } => None,
+            Self::Surface(call)
+            | Self::Angle(call, _)
+            | Self::Clearance(call)
+            | Self::Space(call)
+            | Self::Level(call)
+            | Self::Area(call)
+            | Self::Dimension(call)
+            | Self::Alignment(call)
+            | Self::Section(call)
+            | Self::Profile(call)
+            | Self::SightDistance(call)
+            | Self::Terrain(call)
+            | Self::Scan(call)
+            | Self::Provided(call) => Some(call),
         }
     }
 

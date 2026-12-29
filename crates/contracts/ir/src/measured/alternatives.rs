@@ -237,7 +237,30 @@ const NEEDS: &[(&[&str], &[ParameterNeed])] = &[
     ),
 ];
 
+/// The values one more object of a parameter can only make greater, or only
+/// less, and that parameter: where a selection leaves objects open, the value
+/// without them and with them bound it.
+const ONE_WAY: &[(&[&str], &str)] = &[
+    (
+        &["available_sight_distance", "clear_width", "headroom"],
+        "obstacles",
+    ),
+    (&["envelope_intrusions"], "bodies"),
+    (&["plan_overlap"], "with"),
+    (&["uncovered_area"], "by"),
+];
+
 impl MeasuredDescriptor {
+    /// The parameter whose undecided objects bound the value from both sides:
+    /// each more can only move it one way. `None` for a value they refuse.
+    #[must_use]
+    pub fn bounded_by_undecided(&self) -> Option<&'static str> {
+        ONE_WAY
+            .iter()
+            .find(|(names, _)| names.contains(&self.name))
+            .map(|(_, parameter)| *parameter)
+    }
+
     /// The value's parameters taken only with another, none for most: a
     /// request stating one without the other is refused.
     #[must_use]

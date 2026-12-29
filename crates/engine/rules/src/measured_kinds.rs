@@ -67,14 +67,26 @@ pub(crate) fn objects_of_kinds(
 
 /// The project's objects of the `,`-separated source kinds `key` names,
 /// matched as [`objects_of_kinds`] matches them, the object measured
-/// included: the population a capability selects by kind.
+/// included: the population a capability selects by kind. Of a selection, the
+/// objects it picks.
 pub(crate) fn every_object_of_kinds(
     context: &RuleContext<'_>,
     call: &MeasuredCall,
     key: &str,
 ) -> Result<BTreeSet<ObjectId>, PropertyResolutionError> {
-    let Some(MeasuredArgument::SourceKind(kinds)) = call.argument(key) else {
-        return Err(PropertyResolutionError::InvalidRequest);
+    let kinds = match call.argument(key) {
+        Some(MeasuredArgument::SourceKind(kinds)) => kinds,
+        Some(MeasuredArgument::Objects(selection)) => {
+            // A value they bound was split before it came here.
+            if let Some(open) = selection.undecided.first() {
+                return Err(PropertyResolutionError::Unavailable(message!(
+                    "whether {opening} is selected is undecided",
+                    opening = open
+                )));
+            }
+            return Ok(selection.matched.clone());
+        }
+        _ => return Err(PropertyResolutionError::InvalidRequest),
     };
     let kinds: Vec<&str> = kinds.split(',').map(str::trim).collect();
     let hierarchy = context.services.get::<TypeHierarchyServiceHandle>();

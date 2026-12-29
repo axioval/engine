@@ -20,7 +20,8 @@ use crate::walking_surface::{
 pub(super) const NAMES: &[&str] = &[CLEAR_HEIGHT, CLEAR_WIDTH, CLEARANCE_BELOW, HEADROOM];
 
 impl Measures {
-    /// The objects of the kinds `key` names, subtypes included where the
+    /// The objects of the selection `key` names, or of the kinds it names,
+    /// subtypes included where the
     /// source declares a type hierarchy; a source without one has no
     /// subtypes, so its kinds match exactly.
     pub(super) fn of_kinds(
@@ -30,8 +31,22 @@ impl Measures {
         object: &ObjectId,
     ) -> Result<Vec<ObjectId>, PropertyResolutionError> {
         let name = call.name();
-        let Some(MeasuredArgument::SourceKind(kinds)) = call.argument(key) else {
-            return Err(PropertyResolutionError::InvalidRequest);
+        let kinds = match call.argument(key) {
+            Some(MeasuredArgument::SourceKind(kinds)) => kinds,
+            Some(MeasuredArgument::Objects(selection)) => {
+                // A value they bound was split before it came here.
+                if let Some(open) = selection.undecided.iter().find(|open| *open != object) {
+                    return Err(Self::unavailable(
+                        name,
+                        object,
+                        &message!("whether {opening} is selected is undecided", opening = open),
+                    ));
+                }
+                let mut found: Vec<ObjectId> = selection.matched.iter().cloned().collect();
+                found.retain(|found| found != object);
+                return Ok(found);
+            }
+            _ => return Err(PropertyResolutionError::InvalidRequest),
         };
         let kinds: Vec<&str> = kinds.split(',').map(str::trim).collect();
         let mut found = Vec::new();

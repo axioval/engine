@@ -3887,7 +3887,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             parameters: &[
                 MeasuredParameter {
                     key: "members",
-                    kind: MeasuredParameterKind::SourceKind,
+                    kind: MeasuredParameterKind::Objects,
                     required: true,
                     default: None,
                     help: &en_de(

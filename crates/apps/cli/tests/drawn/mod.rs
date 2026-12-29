@@ -292,7 +292,7 @@ pub fn outcomes(
             .take_while(char::is_ascii_alphanumeric)
             .collect()
     }));
-    classes.retain(|class| class != "name");
+    classes.retain(|class| !["name", "load", "set"].contains(&class.as_str()));
     for class in classes {
         let id = format!("axioval:drawn.{}", class.to_lowercase());
         definitions["objectTypes"][&id] = json!({"id": id, "name": text(&class),
@@ -302,6 +302,12 @@ pub fn outcomes(
     definitions["properties"]["axioval:drawn.name"] = json!({
         "id": "axioval:drawn.name", "name": text("Name"), "valueKind": "string",
         "externalNames": in_every_release("Name"), "citations": []});
+    definitions["properties"]["axioval:drawn.load"] = json!({
+        "id": "axioval:drawn.load", "name": text("Load"), "valueKind": "number",
+        "externalNames": in_every_release("Load"), "citations": []});
+    definitions["propertySets"]["axioval:drawn.set"] = json!({
+        "id": "axioval:drawn.set", "name": text("Drawn"),
+        "externalNames": in_every_release("Pset_Drawn"), "citations": []});
     let mut parameters = json!({"requirement": {"id": "requirement", "name": text("requirement"),
         "kind": "expression", "required": true}});
     let mut stated = json!({"requirement": {"type": "expression", "value": requirement}});

@@ -43,6 +43,12 @@ All notable changes are documented here. This project follows Semantic Versionin
   Hosts answer `TerrainService::measure_gap`, which refuses by default (#637).
 - `bends` lists the bends and corners of a pipe, a cable or a bar with their radius,
   angle and the straight lengths beside them (#657).
+- `to=@selector` and `to=@anchor` for `distance`, `count_within`, `sum_within` and the
+  other values within a radius, and the same for every value that took only source
+  kinds for what it is measured against (`headroom`, `clear_width`, `plan_overlap`,
+  `uncovered_area`, `envelope_intrusions`, `line_spacing` and more): a neighbour's
+  distance to the object checked can be read beside its own height or rating. An
+  object a selection leaves open widens the value or leaves it not evaluated (#644).
 - `farthest_distance` measures how far the farthest place of a room lies from the
   nearest window, exit or sign, straight or round what stands in the way, and
   `farthest_place` where that is. Hosts answer

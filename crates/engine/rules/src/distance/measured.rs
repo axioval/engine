@@ -213,6 +213,22 @@ fn within<'c>(all: &[&'c Candidate], from: f64, radius: f64) -> Vec<(&'c Candida
     reached
 }
 
+/// The counterparts `to` names, `object` left out, and those of them a
+/// selection leaves open.
+fn counterparts(
+    call: &MeasuredCall,
+    object: &ObjectId,
+    context: &RuleContext<'_>,
+) -> Result<[std::collections::BTreeSet<ObjectId>; 2], PropertyResolutionError> {
+    let picked = crate::measured_kinds::selection(context, call, "to", None)?
+        .ok_or(PropertyResolutionError::InvalidRequest)?;
+    let (mut all, mut open) = (picked.matched, picked.undecided);
+    all.extend(open.iter().cloned());
+    all.remove(object);
+    open.remove(object);
+    Ok([all, open])
+}
+
 /// The counterparts that may count towards a `*_within`, each with whether
 /// it surely does, and whether everything that placed them is exact.
 struct Reached<'c> {
@@ -221,6 +237,14 @@ struct Reached<'c> {
 }
 
 impl<'c> Reached<'c> {
+    /// The same, those of `open` counting only maybe.
+    fn unless(mut self, open: &std::collections::BTreeSet<ObjectId>) -> Self {
+        for (counterpart, surely) in &mut self.counterparts {
+            *surely &= !open.contains(*counterpart);
+        }
+        self
+    }
+
     /// Those within `[from, radius]` of their measured distances.
     fn measured(all: &[&'c Candidate], from: f64, radius: f64) -> Self {
         let reached = within(all, from, radius);
@@ -722,8 +746,9 @@ fn in_zone(
             message!("`{name}` of {object}: {why}", name, object, why),
         ))
     };
-    let counterparts = crate::measured_kinds::objects_of_kinds(context, call, "to", object)?;
+    let [counterparts, open] = counterparts(call, object, context)?;
     let (reached, notes) = Reached::zoned(context, call, &counterparts).map_err(refused)?;
+    let reached = reached.unless(&open);
     let locator = format!("{name}:{object}:zone={zone}:{}", reached.counterparts.len());
     let measurement = if name == COUNT_WITHIN {
         reached.count()
@@ -782,7 +807,7 @@ impl MeasuredProvider for DistanceMeasures {
                 why
             ))
         };
-        let counterparts = crate::measured_kinds::objects_of_kinds(context, call, "to", object)?;
+        let [counterparts, open] = counterparts(call, object, context)?;
         let refused = |(reason, why): Unavailable| {
             crate::measured_kinds::resolution_error((
                 reason,
@@ -794,8 +819,9 @@ impl MeasuredProvider for DistanceMeasures {
             else {
                 return Err(PropertyResolutionError::InvalidRequest);
             };
-            let reached =
-                Reached::grouped(context, grouping, object, &counterparts).map_err(refused)?;
+            let reached = Reached::grouped(context, grouping, object, &counterparts)
+                .map_err(refused)?
+                .unless(&open);
             let locator = format!("{name}:{object}:{grouping}:{}", reached.counterparts.len());
             let measurement =
                 aggregate_within(name, context, &reached, property).map_err(refused)?;
@@ -835,12 +861,20 @@ impl MeasuredProvider for DistanceMeasures {
         let everything = crate::support::everything(context);
         let mut caches = Caches::default();
         let mut scope = Scope::new(&declared, None, (context, &everything), &mut caches);
-        let (measured, unmeasurable) = bodies.candidates(
+        let (mut measured, mut unmeasurable) = bodies.candidates(
             (context, service),
             declared.projection,
             &mut scope,
             (object, &std::collections::BTreeSet::new()),
         );
+        for candidate in measured.iter_mut().chain(&mut unmeasurable) {
+            if candidate.certainly_in_scope() && open.contains(&candidate.counterpart) {
+                candidate.in_scope = Err(message!(
+                    "whether {opening} is selected is undecided",
+                    opening = candidate.counterpart
+                ));
+            }
+        }
         let all: Vec<&Candidate> = measured.iter().chain(&unmeasurable).collect();
         let locator = format!("{name}:{object}:{}", all.len());
         let from = length(call, "from").unwrap_or(0.0);

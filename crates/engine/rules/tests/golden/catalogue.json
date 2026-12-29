@@ -70883,7 +70883,7 @@
         {
           "key": "obstacles",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "help": [
@@ -70896,7 +70896,7 @@
               "text": "Die Quellarten der Körper, die die Sichtlinie meiden muss, durch `,` getrennt; Untertypen zählen mit. Jedes Objekt dieser Arten in der Quelle der Achse; ohne sie nur die Gradiente."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "station",
@@ -71165,7 +71165,7 @@
         {
           "key": "members",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -71178,7 +71178,7 @@
               "text": "Die Quellarten der gepaarten Bauteile, etwa Wände oder Träger, durch `,` getrennt."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "member_path",
@@ -71239,7 +71239,7 @@
         {
           "key": "footprints",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -71252,7 +71252,7 @@
               "text": "Die Quellarten der Grundrissobjekte, etwa Decken, durch `,` getrennt."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "footprint_path",
@@ -72188,7 +72188,7 @@
         {
           "key": "elements",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "help": [
@@ -72201,7 +72201,7 @@
               "text": "Die Quellarten der berücksichtigten Bauteile, durch `,` getrennt; ohne sie die Vorgabe des Dienstes."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "at_least",
@@ -72596,7 +72596,7 @@
         {
           "key": "elements",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "help": [
@@ -72609,7 +72609,7 @@
               "text": "Die Quellarten der berücksichtigten Bauteile, durch `,` getrennt; ohne sie die Vorgabe des Dienstes."
             }
           ],
-          "references": "string"
+          "references": "selector"
         }
       ],
       "services": [
@@ -72651,7 +72651,7 @@
         {
           "key": "walls",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -72664,7 +72664,7 @@
               "text": "Die Quellarten der Wände daneben, durch `,` getrennt, Untertypen eingeschlossen."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "centre_line",
@@ -72832,7 +72832,7 @@
         {
           "key": "obstacles",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -72845,7 +72845,7 @@
               "text": "Die Quellarten, die sie einengen, durch `,` getrennt, Untertypen eingeschlossen: Wände, Handläufe, alles daneben oder darüber."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "band_from",
@@ -72956,7 +72956,7 @@
         {
           "key": "spaces",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -72969,7 +72969,7 @@
               "text": "Die Quellarten der Räume, deren Böden darunter liegen, durch `,` getrennt."
             }
           ],
-          "references": "string"
+          "references": "selector"
         }
       ],
       "dimension": "length",
@@ -73714,7 +73714,7 @@
         {
           "key": "to",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -73727,7 +73727,7 @@
               "text": "Die Quellarten der Gegenstücke, durch `,` getrennt, Untertypen eingeschlossen."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "radius",
@@ -75528,7 +75528,7 @@
         {
           "key": "to",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -75541,7 +75541,7 @@
               "text": "Die Quellarten der Gegenstücke, durch `,` getrennt, Untertypen eingeschlossen."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "mode",
@@ -76255,7 +76255,7 @@
         {
           "key": "sources",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -76268,12 +76268,12 @@
               "text": "Die Quellarten, deren Wirkbereiche bedecken, durch `,` getrennt."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "blockers",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "help": [
@@ -76286,7 +76286,7 @@
               "text": "Die Quellarten, die eine Wirkung abschirmen, durch `,` getrennt."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "reach",
@@ -76374,7 +76374,7 @@
         {
           "key": "sources",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -76387,12 +76387,12 @@
               "text": "Die Quellarten, deren Wirkbereiche bedecken, durch `,` getrennt."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "blockers",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "help": [
@@ -76405,7 +76405,7 @@
               "text": "Die Quellarten, die eine Wirkung abschirmen, durch `,` getrennt."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "reach",
@@ -78685,7 +78685,7 @@
         {
           "key": "bodies",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -78698,7 +78698,7 @@
               "text": "Die Quellarten der gegen die Umgrenzung geprüften Körper, durch `,` getrennt; Untertypen zählen mit. Jedes Objekt dieser Arten in der Quelle der Achse."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "envelope",
@@ -80218,7 +80218,7 @@
         {
           "key": "rails",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -80231,7 +80231,7 @@
               "text": "Die Quellarten, die Handläufe sein können, durch `,` getrennt, Untertypen eingeschlossen."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "reach_across",
@@ -80452,7 +80452,7 @@
         {
           "key": "obstacles",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -80465,7 +80465,7 @@
               "text": "Die Quellarten, die darüber stehen können, durch `,` getrennt, Untertypen eingeschlossen."
             }
           ],
-          "references": "string"
+          "references": "selector"
         }
       ],
       "dimension": "length",
@@ -80929,7 +80929,7 @@
         {
           "key": "elements",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "help": [
@@ -80942,7 +80942,7 @@
               "text": "Die Quellarten der berücksichtigten Bauteile, durch `,` getrennt; ohne sie die Vorgabe des Dienstes."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "tolerance",
@@ -81004,7 +81004,7 @@
         {
           "key": "landing",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -81017,7 +81017,7 @@
               "text": "Die Quellarten, die ein Podest tragen können, durch `,` getrennt, Untertypen eingeschlossen."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "end",
@@ -81044,7 +81044,7 @@
         {
           "key": "obstacles",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -81057,7 +81057,7 @@
               "text": "Die Quellarten, die sie einengen, durch `,` getrennt, Untertypen eingeschlossen."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "band_from",
@@ -81142,7 +81142,7 @@
         {
           "key": "landing",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -81155,7 +81155,7 @@
               "text": "Die Quellarten, die ein Podest tragen können, durch `,` getrennt, Untertypen eingeschlossen."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "end",
@@ -81248,7 +81248,7 @@
         {
           "key": "landing",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -81261,7 +81261,7 @@
               "text": "Die Quellarten, die ein Podest tragen können, durch `,` getrennt, Untertypen eingeschlossen."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "end",
@@ -81356,7 +81356,7 @@
         {
           "key": "landing",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -81369,12 +81369,12 @@
               "text": "Die Quellarten, die ein Podest tragen können, durch `,` getrennt, Untertypen eingeschlossen."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "doors",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -81387,7 +81387,7 @@
               "text": "Die Quellarten der Türen, durch `,` getrennt."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "height",
@@ -81502,7 +81502,7 @@
         {
           "key": "landing",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -81515,7 +81515,7 @@
               "text": "Die Quellarten, die ein Podest tragen können, durch `,` getrennt, Untertypen eingeschlossen."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "end",
@@ -83357,7 +83357,7 @@
         {
           "key": "to",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -83370,7 +83370,7 @@
               "text": "Die Quellarten der Gegenstücke, durch `,` getrennt, Untertypen eingeschlossen."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "value",
@@ -83788,7 +83788,7 @@
         {
           "key": "to",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -83801,7 +83801,7 @@
               "text": "Die Quellarten der Gegenstücke, durch `,` getrennt, Untertypen eingeschlossen."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "value",
@@ -84336,7 +84336,7 @@
         {
           "key": "to",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -84349,7 +84349,7 @@
               "text": "Die Quellarten der Gegenstücke, durch `,` getrennt, Untertypen eingeschlossen."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "value",
@@ -84656,7 +84656,7 @@
         {
           "key": "tactiles",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -84669,7 +84669,7 @@
               "text": "Die Quellarten, die taktile Flächen sein können."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "offset",
@@ -85585,7 +85585,7 @@
         {
           "key": "obstacles",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -85598,7 +85598,7 @@
               "text": "Die Quellarten, die einen Freiraum am Ende verstellen."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "depth",
@@ -85811,7 +85811,7 @@
         {
           "key": "obstacles",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -85824,7 +85824,7 @@
               "text": "Die Quellarten, die versperren können, durch `,` getrennt."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "reach",
@@ -86888,7 +86888,7 @@
         {
           "key": "with",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -86901,7 +86901,7 @@
               "text": "Die überlappten Quellarten, durch `,` getrennt."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "measure",
@@ -87082,7 +87082,7 @@
         {
           "key": "kinds",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "help": [
@@ -87095,7 +87095,7 @@
               "text": "Die Quellarten der verglichenen Räume, durch `,` getrennt; ohne sie jedes erreichte Objekt."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "tolerance",
@@ -87513,7 +87513,7 @@
         {
           "key": "rails",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -87526,7 +87526,7 @@
               "text": "Die Quellarten, die Handläufe sein können, durch `,` getrennt, Untertypen eingeschlossen."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "reach_across",
@@ -87569,7 +87569,7 @@
         {
           "key": "surfaces",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -87582,7 +87582,7 @@
               "text": "Die Quellarten der barrierefreien Flächen."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "of",
@@ -90613,7 +90613,7 @@
         {
           "key": "flights",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -90626,7 +90626,7 @@
               "text": "Die Quellarten ihrer Läufe unter ihren Teilen."
             }
           ],
-          "references": "string"
+          "references": "selector"
         }
       ],
       "dimension": "length",
@@ -91201,7 +91201,7 @@
         {
           "key": "to",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -91214,7 +91214,7 @@
               "text": "Die Quellarten der Gegenstücke, durch `,` getrennt, Untertypen eingeschlossen."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "value",
@@ -91840,7 +91840,7 @@
         {
           "key": "ramps",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "help": [
@@ -91853,7 +91853,7 @@
               "text": "Die Quellarten der Rampen, durch `,` getrennt, Untertypen eingeschlossen: eine Rampe innerhalb von `ramp_reach` der Tür über einem Raum ist der Boden dieser Seite, an ihrer Oberkante gemessen."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "ramp_reach",
@@ -92026,7 +92026,7 @@
         {
           "key": "kinds",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -92039,7 +92039,7 @@
               "text": "Die Quellarten der Ausgänge, durch `,` getrennt, Untertypen eingeschlossen."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "start",
@@ -92264,7 +92264,7 @@
         {
           "key": "by",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -92277,7 +92277,7 @@
               "text": "Die bedeckenden Quellarten, durch `,` getrennt."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "growth",
@@ -119624,7 +119624,7 @@
         {
           "key": "members",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -119637,7 +119637,7 @@
               "text": "Die Quellarten der wiederholten Glieder, etwa Pfosten, Ständer oder Fugen, durch `,` getrennt."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "member_path",
@@ -122240,7 +122240,7 @@
         {
           "key": "members",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "help": [
@@ -122253,7 +122253,7 @@
               "text": "Die Quellarten der gepaarten Bauteile, etwa Wände oder Träger, durch `,` getrennt."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "member_path",
@@ -128268,7 +128268,7 @@
         {
           "key": "obstacles",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "help": [
@@ -128281,7 +128281,7 @@
               "text": "Die Quellarten der Körper, die die Sichtlinie meiden muss, durch `,` getrennt; Untertypen zählen mit. Jedes Objekt dieser Arten in der Quelle der Achse; ohne sie nur die Gradiente."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "eye_height",

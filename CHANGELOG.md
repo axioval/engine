@@ -43,6 +43,11 @@ All notable changes are documented here. This project follows Semantic Versionin
   Hosts answer `TerrainService::measure_gap`, which refuses by default (#637).
 - `bends` lists the bends and corners of a pipe, a cable or a bar with their radius,
   angle and the straight lengths beside them (#657).
+- `sections_along` follows a body in every section along an alignment: its least and
+  greatest width, height, area and underside, and where. Hosts answer
+  `AlignmentService::measure_alignment_body`, which refuses by default (#642).
+- `water_basins` lists the water a floor, a roof or a tray holds with what stands round
+  it, up to where it first runs over: its volume, depth, level and area (#641).
 - `volume_between` measures how much of a body lies between two heights,
   `volume_below_ground` and `volume_above_ground` split it at the supplied terrain, and
   `earthwork_volume` is what is dug or filled between the original and the finished

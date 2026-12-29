@@ -35,6 +35,7 @@
 //! clamped to an end. Two feet whose distances cannot be told apart are
 //! ambiguous and refused too.
 
+use crate::alignment_body::{AlignmentBody, AlignmentBodyRequest};
 use crate::alignment_pair::{AlignmentPair, AlignmentPairRequest};
 use std::sync::Arc;
 
@@ -486,6 +487,22 @@ pub trait AlignmentService: Send + Sync + 'static {
         )))
     }
 
+    /// The least and greatest width, height, area and underside of a body in
+    /// the sections all along an alignment ([`AlignmentBody`]).
+    ///
+    /// The default refuses, so a service that follows no body fails closed
+    /// rather than answering from a few sections.
+    // gate: measures length, area
+    fn measure_alignment_body(
+        &self,
+        request: &AlignmentBodyRequest,
+    ) -> Result<AlignmentBody, AlignmentError> {
+        let _ = request;
+        Err(AlignmentError::Unavailable(message!(
+            "this alignment service follows no body along an alignment"
+        )))
+    }
+
     /// Whether [`Self::measure_sight_distance`] honours
     /// [`SightDistanceRequest::over`]. The default is `false`, and the handle
     /// then refuses a request over a stretch rather than let the service
@@ -551,6 +568,24 @@ impl AlignmentServiceHandle {
             return Err(AlignmentError::InvalidMeasurement);
         }
         Ok(pair)
+    }
+
+    /// A body's sections all along an alignment.
+    ///
+    /// # Errors
+    ///
+    /// [`AlignmentError::InvalidMeasurement`] for a request that is none, and
+    /// whatever the service refuses.
+    pub fn measure_alignment_body(
+        &self,
+        request: &AlignmentBodyRequest,
+    ) -> Result<AlignmentBody, AlignmentError> {
+        request.sound()?;
+        let body = crate::timing::host("alignment", || self.0.measure_alignment_body(request))?;
+        if !body.answers(request) {
+            return Err(AlignmentError::InvalidMeasurement);
+        }
+        Ok(body)
     }
 
     /// A parameter of an alignment over a stretch. An answer about another

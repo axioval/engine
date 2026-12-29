@@ -445,9 +445,19 @@ const COVERED: &[(&str, &str, &str)] = &[
         "two_alignments_are_as_exact_as_compared",
     ),
     (
+        "sections_along",
+        "tests/alignment_pieces.rs",
+        "a_body_is_followed_as_exactly_as_it_is_drawn",
+    ),
+    (
         "alignment_spacing",
         "tests/alignment_pieces.rs",
         "two_alignments_are_as_exact_as_compared",
+    ),
+    (
+        "water_basins",
+        "tests/water_basins.rs",
+        "a_basin_is_as_exact_as_the_bodies_round_it",
     ),
     (
         "facing_gaps",

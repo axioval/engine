@@ -6,8 +6,8 @@
 //! least and greatest at a corner of the part where they face each other. What
 //! stands in between is cut out of that part.
 
-type P2 = [f64; 2];
-type P3 = [f64; 3];
+pub(crate) type P2 = [f64; 2];
+pub(crate) type P3 = [f64; 3];
 type Face = [P3; 3];
 
 /// Faces turned to one another by less than this cosine face each other: at
@@ -18,7 +18,7 @@ const OPPOSITE: f64 = -0.5;
 const NOTHING: f64 = 1.0e-6;
 
 /// Parts smaller than this are none, in square metres.
-const NO_AREA: f64 = 1.0e-10;
+pub(crate) const NO_AREA: f64 = 1.0e-10;
 
 /// What one plane face of a body faces of another.
 #[derive(Clone, Debug, PartialEq)]
@@ -94,7 +94,10 @@ impl Plane {
 
 /// The part of a convex outline where `height` is at least zero, `height`
 /// changing evenly.
-fn clip<const N: usize>(ring: &[[f64; N]], height: impl Fn(&[f64; N]) -> f64) -> Vec<[f64; N]> {
+pub(crate) fn clip<const N: usize>(
+    ring: &[[f64; N]],
+    height: impl Fn(&[f64; N]) -> f64,
+) -> Vec<[f64; N]> {
     let mut kept = Vec::new();
     for index in 0..ring.len() {
         let (a, b) = (&ring[index], &ring[(index + 1) % ring.len()]);
@@ -118,7 +121,7 @@ fn left([a, b]: [P2; 2], p: P2) -> f64 {
     (way[0] * (p[1] - a[1]) - way[1] * (p[0] - a[0])) / way[0].hypot(way[1])
 }
 
-fn area(ring: &[P2]) -> f64 {
+pub(crate) fn area(ring: &[P2]) -> f64 {
     let doubled: f64 = (0..ring.len())
         .map(|index| {
             let (a, b) = (ring[index], ring[(index + 1) % ring.len()]);
@@ -129,25 +132,25 @@ fn area(ring: &[P2]) -> f64 {
 }
 
 /// A convex ring turned anticlockwise.
-fn turned(mut ring: Vec<P2>) -> Vec<P2> {
+pub(crate) fn turned(mut ring: Vec<P2>) -> Vec<P2> {
     if area(&ring) < 0.0 {
         ring.reverse();
     }
     ring
 }
 
-fn edges(ring: &[P2]) -> impl Iterator<Item = [P2; 2]> + '_ {
+pub(crate) fn edges(ring: &[P2]) -> impl Iterator<Item = [P2; 2]> + '_ {
     (0..ring.len())
         .map(|index| [ring[index], ring[(index + 1) % ring.len()]])
         .filter(|[a, b]| (a[0] - b[0]).hypot(a[1] - b[1]) > 0.0)
 }
 
-fn both(one: &[P2], other: &[P2]) -> Vec<P2> {
+pub(crate) fn both(one: &[P2], other: &[P2]) -> Vec<P2> {
     edges(other).fold(one.to_vec(), |ring, edge| clip(&ring, |p| left(edge, *p)))
 }
 
 /// What of a convex ring lies outside another, as convex rings.
-fn without(ring: &[P2], other: &[P2]) -> Vec<Vec<P2>> {
+pub(crate) fn without(ring: &[P2], other: &[P2]) -> Vec<Vec<P2>> {
     let mut rest = ring.to_vec();
     let mut parts = Vec::new();
     for edge in edges(other) {
@@ -196,7 +199,7 @@ impl Seen {
     }
 }
 
-fn middle(ring: &[P2]) -> P2 {
+pub(crate) fn middle(ring: &[P2]) -> P2 {
     #[allow(clippy::cast_precision_loss)] // A handful of corners.
     let count = ring.len() as f64;
     [0, 1].map(|axis| ring.iter().map(|p| p[axis]).sum::<f64>() / count)

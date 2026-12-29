@@ -91,8 +91,8 @@ const MAX_STEPS: f64 = 100_000.0;
 /// A section frame: origin on the centreline, horizontal unit tangent and
 /// left normal; up is `+Z`.
 pub(super) struct Frame {
-    origin: [f64; 3],
-    tangent: [f64; 3],
+    pub(super) origin: [f64; 3],
+    pub(super) tangent: [f64; 3],
     lateral: [f64; 3],
     /// The plan speed `|c'|` there.
     pub(super) speed: f64,
@@ -100,7 +100,7 @@ pub(super) struct Frame {
 
 impl Frame {
     /// `(t, u, v)`: along the tangent, lateral and up, from the origin.
-    fn coordinates(&self, point: [f64; 3]) -> [f64; 3] {
+    pub(super) fn coordinates(&self, point: [f64; 3]) -> [f64; 3] {
         let relative: [f64; 3] = std::array::from_fn(|i| point[i] - self.origin[i]);
         let dot = |axis: [f64; 3]| (0..3).map(|i| axis[i] * relative[i]).sum::<f64>();
         [dot(self.tangent), dot(self.lateral), relative[2]]
@@ -211,9 +211,9 @@ impl Centreline {
 }
 
 /// A body's mesh in the centreline's frame.
-struct Solid {
-    triangles: Vec<[[f64; 3]; 3]>,
-    deviation: f64,
+pub(super) struct Solid {
+    pub(super) triangles: Vec<[[f64; 3]; 3]>,
+    pub(super) deviation: f64,
     low: [f64; 3],
     high: [f64; 3],
 }
@@ -276,7 +276,7 @@ impl Solid {
 
 /// `object`'s body as a closed mesh in `centreline`'s frame; `None` when it
 /// has no body.
-fn solid(
+pub(super) fn solid(
     geometry: &AxiolidGeometry,
     centreline: &Centreline,
     object: &ObjectId,
@@ -837,7 +837,7 @@ impl IfcAlignmentService {
 
 #[cfg(test)]
 #[allow(clippy::float_cmp, clippy::cast_precision_loss)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use axiolid_core::Vec3;
     use axiolid_curve::CurvatureLaw;
@@ -847,12 +847,12 @@ mod tests {
 
     use super::super::tests::centreline;
 
-    fn id(local: &str) -> ObjectId {
+    pub(in crate::alignment) fn id(local: &str) -> ObjectId {
         ObjectId::new(SourceId::new("test", "model").unwrap(), local).unwrap()
     }
 
     /// The closed box `[low, high]`, its faces turned outwards.
-    fn cuboid(low: [f64; 3], high: [f64; 3]) -> TriMesh {
+    pub(in crate::alignment) fn cuboid(low: [f64; 3], high: [f64; 3]) -> TriMesh {
         let positions = (0..8)
             .map(|corner| {
                 let pick = |axis: usize| {
@@ -881,24 +881,27 @@ mod tests {
     }
 
     /// A straight centreline 100 m along `+X`, level at 10 m.
-    fn straight() -> Centreline {
+    pub(in crate::alignment) fn straight() -> Centreline {
         centreline(CurvatureLaw::Constant { curvature: 0.0 }, 100.0, 0.0)
     }
 
     /// A left-turning arc of radius 50 m from the origin heading `+X`,
     /// level at 10 m: its centre is at `(0, 50)`.
-    fn curved() -> Centreline {
+    pub(in crate::alignment) fn curved() -> Centreline {
         centreline(CurvatureLaw::Constant { curvature: 0.02 }, 60.0, 0.0)
     }
 
     /// The plan point `lateral` left of the arc at `distance` along it.
-    fn on_arc(distance: f64, lateral: f64) -> [f64; 2] {
+    pub(in crate::alignment) fn on_arc(distance: f64, lateral: f64) -> [f64; 2] {
         let angle = distance / 50.0;
         let radius = 50.0 - lateral;
         [radius * angle.sin(), 50.0 - radius * angle.cos()]
     }
 
-    fn service(centreline: Centreline, bodies: &[(&str, TriMesh)]) -> IfcAlignmentService {
+    pub(in crate::alignment) fn service(
+        centreline: Centreline,
+        bodies: &[(&str, TriMesh)],
+    ) -> IfcAlignmentService {
         let mut geometry = AxiolidGeometry::new();
         for (local, mesh) in bodies {
             geometry = geometry.with_mesh(id(local), mesh.clone());

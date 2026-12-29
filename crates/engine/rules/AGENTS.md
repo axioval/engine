@@ -86,6 +86,10 @@ Every expression node spends the expression evaluation budget the runtime entere
 
 `facings.rs` measures `facing_gaps` (#649) with `axioval_engine::facing`: over two plane faces the gap changes evenly, so only corners of the part they share are looked at; what stands between is cut out of it.
 
+`water.rs` lists `water_basins` (#641) with `axioval_engine::basins`: pieces of the tops nothing stands on, joined over shared edges, filled to the lowest way out. Corners closer than 1e-7 m are one there; an edge between them has no direction, and cutting along it leaves splinters. A body left open by the selection refuses the list, since one wall fewer empties it.
+
+`stretches.rs` lists `sections_along` (#642) from one `AlignmentBody` per alignment and range.
+
 `member_ends.rs` measures `member_ends` (#655) and `ladders.rs` `ladder_rungs` (#648), both from body surfaces with the geometry in `axioval_engine` (`MemberEnd`, `Ladder`). An object flush with an end is beside it, never ahead: keep the cap's own plane as the border between the two.
 
 `tracks.rs` measures `alignment_crossings` and `alignment_spacing` (#653) from one `AlignmentPair` per other alignment and range.

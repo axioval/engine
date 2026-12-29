@@ -520,6 +520,7 @@ const DOMAINS: &[(MeasuredDomain, &[&str])] = &[
             "volume_above_ground",
             "volume_below_ground",
             "volume_between",
+            "water_basins",
             // The most spaces of its level, whatever object reads it: the
             // rule names the path and the kinds compared.
             "prevailing_elevation",
@@ -536,6 +537,7 @@ const DOMAINS: &[(MeasuredDomain, &[&str])] = &[
             "scan_distance",
             "section_area",
             "section_modulus",
+            "sections_along",
             "sight_view",
             "sill_height",
             "skew",

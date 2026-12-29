@@ -21,6 +21,7 @@ use crate::QuantityDimension;
 
 mod along;
 mod barriers;
+mod basins;
 mod clash;
 mod courses;
 mod curves;
@@ -43,6 +44,7 @@ mod quality;
 mod runs;
 pub(super) mod scans;
 mod searches;
+mod stretches;
 mod tracks;
 pub(super) mod volumes;
 mod walking;
@@ -5564,6 +5566,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             END_Z,
         ],
     },
+    stretches::SECTIONS_ALONG,
     pieces::SIGHT_DISTANCES,
     MemberDescriptor {
         list: MeasuredDescriptor {
@@ -6534,6 +6537,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             ),
         ],
     },
+    basins::WATER_BASINS,
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "well_gaps",

@@ -8,11 +8,11 @@ mod common;
 use std::sync::{Arc, Mutex};
 
 use axioval_engine::{
-    AlignmentCrossing, AlignmentError, AlignmentGap, AlignmentInterval, AlignmentPair,
-    AlignmentPairRequest, AlignmentParameter, AlignmentPosition, AlignmentProfile,
-    AlignmentProfileRequest, AlignmentRequest, AlignmentService, AlignmentServiceHandle,
-    CapabilityRegistry, MeasuredMember, Measurement, MemberValue, ProfilePiece, SightDistance,
-    SightDistanceRequest, measured_members,
+    AlignmentBody, AlignmentBodyRequest, AlignmentCrossing, AlignmentError, AlignmentGap,
+    AlignmentInterval, AlignmentPair, AlignmentPairRequest, AlignmentParameter, AlignmentPosition,
+    AlignmentProfile, AlignmentProfileRequest, AlignmentRequest, AlignmentService,
+    AlignmentServiceHandle, AlongExtremes, BodyStretch, CapabilityRegistry, MeasuredMember,
+    Measurement, MemberValue, ProfilePiece, SightDistance, SightDistanceRequest, measured_members,
 };
 use axioval_ir::Evidence;
 use common::{Model, id, source};
@@ -69,6 +69,33 @@ impl AlignmentService for Road {
             least: gap(0.0),
             greatest: gap(30.0),
             evidence: evidence(self.exact, "pair"),
+        })
+    }
+
+    /// From 1010 on the beam is 3 m wide, and 2.5 m at 1040.
+    fn measure_alignment_body(
+        &self,
+        request: &AlignmentBodyRequest,
+    ) -> Result<AlignmentBody, AlignmentError> {
+        let off = if self.exact { 0.0 } else { 0.01 };
+        let about = |value: f64| (value - off, value + off);
+        let value = |least: f64, greatest: f64| AlongExtremes {
+            least: about(least),
+            least_station: (1040.0, 1040.0),
+            greatest: about(greatest),
+            greatest_station: (1010.0, 1010.0),
+        };
+        Ok(AlignmentBody {
+            request: request.clone(),
+            stretches: vec![BodyStretch {
+                start: (1010.0, 1010.0),
+                end: (1090.0, 1090.0),
+                width: value(2.5, 3.0),
+                height: value(1.0, 1.0),
+                area: value(2.5, 3.0),
+                underside: value(-1.0, 5.0),
+            }],
+            evidence: evidence(self.exact, "along"),
         })
     }
 
@@ -262,5 +289,20 @@ fn two_alignments_are_as_exact_as_compared() {
         assert_eq!(spacing.len(), 1);
         assert_eq!(spacing[0].exact, exact);
         assert_eq!(bounds(&spacing[0], "greatest"), (30.0, 30.0 + 1.0e-4));
+    }
+}
+
+#[test]
+fn a_body_is_followed_as_exactly_as_it_is_drawn() {
+    for exact in [true, false] {
+        let (stretches, _) = ask(exact, "sections_along;alignment=railway");
+        let [stretch] = &stretches[..] else {
+            panic!("{stretches:?}")
+        };
+        assert_eq!(stretch.exact, exact);
+        let (low, high) = bounds(stretch, "least_width");
+        assert!(low <= 2.5 && 2.5 <= high && (high > low) != exact);
+        assert_eq!(bounds(stretch, "least_width_station"), (1040.0, 1040.0));
+        assert!(bounds(stretch, "least_underside").0 <= -1.0);
     }
 }

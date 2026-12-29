@@ -142,6 +142,7 @@ mod space_distance;
 mod space_validation;
 mod stair_geometry;
 mod stepped_lookup;
+mod stretches;
 mod support;
 mod table_allocation;
 pub mod templates;
@@ -152,6 +153,7 @@ mod unique_value;
 mod value_classes;
 mod wall_sides;
 mod wall_spacing;
+mod water;
 
 pub use accessible_route::AccessibleRoute;
 pub use allowed_profile::AllowedProfile;
@@ -443,6 +445,8 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
         .and_then(|registry| registry.register_measured(route_legs::RouteLegMeasures))
         .and_then(|registry| registry.register_measured(bends::BendMeasures))
         .and_then(|registry| registry.register_measured(facings::FacingMeasures))
+        .and_then(|registry| registry.register_measured(water::WaterMeasures))
+        .and_then(|registry| registry.register_measured(stretches::StretchMeasures))
         .and_then(|registry| registry.register_measured(farthest::FarthestMeasures))
         .and_then(|registry| registry.register_measured(joined::JoinedMeasures))
         .and_then(|registry| registry.register_measured(overhangs::OverhangMeasures))

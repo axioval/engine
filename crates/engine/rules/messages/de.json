@@ -2594,6 +2594,7 @@
   "the-bay-is-judged": "der Stellplatz wird beurteilt",
   "the-bay-is-not-to-any-aisle-within": "der Stellplatz liegt zu keiner Fahrgasse im Umkreis von {reach} m {wanted}, Toleranz {tolerance} Grad",
   "the-bend-is-no-arc-of-a-circle": "der Bogen ist kein Kreisbogen",
+  "the-bodies-at-have-too-many-faces-to": "die Körper an {object} haben zu viele Flächen, um sie aneinander zu schneiden",
   "the-body-has-items": "der Körper hat {count} {count|Element|Elemente}",
   "the-body-is-a-not-a-swept-profile": "der Körper (Art `{kind}`) ist kein extrudiertes Profil",
   "the-body-is-a-tessellation-without-an-exact": "der Körper ({side}) ist eine Tessellierung ohne beidseitig exakte Begrenzung, daher ist sein Oberflächenabstand nicht gesichert bestimmbar",

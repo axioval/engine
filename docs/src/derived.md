@@ -1757,6 +1757,7 @@ sites that cite a value exact:
 | `body_quality` (members) | the mesh is the body's exact shape | what faces drawn in chords leave open |
 | `embedded_stretches` (members) | the other object's body is | its deviation, more where the axis meets it at a flat angle |
 | `facing_gaps` (members) | both bodies are | both bodies' deviations |
+| `water_basins` (members) | every body named is | the bodies' deviation over the water's area and round its edge |
 | `farthest_distance`, `farthest_place` (members) | every footprint read is | twice the greatest deviation; round `blockers` also half the spacing of the places a way may end at |
 | `joined_outline` (members), `centroid`, `centre_distance` | every footprint or body read is | what the greatest deviation can move each measure by |
 | `ladder_rungs`, `member_ends` (members) | every body read is, and so the axis | the deviations of the bodies a length lies between |
@@ -1775,6 +1776,7 @@ sites that cite a value exact:
 | `alignment_elements` (members) | every station is a point (the service reads stated parameters exactly) | rounding |
 | `alignment_pieces` (members) | every law read is | what a law's certified rate bounds between the ends of a piece |
 | `alignment_crossings`, `alignment_spacing` (members) | both centrelines are | a millionth of a metre at a crossing, a tenth of a millimetre for a distance |
+| `sections_along` (members) | the body is | a hundredth of a millimetre, and the body's deviation |
 | `sight_distances` (members) | the sight distance is a point, the range | the search for the least distance |
 | `body_station`, `alignment_distances` (members) | every end of the bodies is a point, which a search for a foot practically never finds | the deviation of a tessellated body and the search |
 | `roof_features` (members) | the body's edges (and a level's placement) are exact | rounding |
@@ -1981,6 +1983,7 @@ and declare their parameters and typed fields:
 | `alignment_pieces` (`from`, `to`, `step`) | of an alignment: the stretches over which none of its laws changes ([An alignment piece by piece](#an-alignment-piece-by-piece)) | `index`, `from`, `to`, `length`; `curvature`, `gradient`, `vertical_curvature`, `cant`, `cant_ratio`, `height`, each with `_start` and `_end` |
 | `alignment_crossings` (`with`, `from`, `to`) | where the alignment crosses others in plan ([Alignments beside one another](#alignments-beside-one-another)) | `other`, `station`, `other_station`, `angle`, `height`, `x`, `y` |
 | `alignment_spacing` (`with`, `from`, `to`) | how far the alignment runs from each other one ([Alignments beside one another](#alignments-beside-one-another)) | `other`, `least`, `least_station`, `greatest`, `greatest_station` |
+| `sections_along` (`alignment`, `from`, `to`, `inset`) | the object's body in every section along the alignment, one member a stretch ([Sections along an alignment](#sections-along-an-alignment)) | `along`, `start`, `end`, and for `width`, `height`, `area` and `underside`: `least_…`, `least_…_station`, `greatest_…`, `greatest_…_station` |
 | `sight_distances` (`every`, `from`, `to` and the parameters of `available_sight_distance` but `station`) | of an alignment: the least sight distance over each stretch ([Sight distances along alignments](#sight-distances-along-alignments)) | `index`, `from`, `to`, `length`, `distance`, `ahead` |
 | `alignment_distances` (`alignment`, `path`, `to`) | each other object, with the clear distance along the alignment between its body and the object's ([Alignments](#alignments)) | `distance` (positive ahead, negative behind, zero side by side), `beside`, `other` |
 | `layers` (`spaces`) | an element's material layers as its source states them, inside first where the inside is decided ([Material layers](#material-layers)) | `layer`, `index`, `position` (not evaluated where the inside is not decided), `material` (`null` for none), `layer_name`, `layer_category`, `thickness`, `from_inside` (not evaluated where the inside is not decided), `ventilated`, `priority` |
@@ -1991,6 +1994,7 @@ and declare their parameters and typed fields:
 | `body_quality` | whether the body is closed and in one piece ([Stacks, shelving, extents and meshes](#stacks-shelving-extents-and-meshes)) | `closed`, `open_edges`, `pieces`, `crossings`, `flat_faces` |
 | `embedded_stretches` (`in`) | the stretches of a member's axis inside other objects and outside them ([A member inside and beside others](#a-member-inside-and-beside-others)) | `other`, `inside`, `axis`, `length`, `before`, `after`, `reach`, `first`, `last`, `start_x` … `end_z` |
 | `facing_gaps` (`to`, `reach`, `from`) | how far apart the object and others stand where they face each other ([Gaps between facing faces](#gaps-between-facing-faces)) | `other`, `least`, `greatest`, `length`, `area`, `x`, `y`, `z` |
+| `water_basins` (`with`, `level`, `joint`) | the water standing on the object with what stands round it ([Water a surface holds](#water-a-surface-holds)) | `volume`, `depth`, `level`, `area`, `runs_over`, `x`, `y` |
 | `farthest_place` (`from`, `blockers`) | the place of the object's footprint farthest from the nearest of others ([The farthest place of a room](#the-farthest-place-of-a-room)) | `distance`, `x`, `y` |
 | `joined_outline` (`of`, `path`) | what several objects measure as one ([Several objects as one](#several-objects-as-one)) | `length`, `width`, `diagonal`, `perimeter`, `outer_area`, `convex_area`, `pieces`, `bottom`, `top`, `height` |
 | `ladder_rungs` (`pieces`) | the rungs of a ladder from below ([Rungs of a ladder](#rungs-of-a-ladder)) | `rung`, `height`, `spacing`, `clear_width`, `depth`, `above`, `last`, `x`, `y`, `z` |
@@ -2635,6 +2639,36 @@ with a station where it is so. Both come from
 `AlignmentServiceHandle::measure_alignment_pair`, which bounds them everywhere
 between the stations, not at sampled ones.
 
+### Sections along an alignment
+
+`station_section_thickness` cuts a body at one station. The narrowest place of a lane
+or the thinnest of a deck may lie anywhere:
+`sections_along;alignment=<alignments>[;from=<m>][;to=<m>][;inset=<m>]` follows the
+object's body in every section square to an alignment, one member for each stretch it
+lies beside without a break, from `start` to `end`. Each states the `least_width` and
+the `greatest_width`, and likewise `height` (from the underside to the top), `area` and
+`underside` (how high above the alignment the lowest place of the section lies), each
+with a station where it is so, as `least_width_station`. "The lane is at least 3.25 m
+wide everywhere":
+
+```json
+{"kind": "aggregate", "function": "all",
+ "over": {"kind": "measured", "name": "sections_along;alignment=IfcAlignment"},
+ "value": {"kind": "compare", "operator": "greaterThanOrEquals",
+           "left": {"kind": "property", "propertySet": "axioval:member", "property": "least_width"},
+           "right": {"kind": "literal", "value": {"type": "quantity", "value": 3.25, "unit": "m"}}}}
+```
+
+Nothing is sampled: between two corners of the body the section changes one way only,
+so a notch a few millimetres long is found like any other place. Along a bend the
+width is measured square to it. `inset`, 10 mm unless stated, leaves out either end of
+a stretch, as a skew end narrows to nothing. The height is that of the whole section,
+crossfall included; divide the area by the width for a mean thickness. An `all` over
+no member holds, so ask for one as well where the object has to lie beside the
+alignment. It comes from `AlignmentServiceHandle::measure_alignment_body`; an
+alignment that turns on the spot, and a body reaching the centre of a bend, leave it
+not evaluated.
+
 ### Gaps between facing faces
 
 `distance` tells the nearest place alone: two parts 10 mm apart at one end and 60 mm
@@ -2658,6 +2692,35 @@ other, and neither do those with something of either body in between. A curved f
 one member for each chord it is drawn in, so a ring round a pipe has as many as its
 opening has sides. A gap wider than `reach` is no member: state one well beyond what
 is allowed.
+
+### Water a surface holds
+
+`water_basins;with=<objects>[;level=<m>][;joint=<m>]` lists each place water stands on
+a floor, a roof, a yard or a tray together with what stands round it and on it: walls,
+kerbs, parapets, tanks. Each member is one body of water, filled up to where it first
+runs over: its `volume`, its greatest `depth`, the height of its `level`, the `area` it
+covers, and `x` and `y` of the place it runs over. "The basin holds what the largest
+tank does":
+
+```json
+{"kind": "compare", "operator": "greaterThanOrEquals",
+ "left": {"kind": "aggregate", "function": "sum",
+          "over": {"kind": "measured", "name": "water_basins;with=@around"},
+          "value": {"kind": "property", "propertySet": "axioval:member", "property": "volume"}},
+ "right": {"kind": "parameter", "name": "largest_tank"}}
+```
+
+A door without a sill empties the basin, one with a sill lets it fill up to there, and
+so does an emergency overflow in a parapet: the `depth` of the water is then how high
+it stands before the overflow works. An outlet in the floor counts as closed. What
+stands in the water takes its place, and so does what hangs into it, a tank on feet
+included. With `level`, a height of the model, the water rises no higher than that, and
+`runs_over` says whether it would. A gap between two parts is tight up to `joint`,
+1 mm unless stated; a wider one lets the water out.
+
+Every body named has to be a closed solid. Whether a wall is selected must be decided,
+or nothing is evaluated: one wall fewer empties the basin. The ground itself is no
+surface here; draw the yard or the hollow as a body.
 
 ### Ends of a member
 

@@ -132530,6 +132530,637 @@
       "available": true
     },
     {
+      "name": "sections_along",
+      "parameters": [
+        {
+          "key": "alignment",
+          "kind": {
+            "type": "objects"
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The alignments the sections stand square to: source kinds, or `@` a selector parameter of the rule."
+            },
+            {
+              "language": "de",
+              "text": "Die Achsen, zu denen die Schnitte quer stehen: Quellarten oder mit `@` ein Selektorparameter der Regel."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "from",
+          "kind": {
+            "type": "length",
+            "minimum": -1000000.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The station the range starts at, in metres; the alignment's start without it."
+            },
+            {
+              "language": "de",
+              "text": "Die Station, an der der Bereich beginnt, in Metern; ohne sie der Anfang der Achse."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "to",
+          "kind": {
+            "type": "length",
+            "minimum": -1000000.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "The station the range ends at, in metres, not before `from`; the alignment's end without it."
+            },
+            {
+              "language": "de",
+              "text": "Die Station, an der der Bereich endet, in Metern, nicht vor `from`; ohne sie das Ende der Achse."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "inset",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0.01",
+          "help": [
+            {
+              "language": "en",
+              "text": "How much of either end of a stretch is left out, in metres and at most a quarter of it: a skew end narrows to nothing."
+            },
+            {
+              "language": "de",
+              "text": "Wie viel an jedem Ende einer Strecke außer Betracht bleibt, in Metern und höchstens ein Viertel davon: Ein schräges Ende läuft spitz aus."
+            }
+          ],
+          "references": "length"
+        }
+      ],
+      "services": [
+        "alignment",
+        "type-hierarchy"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the object has no closed body, or the alignment cannot be read",
+        "the body reaches the centre of a bend, or lies beside two stretches at once",
+        "the alignment turns on the spot within the range",
+        "whether an alignment is selected is undecided"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Sections along an alignment"
+        },
+        {
+          "language": "de",
+          "text": "Schnitte entlang einer Achse"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The object's own body in every section along an alignment, one member for each stretch it lies beside without a break: how wide, how high and how large its section is at the least and the greatest, how high its underside lies, and where. Nothing is sampled, so a notch between two stations is found."
+        },
+        {
+          "language": "de",
+          "text": "Der Körper des Objekts in jedem Schnitt entlang einer Achse, ein Glied je Strecke, die er ohne Lücke begleitet: wie breit, wie hoch und wie groß sein Schnitt mindestens und höchstens ist, wie hoch seine Unterseite liegt, und wo. Nichts wird nur an Stichproben gemessen, eine Kerbe zwischen zwei Stationen wird also gefunden."
+        }
+      ],
+      "fields": [
+        {
+          "name": "along",
+          "kind": {
+            "type": "objects"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Alignment"
+            },
+            {
+              "language": "de",
+              "text": "Achse"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The alignment."
+            },
+            {
+              "language": "de",
+              "text": "Die Achse."
+            }
+          ]
+        },
+        {
+          "name": "start",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Start"
+            },
+            {
+              "language": "de",
+              "text": "Anfang"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The station the stretch starts at."
+            },
+            {
+              "language": "de",
+              "text": "Die Station, an der die Strecke beginnt."
+            }
+          ]
+        },
+        {
+          "name": "end",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "End"
+            },
+            {
+              "language": "de",
+              "text": "Ende"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The station the stretch ends at."
+            },
+            {
+              "language": "de",
+              "text": "Die Station, an der die Strecke endet."
+            }
+          ]
+        },
+        {
+          "name": "least_width",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Least width"
+            },
+            {
+              "language": "de",
+              "text": "Kleinste Breite"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The least over the stretch: from one side to the other, level and square to the alignment."
+            },
+            {
+              "language": "de",
+              "text": "Kleinste über die Strecke: von einer Seite zur anderen, waagerecht und quer zur Achse."
+            }
+          ]
+        },
+        {
+          "name": "least_width_station",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Station of the least width"
+            },
+            {
+              "language": "de",
+              "text": "Station: kleinste Breite"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "A station where it is so."
+            },
+            {
+              "language": "de",
+              "text": "Eine Station, an der es so ist."
+            }
+          ]
+        },
+        {
+          "name": "greatest_width",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Greatest width"
+            },
+            {
+              "language": "de",
+              "text": "Größte Breite"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The greatest over the stretch: from one side to the other, level and square to the alignment."
+            },
+            {
+              "language": "de",
+              "text": "Größte über die Strecke: von einer Seite zur anderen, waagerecht und quer zur Achse."
+            }
+          ]
+        },
+        {
+          "name": "greatest_width_station",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Station of the greatest width"
+            },
+            {
+              "language": "de",
+              "text": "Station: größte Breite"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "A station where it is so."
+            },
+            {
+              "language": "de",
+              "text": "Eine Station, an der es so ist."
+            }
+          ]
+        },
+        {
+          "name": "least_height",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Least height"
+            },
+            {
+              "language": "de",
+              "text": "Kleinste Höhe"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The least over the stretch: from the underside to the top."
+            },
+            {
+              "language": "de",
+              "text": "Kleinste über die Strecke: von der Unterseite zur Oberseite."
+            }
+          ]
+        },
+        {
+          "name": "least_height_station",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Station of the least height"
+            },
+            {
+              "language": "de",
+              "text": "Station: kleinste Höhe"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "A station where it is so."
+            },
+            {
+              "language": "de",
+              "text": "Eine Station, an der es so ist."
+            }
+          ]
+        },
+        {
+          "name": "greatest_height",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Greatest height"
+            },
+            {
+              "language": "de",
+              "text": "Größte Höhe"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The greatest over the stretch: from the underside to the top."
+            },
+            {
+              "language": "de",
+              "text": "Größte über die Strecke: von der Unterseite zur Oberseite."
+            }
+          ]
+        },
+        {
+          "name": "greatest_height_station",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Station of the greatest height"
+            },
+            {
+              "language": "de",
+              "text": "Station: größte Höhe"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "A station where it is so."
+            },
+            {
+              "language": "de",
+              "text": "Eine Station, an der es so ist."
+            }
+          ]
+        },
+        {
+          "name": "least_area",
+          "kind": {
+            "type": "number",
+            "dimension": "area"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Least area"
+            },
+            {
+              "language": "de",
+              "text": "Kleinste Fläche"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The least over the stretch: how much of the section the body fills."
+            },
+            {
+              "language": "de",
+              "text": "Kleinste über die Strecke: wie viel des Schnitts der Körper füllt."
+            }
+          ]
+        },
+        {
+          "name": "least_area_station",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Station of the least area"
+            },
+            {
+              "language": "de",
+              "text": "Station: kleinste Fläche"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "A station where it is so."
+            },
+            {
+              "language": "de",
+              "text": "Eine Station, an der es so ist."
+            }
+          ]
+        },
+        {
+          "name": "greatest_area",
+          "kind": {
+            "type": "number",
+            "dimension": "area"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Greatest area"
+            },
+            {
+              "language": "de",
+              "text": "Größte Fläche"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The greatest over the stretch: how much of the section the body fills."
+            },
+            {
+              "language": "de",
+              "text": "Größte über die Strecke: wie viel des Schnitts der Körper füllt."
+            }
+          ]
+        },
+        {
+          "name": "greatest_area_station",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Station of the greatest area"
+            },
+            {
+              "language": "de",
+              "text": "Station: größte Fläche"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "A station where it is so."
+            },
+            {
+              "language": "de",
+              "text": "Eine Station, an der es so ist."
+            }
+          ]
+        },
+        {
+          "name": "least_underside",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Least underside"
+            },
+            {
+              "language": "de",
+              "text": "Kleinste Unterseite"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The least over the stretch: how high the lowest place of the section lies above the alignment; negative below it."
+            },
+            {
+              "language": "de",
+              "text": "Kleinste über die Strecke: wie hoch die tiefste Stelle des Schnitts über der Achse liegt; negativ darunter."
+            }
+          ]
+        },
+        {
+          "name": "least_underside_station",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Station of the least underside"
+            },
+            {
+              "language": "de",
+              "text": "Station: kleinste Unterseite"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "A station where it is so."
+            },
+            {
+              "language": "de",
+              "text": "Eine Station, an der es so ist."
+            }
+          ]
+        },
+        {
+          "name": "greatest_underside",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Greatest underside"
+            },
+            {
+              "language": "de",
+              "text": "Größte Unterseite"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The greatest over the stretch: how high the lowest place of the section lies above the alignment; negative below it."
+            },
+            {
+              "language": "de",
+              "text": "Größte über die Strecke: wie hoch die tiefste Stelle des Schnitts über der Achse liegt; negativ darunter."
+            }
+          ]
+        },
+        {
+          "name": "greatest_underside_station",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Station of the greatest underside"
+            },
+            {
+              "language": "de",
+              "text": "Station: größte Unterseite"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "A station where it is so."
+            },
+            {
+              "language": "de",
+              "text": "Eine Station, an der es so ist."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "lastingKey": null,
+      "available": true
+    },
+    {
       "name": "sight_distances",
       "parameters": [
         {
@@ -137937,6 +138568,292 @@
       ],
       "definedFor": [
         "any"
+      ],
+      "lastingKey": null,
+      "available": true
+    },
+    {
+      "name": "water_basins",
+      "parameters": [
+        {
+          "key": "with",
+          "kind": {
+            "type": "objects"
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "What stands round the object and on it, and so holds water back or takes its place: source kinds, or `@` a selector parameter of the rule."
+            },
+            {
+              "language": "de",
+              "text": "Was um das Objekt und darauf steht und so Wasser zurückhält oder verdrängt: Quellarten oder mit `@` ein Selektorparameter der Regel."
+            }
+          ],
+          "references": "selector"
+        },
+        {
+          "key": "level",
+          "kind": {
+            "type": "length",
+            "minimum": -100000.0
+          },
+          "required": false,
+          "help": [
+            {
+              "language": "en",
+              "text": "How high the water may stand at most, a height of the model in metres; without it, up to where it runs over."
+            },
+            {
+              "language": "de",
+              "text": "Wie hoch das Wasser höchstens stehen darf, als Höhe im Modell in Metern; ohne Angabe bis es überläuft."
+            }
+          ],
+          "references": "length"
+        },
+        {
+          "key": "joint",
+          "kind": {
+            "type": "length",
+            "minimum": 0.0
+          },
+          "required": false,
+          "default": "0.001",
+          "help": [
+            {
+              "language": "en",
+              "text": "The widest gap between two parts that is still tight, in metres."
+            },
+            {
+              "language": "de",
+              "text": "Die größte Fuge zwischen zwei Teilen, die noch dicht ist, in Metern."
+            }
+          ],
+          "references": "length"
+        }
+      ],
+      "services": [
+        "proximity"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "the object, or something named at it, has no closed body that can be measured",
+        "whether something at the object is selected is undecided",
+        "the bodies have too many faces to cut along one another"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Water basins"
+        },
+        {
+          "language": "de",
+          "text": "Wasserbecken"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "Each place water stands on the object, a floor, a roof or a tray, with what stands round it: how much, up to where it first runs over. An opening in a wall is one way out from its sill on, and what stands or hangs in the water takes its place."
+        },
+        {
+          "language": "de",
+          "text": "Jede Stelle, an der auf dem Objekt, einem Boden, einem Dach oder einer Wanne, mit dem, was darum steht, Wasser steht: wie viel, bis es zuerst überläuft. Eine Öffnung in einer Wand ist ab ihrer Unterkante ein Ablauf, und was im Wasser steht oder hängt, verdrängt es."
+        }
+      ],
+      "fields": [
+        {
+          "name": "volume",
+          "kind": {
+            "type": "number",
+            "dimension": "volume"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Volume"
+            },
+            {
+              "language": "de",
+              "text": "Volumen"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How much water stands there."
+            },
+            {
+              "language": "de",
+              "text": "Wie viel Wasser dort steht."
+            }
+          ]
+        },
+        {
+          "name": "depth",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Depth"
+            },
+            {
+              "language": "de",
+              "text": "Tiefe"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its greatest depth."
+            },
+            {
+              "language": "de",
+              "text": "Seine größte Tiefe."
+            }
+          ]
+        },
+        {
+          "name": "level",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Level"
+            },
+            {
+              "language": "de",
+              "text": "Wasserstand"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The height of its surface in the model."
+            },
+            {
+              "language": "de",
+              "text": "Die Höhe seiner Oberfläche im Modell."
+            }
+          ]
+        },
+        {
+          "name": "area",
+          "kind": {
+            "type": "number",
+            "dimension": "area"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Area"
+            },
+            {
+              "language": "de",
+              "text": "Fläche"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "How much of the plan it covers."
+            },
+            {
+              "language": "de",
+              "text": "Wie viel des Grundrisses es bedeckt."
+            }
+          ]
+        },
+        {
+          "name": "runs_over",
+          "kind": {
+            "type": "truth"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Runs over"
+            },
+            {
+              "language": "de",
+              "text": "Läuft über"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether it stands as high as it can, rather than at the `level` asked for."
+            },
+            {
+              "language": "de",
+              "text": "Ob es so hoch steht, wie es kann, und nicht am angegebenen `level`."
+            }
+          ]
+        },
+        {
+          "name": "x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, x"
+            },
+            {
+              "language": "de",
+              "text": "Lage, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its x coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine x-Koordinate im Modell."
+            }
+          ]
+        },
+        {
+          "name": "y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Position, y"
+            },
+            {
+              "language": "de",
+              "text": "Lage, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Its y coordinate in the model."
+            },
+            {
+              "language": "de",
+              "text": "Seine y-Koordinate im Modell."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "body"
       ],
       "lastingKey": null,
       "available": true

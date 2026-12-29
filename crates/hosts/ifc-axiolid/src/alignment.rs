@@ -81,6 +81,7 @@ use ifc_model::{EntityId, Model};
 
 use super::{PRODUCT_REPRESENTATION, Parsed, context_frame, entity_id, session, world_transform};
 
+mod along;
 mod elements;
 mod pair;
 mod profile;
@@ -1204,6 +1205,13 @@ impl AlignmentService for IfcAlignmentService {
         request: &axioval_engine::AlignmentPairRequest,
     ) -> Result<axioval_engine::AlignmentPair, AlignmentError> {
         self.pair(request)
+    }
+
+    fn measure_alignment_body(
+        &self,
+        request: &axioval_engine::AlignmentBodyRequest,
+    ) -> Result<axioval_engine::AlignmentBody, AlignmentError> {
+        self.body_along(request)
     }
 
     fn sights_over_stretches(&self) -> bool {

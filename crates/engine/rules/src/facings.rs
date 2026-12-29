@@ -26,7 +26,10 @@ fn length(call: &MeasuredCall, key: &str) -> f64 {
 }
 
 /// A body's faces, all of them round a volume.
-fn closed(proximity: &ProximityServiceHandle, object: &ObjectId) -> Result<Faces, Unavailable> {
+pub(crate) fn closed(
+    proximity: &ProximityServiceHandle,
+    object: &ObjectId,
+) -> Result<Faces, Unavailable> {
     let read = faces(proximity, object)?;
     proximity
         .measure_body_volume(object)

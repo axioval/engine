@@ -2594,6 +2594,7 @@
   "the-bay-is-judged": "the bay is judged",
   "the-bay-is-not-to-any-aisle-within": "the bay is not {wanted} to any aisle within {reach} m, within {tolerance} degrees",
   "the-bend-is-no-arc-of-a-circle": "the bend is no arc of a circle",
+  "the-bodies-at-have-too-many-faces-to": "the bodies at {object} have too many faces to cut along one another",
   "the-body-has-items": "the body has {count} items",
   "the-body-is-a-not-a-swept-profile": "the body is a `{kind}`, not a swept profile",
   "the-body-is-a-tessellation-without-an-exact": "the {side} body is a tessellation without an exact boundary on both sides, so its surface distance cannot be certified",

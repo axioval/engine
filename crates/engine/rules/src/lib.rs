@@ -399,6 +399,7 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
         .and_then(|registry| registry.register_measured(numbering_consistency::NumberingMeasures))
         .and_then(|registry| registry.register_measured(axioval_engine::FacePieceMeasures))
         .and_then(|registry| registry.register_measured(axioval_engine::AlignmentElementMeasures))
+        .and_then(|registry| registry.register_measured(axioval_engine::TerrainDistanceMeasures))
         .and_then(|registry| registry.register_measured(axioval_engine::MaterialLayerMeasures))
         .and_then(|registry| registry.register_measured(axioval_engine::DocumentMeasures))
         .and_then(|registry| registry.register_measured(escape_route::TravelMeasures))

@@ -27,6 +27,7 @@ mod curves;
 mod documents;
 mod driving;
 pub(super) mod grids;
+mod grounds;
 mod legs;
 mod materials;
 pub(super) mod network;
@@ -6187,6 +6188,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
         ],
     },
     walking::TACTILE_STRIPS,
+    grounds::TERRAIN_DISTANCES,
     MemberDescriptor {
         list: MeasuredDescriptor {
             name: "unallocated_regions",

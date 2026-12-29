@@ -36,6 +36,10 @@ All notable changes are documented here. This project follows Semantic Versionin
   placement, the longer side of its footprint, its outline all round or the axis it
   is swept along; and states where each stands (`x`, `y`). `direction` alone took one
   direction of the model, so walls at different angles needed a rule each (#636).
+- `terrain_distances` measures the top or the underside of an object against the
+  supplied terrain at every place of its plan, or all round its outline: the least
+  and the greatest height, and where. `above_terrain` knew only a mean and one point.
+  Hosts answer `TerrainService::measure_gap`, which refuses by default (#637).
 - `bends` lists the bends and corners of a pipe, a cable or a bar with their radius,
   angle and the straight lengths beside them (#657).
 - **Breaking.** `MemberAxis` states its whole `course` and its `bends`;

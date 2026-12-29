@@ -30,9 +30,11 @@ use std::sync::Arc;
 
 use thiserror::Error;
 
+mod gap;
 mod landxml;
 mod tin;
 
+pub use gap::{BodySide, TerrainGap, TerrainGapRequest};
 pub use tin::{TERRAIN_FILE_LIMIT_BYTES, TerrainSurface, TinTerrain};
 
 /// The prefix of every terrain locator:
@@ -438,6 +440,16 @@ pub trait TerrainService: Send + Sync + 'static {
             "this terrain service does not measure along outlines".into(),
         ))
     }
+
+    /// How far a body's upper or lower side lies above the request's surface at
+    /// every place of its plan (#637). Refused by default, never answered from
+    /// a few points.
+    // gate: measures length
+    fn measure_gap(&self, _: &TerrainGapRequest) -> Result<TerrainGap, TerrainError> {
+        Err(TerrainError::Unavailable(message!(
+            "this terrain service does not measure bodies against it"
+        )))
+    }
 }
 
 /// The grounds `plan` may measure against: the `terrain` of every
@@ -453,6 +465,7 @@ pub fn terrain_kinds_read(plan: &crate::ExecutionPlan) -> BTreeSet<TerrainKind> 
                 let lowered = text.trim_start().to_ascii_lowercase();
                 if !(lowered.starts_with("above_terrain")
                     || lowered.starts_with("mean_terrain_height")
+                    || lowered.starts_with("terrain_distances")
                     || lowered.starts_with("setback_"))
                 {
                     return;
@@ -538,6 +551,10 @@ impl TerrainService for Layered {
             .0
             .measure_mean_elevation(request)
     }
+
+    fn measure_gap(&self, request: &TerrainGapRequest) -> Result<TerrainGap, TerrainError> {
+        self.serving(request.kind).0.measure_gap(request)
+    }
 }
 
 /// Registry handle for a [`TerrainService`].
@@ -607,6 +624,34 @@ impl TerrainServiceHandle {
         let answer = crate::timing::host("terrain", || self.0.measure_mean_elevation(request))?;
         Self::check(&surface, &answer)?;
         if answer.is_exact() && request.deviation_metres() > 0.0 {
+            return Err(TerrainError::InvalidMeasurement);
+        }
+        Ok(answer)
+    }
+
+    /// How far a body's side lies above the request's surface. An answer about
+    /// another surface, with another accuracy or with bounds that are none is
+    /// refused, and so is an exact one of a body that is not.
+    pub fn measure_gap(&self, request: &TerrainGapRequest) -> Result<TerrainGap, TerrainError> {
+        request.sound()?;
+        let surface = self.surface(request.kind)?;
+        let answer = crate::timing::host("terrain", || self.0.measure_gap(request))?;
+        #[allow(clippy::float_cmp)] // The accuracy is stated, never computed.
+        if answer.kind != surface.kind() || answer.accuracy_metres != surface.accuracy_metres() {
+            return Err(TerrainError::ResponseRequestMismatch);
+        }
+        let sound = |(low, high): (f64, f64)| {
+            low.is_finite()
+                && high.is_finite()
+                && covers_accuracy(low, high, answer.accuracy_metres)
+        };
+        let known = request.deviation == 0.0 && answer.accuracy_metres == 0.0;
+        if !sound(answer.least)
+            || !sound(answer.greatest)
+            || answer.least.0 > answer.greatest.1
+            || (answer.exact && !known)
+            || answer.locator.trim().is_empty()
+        {
             return Err(TerrainError::InvalidMeasurement);
         }
         Ok(answer)

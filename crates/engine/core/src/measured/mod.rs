@@ -46,6 +46,7 @@ mod sight_distance;
 mod space;
 mod surface;
 mod terrain;
+pub(crate) mod terrain_gap;
 
 use own_axes::BodyAxis;
 

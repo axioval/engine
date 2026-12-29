@@ -531,6 +531,7 @@ const DOMAINS: &[(MeasuredDomain, &[&str])] = &[
             "station_section_area",
             "station_section_thickness",
             "surface_distances",
+            "terrain_distances",
             "thickness",
             "tilt",
             "top",

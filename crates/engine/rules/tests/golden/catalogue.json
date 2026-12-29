@@ -131211,6 +131211,307 @@
       "available": true
     },
     {
+      "name": "terrain_distances",
+      "parameters": [
+        {
+          "key": "terrain",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "original",
+              "finished"
+            ]
+          },
+          "required": true,
+          "help": [
+            {
+              "language": "en",
+              "text": "The ground measured against: the `original` terrain before construction or the `finished` terrain after it, as supplied beside the model."
+            },
+            {
+              "language": "de",
+              "text": "Das Gelände, gegen das gemessen wird: das `original` Gelände vor dem Bau oder das `finished` Gelände danach, wie neben dem Modell geliefert."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "edge",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "bottom",
+              "top"
+            ]
+          },
+          "required": false,
+          "default": "bottom",
+          "help": [
+            {
+              "language": "en",
+              "text": "The side of the object measured from: its underside (`bottom`) or its `top`."
+            },
+            {
+              "language": "de",
+              "text": "Die Seite des Objekts, von der gemessen wird: seine Unterseite (`bottom`) oder seine Oberseite (`top`)."
+            }
+          ],
+          "references": "string"
+        },
+        {
+          "key": "along",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "footprint",
+              "outline"
+            ]
+          },
+          "required": false,
+          "default": "footprint",
+          "help": [
+            {
+              "language": "en",
+              "text": "Over which places: all of its `footprint`, or only its `outline`, all round, as for ground beside a building rather than beneath it."
+            },
+            {
+              "language": "de",
+              "text": "Über welche Stellen: den ganzen Grundriss (`footprint`) oder nur seinen Umriss ringsum (`outline`), wie beim Gelände neben statt unter einem Gebäude."
+            }
+          ],
+          "references": "string"
+        }
+      ],
+      "services": [
+        "terrain",
+        "proximity",
+        "plan-span",
+        "coordinate-system"
+      ],
+      "exactness": "measured",
+      "notEvaluated": [
+        "no such terrain is supplied, or none of the object lies over it",
+        "the terrain lies at two heights beneath the object",
+        "the terrain is on a map and the source states no usable map conversion",
+        "the object has no measured body"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Distances to the terrain"
+        },
+        {
+          "language": "de",
+          "text": "Abstände zum Gelände"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "How far the object's side lies above the supplied terrain at every place of its plan, as one member: the least and the greatest, negative below the ground, and where. The cover of a pipe is the greatest of its `top`, the other way round."
+        },
+        {
+          "language": "de",
+          "text": "Wie weit die Seite des Objekts an jeder Stelle seines Grundrisses über dem gelieferten Gelände liegt, als ein Element: das kleinste und das größte Maß, negativ unter dem Gelände, und wo. Die Überdeckung einer Leitung ist das größte Maß ihrer Oberseite (`top`), andersherum."
+        }
+      ],
+      "fields": [
+        {
+          "name": "least",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Least"
+            },
+            {
+              "language": "de",
+              "text": "Kleinster"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The least height above the ground; negative where it lies below."
+            },
+            {
+              "language": "de",
+              "text": "Die kleinste Höhe über dem Gelände; negativ, wo sie darunter liegt."
+            }
+          ]
+        },
+        {
+          "name": "greatest",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Greatest"
+            },
+            {
+              "language": "de",
+              "text": "Größter"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The greatest height above the ground; negative where all of it lies below."
+            },
+            {
+              "language": "de",
+              "text": "Die größte Höhe über dem Gelände; negativ, wo alles darunter liegt."
+            }
+          ]
+        },
+        {
+          "name": "whole",
+          "kind": {
+            "type": "truth"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Wholly over the terrain"
+            },
+            {
+              "language": "de",
+              "text": "Ganz über dem Gelände"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Whether the terrain reaches beneath all of it. Where it does not, the rest is not measured, so a rule on every place asks for this, too."
+            },
+            {
+              "language": "de",
+              "text": "Ob das Gelände unter alles davon reicht. Wo nicht, ist der Rest nicht gemessen; eine Regel über jede Stelle verlangt daher auch das."
+            }
+          ]
+        },
+        {
+          "name": "least_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Least, x"
+            },
+            {
+              "language": "de",
+              "text": "Kleinster, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate in the model where it is least."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate im Modell, wo das Maß am kleinsten ist."
+            }
+          ]
+        },
+        {
+          "name": "least_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Least, y"
+            },
+            {
+              "language": "de",
+              "text": "Kleinster, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate in the model where it is least."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate im Modell, wo das Maß am kleinsten ist."
+            }
+          ]
+        },
+        {
+          "name": "greatest_x",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Greatest, x"
+            },
+            {
+              "language": "de",
+              "text": "Größter, x"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The x coordinate in the model where it is greatest."
+            },
+            {
+              "language": "de",
+              "text": "Die x-Koordinate im Modell, wo das Maß am größten ist."
+            }
+          ]
+        },
+        {
+          "name": "greatest_y",
+          "kind": {
+            "type": "number",
+            "dimension": "length"
+          },
+          "label": [
+            {
+              "language": "en",
+              "text": "Greatest, y"
+            },
+            {
+              "language": "de",
+              "text": "Größter, y"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "The y coordinate in the model where it is greatest."
+            },
+            {
+              "language": "de",
+              "text": "Die y-Koordinate im Modell, wo das Maß am größten ist."
+            }
+          ]
+        }
+      ],
+      "definedFor": [
+        "body"
+      ],
+      "lastingKey": null,
+      "available": true
+    },
+    {
       "name": "unallocated_regions",
       "parameters": [],
       "services": [

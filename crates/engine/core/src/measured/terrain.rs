@@ -29,8 +29,8 @@ use axioval_ir::measured::{MeasuredArgument, MeasuredCall};
 use axioval_ir::{ObjectId, QuantityDimension};
 
 use super::{Answer, Measures};
-use crate::coordinate_system::{MapPlacement, MapPlacementRefusal};
-use crate::local_origin::LocalOrigin;
+use crate::coordinate_system::{CoordinateSystemServiceHandle, MapPlacement, MapPlacementRefusal};
+use crate::local_origin::{LocalOrigin, LocalOrigins};
 use crate::path::PathSegment;
 use crate::properties::PropertyResolutionError;
 use crate::terrain::{
@@ -117,7 +117,7 @@ fn no_level(object: &ObjectId) -> Answer {
 /// Where a measured point lies in a terrain's coordinates: the source's
 /// local frame (#372) back in its model coordinates, then on the terrain's.
 #[derive(Clone, Copy, Debug)]
-struct Placement {
+pub(super) struct Placement {
     /// The origin of the local frame the source is measured in.
     origin: LocalOrigin,
     /// The terrain's coordinates.
@@ -135,7 +135,7 @@ enum Frame {
 
 impl Placement {
     /// A measured plan point in the terrain's coordinates.
-    fn plan(self, point: [f64; 2]) -> [f64; 2] {
+    pub(super) fn plan(self, point: [f64; 2]) -> [f64; 2] {
         let point = self.origin.to_model(point);
         match self.frame {
             Frame::Model => point,
@@ -144,10 +144,35 @@ impl Placement {
     }
 
     /// A model plan length in the terrain's coordinates.
-    fn length(self, metres: f64) -> f64 {
+    pub(super) fn length(self, metres: f64) -> f64 {
         match self.frame {
             Frame::Model => metres,
             Frame::Map(map) => metres * map.scale(),
+        }
+    }
+
+    /// A measured height in the terrain's.
+    pub(super) fn raised(self, metres: f64) -> f64 {
+        match self.frame {
+            Frame::Model => metres,
+            Frame::Map(map) => metres + map.offset_metres()[2],
+        }
+    }
+
+    /// A plan point of the terrain in the measured frame.
+    pub(super) fn back(self, point: [f64; 2]) -> [f64; 2] {
+        match self.frame {
+            Frame::Model => point,
+            Frame::Map(map) => map.to_model(point),
+        }
+    }
+
+    /// How far moving a point into the terrain's coordinates may move the
+    /// ground's height beneath it.
+    pub(super) fn rounding(self) -> f64 {
+        match self.frame {
+            Frame::Model if self.origin.is_zero() => 0.0,
+            _ => MAP_ROUNDING_METRES,
         }
     }
 
@@ -173,6 +198,62 @@ impl Placement {
             }
         }
     }
+}
+
+/// Where `object`'s coordinates lie in `surface`'s.
+pub(super) fn placement_of(
+    (origins, coordinates): (&LocalOrigins, Option<&CoordinateSystemServiceHandle>),
+    name: &str,
+    object: &ObjectId,
+    surface: &TerrainSurfaceStatement,
+) -> Result<Placement, PropertyResolutionError> {
+    let origin = origins.of(&object.source);
+    if surface.frame() == TerrainFrame::Model {
+        return Ok(Placement {
+            origin,
+            frame: Frame::Model,
+        });
+    }
+    let refused = |why: &str| {
+        Measures::unavailable(
+            name,
+            object,
+            &message!(
+                "the {kind} terrain is in map coordinates, and {why}",
+                kind = surface.kind(),
+                why
+            ),
+        )
+    };
+    let system = coordinates
+        .ok_or_else(|| Measures::missing(name, "coordinate-system"))?
+        .coordinate_system(&object.source)
+        .map_err(|error| refused(&message!("its source's coordinate system: {error}", error)))?;
+    let placement = MapPlacement::of(&system, surface.crs()).map_err(|refusal| {
+        Measures::unavailable(
+            name,
+            object,
+            &match (&refusal, surface.crs()) {
+                (MapPlacementRefusal::OtherTarget { .. }, Some(crs)) => {
+                    message!(
+                        "the {kind} terrain names `{crs}`, and {refusal}",
+                        kind = surface.kind(),
+                        crs,
+                        refusal
+                    )
+                }
+                _ => message!(
+                    "the {kind} terrain is in map coordinates, and {refusal}",
+                    kind = surface.kind(),
+                    refusal
+                ),
+            },
+        )
+    })?;
+    Ok(Placement {
+        origin,
+        frame: Frame::Map(placement),
+    })
 }
 
 impl Measures {
@@ -365,7 +446,7 @@ impl Measures {
     }
 
     /// The refusal of a terrain measurement.
-    fn terrain_refused(
+    pub(super) fn terrain_refused(
         name: &str,
         object: &ObjectId,
         error: &TerrainError,
@@ -378,64 +459,14 @@ impl Measures {
         }
     }
 
-    /// Where `object`'s coordinates lie in `surface`'s.
     fn terrain_placement(
         &self,
         name: &str,
         object: &ObjectId,
         surface: &TerrainSurfaceStatement,
     ) -> Result<Placement, PropertyResolutionError> {
-        let origin = self.origins.of(&object.source);
-        if surface.frame() == TerrainFrame::Model {
-            return Ok(Placement {
-                origin,
-                frame: Frame::Model,
-            });
-        }
-        let refused = |why: &str| {
-            Self::unavailable(
-                name,
-                object,
-                &message!(
-                    "the {kind} terrain is in map coordinates, and {why}",
-                    kind = surface.kind(),
-                    why
-                ),
-            )
-        };
-        let system = self
-            .coordinates
-            .as_ref()
-            .ok_or_else(|| Self::missing(name, "coordinate-system"))?
-            .coordinate_system(&object.source)
-            .map_err(|error| {
-                refused(&message!("its source's coordinate system: {error}", error))
-            })?;
-        let placement = MapPlacement::of(&system, surface.crs()).map_err(|refusal| {
-            Self::unavailable(
-                name,
-                object,
-                &match (&refusal, surface.crs()) {
-                    (MapPlacementRefusal::OtherTarget { .. }, Some(crs)) => {
-                        message!(
-                            "the {kind} terrain names `{crs}`, and {refusal}",
-                            kind = surface.kind(),
-                            crs,
-                            refusal
-                        )
-                    }
-                    _ => message!(
-                        "the {kind} terrain is in map coordinates, and {refusal}",
-                        kind = surface.kind(),
-                        refusal
-                    ),
-                },
-            )
-        })?;
-        Ok(Placement {
-            origin,
-            frame: Frame::Map(placement),
-        })
+        let context = (&self.origins, self.coordinates.as_ref());
+        placement_of(context, name, object, surface)
     }
 
     /// The objects whose footprints make `object`'s outline.

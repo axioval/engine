@@ -19,6 +19,7 @@
 
 use std::collections::BTreeMap;
 
+use super::gap::{TerrainGap, TerrainGapRequest};
 use super::{
     TERRAIN_LOCATOR_PREFIX, TerrainElevation, TerrainError, TerrainFrame, TerrainKind,
     TerrainOutlineRequest, TerrainPointRequest, TerrainService, TerrainSurfaceStatement,
@@ -37,7 +38,7 @@ const AGREE_METRES: f64 = 1e-6;
 
 /// The relative rounding allowed an interpolated elevation, times the sum of
 /// the barycentric weights' magnitudes.
-const ROUNDING: f64 = 1e-12;
+pub(super) const ROUNDING: f64 = 1e-12;
 
 /// A triangle edge parallel to a ring edge and this close to its line, in
 /// metres, runs along it.
@@ -354,53 +355,121 @@ impl TerrainSurface {
         Ok((mean, slack + ROUNDING * magnitude * 64.0, steepest))
     }
 
-    /// The pieces `[start, end]` of the segment `a`–`b` (local coordinates)
-    /// between the parameters where it crosses an edge of a triangle near
-    /// it, in order.
-    #[allow(clippy::many_single_char_names)]
-    fn cuts(&self, a: [f64; 2], b: [f64; 2]) -> Vec<(f64, f64)> {
-        let mut at = vec![0.0, 1.0];
-        let d = [b[0] - a[0], b[1] - a[1]];
-        let squared = d[0].mul_add(d[0], d[1] * d[1]);
-        for index in self.grid.along(a, b) {
-            let triangle = self.triangles[index as usize];
-            for edge in 0..3 {
-                let p = self.points[triangle[edge] as usize];
-                let q = self.points[triangle[(edge + 1) % 3] as usize];
-                let e = [q[0] - p[0], q[1] - p[1]];
-                let w = [p[0] - a[0], p[1] - a[1]];
-                let denominator = cross(d, e);
-                let scale = (squared * e[0].mul_add(e[0], e[1] * e[1])).sqrt();
-                if denominator.abs() <= ON_EDGE * scale {
-                    // Parallel: where it runs along the segment, its ends cut.
-                    if cross(w, d).abs() / squared.sqrt() <= COLLINEAR_METRES {
-                        for end in [p, q] {
-                            at.push(((end[0] - a[0]) * d[0] + (end[1] - a[1]) * d[1]) / squared);
-                        }
-                    }
-                    continue;
-                }
-                let t = cross(w, e) / denominator;
-                let s = cross(w, d) / denominator;
-                if (-ON_EDGE..=1.0 + ON_EDGE).contains(&s) {
-                    at.push(t);
-                }
-            }
+    /// [`cuts_of`] the surface's own triangles.
+    pub(super) fn cuts(&self, a: [f64; 2], b: [f64; 2]) -> Vec<(f64, f64)> {
+        cuts_of(&self.points, &self.triangles, &self.grid, a, b)
+    }
+
+    /// The plan centre its points are held about.
+    pub(super) fn centre(&self) -> [f64; 2] {
+        self.centre
+    }
+
+    /// The triangles that may meet the box from `low` to `high` about the
+    /// centre.
+    pub(super) fn near(&self, low: [f64; 2], high: [f64; 2]) -> Vec<u32> {
+        self.grid.within(low, high)
+    }
+
+    /// A triangle's plan, counter-clockwise.
+    pub(super) fn plan(&self, triangle: u32) -> [[f64; 2]; 3] {
+        let corners = self.triangles[triangle as usize];
+        let [a, b, c] = corners.map(|corner| {
+            let [x, y, _] = self.points[corner as usize];
+            [x, y]
+        });
+        if plan_area(&self.points, corners) < 0.0 {
+            [a, c, b]
+        } else {
+            [a, b, c]
         }
-        at.retain(|t| (0.0..=1.0).contains(t));
-        at.sort_by(f64::total_cmp);
-        at.dedup_by(|later, earlier| *later - *earlier <= ON_EDGE);
-        if at.last().is_some_and(|last| *last < 1.0) {
-            at.push(1.0);
+    }
+
+    /// The height of a triangle's plane at a place, and its rounding.
+    pub(super) fn height_of(&self, triangle: u32, at: [f64; 2]) -> (f64, f64) {
+        let corners = self.triangles[triangle as usize];
+        self.interpolate(corners, plane_weights(&self.points, corners, at))
+    }
+
+    pub(super) fn steepness(&self, triangle: u32) -> f64 {
+        self.gradient(self.triangles[triangle as usize])
+    }
+
+    /// Refuses a place the surface lies at two heights at.
+    pub(super) fn one_height(&self, at: [f64; 2]) -> Result<(), TerrainError> {
+        self.holding(at).map(|_| ())
+    }
+
+    /// The triangle holding a place, `None` beyond the surface.
+    pub(super) fn holding(&self, at: [f64; 2]) -> Result<Option<u32>, TerrainError> {
+        match self.locate(at, [at[0] + self.centre[0], at[1] + self.centre[1]]) {
+            Ok((triangle, _, _)) => Ok(Some(triangle)),
+            Err(TerrainError::Outside { .. }) => Ok(None),
+            Err(error) => Err(error),
         }
-        at.windows(2)
-            .filter(|pair| pair[1] > pair[0])
-            .map(|pair| (pair[0], pair[1]))
-            .collect()
+    }
+
+    pub(super) fn outside(&self, point: [f64; 2]) -> TerrainError {
+        TerrainError::Outside {
+            kind: self.kind,
+            surface: self.name.clone(),
+            point,
+        }
     }
 }
 
-fn cross(u: [f64; 2], v: [f64; 2]) -> f64 {
+/// The pieces `[start, end]` of the segment `a`–`b` (local coordinates)
+/// between the parameters where it crosses an edge of a triangle near
+/// it, in order.
+#[allow(clippy::many_single_char_names)]
+pub(super) fn cuts_of(
+    points: &[[f64; 3]],
+    triangles: &[[u32; 3]],
+    grid: &Grid,
+    a: [f64; 2],
+    b: [f64; 2],
+) -> Vec<(f64, f64)> {
+    let mut at = vec![0.0, 1.0];
+    let d = [b[0] - a[0], b[1] - a[1]];
+    let squared = d[0].mul_add(d[0], d[1] * d[1]);
+    for index in grid.along(a, b) {
+        let triangle = triangles[index as usize];
+        for edge in 0..3 {
+            let p = points[triangle[edge] as usize];
+            let q = points[triangle[(edge + 1) % 3] as usize];
+            let e = [q[0] - p[0], q[1] - p[1]];
+            let w = [p[0] - a[0], p[1] - a[1]];
+            let denominator = cross(d, e);
+            let scale = (squared * e[0].mul_add(e[0], e[1] * e[1])).sqrt();
+            if denominator.abs() <= ON_EDGE * scale {
+                // Parallel: where it runs along the segment, its ends cut.
+                if cross(w, d).abs() / squared.sqrt() <= COLLINEAR_METRES {
+                    for end in [p, q] {
+                        at.push(((end[0] - a[0]) * d[0] + (end[1] - a[1]) * d[1]) / squared);
+                    }
+                }
+                continue;
+            }
+            let t = cross(w, e) / denominator;
+            let s = cross(w, d) / denominator;
+            if (-ON_EDGE..=1.0 + ON_EDGE).contains(&s) {
+                at.push(t);
+            }
+        }
+    }
+    at.retain(|t| (0.0..=1.0).contains(t));
+    at.sort_by(f64::total_cmp);
+    at.dedup_by(|later, earlier| *later - *earlier <= ON_EDGE);
+    if at.last().is_some_and(|last| *last < 1.0) {
+        at.push(1.0);
+    }
+    at.windows(2)
+        .filter(|pair| pair[1] > pair[0])
+        .map(|pair| (pair[0], pair[1]))
+        .collect()
+}
+
+pub(super) fn cross(u: [f64; 2], v: [f64; 2]) -> f64 {
     u[0].mul_add(v[1], -(u[1] * v[0]))
 }
 
@@ -412,7 +481,7 @@ fn plan_area(points: &[[f64; 3]], triangle: [u32; 3]) -> f64 {
 
 /// The barycentric weights of `point` in `triangle`'s plan, whatever side
 /// it lies on.
-fn plane_weights(points: &[[f64; 3]], triangle: [u32; 3], point: [f64; 2]) -> [f64; 3] {
+pub(super) fn plane_weights(points: &[[f64; 3]], triangle: [u32; 3], point: [f64; 2]) -> [f64; 3] {
     let [a, b, c] = triangle.map(|index| points[index as usize]);
     let whole = plan_area(points, triangle);
     let part = |p: [f64; 3], q: [f64; 3]| {
@@ -437,7 +506,7 @@ fn barycentric(points: &[[f64; 3]], triangle: [u32; 3], point: [f64; 2]) -> Opti
 /// A uniform plan grid over the surface's bounding box, each cell listing
 /// the triangles whose plan bounding boxes meet it.
 #[derive(Clone, Debug)]
-struct Grid {
+pub(super) struct Grid {
     low: [f64; 2],
     cell: f64,
     columns: usize,
@@ -446,7 +515,7 @@ struct Grid {
 }
 
 impl Grid {
-    fn new(points: &[[f64; 3]], triangles: &[[u32; 3]]) -> Self {
+    pub(super) fn new(points: &[[f64; 3]], triangles: &[[u32; 3]]) -> Self {
         let (mut low, mut high) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
         for triangle in triangles {
             for index in triangle {
@@ -524,12 +593,26 @@ impl Grid {
 
     /// The triangles that may hold `point`: those of its cell and, on a
     /// cell's border, its neighbours'.
-    fn at(&self, point: [f64; 2]) -> &[u32] {
+    pub(super) fn at(&self, point: [f64; 2]) -> &[u32] {
         if !self.holds(point) {
             return &[];
         }
         let (column, row) = self.cell_of(point);
         &self.cells[row * self.columns + column]
+    }
+
+    /// Every triangle whose cell meets the box from `low` to `high`, sorted and
+    /// once.
+    pub(super) fn within(&self, low: [f64; 2], high: [f64; 2]) -> Vec<u32> {
+        let ((c0, r0), (c1, r1)) = (self.cell_of(low), self.cell_of(high));
+        let mut found: Vec<u32> = (r0..=r1)
+            .flat_map(|row| (c0..=c1).map(move |column| (row, column)))
+            .flat_map(|(row, column)| &self.cells[row * self.columns + column])
+            .copied()
+            .collect();
+        found.sort_unstable();
+        found.dedup();
+        found
     }
 
     /// Every triangle whose cell meets the segment `a`–`b`'s bounding box,
@@ -670,6 +753,10 @@ impl TerrainService for TinTerrain {
             accuracy == 0.0 && deviation == 0.0,
             format!("{};mean-along={}", surface.locator(), request.rings().len()),
         )
+    }
+
+    fn measure_gap(&self, request: &TerrainGapRequest) -> Result<TerrainGap, TerrainError> {
+        self.held(request.kind)?.gap(request)
     }
 }
 

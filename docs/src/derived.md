@@ -1232,6 +1232,43 @@ rising 10 % across a 10 m square building, stated to 0.05 m, a storey at
 - An outline whose objects have no footprint the plan-area service can
   trace (bodiless, unmeasured, none selected) leaves it not evaluated.
 
+#### At every place
+
+A mean passes a pipe that comes too near the surface at one end. The member list
+`terrain_distances;terrain=original|finished[;edge=bottom|top][;along=footprint|outline]`
+measures one side of an object against the terrain at every place of its plan and
+has one member:
+
+| Field | Meaning |
+| --- | --- |
+| `least`, `greatest` | the least and the greatest height of the side above the ground, negative below it |
+| `whole` | whether the terrain reaches beneath all of the object; what lies beyond it is not measured, so a rule on every place asks for this, too |
+| `least_x`, `least_y`, `greatest_x`, `greatest_y` | where |
+
+The side is what one sees of the object straight from above (`edge=top`) or from
+below (`edge=bottom`, the default); parts hidden behind others do not count. It is
+taken against the terrain's triangles exactly, never at samples. So a pipe has 0.8 m
+of cover all along where the `greatest` of its `top` is at most -0.8 m, and a wall
+stays below 2 m at every place where the `greatest` of its `top` is at most 2 m:
+
+```json
+{"kind": "aggregate", "function": "all",
+ "over": {"kind": "measured", "name": "terrain_distances;terrain=finished;edge=top"},
+ "value": {"kind": "and", "operands": [
+   {"kind": "property", "propertySet": "axioval:member", "property": "whole"},
+   {"kind": "compare", "operator": "lessThanOrEquals",
+    "left": {"kind": "property", "propertySet": "axioval:member", "property": "greatest"},
+    "right": {"kind": "literal", "value": {"type": "quantity", "value": -0.8, "unit": "m"}}}]}}
+```
+
+With `along=outline` only the ground all round the object counts, read 0.01 mm inside
+its outline: the ground beside a building rather than that beneath it. The terrain's
+stated accuracy widens the distances, and so does the deviation of a tessellated
+object, more over steep ground. Ground modelled as a body gives the same distances
+as a terrain file: a site's body is served as the finished terrain where none is
+supplied. The measurement comes from `TerrainServiceHandle::measure_gap`
+(see [Typed host services](./services.md)).
+
 ### Doors and windows
 
 The door values take `keyed-limit`'s steps:
@@ -1698,6 +1735,7 @@ sites that cite a value exact:
 | `route_verdicts` (members) | the snapshot and every width a block rests on are exact | nothing; a width known only as an interval decides only where it cannot change the verdict |
 | `route_legs` (members) | the walk is | nothing: a door's leaf nobody measured leaves its `entrance_width` an interval, and an undecided target `one_way` |
 | `bends` (members) | always: an axis that is not exact is refused | nothing |
+| `terrain_distances` (members) | the body is exact and the terrain's accuracy is zero | the terrain's accuracy, and the body's deviation along the steepest ground |
 | `escape_verdicts` (members) | every walk, area and width an answer rests on is exact (a walk over a tessellation decides nothing) | nothing |
 | `circulation_verdicts` (members) | the circulation map and every placement an answer rests on are exact (a map on inexact evidence decides nothing) | nothing |
 | `clearance_checks` (members) | the component's placement, extents and every service answer a finding rests on are exact | the volume's positions, from the union to the common part |
@@ -1905,6 +1943,7 @@ and declare their parameters and typed fields:
 | `footholds` (`over`, `from`, `to`, `depth`, `clear`, `slope`, `reach`, `overhang`) | the parts of a railing or parapet to stand on | `height`, `height_highest`, `depth`, `length`, `slope`, `place`; `x`, `y`, `z` where it is deepest; `start_x` … `end_z`, `key` |
 | `underside_gaps` (`over`, `from`, `to`, `support_width`, `bridge`, `reach`, `overhang`) | the gap beneath each straight run of a railing or parapet | `least`, `greatest`, `length`, `band_length`, `least_place`, `greatest_place`; `least_x` … `least_z`, `greatest_x` … `greatest_z`; `start_x`, `start_y`, `end_x`, `end_y` of the run |
 | `surface_distances` (`surface`, `edge`, `from`, `to`) | one item: the vertical distance between two surfaces at every place both lie at | `least`, `greatest`, `area`, `band_area`, `uncovered_area`, `least_place`, `greatest_place`; `least_x` … `least_z`, `greatest_x` … `greatest_z` |
+| `terrain_distances` (`terrain`, `edge`, `along`) | one item: how far a side of the object lies above the supplied terrain ([At every place](#at-every-place)) | `least`, `greatest`, `whole`, `least_x`, `least_y`, `greatest_x`, `greatest_y` |
 | `guard_edges` (`barrier_gap`, `platform_gap`, `landing_gap`, `landing_width`, `climb_distance`, `climb_side`, `measure_from` or `from_curb`, `climb_height`, `barrier_opening`, `barriers`, `landings`, `climbables`, `surfaces`, `corner`) | the exposed edges of a walking surface, as the guard service samples them; with `surfaces`, measured together with the others in one request | `guarded_height`, `tallest_barrier`, `tallest`, `tallest_top`, `partial_height`, `barrier_share`, `landing_fall`, `nearest_gap`, `nearest_fall`, `nearest_width`, `nearest`, `climbable_height`, `climbable`; `start_x` … `end_z`, `length`, `key` |
 | `axes_within` (`of`, `reach`) | the objects of the kinds named within reach of the footprint in plan | `angle`, `centre_angle` |
 | `parking_bay` (every `parking-bay` parameter under its own name, `selection`) | what `parking-bay` judges of a bay, in its order | `counting`, `count`, `allowed`, `found_words`, `open_words`, `related`; `sized`, `size` (undecided for why it cannot be measured), `measured`, `low`, `high`, `suffix`, `doubtful`, `applies_why`, `later`; `judged`, `found`, `message` |

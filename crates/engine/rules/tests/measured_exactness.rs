@@ -375,6 +375,11 @@ const COVERED: &[(&str, &str, &str)] = &[
         "a_bend_states_its_radii_and_a_free_one_only_its_angle",
     ),
     (
+        "terrain_distances",
+        "tests/terrain_distances.rs",
+        "the_distances_are_as_exact_as_the_body_and_the_terrain",
+    ),
+    (
         "route_legs",
         "tests/route_legs.rs",
         "each_leg_states_what_it_passes_as_exactly_as_the_walk",

@@ -32,6 +32,18 @@ fn text(value: &str) -> Value {
 pub struct Drawing {
     step: String,
     next: usize,
+    /// Files beside the model, and the arguments that name them.
+    beside: Vec<(String, String)>,
+    arguments: Vec<String>,
+}
+
+/// Where a point of a drawing lies in the model.
+pub fn in_the_model([x, y, z]: [f64; 3]) -> [f64; 3] {
+    [
+        0.8f64.mul_add(x, -0.6 * y) + 412_000.0,
+        0.6f64.mul_add(x, 0.8 * y) + 5_653_000.0,
+        z + 240.0,
+    ]
 }
 
 impl Drawing {
@@ -55,6 +67,8 @@ impl Drawing {
                  #13=IFCLOCALPLACEMENT($,#12);\n",
             ),
             next: 100,
+            beside: Vec::new(),
+            arguments: Vec::new(),
         }
     }
 
@@ -67,7 +81,45 @@ impl Drawing {
                  ENDSEC;\nDATA;\n{data}"
             ),
             next: 100_000,
+            beside: Vec::new(),
+            arguments: Vec::new(),
         }
+    }
+
+    /// A file beside the model, named by `arguments`.
+    pub fn with_file(&mut self, name: &str, contents: &str, arguments: &[&str]) {
+        self.beside.push((name.to_owned(), contents.to_owned()));
+        self.arguments
+            .extend(arguments.iter().map(|argument| (*argument).to_owned()));
+    }
+
+    /// An element whose body is given by its corners and faces, wound so that
+    /// they face outwards.
+    pub fn meshed(
+        &mut self,
+        kind: &str,
+        points: &[[f64; 3]],
+        faces: &[[usize; 3]],
+        tail: &str,
+    ) -> usize {
+        let base = self.next;
+        let points: Vec<String> = points
+            .iter()
+            .map(|[x, y, z]| format!("({x:?},{y:?},{z:?})"))
+            .collect();
+        let faces: Vec<String> = faces
+            .iter()
+            .map(|[a, b, c]| format!("({},{},{})", a + 1, b + 1, c + 1))
+            .collect();
+        self.raw(&format!(
+            "{{1}}=IFCCARTESIANPOINTLIST3D(({}));\n\
+             {{2}}=IFCTRIANGULATEDFACESET({{1}},$,$,({}),$);\n\
+             {{5}}=IFCSHAPEREPRESENTATION(#5,'Body','Tessellation',({{2}}));\n\
+             {{6}}=IFCPRODUCTDEFINITIONSHAPE($,$,({{5}}));\n\
+             {{0}}={kind}('{base:022}',$,'{base}',$,$,#13,{{6}},{tail});",
+            points.join(","),
+            faces.join(",")
+        ))
     }
 
     /// Adds `lines`, in which `{0}`, `{1}` … stand for entities of their own,
@@ -272,11 +324,15 @@ pub fn outcomes(
     std::fs::write(dir.join("definitions.json"), definitions.to_string()).unwrap();
     std::fs::write(dir.join("ruleset.json"), ruleset.to_string()).unwrap();
     std::fs::write(dir.join("model.ifc"), drawing.file()).unwrap();
+    for (name, contents) in &drawing.beside {
+        std::fs::write(dir.join(name), contents).unwrap();
+    }
     let output = Command::new(env!("CARGO_BIN_EXE_axioval"))
         .current_dir(&dir)
         .args(["check", "--model", "model.ifc", "--geometry"])
         .args(["--definitions", "definitions.json"])
         .args(["--ruleset", "ruleset.json", "--report", "result.json"])
+        .args(&drawing.arguments)
         .output()
         .unwrap();
     let report = std::fs::read_to_string(dir.join("result.json"))

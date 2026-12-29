@@ -2431,7 +2431,7 @@ const ALIGNMENT_UNREAD: &str = "the alignment cannot be read as a centreline, th
 const PARAMETER_UNBOUNDED: &str = "a segment of the alignment follows a law the service cannot \
      bound, such as a transition spiral of an unsupported family";
 
-const TERRAIN: MeasuredParameter = MeasuredParameter {
+pub(super) const TERRAIN: MeasuredParameter = MeasuredParameter {
     key: "terrain",
     kind: MeasuredParameterKind::Choice {
         options: &["original", "finished"],

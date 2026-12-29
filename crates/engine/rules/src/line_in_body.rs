@@ -133,10 +133,11 @@ impl Mesh {
             let middle = f64::midpoint(pair[0].at, pair[1].at);
             let p = [0, 1, 2].map(|axis| middle.mul_add(direction[axis], from[axis]));
             let winding = self.winding(p).abs();
-            // A body curved off its triangles may still hold the middle.
+            // On a face the winding is whichever side rounding puts it on, and
+            // a body curved off its triangles may still hold the middle.
             let inside = ((winding - 0.5).abs() > ON_SURFACE
-                && (self.deviation <= 0.0 || self.distance(p) > self.deviation))
-                .then_some(winding > 0.5);
+                && self.distance(p) > self.deviation.max(NOTHING))
+            .then_some(winding > 0.5);
             match parts.last_mut() {
                 Some(last) if last.inside == inside => last.to = pair[1],
                 _ => parts.push(Part {

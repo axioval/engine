@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.13.0",
+  "schemaVersion": "1.14.0",
   "languages": [
     "en",
     "de"
@@ -174905,6 +174905,39 @@
         {
           "language": "de",
           "text": "Objekte eines Typs, einschließlich seiner Untertypen, sofern nicht anders angegeben."
+        }
+      ]
+    },
+    {
+      "kind": "role",
+      "fields": [
+        {
+          "name": "role",
+          "kind": {
+            "type": "name",
+            "refers": "role"
+          },
+          "required": true
+        }
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Role"
+        },
+        {
+          "language": "de",
+          "text": "Rolle"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "Objects of a role, such as load-bearing walls, as the mappings supplied with the models recognise them."
+        },
+        {
+          "language": "de",
+          "text": "Objekte einer Rolle, etwa tragende Wände, wie die mit den Modellen gelieferten Zuordnungen sie erkennen."
         }
       ]
     },

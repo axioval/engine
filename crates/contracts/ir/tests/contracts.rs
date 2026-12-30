@@ -410,6 +410,8 @@ mod tables {
         Report {
             resources: Vec::new(),
             stale_decisions: Vec::new(),
+            roles: Vec::new(),
+            without_role: Vec::new(),
             superseded: Vec::new(),
             findings: vec![Finding::new(
                 RuleId::new("r").unwrap(),

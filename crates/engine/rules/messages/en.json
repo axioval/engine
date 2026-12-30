@@ -1757,6 +1757,7 @@
   "no-proximity-service-is-registered": "no proximity service is registered",
   "no-rail-of-the-ramp-reaches-over-a": "no rail of the ramp reaches over a selected accessible surface, but {pending}",
   "no-requirement-row-matches-the-group": "no requirement row matches the group ({keys})",
+  "no-roles-are-available-outside-a-run": "no roles are available outside a run",
   "no-roof-feature": "no roof feature",
   "no-route-from-a-start-to-is-proven": "no route from a start to {destination} is proven for a body {width} m wide, and none is ruled out",
   "no-route-from-to": "no route from {start} to {destination}: {error}",

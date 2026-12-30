@@ -2,7 +2,7 @@
 //! author expects of each rule, so whoever receives the package can see that
 //! their engine decides it as the author's did.
 #![allow(missing_docs)]
-use super::LocalizedText;
+use super::{LocalizedText, UsedDefinitions};
 use crate::Discipline;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -33,6 +33,10 @@ pub struct PackageTest {
     /// The scans of what was built, in the models' own coordinates.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub point_clouds: Vec<TestPointCloud>,
+    /// The mappings the models are read with, in the order they apply. A
+    /// ruleset recommends them by this, and never applies them itself.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mappings: Vec<UsedDefinitions>,
     /// The outcome expected of each rule, by its id.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub expect: BTreeMap<String, TestExpectation>,

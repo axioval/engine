@@ -249,6 +249,7 @@ fn rules_and_objects_have_a_column_for_their_names() {
         )]
         .into(),
         objects: [(wall(1), "door <1>".to_owned())].into(),
+        ..Names::default()
     };
     for (locale, walls, headings) in [
         (

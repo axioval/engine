@@ -17,7 +17,7 @@ use crate::wording::Listed as _;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
-use serde::{Serialize, Serializer};
+use serde::{Deserialize, Serialize, Serializer};
 
 use super::{LocalizedText, MeasuredCall, MeasuredDescriptor, en_de};
 
@@ -27,7 +27,8 @@ use super::{LocalizedText, MeasuredCall, MeasuredDescriptor, en_de};
 /// The first five divide every object; the others are finer, each within
 /// one of those ([`Self::within`]). An adapter answers the finest it can
 /// tell, and none where its own kind leaves open which it is.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 #[serde(rename_all = "camelCase")]
 pub enum ObjectKind {
     /// A physical element: built, installed or placed, occupying space.

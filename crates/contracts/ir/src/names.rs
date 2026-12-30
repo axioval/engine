@@ -61,13 +61,15 @@ pub struct Names {
     pub rules: BTreeMap<String, LocalizedText>,
     /// The name of each object.
     pub objects: BTreeMap<ObjectId, String>,
+    /// The name of each role, keyed by its id.
+    pub roles: BTreeMap<String, LocalizedText>,
 }
 
 impl Names {
     /// Whether nothing is named.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.rules.is_empty() && self.objects.is_empty()
+        self.rules.is_empty() && self.objects.is_empty() && self.roles.is_empty()
     }
 
     /// The name of the rule `id` in `locale`, a translation of a region of it
@@ -75,18 +77,13 @@ impl Names {
     /// `None` when none is stated, or it is blank or the id again.
     #[must_use]
     pub fn rule(&self, id: &str, locale: Locale) -> Option<&str> {
-        let name = self.rules.get(id)?;
-        let translations = &name.translations;
-        translations
-            .get(locale.tag())
-            .into_iter()
-            .chain(translations.iter().find_map(|(tag, text)| {
-                let language = tag.split(['-', '_']).next()?;
-                language.eq_ignore_ascii_case(locale.tag()).then_some(text)
-            }))
-            .chain([&name.default])
-            .find_map(|text| stated(text))
-            .filter(|name| *name != id)
+        called(&self.rules, id, locale)
+    }
+
+    /// The name of the role `id` in `locale`, as [`Self::rule`] names a rule.
+    #[must_use]
+    pub fn role(&self, id: &str, locale: Locale) -> Option<&str> {
+        called(&self.roles, id, locale)
     }
 
     /// The name of `object`; `None` when it has none or it is blank.
@@ -94,6 +91,26 @@ impl Names {
     pub fn object(&self, object: &ObjectId) -> Option<&str> {
         stated(self.objects.get(object)?)
     }
+}
+
+/// The name `names` hold of `id` in `locale`.
+fn called<'n>(
+    names: &'n BTreeMap<String, LocalizedText>,
+    id: &str,
+    locale: Locale,
+) -> Option<&'n str> {
+    let name = names.get(id)?;
+    let translations = &name.translations;
+    translations
+        .get(locale.tag())
+        .into_iter()
+        .chain(translations.iter().find_map(|(tag, text)| {
+            let language = tag.split(['-', '_']).next()?;
+            language.eq_ignore_ascii_case(locale.tag()).then_some(text)
+        }))
+        .chain([&name.default])
+        .find_map(|text| stated(text))
+        .filter(|name| *name != id)
 }
 
 fn stated(name: &str) -> Option<&str> {

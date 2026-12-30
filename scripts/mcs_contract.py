@@ -46,7 +46,7 @@ DOCUMENTS = {
 SCHEMA, CHECKS, MEASURED = "mcs.schema.json", "checks.json", "measured.json"
 RELATIONSHIPS = "relationships.json"
 #: Annotations that say nothing about which documents are valid.
-WORDS = {"description", "title", "$comment", "$id", "$schema", "x-since", "x-references-since", "format"}
+WORDS = {"description", "title", "$comment", "$id", "$schema", "x-since", "x-optional-since", "x-references-since", "format"}
 #: Constraints on a value of a type, which the engine's types do not state.
 LIMITS = {
     "pattern", "minItems", "minLength", "minProperties", "minimum", "exclusiveMinimum",

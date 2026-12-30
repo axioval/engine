@@ -32,7 +32,7 @@ use axioval_ir::{
 };
 
 use crate::support::{
-    Tolerance, Unavailable, invalid as refused, property_subject, temporal_order,
+    Tolerance, Unavailable, bound_subject, invalid as refused, property_subject, temporal_order,
 };
 use axioval_engine::comparison::{self as shared, Order};
 
@@ -336,7 +336,7 @@ fn check_exact(
             return;
         }
     };
-    let subject = property_subject(request.property_set(), request.property());
+    let subject = bound_subject(context, object, set, name);
     match service.resolve(&request) {
         Ok(PropertyResolution::Present(resolved)) => {
             let property = resolved.property();

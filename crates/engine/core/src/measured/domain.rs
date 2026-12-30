@@ -16,6 +16,7 @@ use axioval_ir::wording::recording;
 use axioval_ir::{MEASURED_SET, ObjectId};
 
 use super::{MeasuredName, Measures};
+use crate::Roles;
 use crate::concepts::{TypeHierarchyError, TypeHierarchyServiceHandle};
 use crate::properties::PropertyResolutionError;
 
@@ -94,6 +95,11 @@ impl MeasuredName {
 }
 
 impl Measures {
+    /// What tells the kind of an object: its source, else its roles.
+    fn told(&self) -> (Option<&TypeHierarchyServiceHandle>, Option<&Roles>) {
+        (self.hierarchy.as_ref(), self.roles.as_deref())
+    }
+
     /// Refuses `object` where the value `name` is not defined for it.
     pub(super) fn defined(
         &self,
@@ -105,7 +111,7 @@ impl Measures {
             return Ok(());
         }
         let kind = self.kinds.get(object).map(String::as_str);
-        check(domain, name.name(), object, kind, self.hierarchy.as_ref())
+        check(domain, name.name(), object, kind, self.told())
     }
 
     /// [`Self::defined`] of each of `objects`. They mostly come in the
@@ -140,7 +146,7 @@ impl Measures {
                         .map(|(_, kind)| kind)
                 };
                 let kind = kind.map(String::as_str);
-                check(domain, name, object, kind, self.hierarchy.as_ref())
+                check(domain, name, object, kind, self.told())
             })
             .collect()
     }
@@ -194,7 +200,7 @@ pub(super) fn check(
     name: &str,
     object: &ObjectId,
     kind: Option<&str>,
-    hierarchy: Option<&TypeHierarchyServiceHandle>,
+    (hierarchy, roles): (Option<&TypeHierarchyServiceHandle>, Option<&Roles>),
 ) -> Result<(), PropertyResolutionError> {
     let (MeasuredDomain::Kinds(_), Some(kind), Some(hierarchy)) = (domain, kind, hierarchy) else {
         return Ok(());
@@ -214,7 +220,23 @@ pub(super) fn check(
     let held = match hierarchy.object_kind(source, kind) {
         Ok(Some(own)) => domain.holds(own),
         Ok(None) => match hierarchy.nature(source, kind) {
-            Ok(nature) => domain.may_hold(ObjectKind::from(nature)),
+            Ok(nature) => {
+                let nature = ObjectKind::from(nature);
+                // What the source leaves open a role may tell (ADR 0010).
+                match roles.and_then(|roles| roles.kind(object)) {
+                    Some(told) if told.is(nature) => {
+                        if !domain.holds(told) {
+                            return refused(outside(
+                                name,
+                                domain,
+                                "a role of the object states another kind",
+                            ));
+                        }
+                        true
+                    }
+                    _ => domain.may_hold(nature),
+                }
+            }
             Err(TypeHierarchyError::Unmapped(_) | TypeHierarchyError::UncoveredSource(_)) => true,
             Err(error) => return refused(outside(name, domain, &error.to_string())),
         },

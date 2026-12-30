@@ -9,7 +9,7 @@ use axioval_ir::contract::ParameterValue;
 use axioval_ir::{Evidence, Finding, Object, PropertyValue, Severity};
 
 use crate::selection::{bound_property_request, property_error, select_objects};
-use crate::support::property_subject;
+use crate::support::bound_subject;
 
 fn property_reference<'a>(
     rule: &'a CompiledRule,
@@ -126,7 +126,7 @@ impl RuleCapability for PropertyExists {
                     continue;
                 }
             };
-            let subject = property_subject(request.property_set(), request.property());
+            let subject = bound_subject(context, object, set, name);
             match service.resolve(&request) {
                 // An unreadable value is still a present property.
                 Ok(PropertyResolution::Present(_))
@@ -194,7 +194,7 @@ impl RuleCapability for PropertyRequired {
                     continue;
                 }
             };
-            let subject = property_subject(request.property_set(), request.property());
+            let subject = bound_subject(context, object, set, name);
             match service.resolve(&request) {
                 Ok(PropertyResolution::Present(resolved)) => {
                     if is_empty_value(&resolved.property().value) {
@@ -284,7 +284,7 @@ impl RuleCapability for PropertyDataType {
                     continue;
                 }
             };
-            let subject = property_subject(request.property_set(), request.property());
+            let subject = bound_subject(context, object, set, name);
             match service.resolve(&request) {
                 Ok(PropertyResolution::Present(resolved)) => {
                     let property = resolved.property();
@@ -433,7 +433,7 @@ impl RuleCapability for BooleanPropertyEquals {
                     continue;
                 }
             };
-            let subject = property_subject(request.property_set(), request.property());
+            let subject = bound_subject(context, object, set, name);
             match service.resolve(&request) {
                 Ok(PropertyResolution::Present(resolved)) => {
                     let property = resolved.property();

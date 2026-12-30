@@ -1,8 +1,9 @@
 //! One walk of a document along the contract: whether it conforms, its
 //! normal form, and the format version it needs.
 //!
-//! The contract is a JSON Schema of a small vocabulary, with four
+//! The contract is a JSON Schema of a small vocabulary, with five
 //! annotations of MCS's own: `x-since`, the version that brought a part;
+//! `x-optional-since`, the version from which a member may be left out;
 //! `x-keyed-by`, the member of its entries a map is keyed by; `x-unique-by`,
 //! the member no two entries of a list share; and `x-version`, the version of
 //! the contract. A document reaches this module from the engine's own types,
@@ -71,6 +72,9 @@ struct Schema {
     default: Option<Value>,
     #[serde(rename = "x-since")]
     since: Option<FormatVersion>,
+    /// Since when it may be left out.
+    #[serde(rename = "x-optional-since")]
+    optional_since: Option<FormatVersion>,
     #[serde(rename = "x-keyed-by")]
     keyed_by: Option<String>,
     #[serde(rename = "x-unique-by")]
@@ -322,6 +326,11 @@ impl Walk {
                 Some(Additional::Allowed(false)) | None => {
                     return Err(at.refuse(message!("the format has no member `{name}`", name)));
                 }
+            }
+        }
+        for (name, part) in &schema.properties {
+            if part.optional_since.is_some() && !normal.contains_key(name) {
+                self.came_with(part.optional_since, at, Some(name));
             }
         }
         if let Some(missing) = schema

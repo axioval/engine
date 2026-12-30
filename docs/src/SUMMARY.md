@@ -17,6 +17,7 @@
 - [ADR 0010: rules name roles, mappings recognise them](./adr-0010.md)
 - [Source-neutral IR](./ir.md)
 - [Concept binding](./concept-binding.md)
+- [Roles and mappings](./roles.md)
 - [Typed host services](./services.md)
 - [Independent adapters](./adapters.md)
 

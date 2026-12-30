@@ -73,6 +73,12 @@ pub const BY_CAUSE: &str = "By cause";
 pub const BY_CAUSE_LEGEND: &str = "Every outcome counts under one cause: the innermost reason its message gives, whichever rule and object it left open. … stands for an object or a number that differs.";
 pub const MODEL_DATA_LEGEND: &str = "What is marked as model data is a fact about the model as it was written, for its author to put right.";
 pub const CAUSE: &str = "Cause";
+pub const ROLES: &str = "Roles";
+pub const ROLES_LEGEND: &str = "What the mappings recognised for each role the rules name. A rule checks nothing where its role found no object.";
+pub const ROLE: &str = "Role";
+pub const MODEL: &str = "Model";
+pub const UNDECIDED_OBJECTS: &str = "Cannot be told";
+pub const NOT_STATED: &str = "no mapping states it";
 pub const OUTCOMES: &str = "Outcomes";
 pub const OBJECTS: &str = "Objects";
 pub const MODEL_DATA: &str = "Model data";
@@ -274,6 +280,7 @@ pub fn input_role(role: InputRole) -> &'static str {
     match role {
         InputRole::Ruleset => "Rulesets",
         InputRole::Definitions => "Definition packages",
+        InputRole::Mapping => "Mappings",
         InputRole::Requirements => "Requirements",
         InputRole::Catalogue => "Catalogue entries",
         InputRole::Measurement => "Supplied measurements",
@@ -430,6 +437,16 @@ const GERMAN: &[(&str, &str)] = &[
     ("skipped", "übersprungen"),
     ("Rulesets", "Regelwerke"),
     ("Definition packages", "Definitionspakete"),
+    ("Mappings", "Zuordnungen"),
+    (ROLES, "Rollen"),
+    (
+        ROLES_LEGEND,
+        "Was die Zuordnungen für jede Rolle erkannt haben, die die Regeln nennen. Wo eine Rolle kein Objekt gefunden hat, prüft ihre Regel nichts.",
+    ),
+    (ROLE, "Rolle"),
+    (MODEL, "Modell"),
+    (UNDECIDED_OBJECTS, "Nicht zu entscheiden"),
+    (NOT_STATED, "keine Zuordnung gibt sie an"),
     ("Requirements", "Anforderungen"),
     ("Catalogue entries", "Katalogeinträge"),
     ("Supplied measurements", "Gelieferte Messungen"),

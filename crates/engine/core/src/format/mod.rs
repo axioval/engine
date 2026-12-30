@@ -181,7 +181,7 @@ impl FormatVersion {
     /// The first version: what every engine up to 0.11 reads.
     pub const FIRST: Self = Self::new(0, 1, 0);
     /// The newest version this engine reads.
-    pub const SUPPORTED: Self = Self::new(0, 3, 0);
+    pub const SUPPORTED: Self = Self::new(0, 4, 0);
 
     const fn new(major: u32, minor: u32, patch: u32) -> Self {
         Self {
@@ -324,7 +324,7 @@ mod tests {
     #[test]
     fn versions_are_read_strictly_and_ordered() {
         let version = |text: &str| text.parse::<FormatVersion>();
-        assert_eq!(version("0.3.0"), Ok(FormatVersion::SUPPORTED));
+        assert_eq!(version("0.4.0"), Ok(FormatVersion::SUPPORTED));
         assert!(version("0.10.0").unwrap() > version("0.9.9").unwrap());
         assert_eq!(FormatVersion::FIRST.to_string(), "0.1.0");
         for text in [
@@ -347,7 +347,7 @@ mod tests {
             "root": {"rules": [{"anything": "new"}]}, "something": []}"#;
         assert_eq!(
             readable(later).unwrap_err().to_string(),
-            "ruleset package `t:rules` needs MCS 0.9.0; this engine reads up to 0.3.0"
+            "ruleset package `t:rules` needs MCS 0.9.0; this engine reads up to 0.4.0"
         );
         for text in [
             r#"{"schemaVersion": "0.2.0", "package": {"id": "t:rules"}}"#,

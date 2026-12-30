@@ -4040,6 +4040,24 @@
         },
         {
           "additionalProperties": false,
+          "description": "Objects of a role, or of a narrower one, as the mappings supplied with\nthe models recognise them.\n\nA source no mapping states the role for leaves its objects not\nevaluated, never unselected; so does an object the mapping cannot\ndecide.",
+          "properties": {
+            "kind": {
+              "const": "role",
+              "type": "string"
+            },
+            "role": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "role"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "properties": {
             "caseSensitive": {
               "description": "Whether text comparisons respect case; `false` folds both sides.",

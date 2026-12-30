@@ -1,0 +1,363 @@
+//! Roles a rule names, and the mappings supplied with the models that
+//! recognise them (ADR 0010).
+#![allow(missing_docs, clippy::needless_pass_by_value)]
+
+mod common;
+
+use axioval_engine::{
+    CapabilityRegistry, EngineError, EvidenceSession, Runtime, compile, recognition_plan,
+};
+use axioval_ir::{DefinitionPackage, ExternalId, NotEvaluatedReason, Report, Scope};
+use axioval_rules::register_builtins;
+use common::runtime::{TYPE_SYSTEM, definitions, entity, rule, ruleset, run, session, session_in};
+use common::{Model, id};
+use serde_json::{Value, json};
+
+const EXISTS: &str = "axioval:capability.property-exists";
+
+fn registry() -> CapabilityRegistry {
+    register_builtins(CapabilityRegistry::new()).unwrap()
+}
+
+fn text(value: &str) -> Value {
+    json!({ "default": value, "translations": {} })
+}
+
+fn package(id: &str, parts: Value) -> DefinitionPackage {
+    let mut package = json!({
+        "schemaVersion": "0.4.0",
+        "package": { "id": id, "name": text(id), "version": "1.0.0" },
+    });
+    for (name, part) in parts.as_object().unwrap() {
+        package[name] = part.clone();
+    }
+    serde_json::from_value(package).unwrap()
+}
+
+/// Walls, those that bear load among them, and a rating without a name.
+fn vocabulary() -> DefinitionPackage {
+    package(
+        "v:roles",
+        json!({
+            "roles": {
+                "v:wall": { "id": "v:wall", "name": text("Wall") },
+                "v:bearing": { "id": "v:bearing", "name": text("Load-bearing wall"),
+                               "kindOf": ["v:wall"] },
+            },
+            "properties": { "v:rating": { "id": "v:rating", "name": text("Rating"),
+                                          "valueKind": "string" } },
+        }),
+    )
+}
+
+fn role(name: &str) -> Value {
+    json!({ "kind": "role", "role": name })
+}
+
+fn named(name: &str) -> Value {
+    json!([{ "typeSystem": TYPE_SYSTEM, "name": name }])
+}
+
+/// A package of mappings `id` for the test's type system, with the concepts
+/// `m:wall`, `m:Bears` and `m:Fire`.
+fn mapping(id: &str, stated: Value) -> DefinitionPackage {
+    let mut mapping = json!({ "typeSystems": [TYPE_SYSTEM] });
+    for (name, part) in stated.as_object().unwrap() {
+        mapping[name] = part.clone();
+    }
+    package(
+        id,
+        json!({
+            "objectTypes": { "m:wall": { "id": "m:wall", "name": text("wall"),
+                                         "externalNames": named("wall") } },
+            "properties": {
+                "m:Bears": { "id": "m:Bears", "name": text("Bears"), "valueKind": "boolean",
+                             "externalNames": named("Bears") },
+                "m:Fire": { "id": "m:Fire", "name": text("Fire"), "valueKind": "string",
+                            "externalNames": named("Fire") },
+            },
+            "mappings": [mapping],
+        }),
+    )
+}
+
+/// A wall is of the class, and one bears load where it says so.
+fn format() -> DefinitionPackage {
+    mapping(
+        "m:format",
+        json!({
+            "roles": {
+                "v:wall": { "selector": { "kind": "entityType", "objectType": "m:wall",
+                    "includeSubtypes": false } },
+                "v:bearing": { "selector": { "kind": "certain", "operand": {
+                    "kind": "allOf", "operands": [role("v:wall"), {
+                        "kind": "property", "property": "m:Bears", "operator": "equals",
+                        "value": { "type": "boolean", "value": true } }] } } },
+            },
+            "properties": { "v:rating": { "expression":
+                { "kind": "upper", "operand": { "kind": "property", "property": "m:Fire" } } } },
+        }),
+    )
+}
+
+/// `bears` and `light` say whether they bear load, `silent` does not, and
+/// `proxy` is a wall nobody classed.
+fn model() -> Model {
+    let mut model = Model::default()
+        .object("bears", "wall")
+        .object("light", "wall")
+        .object("silent", "wall")
+        .object("proxy", "proxy");
+    for (object, bears) in [("bears", true), ("light", false)] {
+        model = model.value(
+            object,
+            "Pset",
+            "Bears",
+            axioval_ir::PropertyValue::Boolean(bears),
+        );
+    }
+    model
+        .text("bears", "Pset", "Fire", "f90")
+        .with_external_ids(&[(id("proxy"), ExternalId::new("guid", "2O2F").unwrap())])
+}
+
+fn needs_rating(selector: Value) -> Value {
+    rule(
+        "rated",
+        EXISTS,
+        "error",
+        selector,
+        json!({ "property": { "type": "propertyReference", "property": "v:rating" } }),
+        json!({}),
+    )
+}
+
+fn check_in(
+    selector: Value,
+    mappings: &[DefinitionPackage],
+    session: &EvidenceSession,
+) -> Result<Report, EngineError> {
+    let registry = registry();
+    let definitions = definitions(&registry, &[EXISTS], &["wall"], &[], &[]);
+    let mut set = ruleset(vec![needs_rating(selector)]);
+    set.schema_version = "0.4.0".into();
+    set.definition_packages.push("v:roles".into());
+    let mut plan = compile(&registry, &[definitions, vocabulary()], &set)?;
+    for mapping in mappings {
+        plan.supply_mapping(mapping)?;
+    }
+    run(registry, plan, session, |runtime| runtime)
+}
+
+fn check(selector: Value, mappings: &[DefinitionPackage]) -> Result<Report, EngineError> {
+    check_in(selector, mappings, &session(model()))
+}
+
+fn found(report: &Report) -> Vec<String> {
+    report.findings().iter().map(common::subject).collect()
+}
+
+fn open(report: &Report) -> Vec<(Scope, NotEvaluatedReason)> {
+    report
+        .not_evaluated()
+        .iter()
+        .map(|outcome| (outcome.scope.clone(), outcome.reason.clone()))
+        .collect()
+}
+
+#[test]
+fn a_rule_checks_the_objects_a_mapping_recognises() {
+    let report = check(role("v:wall"), &[format()]).unwrap();
+    // `bears` states a rating, read through the mapping.
+    assert_eq!(found(&report), ["light", "silent"]);
+    assert!(open(&report).is_empty(), "{:?}", open(&report));
+    // It is named as the source calls it.
+    let message = &report.findings()[0].message;
+    assert!(
+        message.contains("Fire") && !message.contains("v:rating"),
+        "{message}"
+    );
+    let [count] = &report.roles[..] else {
+        panic!("{:?}", report.roles);
+    };
+    assert_eq!((count.role.as_str(), count.objects), ("v:wall", 3));
+}
+
+#[test]
+fn a_role_that_cannot_be_told_leaves_the_object_open() {
+    let report = check(role("v:bearing"), &[format()]).unwrap();
+    assert!(found(&report).is_empty());
+    assert_eq!(
+        open(&report),
+        [(
+            Scope::Object(id("silent")),
+            NotEvaluatedReason::IncompleteEvidence
+        )]
+    );
+    // Not one that surely is none.
+    let none = check(
+        json!({ "kind": "not", "operand": role("v:bearing") }),
+        &[format()],
+    );
+    assert_eq!(found(&none.unwrap()), ["light", "proxy"]);
+}
+
+#[test]
+fn a_role_no_mapping_states_is_open_once_for_the_source() {
+    for mappings in [vec![], vec![mapping("m:empty", json!({}))]] {
+        let report = check(role("v:wall"), &mappings).unwrap();
+        assert!(found(&report).is_empty());
+        let [outcome] = report.not_evaluated() else {
+            panic!("{:?}", report.not_evaluated());
+        };
+        assert_eq!(outcome.reason, NotEvaluatedReason::UnboundConcept);
+        assert_eq!(outcome.scope, Scope::Source(common::source()));
+        assert!(outcome.message.contains("`v:wall`"), "{}", outcome.message);
+        assert!(!report.roles[0].stated);
+    }
+    // One for another type system says nothing here.
+    let other = session_in(model(), "axioval:other");
+    let report = check_in(role("v:wall"), &[format()], &other).unwrap();
+    assert_eq!(report.not_evaluated().len(), 1);
+}
+
+#[test]
+fn a_narrower_role_has_the_broader_one() {
+    // The project tells a load-bearing wall by its name alone, whatever class
+    // it has; the walls of the format stay.
+    let project = mapping(
+        "m:project",
+        json!({ "roles": { "v:bearing": { "selector": {
+            "kind": "propertyPattern", "propertyPattern": "Mark", "matched": "any",
+            "operator": "exists" } } } }),
+    );
+    let marked = session(model().text("proxy", "Pset", "Mark", "B1"));
+    let report = check_in(role("v:wall"), &[format(), project], &marked).unwrap();
+    assert_eq!(found(&report), ["light", "proxy", "silent"]);
+    assert!(open(&report).is_empty());
+}
+
+#[test]
+fn a_later_mapping_replaces_or_adds() {
+    let proxies = |adds: bool| {
+        mapping(
+            "m:project",
+            json!({ "roles": { "v:wall": { "adds": adds, "selector": {
+                "kind": "not", "operand": { "kind": "entityType", "objectType": "m:wall",
+                    "includeSubtypes": false } } } } }),
+        )
+    };
+    let walls = |project| {
+        let mut found = found(&check(role("v:wall"), &[format(), project]).unwrap());
+        found.sort();
+        found
+    };
+    assert_eq!(walls(proxies(false)), ["proxy"]);
+    assert_eq!(walls(proxies(true)), ["light", "proxy", "silent"]);
+}
+
+#[test]
+fn a_project_says_what_a_single_object_is() {
+    let project = mapping(
+        "m:project",
+        json!({ "objects": {
+            "2O2F": { "has": ["v:bearing"] },
+            "silent": { "hasNot": ["v:wall", "v:bearing"] },
+        } }),
+    );
+    let report = check(role("v:wall"), &[format(), project.clone()]).unwrap();
+    // The proxy bears load, so it is a wall too.
+    assert_eq!(found(&report), ["light", "proxy"]);
+    let report = check(role("v:bearing"), &[format(), project]).unwrap();
+    assert_eq!(found(&report), ["proxy"]);
+    assert!(open(&report).is_empty());
+}
+
+#[test]
+fn the_evidence_names_the_mapping() {
+    let report = check(role("v:wall"), &[format()]).unwrap();
+    let evidence = &report.findings()[0].evidence;
+    assert!(
+        evidence
+            .iter()
+            .any(|entry| entry.locator.contains("v:rating;mapping=m:format@1.0.0")),
+        "{evidence:#?}"
+    );
+}
+
+#[test]
+fn a_role_reads_as_any_selector_does() {
+    let some = json!({ "kind": "anyOf", "operands": [
+        { "kind": "allOf", "operands": [role("v:wall"), entity("wall")] },
+        { "kind": "not", "operand": { "kind": "all" } },
+    ] });
+    let report = check(some, &[format()]).unwrap();
+    assert_eq!(found(&report), ["light", "silent"]);
+}
+
+#[test]
+fn what_each_role_finds_is_told_without_a_rule() {
+    let registry = registry();
+    let mut plan = recognition_plan(&registry, &[vocabulary()]).unwrap();
+    plan.supply_mapping(&format()).unwrap();
+    let report = Runtime::new(registry)
+        .run_session(&session(model()), plan)
+        .unwrap();
+    let counts: Vec<_> = report
+        .roles
+        .iter()
+        .map(|count| (count.role.as_str(), count.objects, count.undecided))
+        .collect();
+    assert_eq!(counts, [("v:bearing", 1, 1), ("v:wall", 3, 0)]);
+    assert_eq!(report.roles[0].why.len(), 1);
+    let [without] = &report.without_role[..] else {
+        panic!("{:?}", report.without_role);
+    };
+    assert_eq!((without.kind.as_str(), without.objects), ("proxy", 1));
+    assert_eq!(without.examples, [id("proxy")]);
+}
+
+#[test]
+fn what_a_mapping_cannot_say_is_refused_before_anything_runs() {
+    let refused =
+        |mappings: &[DefinitionPackage]| check(role("v:wall"), mappings).unwrap_err().to_string();
+    let states = |role_: &str, selector: Value| {
+        mapping(
+            "m:wrong",
+            json!({ "roles": { role_: { "selector": selector } } }),
+        )
+    };
+    for (mappings, why) in [
+        (vec![format(), format()], "supplied twice"),
+        (vec![vocabulary()], "has no mappings"),
+        (
+            vec![states(
+                "v:wall",
+                json!({ "kind": "entityType", "objectType": "m:slab" }),
+            )],
+            "names `m:slab`",
+        ),
+        (vec![states("v:wall", role("v:roof"))], "names `v:roof`"),
+    ] {
+        let message = refused(&mappings);
+        assert!(message.contains(why), "{message}");
+    }
+    let cycle = refused(&[mapping(
+        "m:cycle",
+        json!({ "roles": {
+            "v:wall": { "selector": role("v:bearing") },
+            "v:bearing": { "selector": role("v:wall") },
+        } }),
+    )]);
+    assert!(cycle.contains("recognised by one another"), "{cycle}");
+}
+
+#[test]
+fn an_editor_is_offered_the_roles_of_a_package() {
+    let catalogue = axioval_rules::catalogue::catalogue(&registry(), &[vocabulary()]).unwrap();
+    let catalogue = serde_json::to_value(&catalogue).unwrap();
+    let roles = catalogue["concepts"][0]["roles"].as_object().unwrap();
+    assert_eq!(roles["v:bearing"]["kindOf"], json!(["v:wall"]));
+    let kinds = catalogue["selectorKinds"].as_array().unwrap();
+    assert!(kinds.iter().any(|kind| kind["kind"] == "role"));
+}

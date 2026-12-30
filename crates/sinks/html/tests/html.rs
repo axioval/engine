@@ -559,6 +559,7 @@ fn hostile_text_stays_text_everywhere() {
         names: Names {
             rules: [("evil".to_owned(), LocalizedText::plain(EVIL))].into(),
             objects: [(id(), evil())].into(),
+            ..Names::default()
         },
         causes: vec![Cause {
             text: evil(),
@@ -703,6 +704,7 @@ fn names() -> Names {
             (wall(2), "door".to_owned()),
         ]
         .into(),
+        ..Names::default()
     }
 }
 

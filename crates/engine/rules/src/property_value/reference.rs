@@ -13,7 +13,7 @@ use axioval_ir::{
     Date, DateTime, Evidence, Finding, Object, Property, PropertyValue, Severity, TemporalPrecision,
 };
 
-use crate::support::{Tolerance, property_subject, temporal_order};
+use crate::support::{Tolerance, bound_subject, property_subject, temporal_order};
 use axioval_engine::comparison::{self as shared, Order};
 
 use crate::selection::{
@@ -372,7 +372,7 @@ fn check_exact(
             return;
         }
     };
-    let subject = property_subject(request.property_set(), request.property());
+    let subject = bound_subject(context, object, set, name);
     match service.resolve(&request) {
         Ok(PropertyResolution::Present(resolved)) => {
             let property = resolved.property();

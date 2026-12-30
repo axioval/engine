@@ -1757,6 +1757,7 @@
   "no-proximity-service-is-registered": "kein Abstandsdienst ist registriert",
   "no-rail-of-the-ramp-reaches-over-a": "kein Handlauf der Rampe ragt über eine ausgewählte barrierefreie Fläche, aber {pending}",
   "no-requirement-row-matches-the-group": "keine Anforderungszeile passt zur Gruppe ({keys})",
+  "no-roles-are-available-outside-a-run": "außerhalb eines Laufs gibt es keine Rollen",
   "no-roof-feature": "kein Dachmerkmal",
   "no-route-from-a-start-to-is-proven": "für einen {width} m breiten Bewegungskörper ist kein Weg von einem Startpunkt nach {destination} nachgewiesen und keiner ausgeschlossen",
   "no-route-from-to": "kein Weg von {start} nach {destination}: {error}",

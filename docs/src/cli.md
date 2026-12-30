@@ -100,6 +100,19 @@ terrain and scans in the models' own coordinates:
 | 1 | A test could not run |
 | 2 | Invalid command-line usage |
 
+## `axioval roles`
+
+```text
+axioval roles --model MODEL[:DISCIPLINE] ... --definitions FILE ... \
+  [--mapping FILE ...] [--geometry] [--json]
+```
+
+Tells which objects have each role the definition packages declare, by the mappings
+given, without any rule: see [Roles and
+mappings](./roles.md#seeing-what-a-mapping-recognises). Exit status: 0 every role is
+stated for every model and decided for every object, 4 some are not, 1 the models or
+packages could not be read, 2 invalid usage.
+
 ## `axioval catalogue`
 
 Prints the [authoring catalogue](./catalogue.md): every capability with its
@@ -122,6 +135,7 @@ axioval check --model building.ifc[:DISCIPLINE] [--model other.ifc[:DISCIPLINE] 
    | --ids rules.ids [--ids-filter selector.json]) \
   [--relations RELATION=FILE[#SHEET] ...] [--catalogue CATALOGUE[@VERSION]=FILE[#SHEET] ...] \
   [--measurements FILE ...] \
+  [--mapping FILE ...] \
   [--zones [ACCURACY=]FILE ...] \
   [--terrain KIND@ACCURACY=FILE[#SURFACE] ... --terrain-in model|map] \
   [--geometry [--no-exact-boundaries] [--mesh-all]] [--locate storeys|containers|geometry] \
@@ -293,6 +307,14 @@ computed on another model or with other arguments. The result's additive
     "models": ["sha256:18d6…"], "entries": 4 }
 ]
 ```
+
+### Mappings supplied with the models
+
+Rules may name [roles](./roles.md) instead of a format's classes. `--mapping ifc.json`
+supplies a package that says how the models state them; repeat it for an office's and a
+project's, in the order they apply. The result records each package in `mappings` and
+what each role found in `roles`. A package that is refused stops the check before any
+model is read, and a role no mapping states leaves its rules not evaluated.
 
 ### Results of external calculations and model revisions
 

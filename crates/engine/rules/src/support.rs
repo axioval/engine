@@ -257,6 +257,17 @@ pub(crate) fn property_subject(set: Option<&str>, name: &str) -> String {
     }
 }
 
+/// [`property_subject`] of the names `name` of `set` binds to for `object`.
+pub(crate) fn bound_subject(
+    context: &RuleContext<'_>,
+    object: &Object,
+    set: Option<&str>,
+    name: &str,
+) -> String {
+    let (set, name) = bound_names(context, object, PropertyRef { set, name });
+    property_subject(set.as_deref(), &name)
+}
+
 /// The names `property` binds to in `object`'s source: a package concept
 /// by the set and property names it stands for there, so a message names
 /// what the model and the rule's author call it, never a generated concept
@@ -268,6 +279,16 @@ pub(crate) fn bound_names(
     property: PropertyRef<'_>,
 ) -> (Option<String>, String) {
     match bound_property_request(context, object, property.set, property.name) {
+        // Read by a mapping: what the source calls it there, or the property
+        // the rule names.
+        Ok(request) if request.property_set() == Some(axioval_ir::MAPPED_SET) => context
+            .services
+            .get::<axioval_engine::ConceptBindings>()
+            .and_then(|bindings| bindings.mapped_names(property.name, &object.id.source))
+            .map_or_else(
+                || (None, property.name.to_owned()),
+                |(set, name)| (set.map(ToOwned::to_owned), name.to_owned()),
+            ),
         Ok(request) => (
             request.property_set().map(ToOwned::to_owned),
             request.property().to_owned(),

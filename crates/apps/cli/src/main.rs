@@ -34,6 +34,7 @@ mod draft;
 mod export;
 mod icdd;
 mod ids;
+mod mappings;
 mod measurements;
 mod package_tests;
 mod results;
@@ -103,6 +104,14 @@ enum Command {
     /// Exit status: 0 every test passed, 3 at least one failed, 4 the
     /// package carries none, 1 a test could not run, 2 invalid usage.
     Test(package_tests::TestArgs),
+    /// Tell which objects have each role a definition package declares.
+    ///
+    /// Needs no rules: prints for each model and role how many objects the
+    /// mappings recognise, how many cannot be told and why, and which
+    /// physical objects have no role at all, by what the model calls them.
+    /// Exit status: 0 every role is stated and decided, 4 some are not, 1
+    /// the models or packages could not be read, 2 invalid usage.
+    Roles(mappings::RolesArgs),
     /// Print the authoring catalogue: every capability with its
     /// parameters, the measured values, expression node kinds, operators,
     /// selector kinds, relationships and units, labelled in English and
@@ -273,6 +282,17 @@ struct CheckArgs {
     /// SHA-256 and the program it names.
     #[arg(long = "measurements", value_name = "FILE")]
     measurements: Vec<PathBuf>,
+    /// Supply a package of mappings, which says how the models state the
+    /// roles and properties the rules name: a definition package, JSON or an
+    /// MCS archive. Repeat for several; they apply in the order given, the
+    /// format's first, then an office's and the project's, and what a later
+    /// one says of a role replaces what an earlier one does unless it states
+    /// that it adds to it. A package that is refused stops the check before
+    /// anything runs; a role no mapping states for a model leaves the rules
+    /// naming it not evaluated there. The result records each package by
+    /// version and digest, and how many objects each role found.
+    #[arg(long = "mapping", value_name = "FILE")]
+    mappings: Vec<PathBuf>,
     /// State the revision of a checked model, for the results of external
     /// calculations a results catalogue holds: `DOCUMENT=REVISION` names
     /// the model by its file name, and a bare `REVISION` the one model
@@ -1232,6 +1252,7 @@ fn run() -> Result<Outcome, Box<dyn Error>> {
     match Cli::parse().command {
         Command::Validate(args) => draft::run(&args),
         Command::Test(args) => package_tests::run(&args),
+        Command::Roles(args) => mappings::run(&args),
         Command::Catalogue {
             definitions,
             output,
@@ -1614,6 +1635,7 @@ fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
     let output = CheckOutput::new(result, integrity, geometry, session.project())
         .with_sources(source_infos(&session))
         .with_packages(packages)
+        .with_mappings(plan.mappings().packages().to_vec())
         .with_unmatched_topics(unmatched);
     let mut output = supplied.recorded(output);
     let complete = translated.as_ref().is_none_or(ids::Translated::is_complete);
@@ -1887,6 +1909,7 @@ impl Supplied {
 /// [`zones::supply`]), and any terrain file refused
 /// ([`terrain::read_terrains`]).
 fn supply_inputs(plan: &mut ExecutionPlan, args: &CheckArgs) -> Result<Supplied, Box<dyn Error>> {
+    mappings::supply(plan, &args.mappings)?;
     let relation_files = supply_relations(plan, &args.relations)?;
     let catalogue_files = supply_catalogues(plan, &args.catalogues)?;
     let measurement_files = measurements::supply(plan, &args.measurements)?;
@@ -2356,6 +2379,11 @@ impl Ran {
             labels: by_rule(rulesets, bcf::ruleset_labels),
             names: Names {
                 rules: rule_names(rulesets, args.ids.is_some()),
+                roles: definitions
+                    .iter()
+                    .flat_map(|package| &package.roles)
+                    .map(|(id, role)| (id.clone(), role.name.clone()))
+                    .collect(),
                 ..Names::default()
             },
             model_data: ModelDataCauses::default(),
@@ -2373,6 +2401,7 @@ impl Ran {
 
 /// The inputs the HTML cover lists: the packages, then every file `output`
 /// records, each with the digest it records.
+#[allow(clippy::too_many_lines)] // One entry per kind of input.
 fn html_inputs(output: &CheckOutput) -> Vec<html::Input> {
     let package = |role, id: &str, version: &str, digest: &str| html::Input {
         role,
@@ -2407,6 +2436,14 @@ fn html_inputs(output: &CheckOutput) -> Vec<html::Input> {
             }
         }
     }
+    inputs.extend(output.mappings.iter().map(|mapping| {
+        package(
+            html::InputRole::Mapping,
+            &mapping.id,
+            &mapping.version,
+            &mapping.digest,
+        )
+    }));
     inputs.extend(output.ids.iter().map(|record| html::Input {
         role: html::InputRole::Requirements,
         name: record.document.clone(),
@@ -2737,6 +2774,7 @@ fn workbook(
         names: names.clone(),
         causes: causes.to_vec(),
         packages: output.packages.clone(),
+        mappings: output.mappings.clone(),
         cited: args.cited,
         locale: args.wording.language(),
         ..xlsx::Options::new(i64::try_from(epoch_seconds()?)?)

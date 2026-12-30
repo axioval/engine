@@ -42,6 +42,7 @@ pub fn compile(
     let catalog = definition_catalog(ruleset, &packages)?;
     let concepts = declared_concepts(ruleset, &packages)?;
     components_once(packages.values().copied())?;
+    let role_definitions = declared_roles(packages.values().copied())?;
     check_measurements(registry, &concepts)?;
     let (classifications, groupings, relations) = derivations(registry, &concepts, ruleset)?;
     let properties = vocabulary_properties(ruleset, &packages);
@@ -142,6 +143,8 @@ pub fn compile(
         measurements,
         zones: crate::SuppliedZones::default(),
         values: Arc::new(values),
+        mappings: Arc::new(crate::roles::Mappings::declared(role_definitions)),
+        every_role: false,
         dependencies,
     })
 }
@@ -996,6 +999,7 @@ pub fn compile_rulesets(
     let rules: Vec<CompiledRule> = by_package.into_values().flatten().collect();
     deferred.sort_by(|left, right| left.id.cmp(&right.id));
     let (classifications, groupings, relations) = derived;
+    let role_definitions = declared_roles(used.iter().copied())?;
     let mut concepts = concepts_of(used.into_iter())?;
     concepts.declare_classifications(class_trees(
         classifications
@@ -1025,6 +1029,8 @@ pub fn compile_rulesets(
         zones: crate::SuppliedZones::default(),
         values: Arc::new(values),
         types: Arc::new(types),
+        mappings: Arc::new(crate::roles::Mappings::declared(role_definitions)),
+        every_role: false,
         dependencies,
     })
 }
@@ -1484,7 +1490,7 @@ fn concept_catalog(
 }
 
 /// Every concept `packages` declare, each once.
-fn concepts_of<'a>(
+pub(crate) fn concepts_of<'a>(
     packages: impl Iterator<Item = &'a DefinitionPackage>,
 ) -> Result<ConceptCatalog, EngineError> {
     let mut catalog = ConceptCatalog::default();
@@ -1510,6 +1516,7 @@ fn concepts_of<'a>(
                 return Err(EngineError::DuplicateConcept(id.clone()));
             }
         }
+        catalog.declare_roles(package.roles.keys().cloned());
         for (id, property) in &package.properties {
             catalog.declare_value_kind(id, &property.value_kind);
         }
@@ -1614,6 +1621,15 @@ pub(crate) fn require_property(
             }
             None => require_set_concept(concepts, rule, set)?,
         }
+        if concepts.contains(ConceptKind::Property, property) && !concepts.is_named(property) {
+            return Err(EngineError::InvalidSelector {
+                rule: rule.into(),
+                detail: message!(
+                    "the property `{property}` is read as a mapping states it, so no property set is named with it",
+                    property
+                ),
+            });
+        }
     }
     require_concept(concepts, rule, ConceptKind::Property, property)
 }
@@ -1651,6 +1667,12 @@ fn selector_concepts(
         Selector::Expression { expression } => {
             crate::expression_binding::expression_concepts(concepts, rule, expression)
         }
+        Selector::Role { role } if concepts.role(role) => Ok(()),
+        Selector::Role { role } => Err(EngineError::UnknownConcept {
+            rule: rule.into(),
+            kind: "axioval:role".into(),
+            concept: role.clone(),
+        }),
         Selector::EntityType { object_type, .. } => {
             require_concept(concepts, rule, ConceptKind::ObjectType, object_type)
         }
@@ -1932,9 +1954,72 @@ struct UsedPackage<'a> {
     pinned: bool,
 }
 
+/// A plan without rules that recognises every role the definition packages
+/// `vocabulary` declare, by the mappings supplied to it
+/// ([`ExecutionPlan::supply_mapping`]): its report says what each role found
+/// ([`axioval_ir::Report::roles`]) and which physical objects have none
+/// ([`axioval_ir::Report::without_role`]).
+///
+/// # Errors
+///
+/// What refuses the packages, or any two of them together.
+pub fn recognition_plan(
+    registry: &CapabilityRegistry,
+    vocabulary: &[DefinitionPackage],
+) -> Result<ExecutionPlan, EngineError> {
+    let text = |text: &str| axioval_ir::contract::LocalizedText::plain(text);
+    let mut ids: Vec<&String> = vocabulary.iter().map(|used| &used.package.id).collect();
+    ids.sort_unstable();
+    ids.dedup();
+    let ruleset = RuleSetPackage {
+        schema_version: crate::format::FormatVersion::SUPPORTED.to_string(),
+        package: axioval_ir::contract::PackageMetadata {
+            id: "axioval:roles".into(),
+            name: text("Roles"),
+            version: "0.0.0".into(),
+            description: None,
+            repository: None,
+            license: None,
+            authors: Vec::new(),
+        },
+        sources: BTreeMap::new(),
+        definition_packages: ids
+            .into_iter()
+            .map(|id| axioval_ir::contract::UsedDefinitions::from(id.as_str()))
+            .collect(),
+        root: RuleFolder {
+            id: "roles".into(),
+            name: text("Roles"),
+            description: None,
+            rules: Vec::new(),
+            folders: Vec::new(),
+            gate: None,
+            annotations: BTreeMap::new(),
+        },
+        classifications: BTreeMap::new(),
+        groupings: BTreeMap::new(),
+        relations: BTreeMap::new(),
+        values: BTreeMap::new(),
+        catalogues: BTreeMap::new(),
+    };
+    let mut plan = compile(registry, vocabulary, &ruleset)?;
+    // No ruleset decided anything.
+    plan.packages.clear();
+    plan.every_role = true;
+    Ok(plan)
+}
+
+/// The package `used` names among `definitions`.
+pub(crate) fn named_package<'a>(
+    used: &axioval_ir::contract::UsedDefinitions,
+    definitions: &'a [DefinitionPackage],
+) -> Result<&'a DefinitionPackage, EngineError> {
+    used_package(used, definitions, used.id()).map(|used| used.package)
+}
+
 /// The definition packages `ruleset` uses, in the order it names them: of
 /// those supplied, the one with each entry's id, and for a pinned entry the
-/// one with its version and content. A package no entry names is ignored.
+/// one of its version and digest.
 fn used_definitions<'a>(
     definitions: &'a [DefinitionPackage],
     ruleset: &RuleSetPackage,
@@ -1945,58 +2030,67 @@ fn used_definitions<'a>(
         if found.iter().any(|used| used.package.package.id == id) {
             return Err(EngineError::DuplicateDefinitionPackage(id.to_owned()));
         }
-        let mut supplied = Vec::new();
-        for package in definitions
-            .iter()
-            .filter(|package| package.package.id == id)
-        {
-            let normal = conforming_definitions(package)?;
-            // Copies that say the same are one package.
-            if supplied
-                .iter()
-                .all(|known: &UsedPackage<'_>| known.normal != normal)
-            {
-                supplied.push(UsedPackage {
-                    package,
-                    normal,
-                    pinned: entry.pin().is_some(),
-                });
-            }
-        }
-        let used = match entry.pin() {
-            _ if supplied.is_empty() => {
-                return Err(EngineError::MissingDefinitionPackage(id.to_owned()));
-            }
-            None if supplied.len() > 1 => {
-                return Err(EngineError::AmbiguousDefinitionPackage {
-                    package: id.to_owned(),
-                    supplied: versions(&supplied),
-                });
-            }
-            None => supplied.remove(0),
-            Some(pin) => {
-                let exact = |used: &UsedPackage<'_>| {
-                    used.package.package.version == pin.version
-                        && used.normal.digest() == pin.digest
-                };
-                match supplied.iter().position(exact) {
-                    Some(index) => supplied.swap_remove(index),
-                    None => {
-                        return Err(EngineError::OtherDefinitionPackage {
-                            ruleset: ruleset.package.id.clone(),
-                            package: id.to_owned(),
-                            version: pin.version.clone(),
-                            digest: pin.digest.as_str().into(),
-                            supplied: versions(&supplied).into(),
-                        });
-                    }
-                }
-            }
-        };
-        fixed_parameters_have_defaults(used.package)?;
-        found.push(used);
+        found.push(used_package(entry, definitions, &ruleset.package.id)?);
     }
     Ok(found)
+}
+
+/// The package `entry` names among `definitions`, for the package `by`.
+fn used_package<'a>(
+    entry: &axioval_ir::contract::UsedDefinitions,
+    definitions: &'a [DefinitionPackage],
+    by: &str,
+) -> Result<UsedPackage<'a>, EngineError> {
+    let id = entry.id();
+    let mut supplied = Vec::new();
+    for package in definitions
+        .iter()
+        .filter(|package| package.package.id == id)
+    {
+        let normal = conforming_definitions(package)?;
+        // Copies that say the same are one package.
+        if supplied
+            .iter()
+            .all(|known: &UsedPackage<'_>| known.normal != normal)
+        {
+            supplied.push(UsedPackage {
+                package,
+                normal,
+                pinned: entry.pin().is_some(),
+            });
+        }
+    }
+    let used = match entry.pin() {
+        _ if supplied.is_empty() => {
+            return Err(EngineError::MissingDefinitionPackage(id.to_owned()));
+        }
+        None if supplied.len() > 1 => {
+            return Err(EngineError::AmbiguousDefinitionPackage {
+                package: id.to_owned(),
+                supplied: versions(&supplied),
+            });
+        }
+        None => supplied.remove(0),
+        Some(pin) => {
+            let exact = |used: &UsedPackage<'_>| {
+                used.package.package.version == pin.version && used.normal.digest() == pin.digest
+            };
+            match supplied.iter().position(exact) {
+                Some(index) => supplied.swap_remove(index),
+                None => {
+                    return Err(EngineError::OtherDefinitionPackage {
+                        ruleset: by.to_owned(),
+                        package: id.to_owned(),
+                        version: pin.version.clone(),
+                        digest: pin.digest.as_str().into(),
+                        supplied: versions(&supplied).into(),
+                    });
+                }
+            }
+        }
+    };
+    fixed_parameters_have_defaults(used.package)?;
+    Ok(used)
 }
 
 /// The version and digest of each package.
@@ -2056,8 +2150,24 @@ pub fn check_definitions(
         conforming_definitions(package)?;
         fixed_parameters_have_defaults(package)?;
     }
-    concepts_of(definitions.iter())?;
-    components_once(definitions.iter())?;
+    // Mappings are read as a check reads them: after what the others declare,
+    // in the order given.
+    let (mappings, others): (Vec<_>, Vec<_>) = definitions
+        .iter()
+        .partition(|package| !package.mappings.is_empty());
+    let mut concepts = concepts_of(others.iter().copied())?;
+    components_once(others.iter().copied())?;
+    let mut recognised = crate::roles::Mappings::declared(declared_roles(others.iter().copied())?);
+    let mut types = crate::expression::DeclaredTypes::default();
+    for package in others {
+        let own = concepts_of([package].into_iter())?;
+        types.extend(
+            &crate::expression_binding::PackageVocabulary::new(&own, package).declared_types(),
+        );
+    }
+    for package in mappings {
+        recognised.supply(package, &mut concepts, &mut types)?;
+    }
     for package in definitions {
         for (id, definition) in &package.definitions {
             bound_capability(registry, id, definition)?;
@@ -2080,7 +2190,8 @@ fn components_once<'a>(
             .chain(package.object_types.keys())
             .chain(package.properties.keys())
             .chain(package.property_sets.keys())
-            .chain(package.measurements.keys());
+            .chain(package.measurements.keys())
+            .chain(package.roles.keys());
         for id in ids {
             if !seen.insert(id) {
                 return Err(EngineError::DuplicateConcept(id.clone()));
@@ -2088,6 +2199,55 @@ fn components_once<'a>(
         }
     }
     Ok(())
+}
+
+/// The roles `packages` declare, by id: each a kind of declared roles only
+/// and never of itself. A package with mappings is refused: it is supplied
+/// with the models, and a ruleset using it would decide how a model states
+/// its roles.
+fn declared_roles<'a>(
+    packages: impl Iterator<Item = &'a DefinitionPackage>,
+) -> Result<BTreeMap<String, axioval_ir::contract::RoleDefinition>, EngineError> {
+    let mut roles = BTreeMap::new();
+    for package in packages {
+        if !package.mappings.is_empty() {
+            return Err(EngineError::InvalidMapping {
+                mapping: package.package.id.clone(),
+                detail: "a ruleset uses the package, and mappings are supplied with the models"
+                    .into(),
+            });
+        }
+        roles.extend(package.roles.clone());
+    }
+    for (id, role) in &roles {
+        let invalid = |detail: String| EngineError::InvalidRole {
+            role: id.clone(),
+            detail,
+        };
+        if id.contains(crate::roles::OWN) {
+            return Err(invalid(message!(
+                "its id holds `{word}`, which the engine keeps for itself",
+                word = crate::roles::OWN
+            )));
+        }
+        let mut seen = BTreeSet::new();
+        let mut pending: Vec<&String> = role.kind_of.iter().collect();
+        while let Some(broader) = pending.pop() {
+            if broader == id {
+                return Err(invalid("it is a kind of itself".into()));
+            }
+            let Some(definition) = roles.get(broader) else {
+                return Err(invalid(message!(
+                    "it is a kind of `{broader}`, which no package declares",
+                    broader
+                )));
+            };
+            if seen.insert(broader) {
+                pending.extend(&definition.kind_of);
+            }
+        }
+    }
+    Ok(roles)
 }
 
 /// What a run records of `ruleset` and the definition packages it uses, once

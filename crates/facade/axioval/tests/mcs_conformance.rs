@@ -214,7 +214,11 @@ fn means_something(documents: &mut Documents, files: Decoded) -> Result<(), Stri
             .map_err(said),
         Some(ruleset) => {
             load_table_files(ruleset, &files).map_err(said)?;
-            compile(&registry, definitions, ruleset).map_err(said)?;
+            let mut plan = compile(&registry, definitions, ruleset).map_err(said)?;
+            // Mappings are supplied with the models, in the order given.
+            for package in definitions.iter().filter(|p| !p.mappings.is_empty()) {
+                plan.supply_mapping(package).map_err(said)?;
+            }
             as_archive(ruleset, definitions, files.0)
         }
     }

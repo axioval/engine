@@ -711,6 +711,8 @@ pub(crate) struct Measures {
     relationships: Option<RelationshipSelectionServiceHandle>,
     boundaries: Option<BoundaryCoverageServiceHandle>,
     hierarchy: Option<TypeHierarchyServiceHandle>,
+    /// The run's roles, which tell the kind a source leaves open.
+    roles: Option<Arc<crate::Roles>>,
     rectangles: Option<PlanSpanServiceHandle>,
     walking: Option<WalkingSurfaceServiceHandle>,
     facades: Option<crate::facade_area::FacadeAreaServiceHandle>,
@@ -745,6 +747,7 @@ impl Measures {
                 .cloned(),
             boundaries: services.peek::<BoundaryCoverageServiceHandle>().cloned(),
             hierarchy: services.peek::<TypeHierarchyServiceHandle>().cloned(),
+            roles: services.peek::<Arc<crate::Roles>>().cloned(),
             rectangles: services.peek::<PlanSpanServiceHandle>().cloned(),
             walking: services.peek::<WalkingSurfaceServiceHandle>().cloned(),
             facades: services

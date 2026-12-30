@@ -36,6 +36,7 @@ enum Definition {
     Grouping(String),
     Relation(String),
     Value(String),
+    Role(String),
 }
 
 /// The object types a rule or definition selects with their subtypes, and
@@ -71,6 +72,9 @@ impl Named {
                     Some("derivedClass") => self.reads.extend(
                         text("classification").map(|id| Definition::Classification(id.into())),
                     ),
+                    Some("role") => self
+                        .reads
+                        .extend(text("role").map(|id| Definition::Role(id.into()))),
                     Some("derivedGroup" | "group") => self
                         .reads
                         .extend(text("grouping").map(|id| Definition::Grouping(id.into()))),
@@ -127,11 +131,24 @@ fn definitions(plan: &ExecutionPlan) -> BTreeMap<Definition, Named> {
         .values
         .iter()
         .map(|(name, value)| (Definition::Value(name.clone()), Named::of(value)));
-    classifications
+    let mut all: BTreeMap<Definition, Named> = classifications
         .chain(groupings)
         .chain(relations)
         .chain(values)
-        .collect()
+        .collect();
+    for (role, needs) in plan.mappings.reads() {
+        let named = all.entry(Definition::Role(role)).or_default();
+        named.reads.extend(needs.into_iter().map(Definition::Role));
+    }
+    for (role, selector) in plan.mappings.stated() {
+        let stated = Named::of(selector);
+        let named = all
+            .entry(Definition::Role(crate::roles::own(role)))
+            .or_default();
+        named.types.extend(stated.types);
+        named.reads.extend(stated.reads);
+    }
+    all
 }
 
 /// The object types `own` names, itself or through the definitions it

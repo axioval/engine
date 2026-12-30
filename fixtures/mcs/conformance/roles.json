@@ -1,0 +1,2350 @@
+{
+  "about": "Roles, and the mappings that recognise them.",
+  "cases": [
+    {
+      "id": "roles-01",
+      "title": "a role for each kind of object",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.kinds",
+                "name": {"default": "Kinds"},
+                "version": "0.4.0",
+                "description": {"default": "A role for each kind of object."}
+              },
+              "roles": {
+                "axioval:example.role.physical": {"id": "axioval:example.role.physical", "name": {"default": "physical"}, "objectKind": "physical"},
+                "axioval:example.role.spatial": {"id": "axioval:example.role.spatial", "name": {"default": "spatial"}, "objectKind": "spatial"},
+                "axioval:example.role.void": {"id": "axioval:example.role.void", "name": {"default": "void"}, "objectKind": "void"},
+                "axioval:example.role.virtual": {"id": "axioval:example.role.virtual", "name": {"default": "virtual"}, "objectKind": "virtual"},
+                "axioval:example.role.abstract": {"id": "axioval:example.role.abstract", "name": {"default": "abstract"}, "objectKind": "abstract"},
+                "axioval:example.role.space": {"id": "axioval:example.role.space", "name": {"default": "space"}, "objectKind": "space"},
+                "axioval:example.role.storey": {"id": "axioval:example.role.storey", "name": {"default": "storey"}, "objectKind": "storey"},
+                "axioval:example.role.door": {"id": "axioval:example.role.door", "name": {"default": "door"}, "objectKind": "door"},
+                "axioval:example.role.window": {"id": "axioval:example.role.window", "name": {"default": "window"}, "objectKind": "window"},
+                "axioval:example.role.stair": {"id": "axioval:example.role.stair", "name": {"default": "stair"}, "objectKind": "stair"},
+                "axioval:example.role.stairFlight": {
+                  "id": "axioval:example.role.stairFlight",
+                  "name": {"default": "stairFlight"},
+                  "objectKind": "stairFlight"
+                },
+                "axioval:example.role.ramp": {"id": "axioval:example.role.ramp", "name": {"default": "ramp"}, "objectKind": "ramp"},
+                "axioval:example.role.rampFlight": {
+                  "id": "axioval:example.role.rampFlight",
+                  "name": {"default": "rampFlight"},
+                  "objectKind": "rampFlight"
+                },
+                "axioval:example.role.slab": {"id": "axioval:example.role.slab", "name": {"default": "slab"}, "objectKind": "slab"},
+                "axioval:example.role.alignment": {
+                  "id": "axioval:example.role.alignment",
+                  "name": {"default": "alignment"},
+                  "objectKind": "alignment"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.4.0",
+      "digests": ["sha256:02f90ac214d2d78ad709da4acaa69364e0c24836a9a4a955b4fe1f9295214e94"]
+    },
+    {
+      "id": "roles-02",
+      "title": "a rule names a role, and a property without external names",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.4.0"},
+        {"op": "add", "path": "/ruleset/definitionPackages/-", "value": "axioval:example.roles"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {"kind": "role", "role": "axioval:example.role.load-bearing-wall"}
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property",
+          "value": {"type": "propertyReference", "property": "axioval:example.rating"}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/-",
+          "value": {
+            "schemaVersion": "0.4.0",
+            "package": {
+              "id": "axioval:example.roles",
+              "name": {"default": "Example roles"},
+              "version": "0.4.0",
+              "description": {"default": "What the rules mean by their objects."}
+            },
+            "roles": {
+              "axioval:example.role.wall": {
+                "id": "axioval:example.role.wall",
+                "name": {"default": "Wall"},
+                "description": {"default": "What encloses or divides, upright."},
+                "objectKind": "physical"
+              },
+              "axioval:example.role.load-bearing-wall": {
+                "id": "axioval:example.role.load-bearing-wall",
+                "name": {"default": "Load-bearing wall"},
+                "kindOf": ["axioval:example.role.wall"],
+                "citations": [{"id": "policy", "sourceId": "axioval:example.roles-policy"}]
+              }
+            },
+            "sources": {
+              "axioval:example.roles-policy": {
+                "id": "axioval:example.roles-policy",
+                "kind": "projectPolicy",
+                "designation": "AXV-EXAMPLE-ROLES",
+                "title": {"default": "Example roles"}
+              }
+            },
+            "properties": {
+              "axioval:example.rating": {"id": "axioval:example.rating", "name": {"default": "Rating"}, "valueKind": "string"}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.4.0",
+      "digests": [
+        "sha256:1421ed026c0272bfebbe1e4ee17627a89d7e1f15ebb9e006ac61096884c10155",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5",
+        "sha256:b3b9d2f882975141c86cbd7810f418dd4159b396908817f740d707026313e6ee"
+      ]
+    },
+    {
+      "id": "roles-03",
+      "title": "mappings of a schema and of a project",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.roles",
+                "name": {"default": "Example roles"},
+                "version": "0.4.0",
+                "description": {"default": "What the rules mean by their objects."}
+              },
+              "roles": {
+                "axioval:example.role.wall": {
+                  "id": "axioval:example.role.wall",
+                  "name": {"default": "Wall"},
+                  "description": {"default": "What encloses or divides, upright."},
+                  "objectKind": "physical"
+                },
+                "axioval:example.role.load-bearing-wall": {
+                  "id": "axioval:example.role.load-bearing-wall",
+                  "name": {"default": "Load-bearing wall"},
+                  "kindOf": ["axioval:example.role.wall"],
+                  "citations": [{"id": "policy", "sourceId": "axioval:example.roles-policy"}]
+                }
+              },
+              "sources": {
+                "axioval:example.roles-policy": {
+                  "id": "axioval:example.roles-policy",
+                  "kind": "projectPolicy",
+                  "designation": "AXV-EXAMPLE-ROLES",
+                  "title": {"default": "Example roles"}
+                }
+              },
+              "properties": {
+                "axioval:example.rating": {"id": "axioval:example.rating", "name": {"default": "Rating"}, "valueKind": "string"}
+              }
+            },
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.ifc-mapping",
+                "name": {"default": "IFC mapping"},
+                "version": "0.4.0",
+                "description": {"default": "How IFC states the roles."}
+              },
+              "objectTypes": {
+                "axioval:example.map.wall": {
+                  "id": "axioval:example.map.wall",
+                  "name": {"default": "Wall"},
+                  "externalNames": [
+                    {"typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3", "name": "IfcWall"}
+                  ]
+                }
+              },
+              "properties": {
+                "axioval:example.map.load-bearing": {
+                  "id": "axioval:example.map.load-bearing",
+                  "name": {"default": "Load bearing"},
+                  "valueKind": "boolean",
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "LoadBearing"
+                    }
+                  ]
+                },
+                "axioval:example.map.rating": {
+                  "id": "axioval:example.map.rating",
+                  "name": {"default": "Fire rating"},
+                  "valueKind": "string",
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "FireRating"
+                    }
+                  ]
+                }
+              },
+              "propertySets": {
+                "axioval:example.map.common": {
+                  "id": "axioval:example.map.common",
+                  "name": {"default": "Common"},
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "Pset_WallCommon"
+                    }
+                  ]
+                }
+              },
+              "mappings": [
+                {
+                  "typeSystems": ["https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3"],
+                  "roles": {
+                    "axioval:example.role.wall": {"selector": {"kind": "entityType", "objectType": "axioval:example.map.wall"}},
+                    "axioval:example.role.load-bearing-wall": {
+                      "selector": {
+                        "kind": "certain",
+                        "operand": {
+                          "kind": "allOf",
+                          "operands": [
+                            {"kind": "role", "role": "axioval:example.role.wall"},
+                            {
+                              "kind": "property",
+                              "property": "axioval:example.map.load-bearing",
+                              "propertySet": "axioval:example.map.common",
+                              "operator": "equals",
+                              "value": {"type": "boolean", "value": true}
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "properties": {
+                    "axioval:example.rating": {
+                      "expression": {
+                        "kind": "property",
+                        "property": "axioval:example.map.rating",
+                        "propertySet": "axioval:example.map.common"
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.project-mapping",
+                "name": {"default": "Project mapping"},
+                "version": "0.4.0",
+                "description": {"default": "What one project models its own way."}
+              },
+              "mappings": [
+                {
+                  "typeSystems": ["https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3"],
+                  "roles": {
+                    "axioval:example.role.wall": {
+                      "adds": true,
+                      "selector": {"kind": "classification", "system": "DIN 276", "code": "330", "includeDescendants": true}
+                    }
+                  },
+                  "objects": {
+                    "2O2Fr$t4X7Zf8NOew3FLOH": {"has": ["axioval:example.role.wall"], "hasNot": ["axioval:example.role.load-bearing-wall"]}
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.4.0",
+      "digests": [
+        "sha256:b3b9d2f882975141c86cbd7810f418dd4159b396908817f740d707026313e6ee",
+        "sha256:eaec14204b7c1f027ebd78877ed8e45fc0b93fc8a17bc1ccd3947519bfb16d0a",
+        "sha256:ee9d068b1f12c063b1ba4b3e54dac5f669b9a480781543bf87687a5709689e5c"
+      ]
+    },
+    {
+      "id": "roles-04",
+      "title": "a mapping without the vocabulary it is written for",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.ifc-mapping",
+                "name": {"default": "IFC mapping"},
+                "version": "0.4.0",
+                "description": {"default": "How IFC states the roles."}
+              },
+              "objectTypes": {
+                "axioval:example.map.wall": {
+                  "id": "axioval:example.map.wall",
+                  "name": {"default": "Wall"},
+                  "externalNames": [
+                    {"typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3", "name": "IfcWall"}
+                  ]
+                }
+              },
+              "properties": {
+                "axioval:example.map.load-bearing": {
+                  "id": "axioval:example.map.load-bearing",
+                  "name": {"default": "Load bearing"},
+                  "valueKind": "boolean",
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "LoadBearing"
+                    }
+                  ]
+                },
+                "axioval:example.map.rating": {
+                  "id": "axioval:example.map.rating",
+                  "name": {"default": "Fire rating"},
+                  "valueKind": "string",
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "FireRating"
+                    }
+                  ]
+                }
+              },
+              "propertySets": {
+                "axioval:example.map.common": {
+                  "id": "axioval:example.map.common",
+                  "name": {"default": "Common"},
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "Pset_WallCommon"
+                    }
+                  ]
+                }
+              },
+              "mappings": [
+                {
+                  "typeSystems": ["https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3"],
+                  "roles": {
+                    "axioval:example.role.wall": {"selector": {"kind": "entityType", "objectType": "axioval:example.map.wall"}},
+                    "axioval:example.role.load-bearing-wall": {
+                      "selector": {
+                        "kind": "certain",
+                        "operand": {
+                          "kind": "allOf",
+                          "operands": [
+                            {"kind": "role", "role": "axioval:example.role.wall"},
+                            {
+                              "kind": "property",
+                              "property": "axioval:example.map.load-bearing",
+                              "propertySet": "axioval:example.map.common",
+                              "operator": "equals",
+                              "value": {"type": "boolean", "value": true}
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "properties": {
+                    "axioval:example.rating": {
+                      "expression": {
+                        "kind": "property",
+                        "property": "axioval:example.map.rating",
+                        "propertySet": "axioval:example.map.common"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.4.0",
+      "digests": ["sha256:eaec14204b7c1f027ebd78877ed8e45fc0b93fc8a17bc1ccd3947519bfb16d0a"]
+    },
+    {
+      "id": "roles-05",
+      "title": "a rule names a role, supplied with its mapping",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.4.0"},
+        {"op": "add", "path": "/ruleset/definitionPackages/-", "value": "axioval:example.roles"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {"kind": "role", "role": "axioval:example.role.load-bearing-wall"}
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/definitions/-",
+          "value": {
+            "schemaVersion": "0.4.0",
+            "package": {
+              "id": "axioval:example.roles",
+              "name": {"default": "Example roles"},
+              "version": "0.4.0",
+              "description": {"default": "What the rules mean by their objects."}
+            },
+            "roles": {
+              "axioval:example.role.wall": {
+                "id": "axioval:example.role.wall",
+                "name": {"default": "Wall"},
+                "description": {"default": "What encloses or divides, upright."},
+                "objectKind": "physical"
+              },
+              "axioval:example.role.load-bearing-wall": {
+                "id": "axioval:example.role.load-bearing-wall",
+                "name": {"default": "Load-bearing wall"},
+                "kindOf": ["axioval:example.role.wall"],
+                "citations": [{"id": "policy", "sourceId": "axioval:example.roles-policy"}]
+              }
+            },
+            "sources": {
+              "axioval:example.roles-policy": {
+                "id": "axioval:example.roles-policy",
+                "kind": "projectPolicy",
+                "designation": "AXV-EXAMPLE-ROLES",
+                "title": {"default": "Example roles"}
+              }
+            },
+            "properties": {
+              "axioval:example.rating": {"id": "axioval:example.rating", "name": {"default": "Rating"}, "valueKind": "string"}
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/-",
+          "value": {
+            "schemaVersion": "0.4.0",
+            "package": {
+              "id": "axioval:example.ifc-mapping",
+              "name": {"default": "IFC mapping"},
+              "version": "0.4.0",
+              "description": {"default": "How IFC states the roles."}
+            },
+            "objectTypes": {
+              "axioval:example.map.wall": {
+                "id": "axioval:example.map.wall",
+                "name": {"default": "Wall"},
+                "externalNames": [
+                  {"typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3", "name": "IfcWall"}
+                ]
+              }
+            },
+            "properties": {
+              "axioval:example.map.load-bearing": {
+                "id": "axioval:example.map.load-bearing",
+                "name": {"default": "Load bearing"},
+                "valueKind": "boolean",
+                "externalNames": [
+                  {
+                    "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                    "name": "LoadBearing"
+                  }
+                ]
+              },
+              "axioval:example.map.rating": {
+                "id": "axioval:example.map.rating",
+                "name": {"default": "Fire rating"},
+                "valueKind": "string",
+                "externalNames": [
+                  {
+                    "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                    "name": "FireRating"
+                  }
+                ]
+              }
+            },
+            "propertySets": {
+              "axioval:example.map.common": {
+                "id": "axioval:example.map.common",
+                "name": {"default": "Common"},
+                "externalNames": [
+                  {
+                    "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                    "name": "Pset_WallCommon"
+                  }
+                ]
+              }
+            },
+            "mappings": [
+              {
+                "typeSystems": ["https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3"],
+                "roles": {
+                  "axioval:example.role.wall": {"selector": {"kind": "entityType", "objectType": "axioval:example.map.wall"}},
+                  "axioval:example.role.load-bearing-wall": {
+                    "selector": {
+                      "kind": "certain",
+                      "operand": {
+                        "kind": "allOf",
+                        "operands": [
+                          {"kind": "role", "role": "axioval:example.role.wall"},
+                          {
+                            "kind": "property",
+                            "property": "axioval:example.map.load-bearing",
+                            "propertySet": "axioval:example.map.common",
+                            "operator": "equals",
+                            "value": {"type": "boolean", "value": true}
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "properties": {
+                  "axioval:example.rating": {
+                    "expression": {
+                      "kind": "property",
+                      "property": "axioval:example.map.rating",
+                      "propertySet": "axioval:example.map.common"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.4.0",
+      "digests": [
+        "sha256:d589c432ad2903b99e5a632f0fdfca6222f5a7e6f44a6675080e1495a2652261",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5",
+        "sha256:b3b9d2f882975141c86cbd7810f418dd4159b396908817f740d707026313e6ee",
+        "sha256:eaec14204b7c1f027ebd78877ed8e45fc0b93fc8a17bc1ccd3947519bfb16d0a"
+      ]
+    },
+    {
+      "id": "roles-06",
+      "title": "a mapping reads a role another one states",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.roles",
+                "name": {"default": "Example roles"},
+                "version": "0.4.0",
+                "description": {"default": "What the rules mean by their objects."}
+              },
+              "roles": {
+                "axioval:example.role.wall": {
+                  "id": "axioval:example.role.wall",
+                  "name": {"default": "Wall"},
+                  "description": {"default": "What encloses or divides, upright."},
+                  "objectKind": "physical"
+                },
+                "axioval:example.role.load-bearing-wall": {
+                  "id": "axioval:example.role.load-bearing-wall",
+                  "name": {"default": "Load-bearing wall"},
+                  "kindOf": ["axioval:example.role.wall"],
+                  "citations": [{"id": "policy", "sourceId": "axioval:example.roles-policy"}]
+                }
+              },
+              "sources": {
+                "axioval:example.roles-policy": {
+                  "id": "axioval:example.roles-policy",
+                  "kind": "projectPolicy",
+                  "designation": "AXV-EXAMPLE-ROLES",
+                  "title": {"default": "Example roles"}
+                }
+              },
+              "properties": {
+                "axioval:example.rating": {"id": "axioval:example.rating", "name": {"default": "Rating"}, "valueKind": "string"}
+              }
+            },
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.ifc-mapping",
+                "name": {"default": "IFC mapping"},
+                "version": "0.4.0",
+                "description": {"default": "How IFC states the roles."}
+              },
+              "objectTypes": {
+                "axioval:example.map.wall": {
+                  "id": "axioval:example.map.wall",
+                  "name": {"default": "Wall"},
+                  "externalNames": [
+                    {"typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3", "name": "IfcWall"}
+                  ]
+                }
+              },
+              "properties": {
+                "axioval:example.map.load-bearing": {
+                  "id": "axioval:example.map.load-bearing",
+                  "name": {"default": "Load bearing"},
+                  "valueKind": "boolean",
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "LoadBearing"
+                    }
+                  ]
+                },
+                "axioval:example.map.rating": {
+                  "id": "axioval:example.map.rating",
+                  "name": {"default": "Fire rating"},
+                  "valueKind": "string",
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "FireRating"
+                    }
+                  ]
+                }
+              },
+              "propertySets": {
+                "axioval:example.map.common": {
+                  "id": "axioval:example.map.common",
+                  "name": {"default": "Common"},
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "Pset_WallCommon"
+                    }
+                  ]
+                }
+              },
+              "mappings": [
+                {
+                  "typeSystems": ["https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3"],
+                  "roles": {
+                    "axioval:example.role.wall": {"selector": {"kind": "entityType", "objectType": "axioval:example.map.wall"}},
+                    "axioval:example.role.load-bearing-wall": {
+                      "selector": {
+                        "kind": "certain",
+                        "operand": {
+                          "kind": "allOf",
+                          "operands": [
+                            {"kind": "role", "role": "axioval:example.role.wall"},
+                            {
+                              "kind": "property",
+                              "property": "axioval:example.map.load-bearing",
+                              "propertySet": "axioval:example.map.common",
+                              "operator": "equals",
+                              "value": {"type": "boolean", "value": true}
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "properties": {
+                    "axioval:example.rating": {
+                      "expression": {
+                        "kind": "property",
+                        "property": "axioval:example.map.rating",
+                        "propertySet": "axioval:example.map.common"
+                      }
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.project-mapping",
+                "name": {"default": "Project mapping"},
+                "version": "0.4.0",
+                "description": {"default": "What one project models its own way."}
+              },
+              "mappings": [
+                {
+                  "typeSystems": ["https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3"],
+                  "roles": {
+                    "axioval:example.role.other": {
+                      "adds": false,
+                      "selector": {"kind": "not", "operand": {"kind": "role", "role": "axioval:example.role.load-bearing-wall"}}
+                    }
+                  },
+                  "objects": {
+                    "2O2Fr$t4X7Zf8NOew3FLOH": {"has": ["axioval:example.role.wall"], "hasNot": ["axioval:example.role.load-bearing-wall"]}
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.4.0",
+      "digests": [
+        "sha256:b3b9d2f882975141c86cbd7810f418dd4159b396908817f740d707026313e6ee",
+        "sha256:eaec14204b7c1f027ebd78877ed8e45fc0b93fc8a17bc1ccd3947519bfb16d0a",
+        "sha256:d044e26c08ccc992d3de72d7cb1a7bad31ee7d7df466343d5a75371c4202889e"
+      ]
+    },
+    {
+      "id": "roles-07",
+      "title": "roles need format 0.4.0",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.3.0",
+              "package": {
+                "id": "axioval:example.roles",
+                "name": {"default": "Example roles"},
+                "version": "0.4.0",
+                "description": {"default": "What the rules mean by their objects."}
+              },
+              "roles": {
+                "axioval:example.role.wall": {
+                  "id": "axioval:example.role.wall",
+                  "name": {"default": "Wall"},
+                  "description": {"default": "What encloses or divides, upright."},
+                  "objectKind": "physical"
+                },
+                "axioval:example.role.load-bearing-wall": {
+                  "id": "axioval:example.role.load-bearing-wall",
+                  "name": {"default": "Load-bearing wall"},
+                  "kindOf": ["axioval:example.role.wall"],
+                  "citations": [{"id": "policy", "sourceId": "axioval:example.roles-policy"}]
+                }
+              },
+              "sources": {
+                "axioval:example.roles-policy": {
+                  "id": "axioval:example.roles-policy",
+                  "kind": "projectPolicy",
+                  "designation": "AXV-EXAMPLE-ROLES",
+                  "title": {"default": "Example roles"}
+                }
+              },
+              "properties": {
+                "axioval:example.rating": {"id": "axioval:example.rating", "name": {"default": "Rating"}, "valueKind": "string"}
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "roles-08",
+      "title": "a property without external names needs format 0.4.0",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.3.0",
+              "package": {
+                "id": "axioval:example.roles",
+                "name": {"default": "Example roles"},
+                "version": "0.4.0",
+                "description": {"default": "What the rules mean by their objects."}
+              },
+              "properties": {
+                "axioval:example.rating": {"id": "axioval:example.rating", "name": {"default": "Rating"}, "valueKind": "string"}
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "roles-09",
+      "title": "a role is declared under its id",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.roles",
+                "name": {"default": "Example roles"},
+                "version": "0.4.0",
+                "description": {"default": "What the rules mean by their objects."}
+              },
+              "roles": {
+                "axioval:example.role.load-bearing-wall": {
+                  "id": "axioval:example.role.load-bearing-wall",
+                  "name": {"default": "Load-bearing wall"},
+                  "kindOf": ["axioval:example.role.wall"],
+                  "citations": [{"id": "policy", "sourceId": "axioval:example.roles-policy"}]
+                },
+                "axioval:example.role.door": {
+                  "id": "axioval:example.role.wall",
+                  "name": {"default": "Wall"},
+                  "description": {"default": "What encloses or divides, upright."},
+                  "objectKind": "physical"
+                }
+              },
+              "sources": {
+                "axioval:example.roles-policy": {
+                  "id": "axioval:example.roles-policy",
+                  "kind": "projectPolicy",
+                  "designation": "AXV-EXAMPLE-ROLES",
+                  "title": {"default": "Example roles"}
+                }
+              },
+              "properties": {
+                "axioval:example.rating": {"id": "axioval:example.rating", "name": {"default": "Rating"}, "valueKind": "string"}
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "roles-10",
+      "title": "a role states no external name",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.roles",
+                "name": {"default": "Example roles"},
+                "version": "0.4.0",
+                "description": {"default": "What the rules mean by their objects."}
+              },
+              "roles": {
+                "axioval:example.role.wall": {
+                  "id": "axioval:example.role.wall",
+                  "name": {"default": "Wall"},
+                  "description": {"default": "What encloses or divides, upright."},
+                  "objectKind": "physical",
+                  "externalNames": [
+                    {"typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3", "name": "IfcWall"}
+                  ]
+                },
+                "axioval:example.role.load-bearing-wall": {
+                  "id": "axioval:example.role.load-bearing-wall",
+                  "name": {"default": "Load-bearing wall"},
+                  "kindOf": ["axioval:example.role.wall"],
+                  "citations": [{"id": "policy", "sourceId": "axioval:example.roles-policy"}]
+                }
+              },
+              "sources": {
+                "axioval:example.roles-policy": {
+                  "id": "axioval:example.roles-policy",
+                  "kind": "projectPolicy",
+                  "designation": "AXV-EXAMPLE-ROLES",
+                  "title": {"default": "Example roles"}
+                }
+              },
+              "properties": {
+                "axioval:example.rating": {"id": "axioval:example.rating", "name": {"default": "Rating"}, "valueKind": "string"}
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "roles-11",
+      "title": "a role is of a known kind of object",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.roles",
+                "name": {"default": "Example roles"},
+                "version": "0.4.0",
+                "description": {"default": "What the rules mean by their objects."}
+              },
+              "roles": {
+                "axioval:example.role.wall": {
+                  "id": "axioval:example.role.wall",
+                  "name": {"default": "Wall"},
+                  "description": {"default": "What encloses or divides, upright."},
+                  "objectKind": "roof"
+                },
+                "axioval:example.role.load-bearing-wall": {
+                  "id": "axioval:example.role.load-bearing-wall",
+                  "name": {"default": "Load-bearing wall"},
+                  "kindOf": ["axioval:example.role.wall"],
+                  "citations": [{"id": "policy", "sourceId": "axioval:example.roles-policy"}]
+                }
+              },
+              "sources": {
+                "axioval:example.roles-policy": {
+                  "id": "axioval:example.roles-policy",
+                  "kind": "projectPolicy",
+                  "designation": "AXV-EXAMPLE-ROLES",
+                  "title": {"default": "Example roles"}
+                }
+              },
+              "properties": {
+                "axioval:example.rating": {"id": "axioval:example.rating", "name": {"default": "Rating"}, "valueKind": "string"}
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "roles-12",
+      "title": "a mapping speaks of a type system",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.roles",
+                "name": {"default": "Example roles"},
+                "version": "0.4.0",
+                "description": {"default": "What the rules mean by their objects."}
+              },
+              "roles": {
+                "axioval:example.role.wall": {
+                  "id": "axioval:example.role.wall",
+                  "name": {"default": "Wall"},
+                  "description": {"default": "What encloses or divides, upright."},
+                  "objectKind": "physical"
+                },
+                "axioval:example.role.load-bearing-wall": {
+                  "id": "axioval:example.role.load-bearing-wall",
+                  "name": {"default": "Load-bearing wall"},
+                  "kindOf": ["axioval:example.role.wall"],
+                  "citations": [{"id": "policy", "sourceId": "axioval:example.roles-policy"}]
+                }
+              },
+              "sources": {
+                "axioval:example.roles-policy": {
+                  "id": "axioval:example.roles-policy",
+                  "kind": "projectPolicy",
+                  "designation": "AXV-EXAMPLE-ROLES",
+                  "title": {"default": "Example roles"}
+                }
+              },
+              "properties": {
+                "axioval:example.rating": {"id": "axioval:example.rating", "name": {"default": "Rating"}, "valueKind": "string"}
+              }
+            },
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.ifc-mapping",
+                "name": {"default": "IFC mapping"},
+                "version": "0.4.0",
+                "description": {"default": "How IFC states the roles."}
+              },
+              "objectTypes": {
+                "axioval:example.map.wall": {
+                  "id": "axioval:example.map.wall",
+                  "name": {"default": "Wall"},
+                  "externalNames": [
+                    {"typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3", "name": "IfcWall"}
+                  ]
+                }
+              },
+              "properties": {
+                "axioval:example.map.load-bearing": {
+                  "id": "axioval:example.map.load-bearing",
+                  "name": {"default": "Load bearing"},
+                  "valueKind": "boolean",
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "LoadBearing"
+                    }
+                  ]
+                },
+                "axioval:example.map.rating": {
+                  "id": "axioval:example.map.rating",
+                  "name": {"default": "Fire rating"},
+                  "valueKind": "string",
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "FireRating"
+                    }
+                  ]
+                }
+              },
+              "propertySets": {
+                "axioval:example.map.common": {
+                  "id": "axioval:example.map.common",
+                  "name": {"default": "Common"},
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "Pset_WallCommon"
+                    }
+                  ]
+                }
+              },
+              "mappings": [
+                {
+                  "typeSystems": [],
+                  "roles": {
+                    "axioval:example.role.wall": {"selector": {"kind": "entityType", "objectType": "axioval:example.map.wall"}},
+                    "axioval:example.role.load-bearing-wall": {
+                      "selector": {
+                        "kind": "certain",
+                        "operand": {
+                          "kind": "allOf",
+                          "operands": [
+                            {"kind": "role", "role": "axioval:example.role.wall"},
+                            {
+                              "kind": "property",
+                              "property": "axioval:example.map.load-bearing",
+                              "propertySet": "axioval:example.map.common",
+                              "operator": "equals",
+                              "value": {"type": "boolean", "value": true}
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "properties": {
+                    "axioval:example.rating": {
+                      "expression": {
+                        "kind": "property",
+                        "property": "axioval:example.map.rating",
+                        "propertySet": "axioval:example.map.common"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "roles-13",
+      "title": "a role mapping has a selector",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.roles",
+                "name": {"default": "Example roles"},
+                "version": "0.4.0",
+                "description": {"default": "What the rules mean by their objects."}
+              },
+              "roles": {
+                "axioval:example.role.wall": {
+                  "id": "axioval:example.role.wall",
+                  "name": {"default": "Wall"},
+                  "description": {"default": "What encloses or divides, upright."},
+                  "objectKind": "physical"
+                },
+                "axioval:example.role.load-bearing-wall": {
+                  "id": "axioval:example.role.load-bearing-wall",
+                  "name": {"default": "Load-bearing wall"},
+                  "kindOf": ["axioval:example.role.wall"],
+                  "citations": [{"id": "policy", "sourceId": "axioval:example.roles-policy"}]
+                }
+              },
+              "sources": {
+                "axioval:example.roles-policy": {
+                  "id": "axioval:example.roles-policy",
+                  "kind": "projectPolicy",
+                  "designation": "AXV-EXAMPLE-ROLES",
+                  "title": {"default": "Example roles"}
+                }
+              },
+              "properties": {
+                "axioval:example.rating": {"id": "axioval:example.rating", "name": {"default": "Rating"}, "valueKind": "string"}
+              }
+            },
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.ifc-mapping",
+                "name": {"default": "IFC mapping"},
+                "version": "0.4.0",
+                "description": {"default": "How IFC states the roles."}
+              },
+              "objectTypes": {
+                "axioval:example.map.wall": {
+                  "id": "axioval:example.map.wall",
+                  "name": {"default": "Wall"},
+                  "externalNames": [
+                    {"typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3", "name": "IfcWall"}
+                  ]
+                }
+              },
+              "properties": {
+                "axioval:example.map.load-bearing": {
+                  "id": "axioval:example.map.load-bearing",
+                  "name": {"default": "Load bearing"},
+                  "valueKind": "boolean",
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "LoadBearing"
+                    }
+                  ]
+                },
+                "axioval:example.map.rating": {
+                  "id": "axioval:example.map.rating",
+                  "name": {"default": "Fire rating"},
+                  "valueKind": "string",
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "FireRating"
+                    }
+                  ]
+                }
+              },
+              "propertySets": {
+                "axioval:example.map.common": {
+                  "id": "axioval:example.map.common",
+                  "name": {"default": "Common"},
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "Pset_WallCommon"
+                    }
+                  ]
+                }
+              },
+              "mappings": [
+                {
+                  "typeSystems": ["https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3"],
+                  "roles": {
+                    "axioval:example.role.wall": {},
+                    "axioval:example.role.load-bearing-wall": {
+                      "selector": {
+                        "kind": "certain",
+                        "operand": {
+                          "kind": "allOf",
+                          "operands": [
+                            {"kind": "role", "role": "axioval:example.role.wall"},
+                            {
+                              "kind": "property",
+                              "property": "axioval:example.map.load-bearing",
+                              "propertySet": "axioval:example.map.common",
+                              "operator": "equals",
+                              "value": {"type": "boolean", "value": true}
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "properties": {
+                    "axioval:example.rating": {
+                      "expression": {
+                        "kind": "property",
+                        "property": "axioval:example.map.rating",
+                        "propertySet": "axioval:example.map.common"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "roles-14",
+      "title": "a role names a role by an id",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.4.0"},
+        {"op": "add", "path": "/ruleset/definitionPackages/-", "value": "axioval:example.roles"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {"kind": "role", "role": "axioval:example.role.load-bearing-wall"}
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/definitions/-",
+          "value": {
+            "schemaVersion": "0.4.0",
+            "package": {
+              "id": "axioval:example.roles",
+              "name": {"default": "Example roles"},
+              "version": "0.4.0",
+              "description": {"default": "What the rules mean by their objects."}
+            },
+            "roles": {
+              "axioval:example.role.wall": {
+                "id": "axioval:example.role.wall",
+                "name": {"default": "Wall"},
+                "description": {"default": "What encloses or divides, upright."},
+                "objectKind": "physical"
+              },
+              "axioval:example.role.load-bearing-wall": {
+                "id": "axioval:example.role.load-bearing-wall",
+                "name": {"default": "Load-bearing wall"},
+                "kindOf": ["axioval:example.role.wall"],
+                "citations": [{"id": "policy", "sourceId": "axioval:example.roles-policy"}]
+              }
+            },
+            "sources": {
+              "axioval:example.roles-policy": {
+                "id": "axioval:example.roles-policy",
+                "kind": "projectPolicy",
+                "designation": "AXV-EXAMPLE-ROLES",
+                "title": {"default": "Example roles"}
+              }
+            },
+            "properties": {
+              "axioval:example.rating": {"id": "axioval:example.rating", "name": {"default": "Rating"}, "valueKind": "string"}
+            }
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {"kind": "role", "role": "wall"}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "roles-15",
+      "title": "no package declares the role",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.4.0"},
+        {"op": "add", "path": "/ruleset/definitionPackages/-", "value": "axioval:example.roles"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {"kind": "role", "role": "axioval:example.role.load-bearing-wall"}
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {"kind": "role", "role": "axioval:example.role.roof"}
+        },
+        {
+          "op": "add",
+          "path": "/definitions/-",
+          "value": {
+            "schemaVersion": "0.4.0",
+            "package": {
+              "id": "axioval:example.roles",
+              "name": {"default": "Example roles"},
+              "version": "0.4.0",
+              "description": {"default": "What the rules mean by their objects."}
+            },
+            "roles": {
+              "axioval:example.role.wall": {
+                "id": "axioval:example.role.wall",
+                "name": {"default": "Wall"},
+                "description": {"default": "What encloses or divides, upright."},
+                "objectKind": "physical"
+              },
+              "axioval:example.role.load-bearing-wall": {
+                "id": "axioval:example.role.load-bearing-wall",
+                "name": {"default": "Load-bearing wall"},
+                "kindOf": ["axioval:example.role.wall"],
+                "citations": [{"id": "policy", "sourceId": "axioval:example.roles-policy"}]
+              }
+            },
+            "sources": {
+              "axioval:example.roles-policy": {
+                "id": "axioval:example.roles-policy",
+                "kind": "projectPolicy",
+                "designation": "AXV-EXAMPLE-ROLES",
+                "title": {"default": "Example roles"}
+              }
+            },
+            "properties": {
+              "axioval:example.rating": {"id": "axioval:example.rating", "name": {"default": "Rating"}, "valueKind": "string"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "roles-16",
+      "title": "a role is a kind of one no package declares",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.roles",
+                "name": {"default": "Example roles"},
+                "version": "0.4.0",
+                "description": {"default": "What the rules mean by their objects."}
+              },
+              "roles": {
+                "axioval:example.role.load-bearing-wall": {
+                  "id": "axioval:example.role.load-bearing-wall",
+                  "name": {"default": "Load-bearing wall"},
+                  "kindOf": ["axioval:example.role.wall"],
+                  "citations": [{"id": "policy", "sourceId": "axioval:example.roles-policy"}]
+                }
+              },
+              "sources": {
+                "axioval:example.roles-policy": {
+                  "id": "axioval:example.roles-policy",
+                  "kind": "projectPolicy",
+                  "designation": "AXV-EXAMPLE-ROLES",
+                  "title": {"default": "Example roles"}
+                }
+              },
+              "properties": {
+                "axioval:example.rating": {"id": "axioval:example.rating", "name": {"default": "Rating"}, "valueKind": "string"}
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "roles-17",
+      "title": "a role is a kind of itself",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.roles",
+                "name": {"default": "Example roles"},
+                "version": "0.4.0",
+                "description": {"default": "What the rules mean by their objects."}
+              },
+              "roles": {
+                "axioval:example.role.wall": {
+                  "id": "axioval:example.role.wall",
+                  "name": {"default": "Wall"},
+                  "description": {"default": "What encloses or divides, upright."},
+                  "objectKind": "physical",
+                  "kindOf": ["axioval:example.role.load-bearing-wall"]
+                },
+                "axioval:example.role.load-bearing-wall": {
+                  "id": "axioval:example.role.load-bearing-wall",
+                  "name": {"default": "Load-bearing wall"},
+                  "kindOf": ["axioval:example.role.wall"],
+                  "citations": [{"id": "policy", "sourceId": "axioval:example.roles-policy"}]
+                }
+              },
+              "sources": {
+                "axioval:example.roles-policy": {
+                  "id": "axioval:example.roles-policy",
+                  "kind": "projectPolicy",
+                  "designation": "AXV-EXAMPLE-ROLES",
+                  "title": {"default": "Example roles"}
+                }
+              },
+              "properties": {
+                "axioval:example.rating": {"id": "axioval:example.rating", "name": {"default": "Rating"}, "valueKind": "string"}
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "roles-18",
+      "title": "a rule set uses a package of mappings",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.4.0"},
+        {"op": "add", "path": "/ruleset/definitionPackages/-", "value": "axioval:example.roles"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {"kind": "role", "role": "axioval:example.role.load-bearing-wall"}
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {"op": "add", "path": "/ruleset/definitionPackages/-", "value": "axioval:example.ifc-mapping"},
+        {
+          "op": "add",
+          "path": "/definitions/-",
+          "value": {
+            "schemaVersion": "0.4.0",
+            "package": {
+              "id": "axioval:example.roles",
+              "name": {"default": "Example roles"},
+              "version": "0.4.0",
+              "description": {"default": "What the rules mean by their objects."}
+            },
+            "roles": {
+              "axioval:example.role.wall": {
+                "id": "axioval:example.role.wall",
+                "name": {"default": "Wall"},
+                "description": {"default": "What encloses or divides, upright."},
+                "objectKind": "physical"
+              },
+              "axioval:example.role.load-bearing-wall": {
+                "id": "axioval:example.role.load-bearing-wall",
+                "name": {"default": "Load-bearing wall"},
+                "kindOf": ["axioval:example.role.wall"],
+                "citations": [{"id": "policy", "sourceId": "axioval:example.roles-policy"}]
+              }
+            },
+            "sources": {
+              "axioval:example.roles-policy": {
+                "id": "axioval:example.roles-policy",
+                "kind": "projectPolicy",
+                "designation": "AXV-EXAMPLE-ROLES",
+                "title": {"default": "Example roles"}
+              }
+            },
+            "properties": {
+              "axioval:example.rating": {"id": "axioval:example.rating", "name": {"default": "Rating"}, "valueKind": "string"}
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/-",
+          "value": {
+            "schemaVersion": "0.4.0",
+            "package": {
+              "id": "axioval:example.ifc-mapping",
+              "name": {"default": "IFC mapping"},
+              "version": "0.4.0",
+              "description": {"default": "How IFC states the roles."}
+            },
+            "objectTypes": {
+              "axioval:example.map.wall": {
+                "id": "axioval:example.map.wall",
+                "name": {"default": "Wall"},
+                "externalNames": [
+                  {"typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3", "name": "IfcWall"}
+                ]
+              }
+            },
+            "properties": {
+              "axioval:example.map.load-bearing": {
+                "id": "axioval:example.map.load-bearing",
+                "name": {"default": "Load bearing"},
+                "valueKind": "boolean",
+                "externalNames": [
+                  {
+                    "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                    "name": "LoadBearing"
+                  }
+                ]
+              },
+              "axioval:example.map.rating": {
+                "id": "axioval:example.map.rating",
+                "name": {"default": "Fire rating"},
+                "valueKind": "string",
+                "externalNames": [
+                  {
+                    "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                    "name": "FireRating"
+                  }
+                ]
+              }
+            },
+            "propertySets": {
+              "axioval:example.map.common": {
+                "id": "axioval:example.map.common",
+                "name": {"default": "Common"},
+                "externalNames": [
+                  {
+                    "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                    "name": "Pset_WallCommon"
+                  }
+                ]
+              }
+            },
+            "mappings": [
+              {
+                "typeSystems": ["https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3"],
+                "roles": {
+                  "axioval:example.role.wall": {"selector": {"kind": "entityType", "objectType": "axioval:example.map.wall"}},
+                  "axioval:example.role.load-bearing-wall": {
+                    "selector": {
+                      "kind": "certain",
+                      "operand": {
+                        "kind": "allOf",
+                        "operands": [
+                          {"kind": "role", "role": "axioval:example.role.wall"},
+                          {
+                            "kind": "property",
+                            "property": "axioval:example.map.load-bearing",
+                            "propertySet": "axioval:example.map.common",
+                            "operator": "equals",
+                            "value": {"type": "boolean", "value": true}
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "properties": {
+                  "axioval:example.rating": {
+                    "expression": {
+                      "kind": "property",
+                      "property": "axioval:example.map.rating",
+                      "propertySet": "axioval:example.map.common"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "roles-19",
+      "title": "a mapping names an object type its package does not declare",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.roles",
+                "name": {"default": "Example roles"},
+                "version": "0.4.0",
+                "description": {"default": "What the rules mean by their objects."}
+              },
+              "roles": {
+                "axioval:example.role.wall": {
+                  "id": "axioval:example.role.wall",
+                  "name": {"default": "Wall"},
+                  "description": {"default": "What encloses or divides, upright."},
+                  "objectKind": "physical"
+                },
+                "axioval:example.role.load-bearing-wall": {
+                  "id": "axioval:example.role.load-bearing-wall",
+                  "name": {"default": "Load-bearing wall"},
+                  "kindOf": ["axioval:example.role.wall"],
+                  "citations": [{"id": "policy", "sourceId": "axioval:example.roles-policy"}]
+                }
+              },
+              "sources": {
+                "axioval:example.roles-policy": {
+                  "id": "axioval:example.roles-policy",
+                  "kind": "projectPolicy",
+                  "designation": "AXV-EXAMPLE-ROLES",
+                  "title": {"default": "Example roles"}
+                }
+              },
+              "properties": {
+                "axioval:example.rating": {"id": "axioval:example.rating", "name": {"default": "Rating"}, "valueKind": "string"}
+              }
+            },
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.ifc-mapping",
+                "name": {"default": "IFC mapping"},
+                "version": "0.4.0",
+                "description": {"default": "How IFC states the roles."}
+              },
+              "objectTypes": {
+                "axioval:example.map.wall": {
+                  "id": "axioval:example.map.wall",
+                  "name": {"default": "Wall"},
+                  "externalNames": [
+                    {"typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3", "name": "IfcWall"}
+                  ]
+                }
+              },
+              "properties": {
+                "axioval:example.map.load-bearing": {
+                  "id": "axioval:example.map.load-bearing",
+                  "name": {"default": "Load bearing"},
+                  "valueKind": "boolean",
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "LoadBearing"
+                    }
+                  ]
+                },
+                "axioval:example.map.rating": {
+                  "id": "axioval:example.map.rating",
+                  "name": {"default": "Fire rating"},
+                  "valueKind": "string",
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "FireRating"
+                    }
+                  ]
+                }
+              },
+              "propertySets": {
+                "axioval:example.map.common": {
+                  "id": "axioval:example.map.common",
+                  "name": {"default": "Common"},
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "Pset_WallCommon"
+                    }
+                  ]
+                }
+              },
+              "mappings": [
+                {
+                  "typeSystems": ["https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3"],
+                  "roles": {
+                    "axioval:example.role.wall": {"selector": {"kind": "entityType", "objectType": "axioval:example.map.slab"}},
+                    "axioval:example.role.load-bearing-wall": {
+                      "selector": {
+                        "kind": "certain",
+                        "operand": {
+                          "kind": "allOf",
+                          "operands": [
+                            {"kind": "role", "role": "axioval:example.role.wall"},
+                            {
+                              "kind": "property",
+                              "property": "axioval:example.map.load-bearing",
+                              "propertySet": "axioval:example.map.common",
+                              "operator": "equals",
+                              "value": {"type": "boolean", "value": true}
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "properties": {
+                    "axioval:example.rating": {
+                      "expression": {
+                        "kind": "property",
+                        "property": "axioval:example.map.rating",
+                        "propertySet": "axioval:example.map.common"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "roles-20",
+      "title": "a mapping reads a rule's outcome",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.roles",
+                "name": {"default": "Example roles"},
+                "version": "0.4.0",
+                "description": {"default": "What the rules mean by their objects."}
+              },
+              "roles": {
+                "axioval:example.role.wall": {
+                  "id": "axioval:example.role.wall",
+                  "name": {"default": "Wall"},
+                  "description": {"default": "What encloses or divides, upright."},
+                  "objectKind": "physical"
+                },
+                "axioval:example.role.load-bearing-wall": {
+                  "id": "axioval:example.role.load-bearing-wall",
+                  "name": {"default": "Load-bearing wall"},
+                  "kindOf": ["axioval:example.role.wall"],
+                  "citations": [{"id": "policy", "sourceId": "axioval:example.roles-policy"}]
+                }
+              },
+              "sources": {
+                "axioval:example.roles-policy": {
+                  "id": "axioval:example.roles-policy",
+                  "kind": "projectPolicy",
+                  "designation": "AXV-EXAMPLE-ROLES",
+                  "title": {"default": "Example roles"}
+                }
+              },
+              "properties": {
+                "axioval:example.rating": {"id": "axioval:example.rating", "name": {"default": "Rating"}, "valueKind": "string"}
+              }
+            },
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.ifc-mapping",
+                "name": {"default": "IFC mapping"},
+                "version": "0.4.0",
+                "description": {"default": "How IFC states the roles."}
+              },
+              "objectTypes": {
+                "axioval:example.map.wall": {
+                  "id": "axioval:example.map.wall",
+                  "name": {"default": "Wall"},
+                  "externalNames": [
+                    {"typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3", "name": "IfcWall"}
+                  ]
+                }
+              },
+              "properties": {
+                "axioval:example.map.load-bearing": {
+                  "id": "axioval:example.map.load-bearing",
+                  "name": {"default": "Load bearing"},
+                  "valueKind": "boolean",
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "LoadBearing"
+                    }
+                  ]
+                },
+                "axioval:example.map.rating": {
+                  "id": "axioval:example.map.rating",
+                  "name": {"default": "Fire rating"},
+                  "valueKind": "string",
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "FireRating"
+                    }
+                  ]
+                }
+              },
+              "propertySets": {
+                "axioval:example.map.common": {
+                  "id": "axioval:example.map.common",
+                  "name": {"default": "Common"},
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "Pset_WallCommon"
+                    }
+                  ]
+                }
+              },
+              "mappings": [
+                {
+                  "typeSystems": ["https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3"],
+                  "roles": {
+                    "axioval:example.role.wall": {"selector": {"kind": "ruleOutcome", "rule": "wall-reference-required", "outcome": "passed"}},
+                    "axioval:example.role.load-bearing-wall": {
+                      "selector": {
+                        "kind": "certain",
+                        "operand": {
+                          "kind": "allOf",
+                          "operands": [
+                            {"kind": "role", "role": "axioval:example.role.wall"},
+                            {
+                              "kind": "property",
+                              "property": "axioval:example.map.load-bearing",
+                              "propertySet": "axioval:example.map.common",
+                              "operator": "equals",
+                              "value": {"type": "boolean", "value": true}
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "properties": {
+                    "axioval:example.rating": {
+                      "expression": {
+                        "kind": "property",
+                        "property": "axioval:example.map.rating",
+                        "propertySet": "axioval:example.map.common"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "roles-21",
+      "title": "two roles are recognised by one another",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.roles",
+                "name": {"default": "Example roles"},
+                "version": "0.4.0",
+                "description": {"default": "What the rules mean by their objects."}
+              },
+              "roles": {
+                "axioval:example.role.wall": {
+                  "id": "axioval:example.role.wall",
+                  "name": {"default": "Wall"},
+                  "description": {"default": "What encloses or divides, upright."},
+                  "objectKind": "physical"
+                },
+                "axioval:example.role.load-bearing-wall": {
+                  "id": "axioval:example.role.load-bearing-wall",
+                  "name": {"default": "Load-bearing wall"},
+                  "kindOf": ["axioval:example.role.wall"],
+                  "citations": [{"id": "policy", "sourceId": "axioval:example.roles-policy"}]
+                }
+              },
+              "sources": {
+                "axioval:example.roles-policy": {
+                  "id": "axioval:example.roles-policy",
+                  "kind": "projectPolicy",
+                  "designation": "AXV-EXAMPLE-ROLES",
+                  "title": {"default": "Example roles"}
+                }
+              },
+              "properties": {
+                "axioval:example.rating": {"id": "axioval:example.rating", "name": {"default": "Rating"}, "valueKind": "string"}
+              }
+            },
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.ifc-mapping",
+                "name": {"default": "IFC mapping"},
+                "version": "0.4.0",
+                "description": {"default": "How IFC states the roles."}
+              },
+              "objectTypes": {
+                "axioval:example.map.wall": {
+                  "id": "axioval:example.map.wall",
+                  "name": {"default": "Wall"},
+                  "externalNames": [
+                    {"typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3", "name": "IfcWall"}
+                  ]
+                }
+              },
+              "properties": {
+                "axioval:example.map.load-bearing": {
+                  "id": "axioval:example.map.load-bearing",
+                  "name": {"default": "Load bearing"},
+                  "valueKind": "boolean",
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "LoadBearing"
+                    }
+                  ]
+                },
+                "axioval:example.map.rating": {
+                  "id": "axioval:example.map.rating",
+                  "name": {"default": "Fire rating"},
+                  "valueKind": "string",
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "FireRating"
+                    }
+                  ]
+                }
+              },
+              "propertySets": {
+                "axioval:example.map.common": {
+                  "id": "axioval:example.map.common",
+                  "name": {"default": "Common"},
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "Pset_WallCommon"
+                    }
+                  ]
+                }
+              },
+              "mappings": [
+                {
+                  "typeSystems": ["https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3"],
+                  "roles": {
+                    "axioval:example.role.wall": {"selector": {"kind": "role", "role": "axioval:example.role.load-bearing-wall"}},
+                    "axioval:example.role.load-bearing-wall": {"selector": {"kind": "role", "role": "axioval:example.role.wall"}}
+                  },
+                  "properties": {
+                    "axioval:example.rating": {
+                      "expression": {
+                        "kind": "property",
+                        "property": "axioval:example.map.rating",
+                        "propertySet": "axioval:example.map.common"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "roles-22",
+      "title": "a mapping states a property that has names of its own",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.4.0"},
+        {"op": "add", "path": "/ruleset/definitionPackages/-", "value": "axioval:example.roles"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {"kind": "role", "role": "axioval:example.role.load-bearing-wall"}
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/definitions/-",
+          "value": {
+            "schemaVersion": "0.4.0",
+            "package": {
+              "id": "axioval:example.roles",
+              "name": {"default": "Example roles"},
+              "version": "0.4.0",
+              "description": {"default": "What the rules mean by their objects."}
+            },
+            "roles": {
+              "axioval:example.role.wall": {
+                "id": "axioval:example.role.wall",
+                "name": {"default": "Wall"},
+                "description": {"default": "What encloses or divides, upright."},
+                "objectKind": "physical"
+              },
+              "axioval:example.role.load-bearing-wall": {
+                "id": "axioval:example.role.load-bearing-wall",
+                "name": {"default": "Load-bearing wall"},
+                "kindOf": ["axioval:example.role.wall"],
+                "citations": [{"id": "policy", "sourceId": "axioval:example.roles-policy"}]
+              }
+            },
+            "sources": {
+              "axioval:example.roles-policy": {
+                "id": "axioval:example.roles-policy",
+                "kind": "projectPolicy",
+                "designation": "AXV-EXAMPLE-ROLES",
+                "title": {"default": "Example roles"}
+              }
+            },
+            "properties": {
+              "axioval:example.rating": {"id": "axioval:example.rating", "name": {"default": "Rating"}, "valueKind": "string"}
+            }
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/-",
+          "value": {
+            "schemaVersion": "0.4.0",
+            "package": {
+              "id": "axioval:example.ifc-mapping",
+              "name": {"default": "IFC mapping"},
+              "version": "0.4.0",
+              "description": {"default": "How IFC states the roles."}
+            },
+            "objectTypes": {
+              "axioval:example.map.wall": {
+                "id": "axioval:example.map.wall",
+                "name": {"default": "Wall"},
+                "externalNames": [
+                  {"typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3", "name": "IfcWall"}
+                ]
+              }
+            },
+            "properties": {
+              "axioval:example.map.load-bearing": {
+                "id": "axioval:example.map.load-bearing",
+                "name": {"default": "Load bearing"},
+                "valueKind": "boolean",
+                "externalNames": [
+                  {
+                    "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                    "name": "LoadBearing"
+                  }
+                ]
+              },
+              "axioval:example.map.rating": {
+                "id": "axioval:example.map.rating",
+                "name": {"default": "Fire rating"},
+                "valueKind": "string",
+                "externalNames": [
+                  {
+                    "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                    "name": "FireRating"
+                  }
+                ]
+              }
+            },
+            "propertySets": {
+              "axioval:example.map.common": {
+                "id": "axioval:example.map.common",
+                "name": {"default": "Common"},
+                "externalNames": [
+                  {
+                    "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                    "name": "Pset_WallCommon"
+                  }
+                ]
+              }
+            },
+            "mappings": [
+              {
+                "typeSystems": ["https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3"],
+                "roles": {
+                  "axioval:example.role.wall": {"selector": {"kind": "entityType", "objectType": "axioval:example.map.wall"}},
+                  "axioval:example.role.load-bearing-wall": {
+                    "selector": {
+                      "kind": "certain",
+                      "operand": {
+                        "kind": "allOf",
+                        "operands": [
+                          {"kind": "role", "role": "axioval:example.role.wall"},
+                          {
+                            "kind": "property",
+                            "property": "axioval:example.map.load-bearing",
+                            "propertySet": "axioval:example.map.common",
+                            "operator": "equals",
+                            "value": {"type": "boolean", "value": true}
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "properties": {
+                  "axioval:example.rating": {
+                    "expression": {
+                      "kind": "property",
+                      "property": "axioval:example.map.rating",
+                      "propertySet": "axioval:example.map.common"
+                    }
+                  },
+                  "axioval:example.ifc.reference": {
+                    "expression": {
+                      "kind": "property",
+                      "property": "axioval:example.map.rating",
+                      "propertySet": "axioval:example.map.common"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "roles-23",
+      "title": "a mapping reads a property as another kind of value",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.roles",
+                "name": {"default": "Example roles"},
+                "version": "0.4.0",
+                "description": {"default": "What the rules mean by their objects."}
+              },
+              "roles": {
+                "axioval:example.role.wall": {
+                  "id": "axioval:example.role.wall",
+                  "name": {"default": "Wall"},
+                  "description": {"default": "What encloses or divides, upright."},
+                  "objectKind": "physical"
+                },
+                "axioval:example.role.load-bearing-wall": {
+                  "id": "axioval:example.role.load-bearing-wall",
+                  "name": {"default": "Load-bearing wall"},
+                  "kindOf": ["axioval:example.role.wall"],
+                  "citations": [{"id": "policy", "sourceId": "axioval:example.roles-policy"}]
+                }
+              },
+              "sources": {
+                "axioval:example.roles-policy": {
+                  "id": "axioval:example.roles-policy",
+                  "kind": "projectPolicy",
+                  "designation": "AXV-EXAMPLE-ROLES",
+                  "title": {"default": "Example roles"}
+                }
+              },
+              "properties": {
+                "axioval:example.rating": {"id": "axioval:example.rating", "name": {"default": "Rating"}, "valueKind": "string"}
+              }
+            },
+            {
+              "schemaVersion": "0.4.0",
+              "package": {
+                "id": "axioval:example.ifc-mapping",
+                "name": {"default": "IFC mapping"},
+                "version": "0.4.0",
+                "description": {"default": "How IFC states the roles."}
+              },
+              "objectTypes": {
+                "axioval:example.map.wall": {
+                  "id": "axioval:example.map.wall",
+                  "name": {"default": "Wall"},
+                  "externalNames": [
+                    {"typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3", "name": "IfcWall"}
+                  ]
+                }
+              },
+              "properties": {
+                "axioval:example.map.load-bearing": {
+                  "id": "axioval:example.map.load-bearing",
+                  "name": {"default": "Load bearing"},
+                  "valueKind": "boolean",
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "LoadBearing"
+                    }
+                  ]
+                },
+                "axioval:example.map.rating": {
+                  "id": "axioval:example.map.rating",
+                  "name": {"default": "Fire rating"},
+                  "valueKind": "string",
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "FireRating"
+                    }
+                  ]
+                }
+              },
+              "propertySets": {
+                "axioval:example.map.common": {
+                  "id": "axioval:example.map.common",
+                  "name": {"default": "Common"},
+                  "externalNames": [
+                    {
+                      "typeSystem": "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3",
+                      "name": "Pset_WallCommon"
+                    }
+                  ]
+                }
+              },
+              "mappings": [
+                {
+                  "typeSystems": ["https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3"],
+                  "roles": {
+                    "axioval:example.role.wall": {"selector": {"kind": "entityType", "objectType": "axioval:example.map.wall"}},
+                    "axioval:example.role.load-bearing-wall": {
+                      "selector": {
+                        "kind": "certain",
+                        "operand": {
+                          "kind": "allOf",
+                          "operands": [
+                            {"kind": "role", "role": "axioval:example.role.wall"},
+                            {
+                              "kind": "property",
+                              "property": "axioval:example.map.load-bearing",
+                              "propertySet": "axioval:example.map.common",
+                              "operator": "equals",
+                              "value": {"type": "boolean", "value": true}
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "properties": {
+                    "axioval:example.rating": {
+                      "expression": {
+                        "kind": "property",
+                        "property": "axioval:example.map.load-bearing",
+                        "propertySet": "axioval:example.map.common"
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "roles-24",
+      "title": "a property without names is named with a property set",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.4.0"},
+        {"op": "add", "path": "/ruleset/definitionPackages/-", "value": "axioval:example.roles"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {"kind": "role", "role": "axioval:example.role.load-bearing-wall"}
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/property",
+          "value": {
+            "type": "propertyReference",
+            "property": "axioval:example.rating",
+            "propertySet": "axioval:example.ifc.pset-wall-common"
+          }
+        },
+        {
+          "op": "add",
+          "path": "/definitions/-",
+          "value": {
+            "schemaVersion": "0.4.0",
+            "package": {
+              "id": "axioval:example.roles",
+              "name": {"default": "Example roles"},
+              "version": "0.4.0",
+              "description": {"default": "What the rules mean by their objects."}
+            },
+            "roles": {
+              "axioval:example.role.wall": {
+                "id": "axioval:example.role.wall",
+                "name": {"default": "Wall"},
+                "description": {"default": "What encloses or divides, upright."},
+                "objectKind": "physical"
+              },
+              "axioval:example.role.load-bearing-wall": {
+                "id": "axioval:example.role.load-bearing-wall",
+                "name": {"default": "Load-bearing wall"},
+                "kindOf": ["axioval:example.role.wall"],
+                "citations": [{"id": "policy", "sourceId": "axioval:example.roles-policy"}]
+              }
+            },
+            "sources": {
+              "axioval:example.roles-policy": {
+                "id": "axioval:example.roles-policy",
+                "kind": "projectPolicy",
+                "designation": "AXV-EXAMPLE-ROLES",
+                "title": {"default": "Example roles"}
+              }
+            },
+            "properties": {
+              "axioval:example.rating": {"id": "axioval:example.rating", "name": {"default": "Rating"}, "valueKind": "string"}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    }
+  ]
+}

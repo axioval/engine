@@ -15,6 +15,8 @@
 //!   rules;
 //! - one sheet per [report table](axioval_ir::ReportTable), in report
 //!   order (by rule, then table name);
+//! - the [`ROLES_SHEET`], where rules name roles: what the mappings recognised
+//!   for each in each source;
 //! - the [`PACKAGES_SHEET`], when the host names them: the rulesets checked
 //!   and the definition packages they used, by version and content.
 //!
@@ -49,9 +51,9 @@ use axioval_ir::causes::{Cause, accounted};
 use axioval_ir::names::{CITED, Names};
 use axioval_ir::wording::Locale;
 use axioval_ir::{
-    CheckedRuleSet, EvidenceCheck, Finding, Location, NotEvaluated, NotEvaluatedReason, ObjectId,
-    Project, Report, ReportColumn, ReportColumnKind, ReportTable, ReportValue, RuleId, Scope,
-    Severity,
+    CheckedMapping, CheckedRuleSet, EvidenceCheck, Finding, Location, NotEvaluated,
+    NotEvaluatedReason, ObjectId, Project, Report, ReportColumn, ReportColumnKind, ReportTable,
+    ReportValue, RuleId, Scope, Severity,
 };
 use rust_xlsxwriter::{
     Color, DocProperties, ExcelDateTime, Format, FormatPattern, Workbook, Worksheet, XlsxError,
@@ -92,6 +94,8 @@ pub enum ExportError {
 
 /// Name of the sheet naming the rule packages that were checked.
 pub const PACKAGES_SHEET: &str = "Packages";
+/// Name of the sheet counting what each role the rules name found.
+pub const ROLES_SHEET: &str = "Roles";
 
 /// How a workbook is written.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -115,6 +119,9 @@ pub struct Options {
     /// (`axioval_engine::ExecutionPlan::packages`), for the
     /// [`PACKAGES_SHEET`]. Without any the workbook has none.
     pub packages: Vec<CheckedRuleSet>,
+    /// The mappings the models were read with
+    /// (`axioval_engine::Mappings::packages`), listed on the same sheet.
+    pub mappings: Vec<CheckedMapping>,
     /// How many of the objects a finding relates its subject to are listed
     /// ([`CITED`] by default); the rest is counted. The JSON report holds all.
     pub cited: usize,
@@ -137,6 +144,7 @@ impl Options {
             names: Names::default(),
             causes: Vec::new(),
             packages: Vec::new(),
+            mappings: Vec::new(),
             cited: CITED,
             title: "Check report".to_owned(),
             locale: Locale::En,
@@ -192,16 +200,19 @@ pub fn export(
     if !report.not_evaluated().is_empty() {
         workbook.push_worksheet(causes_sheet(report, options, &formats)?);
     }
-    let taken =
-        [FINDINGS_SHEET, CAUSES_SHEET, PACKAGES_SHEET].map(|name| say(options.locale, name));
+    let taken = [FINDINGS_SHEET, CAUSES_SHEET, PACKAGES_SHEET, ROLES_SHEET]
+        .map(|name| say(options.locale, name));
     let names = sheet_names_beside(report.tables(), taken);
     for (table, name) in report.tables().iter().zip(names) {
         workbook.push_worksheet(table_sheet(
             report, project, options, &formats, table, &name,
         )?);
     }
-    if !options.packages.is_empty() {
+    if !options.packages.is_empty() || !options.mappings.is_empty() {
         workbook.push_worksheet(packages_sheet(options, &formats)?);
+    }
+    if !report.roles.is_empty() {
+        workbook.push_worksheet(roles_sheet(report, options, &formats)?);
     }
     Ok(workbook.save_to_buffer()?)
 }
@@ -209,15 +220,18 @@ pub fn export(
 /// Sheet names for `tables`, in order: the table's name when no other table
 /// shares it, else its rule id and name, each made a valid sheet name and
 /// unique (case-insensitively, as spreadsheet applications compare them)
-/// among themselves, the [`FINDINGS_SHEET`], the [`CAUSES_SHEET`] and the
-/// [`PACKAGES_SHEET`].
+/// among themselves, the [`FINDINGS_SHEET`], the [`CAUSES_SHEET`], the
+/// [`PACKAGES_SHEET`] and the [`ROLES_SHEET`].
 #[must_use]
 pub fn sheet_names(tables: &[ReportTable]) -> Vec<String> {
-    sheet_names_beside(tables, [FINDINGS_SHEET, CAUSES_SHEET, PACKAGES_SHEET])
+    sheet_names_beside(
+        tables,
+        [FINDINGS_SHEET, CAUSES_SHEET, PACKAGES_SHEET, ROLES_SHEET],
+    )
 }
 
 /// [`sheet_names`] beside the sheets named `taken`.
-fn sheet_names_beside(tables: &[ReportTable], taken: [&str; 3]) -> Vec<String> {
+fn sheet_names_beside(tables: &[ReportTable], taken: [&str; 4]) -> Vec<String> {
     let mut taken: BTreeSet<String> = taken.map(str::to_lowercase).into();
     tables
         .iter()
@@ -361,6 +375,13 @@ const GERMAN: &[(&str, &str)] = &[
     ("version", "Version"),
     ("used by", "genutzt von"),
     ("pinned", "festgelegt"),
+    ("mapping", "Zuordnung"),
+    ("Roles", "Rollen"),
+    ("role", "Rolle"),
+    ("source", "Quelle"),
+    ("undecided", "nicht zu entscheiden"),
+    ("stated", "angegeben"),
+    ("no", "nein"),
     ("format", "Format"),
     ("digest", "Prüfwert"),
     ("cause", "Ursache"),
@@ -577,11 +598,62 @@ fn packages_sheet(options: &Options, formats: &Formats) -> Result<Worksheet, Exp
         });
         std::iter::once(own).chain(used)
     });
+    let mappings = options.mappings.iter().map(|mapping| {
+        [
+            mapping.id.as_str(),
+            &mapping.version,
+            say(locale, "mapping"),
+            "",
+            &mapping.schema_version,
+            &mapping.digest,
+        ]
+    });
+    let rows = rows.chain(mappings);
     let mut last = 0;
     for (row, cells) in (1..).zip(rows) {
         for (column, text) in (0u16..).zip(cells) {
             optional(locale, &mut sheet, row, column, text)?;
         }
+        last = row;
+    }
+    finish(&mut sheet, 0, last, header.len())?;
+    Ok(sheet)
+}
+
+/// What each role found in each source, one row each.
+#[allow(clippy::cast_precision_loss)] // Counts of objects, far below 2^53.
+fn roles_sheet(
+    report: &Report,
+    options: &Options,
+    formats: &Formats,
+) -> Result<Worksheet, ExportError> {
+    let locale = options.locale;
+    let mut sheet = Worksheet::new();
+    sheet.set_name(say(locale, ROLES_SHEET))?;
+    let header = [
+        "role",
+        "name",
+        "source",
+        "stated",
+        "objects",
+        "undecided",
+        "reason",
+    ]
+    .map(|text| say(locale, text).to_owned());
+    text_row(locale, &mut sheet, 0, &header, Some(&formats.header))?;
+    let mut last = 0;
+    for (row, count) in (1..).zip(&report.roles) {
+        let cells = [
+            count.role.as_str(),
+            options.names.role(&count.role, locale).unwrap_or_default(),
+            &count.source.to_string(),
+            say(locale, if count.stated { "yes" } else { "no" }),
+        ]
+        .map(ToOwned::to_owned);
+        write_cells(locale, &mut sheet, row, &cells)?;
+        sheet.write_number(row, 4, count.objects as f64)?;
+        sheet.write_number(row, 5, count.undecided as f64)?;
+        optional(locale, &mut sheet, row, 6, &count.why.join("; "))?;
         last = row;
     }
     finish(&mut sheet, 0, last, header.len())?;

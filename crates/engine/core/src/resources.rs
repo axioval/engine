@@ -352,6 +352,8 @@ impl ResourceObjects {
             | Selector::PropertyPattern { .. }
             | Selector::Classification { .. }
             | Selector::DerivedClass { .. }
+            // A role is one of objects, which a resource object is not.
+            | Selector::Role { .. }
             | Selector::Discipline { .. }
             | Selector::Source { .. }
             | Selector::Expression { .. }

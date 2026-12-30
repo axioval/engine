@@ -18,7 +18,7 @@ use crate::measured::{LocalizedText, OptionLabels, en_de};
 /// A consumer reads any catalogue of its own major version: a minor
 /// version only adds entries or optional fields, a patch only changes
 /// texts. Removing or renaming anything raises the major version.
-pub const CATALOGUE_SCHEMA_VERSION: &str = "1.13.0";
+pub const CATALOGUE_SCHEMA_VERSION: &str = "1.14.0";
 
 /// A value type an expression field takes or a node yields.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -185,6 +185,8 @@ pub enum Refers {
     ZoneValue,
     Rule,
     ObjectType,
+    /// A role a definition package declares.
+    Role,
     Classification,
     Class,
     Grouping,
@@ -1878,6 +1880,17 @@ pub const SELECTOR_KINDS: &[SelectorKind] = &[
         ),
     },
     SelectorKind {
+        kind: "role",
+        fields: &[named("role", Refers::Role, true)],
+        label: &en_de("Role", "Rolle"),
+        help: &en_de(
+            "Objects of a role, such as load-bearing walls, as the mappings supplied with the \
+             models recognise them.",
+            "Objekte einer Rolle, etwa tragende Wände, wie die mit den Modellen gelieferten \
+             Zuordnungen sie erkennen.",
+        ),
+    },
+    SelectorKind {
         kind: "property",
         fields: &[
             named("propertySet", Refers::PropertySet, false),
@@ -2189,6 +2202,7 @@ mod tests {
         use Selector as S;
         let kinds = covered![Selector;
             S::All => "all", S::EntityType { .. } => "entityType",
+            S::Role { .. } => "role",
             S::Property { .. } => "property", S::PropertyPattern { .. } => "propertyPattern",
             S::Classification { .. } => "classification", S::DerivedClass { .. } => "derivedClass",
             S::DerivedGroup { .. } => "derivedGroup", S::AllOf { .. } => "allOf",

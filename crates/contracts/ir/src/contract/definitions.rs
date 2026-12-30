@@ -1,8 +1,9 @@
 #![allow(missing_docs)]
 use super::{
-    Citation, ExternalName, LocalizedText, PackageMetadata, ParameterValue, ScalarValue, Selector,
-    Source,
+    Citation, Expression, ExternalName, LocalizedText, PackageMetadata, ParameterValue,
+    ScalarValue, Selector, Source,
 };
+use crate::measured::ObjectKind;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -26,6 +27,9 @@ pub struct PropertyDefinition {
     pub description: Option<LocalizedText>,
     pub value_kind: PropertyValueKind,
     pub unit_dimension: Option<String>,
+    /// What the model schemas call it. One without any is read as the
+    /// mappings supplied with the models state it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub external_names: Vec<ExternalName>,
     #[serde(default)]
     pub citations: Vec<Citation>,
@@ -190,6 +194,89 @@ pub struct DefinitionPackage {
     /// The measurements whoever checks supplies, by id.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub measurements: BTreeMap<String, MeasurementDefinition>,
+    /// What rules mean by their objects, whatever a model schema calls them,
+    /// by id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub roles: BTreeMap<String, RoleDefinition>,
+    /// How models of a type system state roles and properties. A package
+    /// with any is supplied with the models, never used by a ruleset.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mappings: Vec<MappingDefinition>,
+}
+/// A role: what a rule means by an object, such as a load-bearing wall. It
+/// names no model schema; a [`MappingDefinition`] says how one states it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RoleDefinition {
+    pub id: String,
+    pub name: LocalizedText,
+    /// What is one and what is not, in enough words that two people decide
+    /// alike.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<LocalizedText>,
+    /// The broader roles every object of this one has too.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub kind_of: Vec<String>,
+    /// The kind of object it is, where measured values are defined for that
+    /// kind. It counts where the source leaves the kind of an object open.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub object_kind: Option<ObjectKind>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub citations: Vec<Citation>,
+}
+/// How models of one or more type systems state roles and properties.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct MappingDefinition {
+    /// The type systems it speaks of, such as releases of a schema.
+    pub type_systems: Vec<String>,
+    /// How each role is recognised, by its id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub roles: BTreeMap<String, RoleMapping>,
+    /// How each property without external names is read, by its id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub properties: BTreeMap<String, PropertyMapping>,
+    /// The roles of single objects, by the id an object has outside its
+    /// file, such as an IFC `GlobalId`: for what no selector tells. It ties
+    /// the mapping to the models of one project.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub objects: BTreeMap<String, ObjectRoles>,
+}
+/// How a [`MappingDefinition`] recognises a role.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RoleMapping {
+    /// The objects that have the role. A broader role it names is read as the
+    /// mappings state that one, without its narrower roles.
+    pub selector: Selector,
+    /// Whether they are added to those of the mappings before it, instead of
+    /// replacing them.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub adds: bool,
+}
+/// How a [`MappingDefinition`] reads a property.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PropertyMapping {
+    /// The value, of the kind the property states; absent where it is null.
+    pub expression: Expression,
+}
+/// The roles a [`MappingDefinition`] gives and denies one object, over what
+/// its selectors and earlier mappings say.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct ObjectRoles {
+    /// The roles it has.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub has: Vec<String>,
+    /// The roles it has not.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub has_not: Vec<String>,
 }
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]

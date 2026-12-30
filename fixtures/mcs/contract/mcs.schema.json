@@ -619,6 +619,15 @@
           "type": "object",
           "x-keyed-by": "id"
         },
+        "mappings": {
+          "default": [],
+          "description": "How models of a type system state roles and properties. A package with any is supplied with the models, never used by a rule set.",
+          "items": {
+            "$ref": "#/$defs/MappingDefinition"
+          },
+          "type": "array",
+          "x-since": "0.4.0"
+        },
         "measurements": {
           "additionalProperties": {
             "$ref": "#/$defs/MeasurementDefinition"
@@ -671,6 +680,19 @@
           },
           "type": "object",
           "x-keyed-by": "id"
+        },
+        "roles": {
+          "additionalProperties": {
+            "$ref": "#/$defs/RoleDefinition"
+          },
+          "default": {},
+          "description": "What rules mean by their objects, whatever a model schema calls them, by id.",
+          "propertyNames": {
+            "$ref": "#/$defs/QualifiedId"
+          },
+          "type": "object",
+          "x-keyed-by": "id",
+          "x-since": "0.4.0"
         },
         "schemaVersion": {
           "$ref": "#/$defs/FormatVersion",
@@ -3462,6 +3484,59 @@
       ],
       "type": "string"
     },
+    "MappingDefinition": {
+      "additionalProperties": false,
+      "description": "How models of one or more type systems state roles and properties.",
+      "properties": {
+        "objects": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ObjectRoles"
+          },
+          "default": {},
+          "description": "The roles of single objects, by the id an object has outside its file, such as an IFC `GlobalId`: for what no selector tells. It ties the mapping to the models of one project.",
+          "propertyNames": {
+            "$ref": "#/$defs/NonBlankText"
+          },
+          "type": "object"
+        },
+        "properties": {
+          "additionalProperties": {
+            "$ref": "#/$defs/PropertyMapping"
+          },
+          "default": {},
+          "description": "How each property without external names is read, by its id.",
+          "propertyNames": {
+            "$ref": "#/$defs/QualifiedId"
+          },
+          "type": "object"
+        },
+        "roles": {
+          "additionalProperties": {
+            "$ref": "#/$defs/RoleMapping"
+          },
+          "default": {},
+          "description": "How each role is recognised, by its id.",
+          "propertyNames": {
+            "$ref": "#/$defs/QualifiedId"
+          },
+          "type": "object"
+        },
+        "typeSystems": {
+          "description": "The type systems it speaks of, such as releases of a schema.",
+          "items": {
+            "$ref": "#/$defs/QualifiedId"
+          },
+          "minItems": 1,
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "typeSystems"
+      ],
+      "type": "object",
+      "x-since": "0.4.0"
+    },
     "MeasurementDefinition": {
       "additionalProperties": false,
       "description": "A measurement an engine does not make: whoever checks supplies its results, which another program computed, as a file beside the model. The declaration says what is measured and never how. Rules read it as a property of the set `axioval:supplied`.",
@@ -3533,6 +3608,113 @@
       "description": "Text that is not blank.",
       "pattern": "\\S",
       "type": "string"
+    },
+    "ObjectKind": {
+      "description": "What an object is, in terms of no model schema: the kinds measured values are defined for.\nThe first five divide every object; the others are finer, each within one of those.",
+      "oneOf": [
+        {
+          "const": "physical",
+          "description": "A physical element: built, installed or placed, occupying space.",
+          "type": "string"
+        },
+        {
+          "const": "spatial",
+          "description": "A spatial element: a site, building, storey, space or zone.",
+          "type": "string"
+        },
+        {
+          "const": "void",
+          "description": "A void another element is cut by: an opening or a recess.",
+          "type": "string"
+        },
+        {
+          "const": "virtual",
+          "description": "A virtual element: a boundary drawn where nothing is built.",
+          "type": "string"
+        },
+        {
+          "const": "abstract",
+          "description": "Anything else: a group, a system, a grid, an annotation, a type.",
+          "type": "string"
+        },
+        {
+          "const": "space",
+          "description": "A space or a zone of space: a volume of air, indoors or outdoors.",
+          "type": "string"
+        },
+        {
+          "const": "storey",
+          "description": "A storey of a building.",
+          "type": "string"
+        },
+        {
+          "const": "door",
+          "description": "A door or gate.",
+          "type": "string"
+        },
+        {
+          "const": "window",
+          "description": "A window.",
+          "type": "string"
+        },
+        {
+          "const": "stair",
+          "description": "A whole stair, or one modelled as a single body.",
+          "type": "string"
+        },
+        {
+          "const": "stairFlight",
+          "description": "One flight of a stair.",
+          "type": "string"
+        },
+        {
+          "const": "ramp",
+          "description": "A whole ramp, or one modelled as a single body.",
+          "type": "string"
+        },
+        {
+          "const": "rampFlight",
+          "description": "One flight of a ramp.",
+          "type": "string"
+        },
+        {
+          "const": "slab",
+          "description": "A slab, or a layer or plate laid as one: a floor, a landing, a pavement, a ramp or flight modelled as a slab.",
+          "type": "string"
+        },
+        {
+          "const": "alignment",
+          "description": "An alignment of a road or railway.",
+          "type": "string"
+        }
+      ],
+      "x-since": "0.4.0"
+    },
+    "ObjectRoles": {
+      "additionalProperties": false,
+      "description": "The roles a `MappingDefinition` gives and denies one object, over what its selectors and earlier mappings say.",
+      "properties": {
+        "has": {
+          "default": [],
+          "description": "The roles it has.",
+          "items": {
+            "$ref": "#/$defs/QualifiedId"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "hasNot": {
+          "default": [],
+          "description": "The roles it has not.",
+          "items": {
+            "$ref": "#/$defs/QualifiedId"
+          },
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "type": "object",
+      "x-since": "0.4.0"
     },
     "ObjectTypeDefinition": {
       "additionalProperties": false,
@@ -3687,6 +3869,15 @@
         "id": {
           "$ref": "#/$defs/Identifier",
           "description": "Its id."
+        },
+        "mappings": {
+          "default": [],
+          "description": "The mappings the models are read with, in the order they apply. A rule set recommends them by this, and never applies them itself.",
+          "items": {
+            "$ref": "#/$defs/UsedDefinitions"
+          },
+          "type": "array",
+          "x-since": "0.4.0"
         },
         "models": {
           "description": "The models checked, together as one project.",
@@ -4351,12 +4542,13 @@
           "description": "What it is, in more words."
         },
         "externalNames": {
-          "description": "What the model schemas call it, one name for each release.",
+          "default": [],
+          "description": "What the model schemas call it, one name for each release. A property without any is read as the mappings supplied with the models state it.",
           "items": {
             "$ref": "#/$defs/ExternalName"
           },
-          "minItems": 1,
           "type": "array",
+          "x-optional-since": "0.4.0",
           "x-unique-by": "typeSystem"
         },
         "id": {
@@ -4386,10 +4578,24 @@
       "required": [
         "id",
         "name",
-        "valueKind",
-        "externalNames"
+        "valueKind"
       ],
       "type": "object"
+    },
+    "PropertyMapping": {
+      "additionalProperties": false,
+      "description": "How a `MappingDefinition` reads a property.",
+      "properties": {
+        "expression": {
+          "$ref": "#/$defs/Expression",
+          "description": "The value, of the kind the property states; absent where it is null."
+        }
+      },
+      "required": [
+        "expression"
+      ],
+      "type": "object",
+      "x-since": "0.4.0"
     },
     "PropertyScope": {
       "description": "Whose property a `property` reads.",
@@ -4751,6 +4957,86 @@
         "targetGroups"
       ],
       "type": "object"
+    },
+    "RoleDefinition": {
+      "additionalProperties": false,
+      "description": "A role: what a rule means by an object, such as a load-bearing wall. It names no model schema; a `MappingDefinition` says how one states it.",
+      "properties": {
+        "citations": {
+          "default": [],
+          "description": "Where it comes from. Citations never change a result.",
+          "items": {
+            "$ref": "#/$defs/Citation"
+          },
+          "type": "array",
+          "x-unique-by": "id"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What is one and what is not, in enough words that two people decide alike."
+        },
+        "id": {
+          "$ref": "#/$defs/QualifiedId",
+          "description": "Its id."
+        },
+        "kindOf": {
+          "default": [],
+          "description": "The broader roles every object of this one has too.",
+          "items": {
+            "$ref": "#/$defs/QualifiedId"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "Its name."
+        },
+        "objectKind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The kind of object it is, where measured values are defined for that kind. It counts where the source leaves the kind of an object open."
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object",
+      "x-since": "0.4.0"
+    },
+    "RoleMapping": {
+      "additionalProperties": false,
+      "description": "How a `MappingDefinition` recognises a role.",
+      "properties": {
+        "adds": {
+          "default": false,
+          "description": "Whether they are added to those of the mappings before it, instead of replacing them.",
+          "type": "boolean"
+        },
+        "selector": {
+          "$ref": "#/$defs/Selector",
+          "description": "The objects that have the role. A broader role it names is read as the mappings state that one, without its narrower roles."
+        }
+      },
+      "required": [
+        "selector"
+      ],
+      "type": "object",
+      "x-since": "0.4.0"
     },
     "RuleApplicability": {
       "anyOf": [
@@ -5871,6 +6157,26 @@
           ],
           "type": "object",
           "x-since": "0.3.0"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Objects of a role, or of a narrower one, as the mappings supplied with the models recognise them.\nA source no mapping states the role for leaves its objects not evaluated, never unselected; so does an object the mapping cannot decide.",
+          "properties": {
+            "kind": {
+              "const": "role",
+              "type": "string"
+            },
+            "role": {
+              "$ref": "#/$defs/QualifiedId",
+              "description": "The id of the role."
+            }
+          },
+          "required": [
+            "kind",
+            "role"
+          ],
+          "type": "object",
+          "x-since": "0.4.0"
         }
       ]
     },
@@ -6450,7 +6756,7 @@
       "type": "object"
     }
   },
-  "$id": "https://axioval.github.io/mcs/contract/0.3.0/mcs.schema.json",
+  "$id": "https://axioval.github.io/mcs/contract/0.4.0/mcs.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "description": "The normalized documents of a rule package: a rule set, a definition package or a test.",
   "oneOf": [
@@ -6476,5 +6782,5 @@
   "x-reserved-sets": {
     "axioval:supplied": "0.3.0"
   },
-  "x-version": "0.3.0"
+  "x-version": "0.4.0"
 }

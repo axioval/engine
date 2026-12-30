@@ -24,8 +24,9 @@ pub(crate) struct TestArgs {
     /// in a `tests` folder beside it. Repeat for several.
     #[arg(required = true, value_name = "PACKAGE")]
     packages: Vec<PathBuf>,
-    /// A definition package a ruleset uses and does not carry: JSON, or an
-    /// MCS `definitions` archive. Repeat for several.
+    /// A definition package a ruleset uses and does not carry, or a package
+    /// of mappings its tests name: JSON, or an MCS `definitions` archive.
+    /// Repeat for several.
     #[arg(long, value_name = "FILE")]
     definitions: Vec<PathBuf>,
 }
@@ -239,6 +240,9 @@ fn run_test(
     }
     let registry = axioval::default_registry()?;
     let mut plan = compile(&registry, definitions, ruleset)?;
+    for mapping in &test.mappings {
+        plan.supply_mapping_named(mapping, definitions)?;
+    }
     let zones: Vec<ZoneArg> = test
         .zones
         .iter()

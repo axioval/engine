@@ -64,7 +64,7 @@ pub mod network;
 pub use network::{DistributionNetwork, FlowDirection, NetworkPort, PortConnection};
 
 mod packages;
-pub use packages::{CheckedDefinitions, CheckedRuleSet};
+pub use packages::{CheckedDefinitions, CheckedMapping, CheckedRuleSet, RoleCount, WithoutRole};
 
 /// Which objects of two revisions of a model are the same.
 pub mod renumbering;
@@ -807,6 +807,13 @@ pub const VALUE_SET: &str = "axioval:value";
 /// [`ATTRIBUTE_SET`].
 pub const SUPPLIED_SET: &str = "axioval:supplied";
 
+/// Property set holding the properties the mappings supplied with the models
+/// read (`contract::PropertyMapping`), by their ids.
+///
+/// The engine answers it: a property without external names binds to it in a
+/// source a mapping states it for. No package names the set.
+pub const MAPPED_SET: &str = "axioval:mapped";
+
 /// Property set holding what a session knows about an object's source: its
 /// declared `discipline` and the source metadata the `source` selector reads
 /// ([`contract::SourceField`]), as text (a file's size a whole number),
@@ -953,6 +960,7 @@ pub fn is_derived_set(set: &str) -> bool {
         || set == GROUP_SET
         || set == VALUE_SET
         || set == SUPPLIED_SET
+        || set == MAPPED_SET
         || set == SOURCE_SET
         || set == MEMBER_SET
 }
@@ -1923,6 +1931,15 @@ pub struct Report {
     /// a declaration serializes as before.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub superseded: Vec<Superseded>,
+    /// What each role the rules name found in each source, by role and
+    /// source. Omitted when empty, so a report without roles serializes as
+    /// before.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub roles: Vec<RoleCount>,
+    /// The physical objects without any role, by source and kind, where a
+    /// host asked what the mappings recognise.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub without_role: Vec<WithoutRole>,
 }
 impl Report {
     /// Findings in deterministic order.

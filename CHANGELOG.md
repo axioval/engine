@@ -4,6 +4,27 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
+### Rules that name no format
+
+A rule may say what it means, such as a load-bearing wall, and leave to a mapping
+supplied with the models how one is stated. See
+[Roles and mappings](docs/src/roles.md) and [ADR 0010](docs/src/adr-0010.md).
+
+- Definition packages declare `roles`, and the selector `role` picks their objects. A
+  package of `mappings` recognises them by a selector for each type system and reads
+  properties without external names by an expression. `check --mapping` and
+  `ExecutionPlan::supply_mapping` supply them, a format's, an office's and a project's
+  in this order (#693, #694).
+- `axioval roles` tells what each role finds and which objects have none, without any
+  rule. Results and HTML and XLSX reports list the mappings and what each role found
+  (#695).
+- A role tells measured values the kind of an object the source leaves open, such as a
+  proxy's (#698).
+- Packages may state `schemaVersion` 0.4.0 of the Model Checking Specification.
+- **Breaking** for Rust hosts that build them field by field: `DefinitionPackage` has
+  `roles` and `mappings`, `PackageTest` `mappings`, `Report` `roles` and
+  `without_role`, `Names` `roles`, and `Selector` a variant `Role`.
+
 ## [0.13.0] - 2026-12-30
 
 A finding says as data what was measured, which limit it missed and which edges or

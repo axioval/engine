@@ -1,0 +1,36 @@
+{
+  "expression": {
+    "kind": "aggregate",
+    "function": "count",
+    "over": {
+      "kind": "selector",
+      "selector": {
+        "kind": "role",
+        "role": "axioval:example.wall"
+      }
+    }
+  },
+  "blocks": {
+    "type": "expression.aggregate",
+    "fields": {
+      "function": "count"
+    },
+    "inputs": {
+      "over": {
+        "block": {
+          "type": "source.selector",
+          "inputs": {
+            "selector": {
+              "block": {
+                "type": "selector.role",
+                "fields": {
+                  "role": "axioval:example.wall"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

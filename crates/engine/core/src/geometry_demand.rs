@@ -107,6 +107,14 @@ fn plan_wide_reads_geometry(plan: &ExecutionPlan) -> bool {
         || writes_geometry(&plan.classifications)
         || writes_geometry(&plan.groupings)
         || writes_geometry(&plan.relations)
+        || plan
+            .mappings
+            .stated()
+            .any(|(_, selector)| writes_geometry(selector))
+        || plan
+            .mappings
+            .expressions()
+            .any(|(_, expression)| writes_geometry(expression))
 }
 
 /// Whether `rule`'s own selector, parameters or refinement may read
@@ -122,7 +130,7 @@ fn rule_reads_geometry(plan: &ExecutionPlan, rule: &CompiledRule) -> bool {
 /// Whether anything of `plan` beside its rules' capabilities (its values,
 /// classifications, groupings, relations, refinements, and every rule's
 /// selector and parameters) may read geometry.
-fn plan_reads_geometry(plan: &ExecutionPlan) -> bool {
+pub(crate) fn plan_reads_geometry(plan: &ExecutionPlan) -> bool {
     plan_wide_reads_geometry(plan)
         || plan
             .rules

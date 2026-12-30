@@ -621,6 +621,7 @@ fn read(
         derived @ Selector::DerivedClass { .. } => {
             derived_class(context, object, derived, reading.evidence)
         }
+        Selector::Role { role } => role_matches(context, object, role, reading.evidence),
         Selector::DerivedGroup { grouping } => derived_group(context, object, grouping),
         Selector::AllOf { operands } => all_of(operands.iter().enumerate().map(|(index, item)| {
             reading.within(format_args!("allOf[{index}]"), |reading| {
@@ -793,6 +794,38 @@ fn derived_class(
             ));
             verdict(matches)
         }
+        Err((reason, message)) => Selection::NotEvaluated(reason, message),
+    }
+}
+
+/// Whether `object` has the role `role`, as the mappings supplied with the
+/// models told before any rule ran.
+fn role_matches(
+    context: &RuleContext<'_>,
+    object: &Object,
+    role: &str,
+    evidence: &mut Vec<Evidence>,
+) -> Selection {
+    let Some(roles) = context.services.get::<Arc<axioval_engine::Roles>>() else {
+        return Selection::NotEvaluated(
+            NotEvaluatedReason::MissingService,
+            "no roles are available outside a run".into(),
+        );
+    };
+    match roles.has(role, &object.id) {
+        Ok(Some(mapping)) => {
+            evidence.push(Evidence::exact(
+                object.id.source.clone(),
+                format!(
+                    "{};id={role};mapping={}@{}",
+                    axioval_engine::ROLE_LOCATOR_PREFIX,
+                    mapping.id,
+                    mapping.version
+                ),
+            ));
+            Selection::Match
+        }
+        Ok(None) => Selection::NoMatch,
         Err((reason, message)) => Selection::NotEvaluated(reason, message),
     }
 }

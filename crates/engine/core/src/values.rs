@@ -13,7 +13,9 @@ use std::sync::{Arc, Mutex};
 
 use axioval_ir::contract::{AggregateSource, Expression, ValueDefinition};
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall, MeasuredError};
-use axioval_ir::{Evidence, MEASURED_SET, ObjectId, Property, PropertyValue, VALUE_SET};
+use axioval_ir::{
+    Evidence, MAPPED_SET, MEASURED_SET, ObjectId, Property, PropertyValue, VALUE_SET,
+};
 
 use crate::concepts::ConceptBindings;
 use crate::expression::{ExpressionContext, Leaf, Value, budget, evaluate};
@@ -315,31 +317,72 @@ impl DerivedValues {
         resolver: &Resolver<'_>,
         context: Option<&RuleContext<'_>>,
     ) -> Result<PropertyResolution, PropertyResolutionError> {
+        let origin = format!("{VALUE_SET}/{}", request.property());
+        self.answer(request, (request.property(), &origin), (resolver, context))
+    }
+
+    /// Answers a request in [`MAPPED_SET`]: the property as the mapping for
+    /// the object's source reads it.
+    pub(crate) fn resolve_mapped(
+        &self,
+        request: &PropertyRequest,
+        resolver: &Resolver<'_>,
+        context: Option<&RuleContext<'_>>,
+    ) -> Result<PropertyResolution, PropertyResolutionError> {
+        let property = request.property();
+        let place = self
+            .bindings
+            .as_ref()
+            .and_then(|bindings| bindings.mapped(property, &request.object_id().source))
+            .ok_or(PropertyResolutionError::InvalidRequest)?
+            .map_err(|error| PropertyResolutionError::NotRecorded(error.to_string()))?;
+        let package = self
+            .bindings
+            .as_ref()
+            .and_then(|bindings| bindings.mapping_at(place));
+        let origin = package.map_or_else(
+            || format!("{MAPPED_SET}/{property}"),
+            |package| {
+                format!(
+                    "{MAPPED_SET}/{property};mapping={}@{}",
+                    package.id, package.version
+                )
+            },
+        );
+        let name = crate::roles::mapped_name(place, property);
+        self.answer(request, (&name, &origin), (resolver, context))
+    }
+
+    /// Answers `request` with the value `name`, whose evidence starts with
+    /// `origin`.
+    fn answer(
+        &self,
+        request: &PropertyRequest,
+        (name, origin): (&str, &str),
+        (resolver, context): (&Resolver<'_>, Option<&RuleContext<'_>>),
+    ) -> Result<PropertyResolution, PropertyResolutionError> {
         let object = request.object_id();
-        let name = request.property();
+        let set = request.property_set().unwrap_or(VALUE_SET);
+        let shown = request.property();
+        let refused = |why: String| {
+            PropertyResolutionError::Incomplete(message!(
+                "`{set}` value `{name}` of {object}: {why}",
+                set,
+                name = shown,
+                object,
+                why
+            ))
+        };
         let (value, read) = self
             .compute(object, name, resolver, context)
-            .map_err(|why| {
-                PropertyResolutionError::Incomplete(message!(
-                    "`{VALUE_SET}` value `{name}` of {object}: {why}",
-                    VALUE_SET,
-                    name,
-                    object,
-                    why
-                ))
-            })?;
+            .map_err(refused)?;
         let mut locators: Vec<String> = read
             .iter()
             .map(|evidence| evidence.locator.clone())
             .collect();
         locators.sort();
         locators.dedup();
-        let locator = message!(
-            "{VALUE_SET}/{name}: {locators}",
-            VALUE_SET,
-            name,
-            locators = locators.listed("; ")
-        );
+        let locator = [origin, &locators.listed("; ")].join(": ");
         let mut evidence = Evidence::exact(object.source.clone(), locator);
         // A number is exact only where everything it was computed from is:
         // a point computed from an approximation is as approximate as an
@@ -352,20 +395,12 @@ impl DerivedValues {
                     CompletePropertyAbsenceEvidence::try_new(request.clone(), evidence)?,
                 ));
             }
-            Err(why) => {
-                return Err(PropertyResolutionError::Incomplete(message!(
-                    "`{VALUE_SET}` value `{name}` of {object}: {why}",
-                    VALUE_SET,
-                    name,
-                    object,
-                    why
-                )));
-            }
+            Err(why) => return Err(refused(why)),
         };
         // Exact when the value is certain: an interval, or a point computed
         // from an approximation, never is.
         evidence.exact = !matches!(value, PropertyValue::Measured { .. });
-        let property = Property::new(VALUE_SET, name, value)
+        let property = Property::new(set, shown, value)
             .map_err(|_| PropertyResolutionError::InvalidRequest)?
             .with_evidence(evidence);
         Ok(PropertyResolution::Present(ResolvedProperty::try_new(

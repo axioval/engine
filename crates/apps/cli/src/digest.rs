@@ -24,9 +24,9 @@ use std::fmt::Write as _;
 
 use axioval::ir::wording::Locale;
 use axioval::ir::{
-    CheckedRuleSet, Decision, DecisionComment, DecisionStatus, EvidenceCheck, Finding,
-    FindingDecision, Location, NotEvaluated, NotEvaluatedReason, ObjectId, Place, Project, Report,
-    ReportColumn, ReportColumnKind, ReportRow, ReportTable, ReportValue, RuleStatus, Scope,
+    CheckedMapping, CheckedRuleSet, Decision, DecisionComment, DecisionStatus, EvidenceCheck,
+    Finding, FindingDecision, Location, NotEvaluated, NotEvaluatedReason, ObjectId, Place, Project,
+    Report, ReportColumn, ReportColumnKind, ReportRow, ReportTable, ReportValue, RuleStatus, Scope,
     Severity, SourceId,
 };
 use serde::{Deserialize, Serialize};
@@ -65,6 +65,10 @@ pub struct CheckOutput {
     /// `compare` result and from results saved before it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub packages: Vec<CheckedRuleSet>,
+    /// The mappings `check --mapping` supplied, in the order they applied,
+    /// each by its version and content. Absent otherwise.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub mappings: Vec<CheckedMapping>,
     /// What became of each specification of the IDS document `check --ids`
     /// ran. Absent otherwise.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -807,6 +811,7 @@ impl CheckOutput {
             comparison: None,
             sources: Vec::new(),
             packages: Vec::new(),
+            mappings: Vec::new(),
             ids: None,
             unmatched_topics: Vec::new(),
             relation_files: Vec::new(),
@@ -849,6 +854,13 @@ impl CheckOutput {
     #[must_use]
     pub fn with_packages(mut self, packages: Vec<CheckedRuleSet>) -> Self {
         self.packages = packages;
+        self
+    }
+
+    /// The same result naming the mappings the models were read with.
+    #[must_use]
+    pub fn with_mappings(mut self, mappings: Vec<CheckedMapping>) -> Self {
+        self.mappings = mappings;
         self
     }
 

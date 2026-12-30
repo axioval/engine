@@ -287,6 +287,15 @@ pub enum EngineError {
     /// in a unit of another dimension or twice for one model.
     #[error("{}", message!("measurement `{measurement}`: {detail}", measurement, detail))]
     InvalidMeasurement { measurement: String, detail: String },
+    /// A definition package declares a role as a kind of itself or of one no
+    /// package declares.
+    #[error("{}", message!("role `{role}`: {detail}", role, detail))]
+    InvalidRole { role: String, detail: String },
+    /// The host supplied a package of mappings that has none, is supplied
+    /// already or states something that cannot be read, or a ruleset uses
+    /// one.
+    #[error("{}", message!("mappings `{mapping}`: {detail}", mapping, detail))]
+    InvalidMapping { mapping: String, detail: String },
     /// The host supplied context zones whose id another supplied file
     /// already states.
     #[error("{}", message!("context zones `{origin}`: {detail}", origin, detail))]
@@ -1031,6 +1040,12 @@ pub struct ExecutionPlan {
     zones: SuppliedZones,
     /// The values the ruleset derives, by name.
     values: Arc<BTreeMap<String, schema::Expression>>,
+    /// The roles the definition packages declare and the mappings the host
+    /// supplied for them.
+    mappings: Arc<roles::Mappings>,
+    /// Whether every declared role is derived, named by a rule or not
+    /// ([`recognition_plan`]).
+    every_role: bool,
     /// The types the ruleset declares for its expressions' reads.
     types: Arc<expression::DeclaredTypes>,
     /// The rules each rule reads the outcomes of, through gates,
@@ -1186,6 +1201,80 @@ impl ExecutionPlan {
                 measurement,
                 detail,
             })
+    }
+    /// The roles the definition packages declare, and the mappings supplied
+    /// for them.
+    #[must_use]
+    pub fn mappings(&self) -> &Mappings {
+        &self.mappings
+    }
+    /// The roles the plan's rules name, themselves or through the plan's
+    /// classifications, groupings, relations, values and measurements.
+    #[must_use]
+    pub fn roles_named(&self) -> BTreeSet<String> {
+        if self.every_role {
+            return self.mappings.roles().keys().cloned().collect();
+        }
+        let mut named = roles::named(&(
+            &self.classifications,
+            &self.groupings,
+            &self.relations,
+            self.values.as_ref(),
+            self.measurements.definitions().collect::<Vec<_>>(),
+        ));
+        for rule in &self.rules {
+            let refinement = self
+                .refinements
+                .get(&rule.id)
+                .map(|refinement| (&refinement.severity_overrides, &refinement.categories));
+            named.extend(roles::named(&(
+                &rule.selector,
+                &rule.parameters,
+                refinement,
+            )));
+        }
+        named
+    }
+    /// Supplies the package of mappings `used` names among `definitions`, as
+    /// a package test names one: by its id, or pinned by version and
+    /// digest.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::supply_mapping`], and as for a definition package a
+    /// ruleset names: not given, given in several versions, or another than
+    /// pinned.
+    pub fn supply_mapping_named(
+        &mut self,
+        used: &schema::UsedDefinitions,
+        definitions: &[schema::DefinitionPackage],
+    ) -> Result<(), EngineError> {
+        let package = compiler::named_package(used, definitions)?;
+        self.supply_mapping(package)
+    }
+    /// Supplies a package of mappings for this run, after those supplied
+    /// before it: what it says of a role replaces what they say, or adds to
+    /// it where it states so.
+    ///
+    /// # Errors
+    ///
+    /// [`EngineError::InvalidMapping`] for a package without mappings, one
+    /// supplied already, one that names a concept or role nothing declares,
+    /// reads a rule's outcome, states a property that has names of its own
+    /// or by an expression of another type, or recognises roles by one
+    /// another; and what refuses any definition package.
+    pub fn supply_mapping(
+        &mut self,
+        package: &schema::DefinitionPackage,
+    ) -> Result<(), EngineError> {
+        let mut concepts = self.concepts.as_ref().clone();
+        let mut types = self.types.as_ref().clone();
+        let mut mappings = self.mappings.as_ref().clone();
+        mappings.supply(package, &mut concepts, &mut types)?;
+        self.concepts = Arc::new(concepts);
+        self.types = Arc::new(types);
+        self.mappings = Arc::new(mappings);
+        Ok(())
     }
     /// The supplied files of results no checked object can read, with why:
     /// computed with other arguments than declared, or on no checked model.
@@ -1399,6 +1488,7 @@ mod release_gaps;
 mod renamed;
 mod resources;
 pub mod revision;
+mod roles;
 mod room_view;
 mod route_legs;
 mod rule_outcomes;
@@ -1458,7 +1548,9 @@ pub use classifications::{
     ClassificationAssignment, ClassificationError, ClassificationService,
     ClassificationServiceHandle,
 };
-pub use compiler::{QUALIFIED_RULE_SEPARATOR, check_definitions, compile, compile_rulesets};
+pub use compiler::{
+    QUALIFIED_RULE_SEPARATOR, check_definitions, compile, compile_rulesets, recognition_plan,
+};
 pub use concepts::{
     BindingError, ConceptBindings, ConceptCatalog, ConceptKind, ObjectNature, TypeHierarchyError,
     TypeHierarchyService, TypeHierarchyServiceHandle, binding_reason, bound_property_request,
@@ -1646,6 +1738,7 @@ pub use revision::{
     Apart, Asked, Boxed, ContentDigest, ContentHasher, DEFAULT_KEPT, KeptMeasurements,
     KeptStatistics, MeasuredContent,
 };
+pub use roles::{Mappings, ROLE_LOCATOR_PREFIX, Roles};
 pub use route_legs::{LegEntrance, RouteLeg, RouteLegs, RouteLegsRequest};
 pub use rule_outcomes::{ObjectVerdict, RuleOutcomes, RuleRecord, RuleVerdict, SelectorVerdict};
 pub use section::{
@@ -1885,6 +1978,21 @@ impl Runtime {
     }
     /// Installs what a run's expressions need: the plan's derived values
     /// and their types.
+    /// Room for the roles `plan` names, and, where it measures, for every
+    /// role that states the kind of its objects.
+    fn roles_for(plan: &ExecutionPlan) -> Roles {
+        let mut named = plan.roles_named();
+        if !plan.mappings.is_empty() && geometry_demand::plan_reads_geometry(plan) {
+            named.extend(
+                plan.mappings
+                    .roles()
+                    .values()
+                    .filter(|role| role.object_kind.is_some())
+                    .map(|role| role.id.clone()),
+            );
+        }
+        Roles::of(plan.mappings.clone(), named)
+    }
     fn install_expressions(
         services: &mut ServiceRegistry,
         derived: &Arc<BTreeMap<String, schema::Expression>>,
@@ -2375,7 +2483,11 @@ impl Runtime {
         // a host. A host-registered `ConceptBindings` is overridden rather than
         // trusted, because it could bind concepts the packages never declared.
         let mut services = services.clone();
-        services.replace(ConceptBindings::new(plan.concepts.clone(), type_systems));
+        services.replace(
+            ConceptBindings::new(plan.concepts.clone(), type_systems.clone())
+                .mapped_by(plan.mappings.clone()),
+        );
+        services.replace(Arc::new(Self::roles_for(&plan)));
         // Disciplines are the session's declarations; a host-registered copy
         // could claim roles the session never declared.
         services.replace(disciplines);
@@ -2408,9 +2520,20 @@ impl Runtime {
         let mut findings = Vec::new();
         let mut tables: Vec<ReportTable> = Vec::new();
         let mut not_evaluated = self.deferred(std::mem::take(&mut plan.deferred), &mut summaries);
+        let expressions = if plan.mappings.is_empty() {
+            plan.values.clone()
+        } else {
+            let mut all = plan.values.as_ref().clone();
+            all.extend(
+                plan.mappings
+                    .expressions()
+                    .map(|(name, expression)| (name, expression.clone())),
+            );
+            Arc::new(all)
+        };
         Self::install_expressions(
             &mut services,
-            &plan.values,
+            &expressions,
             &plan.types,
             self.registry.refiner(),
         );
@@ -2468,6 +2591,7 @@ impl Runtime {
                 &plan.groupings,
                 (&plan.relations, &plan.supplied),
             ),
+            &type_systems,
         );
         // Every rule's capability, before any rule runs.
         let capabilities = plan
@@ -2575,10 +2699,15 @@ impl Runtime {
         if let Some(observer) = &self.derivations {
             observer(&store.statistics());
         }
-        Ok((
-            assemble(findings, not_evaluated, tables, summaries, &services)?,
-            outcomes,
-        ))
+        let mut report = assemble(findings, not_evaluated, tables, summaries, &services)?;
+        if let Some(roles) = services.peek::<Arc<Roles>>() {
+            let hierarchy = services.peek::<TypeHierarchyServiceHandle>();
+            report.roles = roles.counts(plan.roles_named(), (project, &type_systems), hierarchy);
+            if plan.every_role {
+                report.without_role = roles.without(project, hierarchy);
+            }
+        }
+        Ok((report, outcomes))
     }
 }
 
@@ -3312,10 +3441,15 @@ fn derive_before_rules(
         &[schema::GroupingDefinition],
         RelationInputs<'_>,
     ),
+    type_systems: &roles::TypeSystems,
 ) {
     let host = services.get::<PropertyResolutionServiceHandle>().cloned();
     let mut classes = Arc::<Classifications>::default();
-    if classifications.is_empty()
+    let roles = services
+        .get::<Arc<Roles>>()
+        .filter(|roles| !roles.is_empty())
+        .cloned();
+    if (classifications.is_empty() || roles.is_some())
         && let Some(host) = &host
     {
         derived::install(
@@ -3326,8 +3460,12 @@ fn derive_before_rules(
             project,
         );
     }
+    if let Some(roles) = roles {
+        roles.derive(refiner, project, services, type_systems);
+    }
     if let Some(refiner) = refiner.filter(|_| !classifications.is_empty()) {
-        classes = derive_classifications(refiner, project, services, classifications);
+        classes =
+            derive_classifications(refiner, project, (services, host.as_ref()), classifications);
     }
     if let Some(refiner) = refiner.filter(|_| !groupings.is_empty()) {
         let groups = Arc::new(groupings::derive_all(refiner, project, services, groupings));
@@ -3347,15 +3485,17 @@ fn derive_before_rules(
 fn derive_classifications(
     refiner: &dyn OutcomeRefiner,
     project: &Project,
-    services: &mut ServiceRegistry,
+    (services, host): (
+        &mut ServiceRegistry,
+        Option<&PropertyResolutionServiceHandle>,
+    ),
     definitions: &[schema::ClassificationDefinition],
 ) -> Arc<Classifications> {
-    let host = services.get::<PropertyResolutionServiceHandle>().cloned();
     let mut derived = Classifications::default();
     for definition in definitions {
         derived::install(
             services,
-            host.as_ref(),
+            host,
             Arc::new(derived.clone()),
             Arc::default(),
             project,
@@ -3364,13 +3504,7 @@ fn derive_classifications(
         derived.classify(refiner, &context, definition);
     }
     let derived = Arc::new(derived);
-    derived::install(
-        services,
-        host.as_ref(),
-        derived.clone(),
-        Arc::default(),
-        project,
-    );
+    derived::install(services, host, derived.clone(), Arc::default(), project);
     derived
 }
 
@@ -3406,6 +3540,8 @@ fn assemble(
     Ok(Report {
         resources: named_resources(&findings, &not_evaluated, &tables, services),
         stale_decisions: Vec::new(),
+        roles: Vec::new(),
+        without_role: Vec::new(),
         superseded: Vec::new(),
         findings,
         not_evaluated,

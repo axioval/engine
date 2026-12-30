@@ -265,6 +265,8 @@ pub enum InputRole {
     Ruleset,
     /// A definition package a ruleset uses.
     Definitions,
+    /// A package of mappings the models were read with.
+    Mapping,
     /// A document of requirements translated into rules.
     Requirements,
     /// Entries supplied to a catalogue.
@@ -737,6 +739,7 @@ impl View<'_> {
             );
         }
         html.push_str(END_TABLE);
+        self.roles(html);
         html.push_str(END_SECTION);
     }
 
@@ -875,6 +878,53 @@ impl View<'_> {
         }
         html.push_str(END_TABLE);
         html.push_str(END_SECTION);
+    }
+
+    /// What each role the rules name found in each model, where they name
+    /// any: a rule over a role nothing has finds nothing either.
+    fn roles(&self, html: &mut String) {
+        if self.report.roles.is_empty() {
+            return;
+        }
+        let say = |label| labels::say(self.options.locale, label);
+        let _ = writeln!(html, "<h3>{}</h3>", say(labels::ROLES));
+        legend(html, say(labels::ROLES_LEGEND));
+        html.push_str("<table class=\"fixed roles\">\n");
+        header(
+            html,
+            &[
+                (say(labels::ROLE), ""),
+                (say(labels::MODEL), "col-object"),
+                (say(labels::OBJECTS), "number col-severity"),
+                (say(labels::UNDECIDED_OBJECTS), "number col-severity"),
+            ],
+        );
+        for count in &self.report.roles {
+            let name = match self.options.names.role(&count.role, self.options.locale) {
+                Some(name) => format!(
+                    "<bdi class=\"name\">{}</bdi> <code class=\"muted\">{}</code>",
+                    escape(name),
+                    escape(&count.role)
+                ),
+                None => format!("<code>{}</code>", escape(&count.role)),
+            };
+            let _ = write!(
+                html,
+                "<tr><td>{name}</td><td>{}</td>",
+                escape(&count.source.document)
+            );
+            if count.stated {
+                let _ = write!(
+                    html,
+                    "<td class=\"number\">{}</td><td class=\"number\">{}</td>",
+                    count.objects, count.undecided
+                );
+            } else {
+                let _ = write!(html, "<td colspan=\"2\">{}</td>", say(labels::NOT_STATED));
+            }
+            html.push_str("</tr>\n");
+        }
+        html.push_str(END_TABLE);
     }
 
     /// A rule's heading, the target of the rules table's links: its name,

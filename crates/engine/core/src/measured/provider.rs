@@ -679,7 +679,12 @@ pub fn measured_members_without(
             .project
             .object(object)
             .map(axioval_ir::Object::kind),
-        services.get::<crate::TypeHierarchyServiceHandle>(),
+        (
+            services.get::<crate::TypeHierarchyServiceHandle>(),
+            services
+                .peek::<std::sync::Arc<crate::Roles>>()
+                .map(AsRef::as_ref),
+        ),
     )?;
     let _on = progress::subject(object);
     provider.members_without(unread, call, object, &context)

@@ -525,6 +525,13 @@ impl PropertyResolutionService for DerivedProperties {
                 self.measures.context().as_ref(),
             );
         }
+        if request.property_set() == Some(axioval_ir::MAPPED_SET) {
+            return self.values.resolve_mapped(
+                request,
+                &|request: &PropertyRequest| self.resolve(request),
+                self.measures.context().as_ref(),
+            );
+        }
         if request.property_set() == Some(MEASURED_SET) {
             return self.measures.resolve(request);
         }

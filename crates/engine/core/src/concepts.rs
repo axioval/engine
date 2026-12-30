@@ -56,6 +56,15 @@ pub enum BindingError {
         /// Concept identifier.
         concept: String,
     },
+    /// The property has no name in any type system, and no mapping supplied
+    /// says how the source states it.
+    #[error("{}", message!("no mapping says how source `{source}` states the property `{property}`", source = source_id, property))]
+    Unmapped {
+        /// The property.
+        property: String,
+        /// The source.
+        source_id: SourceId,
+    },
     /// The source declares no type system, so no concept can bind to it.
     #[error("{}", message!("source `{value}` declares no type system, so package concepts cannot bind to it", value = _0))]
     UndeclaredTypeSystem(SourceId),
@@ -122,6 +131,8 @@ pub struct ConceptCatalog {
     value_kinds: BTreeMap<String, PropertyValueKind>,
     /// The measurements the packages declare, by id.
     measurements: BTreeMap<String, MeasurementDefinition>,
+    /// The roles the packages declare, by id.
+    roles: std::collections::BTreeSet<String>,
 }
 
 impl ConceptCatalog {
@@ -165,6 +176,45 @@ impl ConceptCatalog {
     /// them resolve.
     pub(crate) fn declare_relations(&mut self, ids: impl IntoIterator<Item = String>) {
         self.relations.extend(ids);
+    }
+
+    /// Declares roles, so `role` selectors naming them resolve.
+    pub(crate) fn declare_roles(&mut self, ids: impl IntoIterator<Item = String>) {
+        self.roles.extend(ids);
+    }
+
+    /// Whether a package declares the role `id`.
+    #[must_use]
+    pub fn role(&self, id: &str) -> bool {
+        self.roles.contains(id)
+    }
+
+    /// Whether the property `id` has a name in any type system; one without
+    /// is read as a mapping states it.
+    #[must_use]
+    pub fn is_named(&self, id: &str) -> bool {
+        self.entries
+            .get(&(ConceptKind::Property, id.to_owned()))
+            .is_some_and(|names| !names.is_empty())
+    }
+
+    /// Adds the object types, properties and property sets of `other`; `Err`
+    /// with one that has other names here.
+    pub(crate) fn adopt(&mut self, other: &Self) -> Result<(), String> {
+        for (key, names) in &other.entries {
+            if self.entries.get(key).is_some_and(|known| known != names) {
+                return Err(key.1.clone());
+            }
+        }
+        self.entries
+            .extend(other.entries.iter().map(|(k, v)| (k.clone(), v.clone())));
+        self.value_kinds.extend(
+            other
+                .value_kinds
+                .iter()
+                .map(|(k, v)| (k.clone(), v.clone())),
+        );
+        Ok(())
     }
 
     /// Declares the kind of value the property `id` states.
@@ -265,6 +315,9 @@ impl ConceptCatalog {
         if set == axioval_ir::SUPPLIED_SET {
             return Some(self.measurements.contains_key(name));
         }
+        if set == axioval_ir::MAPPED_SET {
+            return Some(false);
+        }
         if set == axioval_ir::GROUP_SET {
             return Some(name == axioval_ir::GROUP_KEY || name == axioval_ir::GROUP_MEMBERS);
         }
@@ -313,6 +366,7 @@ impl ConceptCatalog {
 pub struct ConceptBindings {
     catalog: Arc<ConceptCatalog>,
     type_systems: BTreeMap<SourceId, Vec<Arc<str>>>,
+    mappings: Arc<crate::roles::Mappings>,
 }
 
 impl ConceptBindings {
@@ -323,7 +377,78 @@ impl ConceptBindings {
         Self {
             catalog,
             type_systems,
+            mappings: Arc::default(),
         }
+    }
+
+    /// These bindings, reading properties without names as `mappings` say.
+    pub(crate) fn mapped_by(mut self, mappings: Arc<crate::roles::Mappings>) -> Self {
+        self.mappings = mappings;
+        self
+    }
+
+    /// Where the mapping lies that reads the property `concept` in `source`;
+    /// `None` for a property with names of its own.
+    pub(crate) fn mapped(
+        &self,
+        concept: &str,
+        source: &SourceId,
+    ) -> Option<Result<usize, BindingError>> {
+        if !self.catalog.contains(ConceptKind::Property, concept) || self.catalog.is_named(concept)
+        {
+            return None;
+        }
+        let systems = self.type_systems.get(source).map_or(&[][..], Vec::as_slice);
+        Some(
+            self.mappings
+                .property(concept, systems)
+                .ok_or_else(|| BindingError::Unmapped {
+                    property: concept.to_owned(),
+                    source_id: source.clone(),
+                }),
+        )
+    }
+
+    /// What `source` calls a property a mapping reads there: the set and name
+    /// of the one property its expression reads. `None` where it reads
+    /// several or something else.
+    #[must_use]
+    pub fn mapped_names(&self, property: &str, source: &SourceId) -> Option<(Option<&str>, &str)> {
+        use axioval_ir::contract::Expression;
+        let place = self.mapped(property, source)?.ok()?;
+        let mut read: Option<(Option<&str>, &str)> = None;
+        let mut pending = vec![self.mappings.expression(place, property)?];
+        while let Some(node) = pending.pop() {
+            if let Expression::Property {
+                property_set,
+                property,
+                ..
+            } = node
+            {
+                let this = (property_set.as_deref(), property.as_str());
+                if read.is_some_and(|before| before != this) {
+                    return None;
+                }
+                read = Some(this);
+            }
+            pending.extend(node.children());
+        }
+        let (set, name) = read?;
+        if set.is_some_and(axioval_ir::is_derived_set) {
+            return None;
+        }
+        let set = match set {
+            Some(set) if !axioval_ir::is_reserved_set(set) => {
+                Some(self.property_set(set, source).ok()?)
+            }
+            set => set,
+        };
+        Some((set, self.property(name, source).ok()?))
+    }
+
+    /// The package that states the mapping at `place`.
+    pub(crate) fn mapping_at(&self, place: usize) -> Option<&axioval_ir::CheckedMapping> {
+        self.mappings.package_at(place)
     }
 
     /// Source name of an object-type concept.
@@ -718,6 +843,15 @@ pub(crate) fn bind_request(
         None => (set.map(ToOwned::to_owned), name),
         Some(bindings) => {
             let source = &object.source;
+            if let Some(mapped) = bindings.mapped(name, source) {
+                mapped.map_err(|error| binding_reason(&error))?;
+                return crate::PropertyRequest::try_new(
+                    object.clone(),
+                    Some(axioval_ir::MAPPED_SET.to_owned()),
+                    name,
+                )
+                .map_err(invalid);
+            }
             let property = bindings
                 .property(name, source)
                 .map_err(|error| binding_reason(&error))?;

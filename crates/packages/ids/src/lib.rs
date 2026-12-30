@@ -681,6 +681,8 @@ fn translate_parts(
             property_sets: concepts.property_sets,
             definitions: writer.definitions,
             measurements: BTreeMap::new(),
+            roles: BTreeMap::new(),
+            mappings: Vec::new(),
         },
         ruleset: RuleSetPackage {
             schema_version: SCHEMA_VERSION.to_owned(),
@@ -1047,6 +1049,7 @@ impl<'o> Writer<'o> {
             | Selector::PropertyPattern { .. }
             | Selector::Classification { .. }
             | Selector::DerivedClass { .. }
+            | Selector::Role { .. }
             | Selector::DerivedGroup { .. }
             | Selector::Discipline { .. }
             | Selector::Source { .. }

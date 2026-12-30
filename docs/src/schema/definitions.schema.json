@@ -2532,6 +2532,44 @@
       ],
       "type": "object"
     },
+    "MappingDefinition": {
+      "additionalProperties": false,
+      "description": "How models of one or more type systems state roles and properties.",
+      "properties": {
+        "objects": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ObjectRoles"
+          },
+          "description": "The roles of single objects, by the id an object has outside its\nfile, such as an IFC `GlobalId`: for what no selector tells. It ties\nthe mapping to the models of one project.",
+          "type": "object"
+        },
+        "properties": {
+          "additionalProperties": {
+            "$ref": "#/$defs/PropertyMapping"
+          },
+          "description": "How each property without external names is read, by its id.",
+          "type": "object"
+        },
+        "roles": {
+          "additionalProperties": {
+            "$ref": "#/$defs/RoleMapping"
+          },
+          "description": "How each role is recognised, by its id.",
+          "type": "object"
+        },
+        "typeSystems": {
+          "description": "The type systems it speaks of, such as releases of a schema.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "typeSystems"
+      ],
+      "type": "object"
+    },
     "MeasurementDefinition": {
       "additionalProperties": false,
       "description": "A measurement the engine does not make: whoever checks supplies its\nresults, which another program computed, as a file beside the model. The\ndeclaration says what is measured and never how. Rules read it as a\nproperty of the set `axioval:supplied`.",
@@ -2582,6 +2620,107 @@
         "name",
         "definedFor"
       ],
+      "type": "object"
+    },
+    "ObjectKind": {
+      "description": "What an object is, in source-neutral terms: the kinds measured values\nare defined for, as an adapter maps its own vocabulary.\n\nThe first five divide every object; the others are finer, each within\none of those ([`Self::within`]). An adapter answers the finest it can\ntell, and none where its own kind leaves open which it is.",
+      "oneOf": [
+        {
+          "const": "physical",
+          "description": "A physical element: built, installed or placed, occupying space.",
+          "type": "string"
+        },
+        {
+          "const": "spatial",
+          "description": "A spatial element: a site, building, storey, space or zone.",
+          "type": "string"
+        },
+        {
+          "const": "void",
+          "description": "A void another element is cut by: an opening or a recess.",
+          "type": "string"
+        },
+        {
+          "const": "virtual",
+          "description": "A virtual element: a boundary drawn where nothing is built.",
+          "type": "string"
+        },
+        {
+          "const": "abstract",
+          "description": "Anything else: a group, a system, a grid, an annotation, a type.",
+          "type": "string"
+        },
+        {
+          "const": "space",
+          "description": "A space or a zone of space: a volume of air, indoors or outdoors.",
+          "type": "string"
+        },
+        {
+          "const": "storey",
+          "description": "A storey of a building.",
+          "type": "string"
+        },
+        {
+          "const": "door",
+          "description": "A door or gate.",
+          "type": "string"
+        },
+        {
+          "const": "window",
+          "description": "A window.",
+          "type": "string"
+        },
+        {
+          "const": "stair",
+          "description": "A whole stair, or one modelled as a single body.",
+          "type": "string"
+        },
+        {
+          "const": "stairFlight",
+          "description": "One flight of a stair.",
+          "type": "string"
+        },
+        {
+          "const": "ramp",
+          "description": "A whole ramp, or one modelled as a single body.",
+          "type": "string"
+        },
+        {
+          "const": "rampFlight",
+          "description": "One flight of a ramp.",
+          "type": "string"
+        },
+        {
+          "const": "slab",
+          "description": "A slab, or a layer or plate laid as one: a floor, a landing, a\npavement, a ramp or flight modelled as a slab.",
+          "type": "string"
+        },
+        {
+          "const": "alignment",
+          "description": "An alignment of a road or railway.",
+          "type": "string"
+        }
+      ]
+    },
+    "ObjectRoles": {
+      "additionalProperties": false,
+      "description": "The roles a [`MappingDefinition`] gives and denies one object, over what\nits selectors and earlier mappings say.",
+      "properties": {
+        "has": {
+          "description": "The roles it has.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "hasNot": {
+          "description": "The roles it has not.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
       "type": "object"
     },
     "ObjectTypeDefinition": {
@@ -3166,6 +3305,7 @@
           ]
         },
         "externalNames": {
+          "description": "What the model schemas call it. One without any is read as the\nmappings supplied with the models state it.",
           "items": {
             "$ref": "#/$defs/ExternalName"
           },
@@ -3190,8 +3330,21 @@
       "required": [
         "id",
         "name",
-        "valueKind",
-        "externalNames"
+        "valueKind"
+      ],
+      "type": "object"
+    },
+    "PropertyMapping": {
+      "additionalProperties": false,
+      "description": "How a [`MappingDefinition`] reads a property.",
+      "properties": {
+        "expression": {
+          "$ref": "#/$defs/Expression",
+          "description": "The value, of the kind the property states; absent where it is null."
+        }
+      },
+      "required": [
+        "expression"
       ],
       "type": "object"
     },
@@ -3307,6 +3460,76 @@
           "type": "string"
         }
       ]
+    },
+    "RoleDefinition": {
+      "additionalProperties": false,
+      "description": "A role: what a rule means by an object, such as a load-bearing wall. It\nnames no model schema; a [`MappingDefinition`] says how one states it.",
+      "properties": {
+        "citations": {
+          "items": {
+            "$ref": "#/$defs/Citation"
+          },
+          "type": "array"
+        },
+        "description": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LocalizedText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What is one and what is not, in enough words that two people decide\nalike."
+        },
+        "id": {
+          "type": "string"
+        },
+        "kindOf": {
+          "description": "The broader roles every object of this one has too.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "$ref": "#/$defs/LocalizedText"
+        },
+        "objectKind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ObjectKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The kind of object it is, where measured values are defined for that\nkind. It counts where the source leaves the kind of an object open."
+        }
+      },
+      "required": [
+        "id",
+        "name"
+      ],
+      "type": "object"
+    },
+    "RoleMapping": {
+      "additionalProperties": false,
+      "description": "How a [`MappingDefinition`] recognises a role.",
+      "properties": {
+        "adds": {
+          "description": "Whether they are added to those of the mappings before it, instead of\nreplacing them.",
+          "type": "boolean"
+        },
+        "selector": {
+          "$ref": "#/$defs/Selector",
+          "description": "The objects that have the role. A broader role it names is read as the\nmappings state that one, without its narrower roles."
+        }
+      },
+      "required": [
+        "selector"
+      ],
+      "type": "object"
     },
     "RuleDefinition": {
       "additionalProperties": false,
@@ -3555,6 +3778,24 @@
           "required": [
             "kind",
             "objectType"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Objects of a role, or of a narrower one, as the mappings supplied with\nthe models recognise them.\n\nA source no mapping states the role for leaves its objects not\nevaluated, never unselected; so does an object the mapping cannot\ndecide.",
+          "properties": {
+            "kind": {
+              "const": "role",
+              "type": "string"
+            },
+            "role": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "role"
           ],
           "type": "object"
         },
@@ -4213,6 +4454,13 @@
       "default": {},
       "type": "object"
     },
+    "mappings": {
+      "description": "How models of a type system state roles and properties. A package\nwith any is supplied with the models, never used by a ruleset.",
+      "items": {
+        "$ref": "#/$defs/MappingDefinition"
+      },
+      "type": "array"
+    },
     "measurements": {
       "additionalProperties": {
         "$ref": "#/$defs/MeasurementDefinition"
@@ -4242,6 +4490,13 @@
         "$ref": "#/$defs/PropertySetDefinition"
       },
       "default": {},
+      "type": "object"
+    },
+    "roles": {
+      "additionalProperties": {
+        "$ref": "#/$defs/RoleDefinition"
+      },
+      "description": "What rules mean by their objects, whatever a model schema calls them,\nby id.",
       "type": "object"
     },
     "schemaVersion": {

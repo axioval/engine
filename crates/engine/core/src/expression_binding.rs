@@ -536,6 +536,101 @@ pub(crate) struct Vocabulary<'a> {
     pub(crate) ranges: BTreeMap<String, Type>,
 }
 
+/// What the selectors and expressions of one package of mappings may read:
+/// its own concepts.
+pub(crate) struct PackageVocabulary<'a> {
+    concepts: &'a ConceptCatalog,
+    properties: BTreeMap<&'a str, &'a PropertyDefinition>,
+}
+
+impl<'a> PackageVocabulary<'a> {
+    pub(crate) fn new(
+        concepts: &'a ConceptCatalog,
+        package: &'a axioval_ir::DefinitionPackage,
+    ) -> Self {
+        Self {
+            concepts,
+            properties: package
+                .properties
+                .iter()
+                .map(|(id, property)| (id.as_str(), property))
+                .collect(),
+        }
+    }
+
+    fn vocabulary(&self) -> Vocabulary<'_> {
+        Vocabulary {
+            concepts: self.concepts,
+            properties: &self.properties,
+            values: BTreeMap::new(),
+            catalogues: BTreeMap::new(),
+            ranges: BTreeMap::new(),
+        }
+    }
+
+    pub(crate) fn declared_types(&self) -> crate::expression::DeclaredTypes {
+        self.vocabulary().declared_types()
+    }
+
+    /// Checks that `selector` names what is declared and that its
+    /// expressions are truths.
+    pub(crate) fn check_selector(
+        &self,
+        place: &str,
+        selector: &axioval_ir::contract::Selector,
+    ) -> Result<(), EngineError> {
+        crate::compiler::validate_selector_concepts(self.concepts, place, selector)?;
+        check_selector(&self.vocabulary(), place, "selector", selector)
+    }
+
+    /// Checks that `expression`, which reads the property `property`, names
+    /// what is declared, reads no rule's outcome and is of the type
+    /// `expected`.
+    pub(crate) fn check_value(
+        &self,
+        property: &str,
+        expression: &Expression,
+        expected: &Type,
+    ) -> Result<(), EngineError> {
+        let invalid = |detail: String| EngineError::InvalidExpression {
+            rule: property.into(),
+            parameter: "expression".into(),
+            path: "expression".into(),
+            detail,
+        };
+        expression_concepts(self.concepts, property, expression)?;
+        if let Some(rule) = expression.rule_references().first() {
+            return Err(invalid(message!(
+                "it reads rule `{rule}`'s outcome; a value is derived before any rule runs",
+                rule
+            )));
+        }
+        let vocabulary = self.vocabulary();
+        let (parameters, declared) = (BTreeMap::new(), BTreeMap::new());
+        let environment = RuleEnvironment {
+            concepts: vocabulary.concepts,
+            properties: vocabulary.properties,
+            values: &vocabulary.values,
+            catalogues: &vocabulary.catalogues,
+            ranges: &vocabulary.ranges,
+            rule: property,
+            parameters: &parameters,
+            declared: &declared,
+        };
+        let found = check(expression, "expression", &environment)
+            .map_err(|error| invalid(error.to_string()))?;
+        if matches!(expected, Type::Any) || fits(expected, &found) {
+            return Ok(());
+        }
+        Err(invalid(message!(
+            "`{path}`: {expected} is needed, not {found}",
+            path = "expression",
+            expected,
+            found
+        )))
+    }
+}
+
 /// Checks a ruleset's derived values in dependency order, then every
 /// expression selector it holds, and gives the values' expressions: each
 /// well formed, reading only declared concepts and values.

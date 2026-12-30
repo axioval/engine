@@ -25,7 +25,7 @@ use axioval_ir::catalogue::{
 };
 use axioval_ir::contract::{
     Expression, LocalizedText as PackageText, MeasurementDefinition, ObjectTypeDefinition,
-    PropertyDefinition, PropertySetDefinition, RuleDefinition,
+    PropertyDefinition, PropertySetDefinition, RoleDefinition, RuleDefinition,
 };
 use axioval_ir::measured::{
     ANY_BODY, ANY_OBJECT, DomainWith, LocalizedText, MEASURED_MEMBERS, MEASURED_VALUES,
@@ -532,6 +532,10 @@ pub struct Concepts {
     /// The measurements whoever checks supplies, read in the set
     /// `axioval:supplied` (since 1.13.0).
     pub measurements: BTreeMap<String, MeasurementEntry>,
+    /// The roles a `role` selector may name (since 1.14.0); omitted when the
+    /// package declares none.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub roles: BTreeMap<String, RoleDefinition>,
 }
 
 /// A measurement a package declares and the engine does not make.
@@ -931,6 +935,7 @@ pub fn catalogue(
                         (id.clone(), entry)
                     })
                     .collect(),
+                roles: package.roles.clone(),
             })
             .collect(),
     })

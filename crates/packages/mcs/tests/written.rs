@@ -62,6 +62,7 @@ fn rulebook() -> Package {
         terrain: Vec::new(),
         zones: Vec::new(),
         point_clouds: Vec::new(),
+        mappings: Vec::new(),
         expect: [(
             rule.id.clone(),
             serde_json::from_value(json!({"failed": ["x"]})).unwrap(),
@@ -223,7 +224,7 @@ fn a_later_format_is_named_before_anything_else_is_read() {
         ruleset["newThing"] = json!([]);
         parts.set_json("normalized/ruleset.json", &ruleset);
     });
-    assert!(package_detail(document).contains("needs MCS 0.7.0; this engine reads up to 0.3.0"));
+    assert!(package_detail(document).contains("needs MCS 0.7.0; this engine reads up to 0.4.0"));
 }
 
 #[test]

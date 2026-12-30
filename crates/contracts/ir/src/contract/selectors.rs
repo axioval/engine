@@ -15,6 +15,15 @@ pub enum Selector {
         #[serde(rename = "includeSubtypes", default = "yes")]
         include_subtypes: bool,
     },
+    /// Objects of a role, or of a narrower one, as the mappings supplied with
+    /// the models recognise them.
+    ///
+    /// A source no mapping states the role for leaves its objects not
+    /// evaluated, never unselected; so does an object the mapping cannot
+    /// decide.
+    Role {
+        role: String,
+    },
     Property {
         #[serde(rename = "propertySet")]
         property_set: Option<String>,

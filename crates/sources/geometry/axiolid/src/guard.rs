@@ -24,7 +24,7 @@ use axiolid_overlay::{Polygon, Ring};
 use axioval_engine::edge_curves::{outermost, outline_edges};
 use axioval_engine::{
     ClimbableCandidate, GuardCandidate, GuardEdge, GuardError, GuardEvidence, GuardPlace,
-    GuardPossible, GuardRefusal, GuardSearch, GuardService, GuardSide,
+    GuardPossible, GuardRefusal, GuardSearch, GuardService, GuardSide, UnmeasuredBodies,
 };
 use axioval_ir::{Evidence, ObjectId, SourceId};
 
@@ -79,21 +79,30 @@ impl AxiolidGuardService {
                 || (!surfaces.contains(id)
                     && (search.admits_barrier(id) || search.admits_climbable(id)))
         };
-        for (id, _) in self.geometry.unmeasured() {
-            if admitted(id)
+        let nowhere = self.geometry.unmeasured().filter(|(id, _)| {
+            admitted(id)
                 && !self.geometry.is_shapeless(id)
                 && self.geometry.certified_boxes(id).is_none()
-            {
-                return Err(GuardError::Unavailable);
-            }
+        });
+        let nowhere = nowhere.map(|(id, why)| (id.clone(), why.to_owned()));
+        if let Some(bodies) = UnmeasuredBodies::new(nowhere.collect()) {
+            return Err(GuardError::Unplaced(Box::new(bodies)));
         }
         // A tessellation whose deviation bounds nothing is no better.
-        for (id, _) in self.geometry.objects() {
-            if self.geometry.deviation(id).is_none() && admitted(id) {
-                return Err(GuardError::InexactEvidence);
-            }
+        let unbounded = self
+            .geometry
+            .objects()
+            .filter(|(id, _)| self.geometry.deviation(id).is_none() && admitted(id))
+            .map(|(id, _)| {
+                (
+                    id.clone(),
+                    "nothing bounds how far it lies from its mesh".to_owned(),
+                )
+            });
+        match UnmeasuredBodies::new(unbounded.collect()) {
+            Some(bodies) => Err(GuardError::Unbounded(Box::new(bodies))),
+            None => Ok(()),
         }
-        Ok(())
     }
 
     /// The bodies the search admits as climbing aids or barriers, as boxes

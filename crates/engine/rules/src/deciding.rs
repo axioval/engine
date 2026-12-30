@@ -62,14 +62,9 @@ pub(crate) fn name_members(
             continue;
         };
         let of = kept.values.len();
-        let more = chosen.len().saturating_sub(MAX_DECIDING_MEMBERS);
-        let (members, _) = budget::built(|| {
-            chosen
-                .iter()
-                .take(MAX_DECIDING_MEMBERS)
-                .map(|index| member(leaves, (*function, value), kept, *index))
-                .collect()
-        });
+        let (members, _) = budget::built(|| named(leaves, (*function, value), kept, &chosen));
+        let told: usize = members.iter().map(|member| member.joined.max(1)).sum();
+        let more = chosen.len() - told;
         entry.members = Some(Box::new(DecidingMembers { members, more, of }));
     }
 }
@@ -177,6 +172,112 @@ fn extreme(least: bool, values: &[(bool, Read)]) -> Vec<usize> {
         .collect()
 }
 
+/// The members `chosen` as a finding names them, the most telling first:
+/// those that have a length by it, the longest first, then the others in the
+/// list's order. Stretches that go on in a straight line with the same
+/// comparison are one.
+fn named(
+    leaves: &ObjectLeaves<'_>,
+    asked: (AggregateFunction, &Expression),
+    kept: &Kept<'_>,
+    chosen: &[usize],
+) -> Vec<DecidingMember> {
+    let mut runs: Vec<(f64, Vec<usize>)> = Vec::new();
+    let mut last: Option<Lying> = None;
+    for &index in chosen {
+        let lying = Lying::of(kept, index);
+        let goes_on = matches!((&last, &lying), (Some(last), Some(next)) if last.leads_to(next));
+        let long = lying.as_ref().map_or(0.0, |lying| lying.length);
+        match runs.last_mut() {
+            Some((length, run)) if goes_on => {
+                *length += long;
+                run.push(index);
+            }
+            _ => runs.push((long, vec![index])),
+        }
+        last = lying;
+    }
+    // Stable, so equal ones stay in the list's order.
+    runs.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let mut members: Vec<DecidingMember> = Vec::new();
+    // What a run falls into is no longer than the run, so the longest are
+    // among those of the first runs.
+    for (_, run) in runs.into_iter().take(MAX_DECIDING_MEMBERS) {
+        let mut open: Option<DecidingMember> = None;
+        for index in run {
+            let next = member(leaves, asked, kept, index);
+            open = Some(match open.take() {
+                Some(before) if alike(&before, &next) => joined(before, next),
+                Some(before) => {
+                    members.push(before);
+                    next
+                }
+                None => next,
+            });
+        }
+        members.extend(open);
+    }
+    let long = |member: &DecidingMember| member.length.map_or(0.0, Figure::get);
+    members.sort_by(|a, b| long(b).total_cmp(&long(a)).then(a.index.cmp(&b.index)));
+    members.truncate(MAX_DECIDING_MEMBERS);
+    members
+}
+
+/// A member that is a stretch of a line.
+struct Lying {
+    index: usize,
+    place: MemberPlace,
+    length: f64,
+}
+
+impl Lying {
+    fn of(kept: &Kept<'_>, index: usize) -> Option<Self> {
+        let KeptMembers::Measured(members) = &kept.members else {
+            return None;
+        };
+        let member = members.get(index)?;
+        let place = place(member)?;
+        place.end?;
+        Some(Self {
+            index,
+            place,
+            length: figure(member, "length")?.get(),
+        })
+    }
+
+    /// Whether `next` follows it in the list and goes on from its end in a
+    /// straight line.
+    fn leads_to(&self, next: &Self) -> bool {
+        self.index + 1 == next.index && self.place.leads_to(&next.place)
+    }
+}
+
+/// Whether two stretches came to the same for the same reason.
+fn alike(one: &DecidingMember, other: &DecidingMember) -> bool {
+    one.uncertain == other.uncertain
+        && one.value == other.value
+        && one.not_evaluated == other.not_evaluated
+        && one.comparison == other.comparison
+}
+
+/// Two stretches as one, from where the first starts to where the second ends.
+fn joined(mut one: DecidingMember, other: DecidingMember) -> DecidingMember {
+    if let (Some(place), Some(end)) = (&mut one.place, &other.place) {
+        place.end = end.end;
+    }
+    one.length = one
+        .length
+        .zip(other.length)
+        .and_then(|(a, b)| Figure::new(a.get() + b.get()));
+    one.joined = one.joined.max(1) + 1;
+    // A key names one member.
+    one.key = None;
+    one.objects.extend(other.objects);
+    one.objects.sort();
+    one.objects.dedup();
+    one
+}
+
 fn member(
     leaves: &ObjectLeaves<'_>,
     (function, value): (AggregateFunction, &Expression),
@@ -195,6 +296,7 @@ fn member(
     };
     let mut told = DecidingMember {
         index: index + 1,
+        joined: 0,
         name: String::new(),
         uncertain: !certain,
         value: shown,

@@ -251,7 +251,7 @@ fn side(object: &ObjectId, line: &Line) -> Result<Option<GuardSide>, Unavailable
     }
     GuardSide::try_new(object.clone(), points, within)
         .map(Some)
-        .map_err(|error| (unmeasured_reason(error), error.to_string()))
+        .map_err(|error| (unmeasured_reason(&error), error.to_string()))
 }
 
 fn number(call: &MeasuredCall, key: &str) -> Option<f64> {
@@ -321,7 +321,7 @@ fn sides(
             )
         })?
         .measure_guard_sides(&search, &asked)
-        .map_err(|error| (unmeasured_reason(error), error.to_string()))?;
+        .map_err(|error| (unmeasured_reason(&error), error.to_string()))?;
     let exact = measured.evidence().exact && cited.exact;
     let origin = local_origin(context, &object.source);
     let total = stated.len();

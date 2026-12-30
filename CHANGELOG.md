@@ -23,13 +23,16 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Added
 
+- `guard_edges`, `flight_sides` and `horizontal-guard` name the bodies that keep them from
+  measuring, each with why, in place of "guard measurement is unavailable" (#683).
+  **Breaking**: `GuardError` has `Unplaced` and `Unbounded` and is no longer `Copy`.
 - `flight_sides` lists the sides of a stair flight, or of each run of a ramp, straight or
   winding: how high barriers guard each above the pitch line, the share they run along,
   the fall beside it and where it lies. A guard service measures them with
   `GuardService::measure_guard_sides`, which refuses by default (#678).
 - The explanation of a finding names the members of a measured list that decided it,
-  such as the edges without a guard: where each lies, how long it is, its lasting key
-  and the comparison it failed. HTML and BCF reports show them (#676).
+  such as the edges without a guard, the longest first and what goes on in a straight line
+  as one: where each lies, how long it is, its lasting key and the comparison it failed. HTML and BCF reports show them (#676, #682).
 - A finding carries the value it compared and the limit as data (`Finding::comparison`):
   what was measured, its interval and unit, the limits and the parameters they come
   from. `RuleCapability::states_comparison` tells which checks do (#677, #680). **Breaking**

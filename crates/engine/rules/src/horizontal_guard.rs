@@ -89,11 +89,11 @@ impl RuleCapability for HorizontalGuard {
 }
 
 /// Why a failed guard measurement leaves the rule not evaluated.
-pub(crate) fn unmeasured_reason(error: GuardError) -> NotEvaluatedReason {
+pub(crate) fn unmeasured_reason(error: &GuardError) -> NotEvaluatedReason {
     match error {
-        GuardError::Unavailable => NotEvaluatedReason::IncompleteEvidence,
+        GuardError::Unavailable | GuardError::Unplaced(_) => NotEvaluatedReason::IncompleteEvidence,
         GuardError::InvalidSearch => NotEvaluatedReason::InvalidDeclaration,
-        GuardError::InexactEvidence | GuardError::InvalidQuantity => {
+        GuardError::InexactEvidence | GuardError::InvalidQuantity | GuardError::Unbounded(_) => {
             NotEvaluatedReason::InvalidEvidence
         }
     }

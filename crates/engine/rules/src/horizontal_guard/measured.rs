@@ -215,7 +215,7 @@ fn measured(
         }
         let evidence = service
             .measure_guard_edges(search.clone())
-            .map_err(|error| (unmeasured_reason(error), error.to_string()))?;
+            .map_err(|error| (unmeasured_reason(&error), error.to_string()))?;
         Ok(Arc::new(Measured::of(evidence, &search)))
     })
 }

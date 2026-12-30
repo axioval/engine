@@ -375,6 +375,7 @@
   "notclosed": "NotClosed",
   "notclosedorientedcycle": "NotClosedOrientedCycle",
   "notfiniteandnonnegative": "NotFiniteAndNonNegative",
+  "nothing-bounds-how-far-it-lies-from-its": "nothing bounds how far it lies from its mesh",
   "nothing-bounds-how-far-lies-from-its-mesh": "nothing bounds how far {object} lies from its mesh",
   "nothing-bounds-how-far-the-body-lies-from": "nothing bounds how far the body lies from its mesh",
   "nothing-bounds-how-far-the-surface-lies-from": "nothing bounds how far the surface lies from its mesh",

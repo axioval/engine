@@ -1535,6 +1535,7 @@ pub use groupings::{
 pub use guard::{
     ClimbableCandidate, GuardCandidate, GuardEdge, GuardError, GuardEvidence, GuardPlace,
     GuardPossible, GuardRefusal, GuardSearch, GuardService, GuardServiceHandle, GuardSide,
+    UnmeasuredBodies,
 };
 pub use integrity::{
     IntegrityError, IntegrityIssue, IntegritySeverity, SourceIntegrityService,

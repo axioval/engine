@@ -734,42 +734,87 @@ fn a_finding_names_the_edges_that_are_not_guarded() {
             .iter()
             .find(|entry| entry["kind"] == "aggregate")
             .unwrap();
-        // A stretch ends where the railing of the next side comes near, so
-        // each side is named in three.
+        // A stretch ends where the railing of the next side comes near; the
+        // three of a side are told as one (#682).
         let named = entry["members"]["members"].as_array().unwrap();
-        assert_eq!(named.len(), 6, "{entry:#}");
+        assert_eq!(named.len(), 2, "{entry:#}");
+        assert!(entry["members"].get("more").is_none(), "{entry:#}");
         for (side, height) in [(3, 0.0), (7, 0.9)] {
-            let [from, to] = [side, side + 1].map(|corner| moved(outline[corner % 9], place));
-            let away = |at: &Value| {
-                let [x, y, z] = [0, 1, 2].map(|axis| at[axis].as_f64().unwrap());
-                assert!((z - 3.0).abs() < 1e-6, "{at}");
-                [from, to].map(|[east, north]| (x - east).hypot(y - north))
+            let ends = [side, side + 1].map(|corner| moved(outline[corner % 9], place));
+            let near = |at: &Value, [x, y]: [f64; 2]| {
+                let [east, north, up] = [0, 1, 2].map(|axis| at[axis].as_f64().unwrap());
+                (east - x).hypot(north - y) < 1e-6 && (up - 3.0).abs() < 1e-6
             };
-            let whole = (to[0] - from[0]).hypot(to[1] - from[1]);
-            let on_side = |at: &Value| (away(at).iter().sum::<f64>() - whole).abs() < 1e-6;
-            let edges: Vec<&Value> = named
+            let edge = named
                 .iter()
-                .filter(|edge| on_side(&edge["place"]["start"]) && on_side(&edge["place"]["end"]))
-                .collect();
-            let length: f64 = edges
-                .iter()
-                .map(|edge| edge["length"].as_f64().unwrap())
-                .sum();
-            assert!((length - whole).abs() < 1e-6, "{name}: {side}: {entry:#}");
-            for edge in edges {
-                assert!(edge["key"].is_string(), "{edge:#}");
-                let compared = &edge["comparison"];
-                let value = compared["value"]["lower"].as_f64().unwrap();
-                assert!((value - height).abs() < 1e-6, "{edge:#}");
-                assert_eq!(compared["value"]["unit"], "m");
-                assert_eq!(
-                    compared["compared"],
-                    json!({"kind": "field", "field": "guarded_height"})
-                );
-                assert_eq!(compared["atLeast"]["amount"]["lower"], 1.0, "{edge:#}");
-            }
+                .find(|edge| {
+                    let (start, end) = (&edge["place"]["start"], &edge["place"]["end"]);
+                    near(start, ends[0]) && near(end, ends[1])
+                        || near(start, ends[1]) && near(end, ends[0])
+                })
+                .unwrap_or_else(|| panic!("{name}: side {side} is not named: {entry:#}"));
+            assert_eq!(edge["joined"], 3, "{edge:#}");
+            let whole = (ends[1][0] - ends[0][0]).hypot(ends[1][1] - ends[0][1]);
+            let length = edge["length"].as_f64().unwrap();
+            assert!((length - whole).abs() < 1e-6, "{edge:#}");
+            let compared = &edge["comparison"];
+            let value = compared["value"]["lower"].as_f64().unwrap();
+            assert!((value - height).abs() < 1e-6, "{edge:#}");
+            assert_eq!(compared["value"]["unit"], "m");
+            assert_eq!(
+                compared["compared"],
+                json!({"kind": "field", "field": "guarded_height"})
+            );
+            assert_eq!(compared["atLeast"]["amount"]["lower"], 1.0, "{edge:#}");
         }
     }
+}
+
+/// #682: of more edges than a finding names, it names the longest.
+#[test]
+fn a_finding_names_the_longest_of_many_open_edges() {
+    // A comb: teeth 0.1 m wide and as far apart, a long side at its back.
+    let mut outline = vec![[0.0, 0.0], [6.0, 0.0]];
+    for tooth in (0..30).rev() {
+        let x = 0.2 * f64::from(tooth);
+        outline.extend([[x + 0.1, 0.3], [x + 0.1, 0.2], [x, 0.2]]);
+        if tooth > 0 {
+            outline.push([x, 0.3]);
+        }
+    }
+    let edges = format!("{EDGES};barriers=IfcRailing;climbables=IfcFurniture;corner=30");
+    let guarded = json!({"kind": "aggregate", "function": "all",
+        "over": {"kind": "measured", "name": edges},
+        "value": {"kind": "isDefined", "operand": field("guarded_height")}});
+    let report = report(
+        "IfcSlab",
+        "comb",
+        &model(&outline, ([0.0; 2], 0.0), FIRST),
+        &guarded,
+    );
+    let entries = report["findings"][0]["explanation"]["entries"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{report:#}"));
+    let members = entries
+        .iter()
+        .find_map(|entry| entry.get("members"))
+        .unwrap();
+    let named = members["members"].as_array().unwrap();
+    assert_eq!(named.len(), 16, "{members:#}");
+    let lengths: Vec<f64> = named
+        .iter()
+        .map(|edge| edge["length"].as_f64().unwrap())
+        .collect();
+    assert!((lengths[0] - 6.0).abs() < 1e-6, "{lengths:?}");
+    assert!(
+        lengths.windows(2).all(|pair| pair[0] >= pair[1]),
+        "{lengths:?}"
+    );
+    let told: u64 = named
+        .iter()
+        .map(|edge| edge["joined"].as_u64().unwrap_or(1))
+        .sum();
+    assert_eq!(told + members["more"].as_u64().unwrap(), members["of"]);
 }
 
 /// #678: a flight between walls, one with a railing before the drop, one open

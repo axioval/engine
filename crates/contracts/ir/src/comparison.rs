@@ -238,7 +238,9 @@ impl Comparison {
 #[derive(Clone, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DecidingMembers {
-    /// The first [`MAX_DECIDING_MEMBERS`] of them, in the list's order.
+    /// At most [`MAX_DECIDING_MEMBERS`] of them, the most telling first: those
+    /// with a length by it, the longest first, then the others in the list's
+    /// order.
     pub members: Vec<DecidingMember>,
     /// How many more decided it alike.
     #[serde(default, skip_serializing_if = "is_zero")]
@@ -294,7 +296,12 @@ impl Amount {
 
 impl DecidingMember {
     fn line(&self, of: usize, locale: Locale) -> String {
-        let mut parts = vec![format!("{}/{of}", self.index)];
+        let last = self.index + self.joined.max(1) - 1;
+        let mut parts = vec![if last > self.index {
+            format!("{}–{last}/{of}", self.index)
+        } else {
+            format!("{last}/{of}")
+        }];
         if self.place.is_none() {
             parts.extend(self.objects.first().map(ToString::to_string));
         }
@@ -340,6 +347,11 @@ impl DecidingMember {
 pub struct DecidingMember {
     /// The member's place in the list, from 1.
     pub index: usize,
+    /// How many members in a row this is, from `index` on, where stretches
+    /// that go on in a straight line and came to the same are told as one;
+    /// absent for a single member.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub joined: usize,
     /// What messages call it: its words, or an object's identity.
     pub name: String,
     /// Whether it may be no member at all.
@@ -354,7 +366,8 @@ pub struct DecidingMember {
     /// The comparison the member failed, where one did decide it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comparison: Option<Comparison>,
-    /// The key it keeps when the model is delivered again.
+    /// The key it keeps when the model is delivered again; none for several
+    /// members in one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key: Option<String>,
     /// Where it lies, for a member the list places.
@@ -377,6 +390,28 @@ pub struct MemberPlace {
     pub start: [Figure; 3],
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub end: Option<[Figure; 3]>,
+}
+
+/// How far apart two ends may lie that are one, in metres, and how much
+/// longer the way over a point between two others may be than straight on.
+const TOGETHER: f64 = 1.0e-6;
+
+impl MemberPlace {
+    /// Whether `next` is an edge that begins where this one ends and goes on in
+    /// a straight line, neither aside nor back.
+    #[must_use]
+    pub fn leads_to(&self, next: &Self) -> bool {
+        let apart = |a: &[Figure; 3], b: &[Figure; 3]| {
+            let [x, y, z] = [0, 1, 2].map(|axis| a[axis].get() - b[axis].get());
+            x.hypot(y).hypot(z)
+        };
+        let (Some(turn), Some(to)) = (&self.end, &next.end) else {
+            return false;
+        };
+        apart(turn, &next.start) <= TOGETHER
+            && apart(&self.start, turn) + apart(&next.start, to) - apart(&self.start, to)
+                <= TOGETHER
+    }
 }
 
 #[allow(clippy::trivially_copy_pass_by_ref)]
@@ -439,6 +474,7 @@ mod tests {
         let members = DecidingMembers {
             members: vec![DecidingMember {
                 index: 7,
+                joined: 0,
                 name: "member 7 of 25".into(),
                 uncertain: false,
                 value: Some("false".into()),
@@ -474,6 +510,26 @@ mod tests {
             members.lines(Locale::De)[0],
             "7/25 · 0,9 m (≥ 1 m) · (0; 5,5; 3) → (4; 5,5; 3) · 4 m"
         );
+    }
+
+    #[test]
+    fn an_edge_leads_to_the_one_that_goes_on_straight_from_its_end() {
+        let at = |x: f64, y: f64| [x, y, 3.0].map(|value| Figure::new(value).unwrap());
+        let edge = |from, to| MemberPlace {
+            start: from,
+            end: Some(to),
+        };
+        let first = edge(at(0.0, 0.0), at(1.0, 0.5));
+        assert!(first.leads_to(&edge(at(1.0, 0.5), at(3.0, 1.5))));
+        // Round a corner, back, after a gap, and to a point.
+        assert!(!first.leads_to(&edge(at(1.0, 0.5), at(3.0, 0.5))));
+        assert!(!first.leads_to(&edge(at(1.0, 0.5), at(0.2, 0.1))));
+        assert!(!first.leads_to(&edge(at(1.2, 0.6), at(3.0, 1.5))));
+        let point = MemberPlace {
+            start: at(1.0, 0.5),
+            end: None,
+        };
+        assert!(!first.leads_to(&point));
     }
 
     #[test]

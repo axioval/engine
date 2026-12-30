@@ -129,7 +129,7 @@ impl RuleCapability for HorizontalGuard {
         let measured = match service.measure_guard_edges(search.clone()) {
             Ok(measured) => measured,
             Err(error) => {
-                evaluation.push_not_evaluated(unmeasured_reason(error), error.to_string());
+                evaluation.push_not_evaluated(unmeasured_reason(&error), error.to_string());
                 return evaluation;
             }
         };

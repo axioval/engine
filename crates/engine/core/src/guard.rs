@@ -14,13 +14,14 @@
 
 use std::sync::Arc;
 
+use axioval_ir::wording::{Listed as _, because_of};
 use axioval_ir::{Evidence, ObjectId};
 
 use crate::barrier::{BarrierError, BarrierEvidence, BarrierRequest};
 use crate::services::reviewable_exact_evidence;
 
 /// Why fall-protection geometry could not be measured.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum GuardError {
     /// A reported quantity is non-finite, or an interval is malformed.
     #[error("guard quantities must be finite and intervals ordered within [0, 1]")]
@@ -31,9 +32,68 @@ pub enum GuardError {
     /// The adapter cannot measure fall protection for this model.
     #[error("guard measurement is unavailable")]
     Unavailable,
+    /// Bodies that may stand at any edge lie nowhere known.
+    #[error("{}", message!("any edge may be guarded or not: {bodies}", bodies = _0))]
+    Unplaced(Box<UnmeasuredBodies>),
+    /// Nothing bounds how far bodies lie from the meshes they are known by.
+    #[error("{}", message!("what stands at an edge is not known well enough: {bodies}", bodies = _0))]
+    Unbounded(Box<UnmeasuredBodies>),
     /// The requested search radii are not usable.
     #[error("guard search radii must be finite and positive")]
     InvalidSearch,
+}
+
+/// How many bodies the message of [`UnmeasuredBodies`] names.
+const NAMED_BODIES: usize = 3;
+
+/// Bodies that keep a measurement from being made, each with why it is not
+/// known, in identity order, once each.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UnmeasuredBodies {
+    bodies: Vec<(ObjectId, String)>,
+}
+
+impl UnmeasuredBodies {
+    /// Orders the bodies by identity and keeps the first reason given for a
+    /// repeated one; `None` when there is none.
+    #[must_use]
+    pub fn new(mut bodies: Vec<(ObjectId, String)>) -> Option<Self> {
+        bodies.sort_by(|a, b| a.0.cmp(&b.0));
+        bodies.dedup_by(|later, first| later.0 == first.0);
+        (!bodies.is_empty()).then_some(Self { bodies })
+    }
+    /// The bodies, each with why it is not known.
+    #[must_use]
+    pub fn bodies(&self) -> &[(ObjectId, String)] {
+        &self.bodies
+    }
+}
+
+impl std::fmt::Display for UnmeasuredBodies {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let named: Vec<String> = self
+            .bodies
+            .iter()
+            .take(NAMED_BODIES)
+            .map(|(object, reason)| message!("{object} ({reason})", object, reason))
+            .collect();
+        let more = match self.bodies.len() - named.len() {
+            0 => String::new(),
+            more => message!(", +{more} more", more),
+        };
+        let text = message!(
+            "{count} body or bodies cannot be measured: {named}{more}",
+            count = self.bodies.len(),
+            named = named.listed(", "),
+            more
+        );
+        if self.bodies.len() == named.len() {
+            return f.write_str(&text);
+        }
+        // Those it only counts may be unmeasured for another reason.
+        let objects = self.bodies.iter().map(|(object, _)| object);
+        f.write_str(&because_of(text, objects))
+    }
 }
 
 /// How far to look for candidates, how finely to sample an edge, which
@@ -769,10 +829,12 @@ crate::renamed::named! {
     struct GuardPossible { barriers, landings, climbables, because }
     struct GuardEdge { surface, barriers, landings, climbables, possible, place }
     struct GuardRefusal { surface, why }
+    struct UnmeasuredBodies { bodies }
+    enum GuardError { InvalidQuantity, InexactEvidence, Unavailable, Unplaced(value), Unbounded(value), InvalidSearch }
     struct GuardEvidence { edges, evaluated_surfaces, evidence, refused }
 }
 
-crate::renamed::nameless!(GuardError, GuardPlace);
+crate::renamed::nameless!(GuardPlace);
 
 #[cfg(test)]
 mod tests {

@@ -308,9 +308,17 @@ fn an_unmeasured_body_refuses_the_measurement() {
         .with_mesh(id("deck"), body(0.0, 4.0, 0.0, 4.0, 0.0, 0.2))
         .with_unmeasured(id("railing"), "no body representation");
     let service = AxiolidGuardService::new(geometry, source());
+    // It names the body and says why it is not measured (#683).
+    let refused = service
+        .measure_guard_edges(search().with_surfaces(vec![id("deck")]))
+        .unwrap_err();
     assert_eq!(
-        service.measure_guard_edges(search().with_surfaces(vec![id("deck")])),
-        Err(axioval_engine::GuardError::Unavailable)
+        refused.to_string(),
+        format!(
+            "any edge may be guarded or not: 1 body or bodies cannot be measured: {} (no body \
+             representation)",
+            id("railing")
+        )
     );
 }
 

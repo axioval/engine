@@ -294,7 +294,10 @@ pub fn outcomes(
     requirement: &Value,
     selectors: &[(&str, Value)],
 ) -> Vec<String> {
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        // Test files run side by side and name their checks alike.
+        .join(env!("CARGO_CRATE_NAME"))
+        .join(name);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let mut definitions = read("definitions.json");

@@ -95,8 +95,7 @@ fn a_library_is_validated_alone() {
 #[test]
 fn a_result_names_the_packages_by_what_they_say_and_a_pin_takes_that_digest() {
     let case = Case::new("record", |_| {});
-    let model = std::fs::read(archive_model()).unwrap();
-    std::fs::write(case.0.join("model.ifc"), model).unwrap();
+    std::fs::write(case.0.join("model.ifc"), archive_model()).unwrap();
     let check = || {
         let output = case.run(&[
             "check",
@@ -161,18 +160,15 @@ fn a_package_is_exported_as_an_archive_that_reads_back() {
 
 /// A model with one wall that states a reference in its place, one that
 /// states none, and one that states it elsewhere.
-fn archive_model() -> PathBuf {
-    let folder = Path::new(env!("CARGO_TARGET_TMPDIR")).join("packages-model");
-    std::fs::create_dir_all(&folder).unwrap();
+fn archive_model() -> Vec<u8> {
     let mut zip = zip::ZipArchive::new(std::fs::File::open(archive("tests")).unwrap()).unwrap();
-    let path = folder.join(format!("{:?}.ifc", std::thread::current().id()));
-    let mut file = std::fs::File::create(&path).unwrap();
+    let mut model = Vec::new();
     std::io::copy(
         &mut zip.by_name("tests/models/walls.ifc").unwrap(),
-        &mut file,
+        &mut model,
     )
     .unwrap();
-    path
+    model
 }
 
 #[test]
@@ -189,7 +185,7 @@ fn an_archive_runs_the_tests_it_carries() {
 #[test]
 fn a_test_expects_a_set_of_objects_exactly() {
     let case = Case::new("expected", |_| {});
-    std::fs::copy(archive_model(), case.0.join("tests/models/walls.ifc")).unwrap();
+    std::fs::write(case.0.join("tests/models/walls.ifc"), archive_model()).unwrap();
     let mut definitions: Value =
         serde_json::from_slice(&std::fs::read(case.0.join("definitions.json")).unwrap()).unwrap();
     let ifc = "https://identifier.buildingsmart.org/uri/buildingsmart/ifc/4.3";

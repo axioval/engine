@@ -52,7 +52,7 @@ use axioval_engine::{
 use axioval_ir::{Evidence, ObjectId};
 
 use super::{
-    AxiolidWalkingSurfaceService, PlanFrame, edge_counts, interval, plan_cross, rounded_rectangle,
+    AxiolidWalkingSurfaceService, PlanFrame, edge_counts, interval, plan_cross, rail_rectangle,
 };
 use crate::flight::TreadFrame;
 use crate::geometry::{Triangle, mesh_extent};
@@ -638,8 +638,8 @@ impl AxiolidWalkingSurfaceService {
             .collect();
         let mut along = Vec::new();
         for (index, frame, tilt) in candidates {
-            let Some(([(start, end), (left, right)], _)) =
-                rounded_rectangle(&upward, &frame, tilt)?
+            let Some(([(start, end), (left, right)], _, _)) =
+                rail_rectangle(&upward, &frame, tilt)?
             else {
                 continue;
             };
@@ -817,7 +817,8 @@ impl AxiolidWalkingSurfaceService {
             })
             .copied()
             .collect();
-        let Some(([(start, end), across], slack)) = rounded_rectangle(&upward, frame, pitch.tilt)?
+        let Some(([(start, end), across], slack, depth)) =
+            rail_rectangle(&upward, frame, pitch.tilt)?
         else {
             return Err(WalkingSurfaceError::Unsupported(message!(
                 "rail {rail} does not run straight along {subject}: its plan is no rectangle along the walking direction",
@@ -830,7 +831,11 @@ impl AxiolidWalkingSurfaceService {
         let (Some(&first), Some(&last)) = (first, last) else {
             return Err(WalkingSurfaceError::InvalidMeasurement);
         };
+        // The face an end is cut by is no top of the rail. Of it, half lies
+        // beyond the widest place of the section, which is where the end's
+        // depth in plan is told from.
         let (from, to) = edges.along();
+        let (from, to) = (from + 2.0 * depth, to - 2.0 * depth);
         // Beyond the line's first and last point the rail is measured only
         // where the line goes on around a turn, and never past the flight.
         let low = match pitch.before {

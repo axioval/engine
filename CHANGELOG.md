@@ -40,6 +40,8 @@ All notable changes are documented here. This project follows Semantic Versionin
 - A rule names the clearance profile and the direction of a measured value: `@name` in
   place of a `polygon` or a `vector` takes a `string` parameter (#674). **Breaking for
   hosts**: `MeasuredParameterKind::reference` always names a kind of parameter.
+- A sloping round handrail cut square at its ends is measured between them; without a
+  level piece at either end it was left undecided (#675).
 - `height_above_surface` measures an edge with a corner on the line two triangles of the
   surface share, which it refused (#673).
 - A body swept from a disk states its section, a circle or a ring, so that

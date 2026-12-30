@@ -162,6 +162,24 @@ fn rounded_rectangle(
     Ok(rectangle(faces, frame, slack)?.map(|sides| (sides, slack)))
 }
 
+/// The rectangle a rail fills along `frame`, as [`rounded_rectangle`] reads it
+/// or, where its ends are no straight lines in plan, up to them
+/// ([`cut_rectangle`]): its sides, the slack and how deep the ends reach.
+fn rail_rectangle(
+    faces: &[Triangle],
+    frame: &PlanFrame,
+    tilt: f64,
+) -> Result<Option<(Rectangle, f64, f64)>, WalkingSurfaceError> {
+    if let Some((sides, slack)) = rounded_rectangle(faces, frame, tilt)? {
+        return Ok(Some((sides, slack, 0.0)));
+    }
+    let slack = 2.0f64.mul_add(
+        coordinate_rounding(faces.iter().flatten()),
+        tilt * plan_diagonal(faces.iter().flatten()),
+    );
+    Ok(cut_rectangle(faces, frame, slack)?.map(|(sides, depth)| (sides, slack, depth)))
+}
+
 /// The `(lowest, highest)` positions of a rectangle along a direction and
 /// across it.
 type Rectangle = [(ElevationInterval, ElevationInterval); 2];
@@ -1296,6 +1314,27 @@ pub(crate) fn rectangle(
     frame: &PlanFrame,
     slack: f64,
 ) -> Result<Option<Rectangle>, WalkingSurfaceError> {
+    Ok(filled(faces, frame, slack, false)?.map(|(sides, _)| sides))
+}
+
+/// [`rectangle`] of a bar whose ends may have any shape: cut square, a
+/// sloping round one ends in half an ellipse in plan. How deep the ends reach
+/// comes with it, no more than the bar is wide; between them it is as wide
+/// all along, and each end lies within that depth of the side given.
+fn cut_rectangle(
+    faces: &[Triangle],
+    frame: &PlanFrame,
+    slack: f64,
+) -> Result<Option<(Rectangle, f64)>, WalkingSurfaceError> {
+    filled(faces, frame, slack, true)
+}
+
+fn filled(
+    faces: &[Triangle],
+    frame: &PlanFrame,
+    slack: f64,
+    cut: bool,
+) -> Result<Option<(Rectangle, f64)>, WalkingSurfaceError> {
     if faces.is_empty() {
         return Ok(None);
     }
@@ -1320,6 +1359,8 @@ pub(crate) fn rectangle(
         };
     let on =
         |value: f64, (low, high): (f64, f64)| value >= low - tolerance && value <= high + tolerance;
+    let width = highest[1].1 - lowest[1].0;
+    let mut depth = 0.0_f64;
     for (count, a, b) in edge_counts(faces).into_values() {
         if count > 2 {
             return Ok(None);
@@ -1334,8 +1375,17 @@ pub(crate) fn rectangle(
                 .any(|side| on(a[axis], *side) && on(b[axis], *side))
         });
         if !on_side {
-            return Ok(None);
+            let within = f64::min(a[0].max(b[0]) - lowest[0].0, highest[0].1 - a[0].min(b[0]));
+            if !cut || within > width {
+                return Ok(None);
+            }
+            depth = depth.max(within);
         }
+    }
+    // Between the ends the boundary runs along the sides alone, so what lies
+    // there is covered all across; there has to be more of it than of them.
+    if depth > 0.0 && highest[0].0 - lowest[0].1 < 4.0 * depth {
+        return Ok(None);
     }
     let middle = |(low, high): (f64, f64)| f64::midpoint(low, high);
     let rectangle =
@@ -1346,16 +1396,19 @@ pub(crate) fn rectangle(
         .sum();
     let perimeter =
         2.0 * ((middle(highest[0]) - middle(lowest[0])) + (middle(highest[1]) - middle(lowest[1])));
-    if (covered - rectangle).abs()
-        > slack.mul_add(perimeter, 1e-9 * rectangle + 1e-12 * scale * scale)
-    {
+    let rounding = slack.mul_add(perimeter, 1e-9 * rectangle + 1e-12 * scale * scale);
+    if covered - rectangle > rounding || rectangle - covered > rounding + 2.0 * depth * width {
         return Ok(None);
     }
     let side = |(low, high): (f64, f64)| interval((low - slack, high + slack));
-    Ok(Some([
-        (side(lowest[0])?, side(highest[0])?),
+    let sides = [
+        (
+            side((lowest[0].0, lowest[0].1 + depth))?,
+            side((highest[0].0 - depth, highest[0].1))?,
+        ),
         (side(lowest[1])?, side(highest[1])?),
-    ]))
+    ];
+    Ok(Some((sides, depth)))
 }
 
 /// Where a landing is looked for at one end of a flight or run.

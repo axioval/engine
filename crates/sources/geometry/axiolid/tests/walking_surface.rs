@@ -985,6 +985,66 @@ fn handrails_along_a_flight_measure_height_extension_and_side() {
     assert_eq!(right.bottom_rise(), None);
 }
 
+/// A bar of 16 sides about a straight line in the plane at `y`, cut square to
+/// it at both ends.
+fn round_bar([from, to]: [[f64; 2]; 2], y: f64, radius: f64) -> TriMesh {
+    const SIDES: u32 = 16;
+    let (run, rise) = (to[0] - from[0], to[1] - from[1]);
+    let long = run.hypot(rise);
+    let mut points = Vec::new();
+    for [x, z] in [from, to] {
+        for side in 0..SIDES {
+            let turn = std::f64::consts::TAU * f64::from(side) / f64::from(SIDES);
+            let (across, up) = (radius * turn.cos(), radius * turn.sin());
+            points.push(Point3::new(
+                x - up * rise / long,
+                y + across,
+                z + up * run / long,
+            ));
+        }
+    }
+    let mut indices = Vec::new();
+    for side in 1..SIDES - 1 {
+        indices.extend([0, side + 1, side]);
+        indices.extend([SIDES, SIDES + side, SIDES + side + 1]);
+    }
+    for side in 0..SIDES {
+        let next = (side + 1) % SIDES;
+        indices.extend([side, next, SIDES + next]);
+        indices.extend([side, SIDES + next, SIDES + side]);
+    }
+    TriMesh::new(points, indices)
+}
+
+/// The plainest handrail there is: a round bar along the pitch line, cut
+/// square at its ends, which are half ellipses in plan (#675).
+#[test]
+fn a_sloping_round_rail_cut_square_is_measured_between_its_ends() {
+    let height = 0.9;
+    let bar = [[0.0, 0.18 + height], [0.84, 0.72 + height]];
+    let stairs = flight_with(vec![
+        ("bar", round_bar(bar, 1.25, 0.02)),
+        // Wider than it is long, it is no rail along anything.
+        (
+            "stub",
+            round_bar([[0.4, 1.4], [0.41, 1.4 + 0.01 * 9.0 / 14.0]], -0.05, 0.05),
+        ),
+    ]);
+    let evidence = handrails(&stairs, WalkingStretch::Flight, "flight", &["bar"]).unwrap();
+    let rail = rail_of(&evidence, "bar");
+    assert_eq!(evidence.side(rail), Some(RailSide::Left));
+    // The top of a sloping bar lies its radius over the cosine above its axis.
+    let slope: f64 = 0.18 / 0.28;
+    let top = height + 0.02 * slope.hypot(1.0);
+    for found in [rail.lowest(), rail.highest()] {
+        assert!(
+            (found.lower() - top).abs() < 1e-6 && (found.upper() - top).abs() < 1e-6,
+            "{found:?} is not {top}"
+        );
+    }
+    assert!(handrails(&stairs, WalkingStretch::Flight, "flight", &["stub"]).is_err());
+}
+
 #[test]
 fn a_rail_in_pieces_is_measured_piece_by_piece_and_put_in_order() {
     // The left rail of `handrails_along_a_flight_…` cut at x 0.4 and 0.5.

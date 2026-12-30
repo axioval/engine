@@ -6,6 +6,9 @@ declares, for each concept, the name it has in one or more external **type
 systems**. A source adapter, in turn, declares which type system its data is
 written in. Evaluation joins the two per source, and only there.
 
+[ADR 0010](./adr-0010.md) proposes to go further: rules name roles, and mappings
+supplied with the models say how a source states them.
+
 ## Why this exists
 
 Before binding existed, the engine compared concept IDs verbatim with source

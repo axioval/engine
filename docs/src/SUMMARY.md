@@ -14,6 +14,7 @@
 - [ADR 0007: messages keep their code and arguments](./adr-0007.md)
 - [ADR 0008: check a revision again](./adr-0008.md)
 - [ADR 0009: measurements users supply](./adr-0009.md)
+- [ADR 0010: rules name roles, mappings recognise them](./adr-0010.md)
 - [Source-neutral IR](./ir.md)
 - [Concept binding](./concept-binding.md)
 - [Typed host services](./services.md)

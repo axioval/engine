@@ -300,8 +300,6 @@ pub enum MeasuredParameterKind {
     /// empty. Bound as a [`MeasuredArgument::Path`] of the paths as
     /// written.
     Paths,
-    /// A source kind, such as an entity name; subtypes match.
-    SourceKind,
     /// A length in metres, at least `minimum`.
     Length { minimum: f64 },
     /// One of `options`, matched ignoring ASCII case.
@@ -363,12 +361,9 @@ impl MeasuredParameterKind {
         match self {
             Self::Length { .. } => ParameterReference::Length,
             Self::Path | Self::Paths | Self::Choices { .. } => ParameterReference::StringList,
-            Self::Choice { .. }
-            | Self::Text
-            | Self::Pattern
-            | Self::SourceKind
-            | Self::Vector
-            | Self::Polygon => ParameterReference::String,
+            Self::Choice { .. } | Self::Text | Self::Pattern | Self::Vector | Self::Polygon => {
+                ParameterReference::String
+            }
             Self::Objects => ParameterReference::Selector,
             Self::Property => ParameterReference::Property,
             Self::Table => ParameterReference::Table,
@@ -550,14 +545,12 @@ impl MeasuredCall {
                 MeasuredParameterKind::Text | MeasuredParameterKind::Pattern,
                 MeasuredArgument::Text(_)
             ) | (
-                MeasuredParameterKind::SourceKind | MeasuredParameterKind::Objects,
-                MeasuredArgument::SourceKind(_)
-            ) | (MeasuredParameterKind::Objects, MeasuredArgument::Objects(_))
-                | (
-                    MeasuredParameterKind::Property,
-                    MeasuredArgument::Property { .. }
-                )
-                | (MeasuredParameterKind::Table, MeasuredArgument::Table(_))
+                MeasuredParameterKind::Objects,
+                MeasuredArgument::SourceKind(_) | MeasuredArgument::Objects(_)
+            ) | (
+                MeasuredParameterKind::Property,
+                MeasuredArgument::Property { .. }
+            ) | (MeasuredParameterKind::Table, MeasuredArgument::Table(_))
                 | (
                     MeasuredParameterKind::Number { .. }
                         | MeasuredParameterKind::Angle { .. }
@@ -1134,7 +1127,7 @@ pub fn argument(kind: MeasuredParameterKind, value: &str) -> Result<MeasuredArgu
             }
             MeasuredArgument::Path(steps)
         }
-        MeasuredParameterKind::SourceKind | MeasuredParameterKind::Objects => {
+        MeasuredParameterKind::Objects => {
             if value.is_empty() {
                 return Err("it is empty".into());
             }

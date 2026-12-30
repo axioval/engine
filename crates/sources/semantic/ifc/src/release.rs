@@ -51,6 +51,11 @@ pub(crate) struct Release {
     pub(crate) version: SchemaVersion,
 }
 
+/// The schema of every release this adapter reads, the newest first.
+pub(crate) fn schemas() -> [&'static Schema; 3] {
+    [ifc4x3(), ifc4(), ifc2x3()]
+}
+
 impl Release {
     /// The newest other release this adapter reads that declares the entity
     /// `name`, by its label; `None` where none does.

@@ -52,9 +52,9 @@
         },
         {
           "name": "outline",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": false,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Outlines", "de": "Umrisse"},
           "help": {"en": "The source kinds of the objects whose footprints, united, make the outline, `,`-separated; subtypes match. Without it, the object's own footprint.", "de": "Die Quellarten der Objekte, deren vereinigte Grundrisse den Umriss bilden, durch `,` getrennt; Untertypen zählen mit. Ohne sie der eigene Grundriss des Objekts."}
         },
@@ -77,9 +77,9 @@
       "parameters": [
         {
           "name": "alignment",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": true,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Alignments", "de": "Achsen"},
           "help": {"en": "The source kinds of the alignment, `,`-separated; subtypes match. The one object of these kinds the path reaches, or without a path the one in the object's source.", "de": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."}
         },
@@ -101,9 +101,9 @@
       "parameters": [
         {
           "name": "alignment",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": true,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Alignments", "de": "Achsen"},
           "help": {"en": "The source kinds of the alignment, `,`-separated; subtypes match. The one object of these kinds the path reaches, or without a path the one in the object's source.", "de": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."}
         },
@@ -125,9 +125,9 @@
       "parameters": [
         {
           "name": "alignment",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": true,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Alignments", "de": "Achsen"},
           "help": {"en": "The source kinds of the alignment, `,`-separated; subtypes match. The one object of these kinds the path reaches, or without a path the one in the object's source.", "de": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."}
         },
@@ -149,9 +149,9 @@
       "parameters": [
         {
           "name": "alignment",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": true,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Alignments", "de": "Achsen"},
           "help": {"en": "The source kinds of the alignment, `,`-separated; subtypes match. The one object of these kinds the path reaches, or without a path the one in the object's source.", "de": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."}
         },
@@ -174,9 +174,9 @@
       "parameters": [
         {
           "name": "alignment",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": true,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Alignments", "de": "Achsen"},
           "help": {"en": "The source kinds of the alignment, `,`-separated; subtypes match. The one object of these kinds the path reaches, or without a path the one in the object's source.", "de": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."}
         },
@@ -198,9 +198,9 @@
       "parameters": [
         {
           "name": "alignment",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": true,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Alignments", "de": "Achsen"},
           "help": {"en": "The source kinds of the alignment, `,`-separated; subtypes match. The one object of these kinds the path reaches, or without a path the one in the object's source.", "de": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."}
         },
@@ -223,9 +223,9 @@
       "parameters": [
         {
           "name": "alignment",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": true,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Alignments", "de": "Achsen"},
           "help": {"en": "The source kinds of the alignment, `,`-separated; subtypes match. The one object of these kinds the path reaches, or without a path the one in the object's source.", "de": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."}
         },
@@ -566,9 +566,9 @@
       "parameters": [
         {
           "name": "alignment",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": true,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Alignments", "de": "Achsen"},
           "help": {"en": "The source kinds of the alignment, `,`-separated; subtypes match. The one object of these kinds the path reaches, or without a path the one in the object's source.", "de": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."}
         },
@@ -628,9 +628,9 @@
       "parameters": [
         {
           "name": "kind",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": true,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Kind", "de": "Art"},
           "help": {"en": "The kind of bounding element, subtypes included.", "de": "Die Art des begrenzenden Bauteils, Untertypen eingeschlossen."}
         },
@@ -4346,25 +4346,25 @@
         },
         {
           "name": "flights",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": false,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Flights", "de": "Treppenläufe"},
           "help": {"en": "The source kinds of the stair's flights among its parts.", "de": "Die Quellarten der Läufe unter den Teilen der Treppe."}
         },
         {
           "name": "break_doors",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": false,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Doors at breaks", "de": "Türen an Unterbrechungen"},
           "help": {"en": "The source kinds of doors at which a rail may break.", "de": "Die Quellarten der Türen, an denen ein Handlauf enden darf."}
         },
         {
           "name": "landing",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": false,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Landings", "de": "Podeste"},
           "help": {"en": "The source kinds that may carry a landing, for `break_doors`.", "de": "Die Quellarten, die ein Podest tragen können, für `break_doors`."}
         },
@@ -4414,9 +4414,9 @@
       "parameters": [
         {
           "name": "alignment",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": true,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Alignments", "de": "Achsen"},
           "help": {"en": "The source kinds of the alignment, `,`-separated; subtypes match. The one object of these kinds the path reaches, or without a path the one in the object's source.", "de": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."}
         },
@@ -4911,9 +4911,9 @@
       "parameters": [
         {
           "name": "levels",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": true,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Levels", "de": "Geschosse"},
           "help": {"en": "The source kinds of the levels, `,`-separated, such as storeys.", "de": "Die Quellarten der Geschosse, durch `,` getrennt, etwa Geschosse eines Gebäudes."}
         },
@@ -4975,9 +4975,9 @@
         },
         {
           "name": "content_kinds",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": false,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Kinds of the contents", "de": "Arten des Inhalts"},
           "help": {"en": "The source kinds of the contents counted, `,`-separated; without it, every object reached.", "de": "Die Quellarten des berücksichtigten Inhalts, durch `,` getrennt; ohne sie jedes erreichte Objekt."}
         }
@@ -4991,9 +4991,9 @@
       "parameters": [
         {
           "name": "levels",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": true,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Levels", "de": "Geschosse"},
           "help": {"en": "The source kinds of the storeys, `,`-separated.", "de": "Die Quellarten der Geschosse, durch `,` getrennt."}
         },
@@ -5015,9 +5015,9 @@
       "parameters": [
         {
           "name": "levels",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": true,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Levels", "de": "Geschosse"},
           "help": {"en": "The source kinds of the storeys, `,`-separated.", "de": "Die Quellarten der Geschosse, durch `,` getrennt."}
         },
@@ -5595,9 +5595,9 @@
         },
         {
           "name": "outline",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": false,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Outlines", "de": "Umrisse"},
           "help": {"en": "The source kinds of the objects whose footprints, united, make the outline, `,`-separated; subtypes match. Without it, the object's own footprint.", "de": "Die Quellarten der Objekte, deren vereinigte Grundrisse den Umriss bilden, durch `,` getrennt; Untertypen zählen mit. Ohne sie der eigene Grundriss des Objekts."}
         },
@@ -6020,9 +6020,9 @@
         },
         {
           "name": "flights",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": false,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Flights", "de": "Treppenläufe"},
           "help": {"en": "The source kinds of the stair's flights among its parts.", "de": "Die Quellarten der Läufe unter den Teilen der Treppe."}
         },
@@ -6479,9 +6479,9 @@
       "parameters": [
         {
           "name": "alignment",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": true,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Alignments", "de": "Achsen"},
           "help": {"en": "The source kinds of the alignment, `,`-separated; subtypes match. The one object of these kinds the path reaches, or without a path the one in the object's source.", "de": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."}
         },
@@ -6940,9 +6940,9 @@
       "parameters": [
         {
           "name": "levels",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": true,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Levels", "de": "Geschosse"},
           "help": {"en": "The source kinds of the levels, `,`-separated, such as storeys.", "de": "Die Quellarten der Geschosse, durch `,` getrennt, etwa Geschosse eines Gebäudes."}
         },
@@ -7004,9 +7004,9 @@
         },
         {
           "name": "content_kinds",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": false,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Kinds of the contents", "de": "Arten des Inhalts"},
           "help": {"en": "The source kinds of the contents counted, `,`-separated; without it, every object reached.", "de": "Die Quellarten des berücksichtigten Inhalts, durch `,` getrennt; ohne sie jedes erreichte Objekt."}
         },
@@ -7545,9 +7545,9 @@
         },
         {
           "name": "roof",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": false,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Roofs", "de": "Dächer"},
           "help": {"en": "The source kinds of the roofs (or gables modelled apart) that add to the wall's height, `,`-separated; subtypes match. Those of the wall's source whose footprint overlaps the wall's add `roof_share` of their rise above the wall's top. Taken only with `roof_share`.", "de": "Die Quellarten der Dächer (oder getrennt modellierten Giebel), die zur Wandhöhe hinzukommen, durch `,` getrennt; Untertypen zählen mit. Die der Quelle der Wand, deren Grundfläche die der Wand überlappt, fügen `roof_share` ihrer Höhe über der Wandoberkante hinzu. Nur mit `roof_share`."}
         },
@@ -7598,9 +7598,9 @@
         },
         {
           "name": "roof",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": false,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Roofs", "de": "Dächer"},
           "help": {"en": "The source kinds of the roofs (or gables modelled apart) that add to the wall's height, `,`-separated; subtypes match. Those of the wall's source whose footprint overlaps the wall's add `roof_share` of their rise above the wall's top. Taken only with `roof_share`.", "de": "Die Quellarten der Dächer (oder getrennt modellierten Giebel), die zur Wandhöhe hinzukommen, durch `,` getrennt; Untertypen zählen mit. Die der Quelle der Wand, deren Grundfläche die der Wand überlappt, fügen `roof_share` ihrer Höhe über der Wandoberkante hinzu. Nur mit `roof_share`."}
         },
@@ -7655,9 +7655,9 @@
         },
         {
           "name": "roof",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": false,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Roofs", "de": "Dächer"},
           "help": {"en": "The source kinds of the roofs (or gables modelled apart) that add to the wall's height, `,`-separated; subtypes match. Those of the wall's source whose footprint overlaps the wall's add `roof_share` of their rise above the wall's top. Taken only with `roof_share`.", "de": "Die Quellarten der Dächer (oder getrennt modellierten Giebel), die zur Wandhöhe hinzukommen, durch `,` getrennt; Untertypen zählen mit. Die der Quelle der Wand, deren Grundfläche die der Wand überlappt, fügen `roof_share` ihrer Höhe über der Wandoberkante hinzu. Nur mit `roof_share`."}
         },
@@ -7724,9 +7724,9 @@
         },
         {
           "name": "roof",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": false,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Roofs", "de": "Dächer"},
           "help": {"en": "The source kinds of the roofs (or gables modelled apart) that add to the wall's height, `,`-separated; subtypes match. Those of the wall's source whose footprint overlaps the wall's add `roof_share` of their rise above the wall's top. Taken only with `roof_share`.", "de": "Die Quellarten der Dächer (oder getrennt modellierten Giebel), die zur Wandhöhe hinzukommen, durch `,` getrennt; Untertypen zählen mit. Die der Quelle der Wand, deren Grundfläche die der Wand überlappt, fügen `roof_share` ihrer Höhe über der Wandoberkante hinzu. Nur mit `roof_share`."}
         },
@@ -8384,9 +8384,9 @@
       "parameters": [
         {
           "name": "alignment",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": true,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Alignments", "de": "Achsen"},
           "help": {"en": "The source kinds of the alignment, `,`-separated; subtypes match. The one object of these kinds the path reaches, or without a path the one in the object's source.", "de": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."}
         },
@@ -8409,9 +8409,9 @@
       "parameters": [
         {
           "name": "alignment",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": true,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Alignments", "de": "Achsen"},
           "help": {"en": "The source kinds of the alignment, `,`-separated; subtypes match. The one object of these kinds the path reaches, or without a path the one in the object's source.", "de": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."}
         },
@@ -8443,9 +8443,9 @@
       "parameters": [
         {
           "name": "alignment",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": true,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Alignments", "de": "Achsen"},
           "help": {"en": "The source kinds of the alignment, `,`-separated; subtypes match. The one object of these kinds the path reaches, or without a path the one in the object's source.", "de": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."}
         },
@@ -8879,9 +8879,9 @@
         },
         {
           "name": "door_kinds",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": false,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Kinds of doors", "de": "Arten der Türen"},
           "help": {"en": "The source kinds of the doors, `,`-separated.", "de": "Die Quellarten der Türen, durch `,` getrennt."}
         },
@@ -9630,9 +9630,9 @@
       "parameters": [
         {
           "name": "alignment",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": true,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Alignments", "de": "Achsen"},
           "help": {"en": "The source kinds of the alignment, `,`-separated; subtypes match. The one object of these kinds the path reaches, or without a path the one in the object's source.", "de": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."}
         },
@@ -10343,9 +10343,9 @@
       "parameters": [
         {
           "name": "of",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": true,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Of", "de": "Wovon"},
           "help": {"en": "The source kinds of the objects measured against, such as aisles, `,`-separated.", "de": "Die Quellarten der Objekte, gegen die gemessen wird, etwa Fahrgassen, durch `,` getrennt."}
         },
@@ -14857,9 +14857,9 @@
         },
         {
           "name": "kinds",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": false,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Kinds", "de": "Arten"},
           "help": {"en": "The source kinds the corridors must be of, `,`-separated; any without it.", "de": "Die Quellarten, von denen die Flure sein müssen, durch `,` getrennt; ohne Angabe jede."}
         }
@@ -15215,9 +15215,9 @@
         },
         {
           "name": "kinds",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": false,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Kinds", "de": "Arten"},
           "help": {"en": "The source kinds the exits must be of, `,`-separated; any without it.", "de": "Die Quellarten, von denen die Ausgänge sein müssen, durch `,` getrennt; ohne Angabe jede."}
         },
@@ -16343,9 +16343,9 @@
         },
         {
           "name": "obstacles",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": false,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Obstacles", "de": "Hindernisse"},
           "help": {"en": "The source kinds that obstruct the floor; without it, the physical objects (never spaces, zones, openings or virtual elements).", "de": "Die Quellarten, die den Boden verstellen; ohne Angabe die physischen Objekte (nie Räume, Zonen, Öffnungen oder virtuelle Elemente)."}
         },
@@ -16377,9 +16377,9 @@
         },
         {
           "name": "swings",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": false,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Doors that swing", "de": "Schwenkende Türen"},
           "help": {"en": "The source kinds of doors whose swings obstruct the floor.", "de": "Die Quellarten der Türen, deren Aufschlag den Boden verstellt."}
         },
@@ -16402,17 +16402,17 @@
         },
         {
           "name": "doors",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": false,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Doors", "de": "Türen"},
           "help": {"en": "The source kinds of entrance doors.", "de": "Die Quellarten der Zugangstüren."}
         },
         {
           "name": "openings",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": false,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Openings", "de": "Öffnungen"},
           "help": {"en": "The source kinds of entrance openings.", "de": "Die Quellarten der Zugangsöffnungen."}
         }
@@ -17212,9 +17212,9 @@
       "parameters": [
         {
           "name": "rails",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": true,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Rails", "de": "Handläufe"},
           "help": {"en": "The source kinds that may be handrails, `,`-separated, subtypes included.", "de": "Die Quellarten, die Handläufe sein können, durch `,` getrennt, Untertypen eingeschlossen."}
         },
@@ -17875,9 +17875,9 @@
       "parameters": [
         {
           "name": "spaces",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": false,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Spaces", "de": "Räume"},
           "help": {"en": "The source kinds of the spaces the element bounds, `,`-separated; subtypes match. The inside is the face beside which such spaces lie when none lies beside the other; without it the inside is not decided.", "de": "Die Quellarten der Räume, die das Bauteil begrenzt, durch `,` getrennt; Untertypen zählen mit. Innen ist die Seite, an der solche Räume liegen, wenn an der anderen keiner liegt; ohne Angabe ist innen nicht entschieden."}
         }
@@ -19231,9 +19231,9 @@
         },
         {
           "name": "hosts",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": false,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Hosts", "de": "Träger"},
           "help": {"en": "The source kinds of the hosts, `,`-separated, subtypes included; any object the path reaches without it.", "de": "Die Quellarten der Wirte, durch `,` getrennt, Untertypen eingeschlossen; ohne Angabe jedes erreichte Objekt."}
         },
@@ -21414,9 +21414,9 @@
       "parameters": [
         {
           "name": "landing",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": false,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Landings", "de": "Podeste"},
           "help": {"en": "The source kinds that may carry a landing at a run's ends; without it the landing fields are undecided.", "de": "Die Quellarten, die ein Podest an den Enden eines Laufs tragen können; ohne Angabe sind die Podestfelder unentschieden."}
         }
@@ -22743,9 +22743,9 @@
         },
         {
           "name": "kinds",
-          "kind": {"type": "sourceKind"},
+          "kind": {"type": "objects"},
           "required": false,
-          "references": "string",
+          "references": "selector",
           "label": {"en": "Kinds", "de": "Arten"},
           "help": {"en": "The source kinds of the spaces listed, `,`-separated, subtypes included; every space reached without it.", "de": "Die Quellarten der aufgeführten Räume, durch `,` getrennt, Untertypen eingeschlossen; ohne Angabe jeder erreichte Raum."}
         },

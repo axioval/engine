@@ -30,12 +30,33 @@ impl Measures {
         key: &str,
         object: &ObjectId,
     ) -> Result<Vec<ObjectId>, PropertyResolutionError> {
+        self.named_by(call, key, object, false)
+    }
+
+    /// [`Self::of_kinds`], `object` included where it is one of them.
+    pub(super) fn of_kinds_and_itself(
+        &self,
+        call: &MeasuredCall,
+        key: &str,
+        object: &ObjectId,
+    ) -> Result<Vec<ObjectId>, PropertyResolutionError> {
+        self.named_by(call, key, object, true)
+    }
+
+    fn named_by(
+        &self,
+        call: &MeasuredCall,
+        key: &str,
+        object: &ObjectId,
+        itself: bool,
+    ) -> Result<Vec<ObjectId>, PropertyResolutionError> {
         let name = call.name();
         let kinds = match call.argument(key) {
             Some(MeasuredArgument::SourceKind(kinds)) => kinds,
             Some(MeasuredArgument::Objects(selection)) => {
                 // A value they bound was split before it came here.
-                if let Some(open) = selection.undecided.iter().find(|open| *open != object) {
+                let mut undecided = selection.undecided.iter();
+                if let Some(open) = undecided.find(|open| itself || *open != object) {
                     return Err(Self::unavailable(
                         name,
                         object,
@@ -43,7 +64,7 @@ impl Measures {
                     ));
                 }
                 let mut found: Vec<ObjectId> = selection.matched.iter().cloned().collect();
-                found.retain(|found| found != object);
+                found.retain(|found| itself || found != object);
                 return Ok(found);
             }
             _ => return Err(PropertyResolutionError::InvalidRequest),
@@ -51,7 +72,7 @@ impl Measures {
         let kinds: Vec<&str> = kinds.split(',').map(str::trim).collect();
         let mut found = Vec::new();
         for candidate in self.kinds.keys() {
-            if candidate == object {
+            if !itself && candidate == object {
                 continue;
             }
             let held = self.kinds.get(candidate).map_or("", String::as_str);

@@ -546,7 +546,7 @@ fn refuse_absent_ends(
 /// [`RelationshipKind`] identity maps onto the one objectified relationship
 /// type stating that kind in every release, any other identity is an entity
 /// name itself.
-fn entity_of(relationship: &str) -> Result<&str, RelationshipSelectionError> {
+pub(crate) fn entity_of(relationship: &str) -> Result<&str, RelationshipSelectionError> {
     if !relationship.starts_with(RELATIONSHIP_KIND_PREFIX) {
         return Ok(relationship);
     }

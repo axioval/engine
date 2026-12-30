@@ -70197,7 +70197,7 @@
         {
           "key": "outline",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "label": [
@@ -70220,7 +70220,7 @@
               "text": "Die Quellarten der Objekte, deren vereinigte Grundrisse den Umriss bilden, durch `,` getrennt; Untertypen zählen mit. Ohne sie der eigene Grundriss des Objekts."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "outline_path",
@@ -70307,7 +70307,7 @@
         {
           "key": "alignment",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "label": [
@@ -70330,7 +70330,7 @@
               "text": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "path",
@@ -70406,7 +70406,7 @@
         {
           "key": "alignment",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "label": [
@@ -70429,7 +70429,7 @@
               "text": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "path",
@@ -70504,7 +70504,7 @@
         {
           "key": "alignment",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "label": [
@@ -70527,7 +70527,7 @@
               "text": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "path",
@@ -70602,7 +70602,7 @@
         {
           "key": "alignment",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "label": [
@@ -70625,7 +70625,7 @@
               "text": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "path",
@@ -70700,7 +70700,7 @@
         {
           "key": "alignment",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "label": [
@@ -70723,7 +70723,7 @@
               "text": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "path",
@@ -70800,7 +70800,7 @@
         {
           "key": "alignment",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "label": [
@@ -70823,7 +70823,7 @@
               "text": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "path",
@@ -70898,7 +70898,7 @@
         {
           "key": "alignment",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "label": [
@@ -70921,7 +70921,7 @@
               "text": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "path",
@@ -72362,7 +72362,7 @@
         {
           "key": "alignment",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "label": [
@@ -72385,7 +72385,7 @@
               "text": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "path",
@@ -72627,7 +72627,7 @@
         {
           "key": "kind",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "label": [
@@ -72650,7 +72650,7 @@
               "text": "Die Art des begrenzenden Bauteils, Untertypen eingeschlossen."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "plane",
@@ -88395,7 +88395,7 @@
         {
           "key": "flights",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "label": [
@@ -88418,12 +88418,12 @@
               "text": "Die Quellarten der Läufe unter den Teilen der Treppe."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "break_doors",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "label": [
@@ -88446,12 +88446,12 @@
               "text": "Die Quellarten der Türen, an denen ein Handlauf enden darf."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "landing",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "label": [
@@ -88474,7 +88474,7 @@
               "text": "Die Quellarten, die ein Podest tragen können, für `break_doors`."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "height",
@@ -88653,7 +88653,7 @@
         {
           "key": "alignment",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "label": [
@@ -88676,7 +88676,7 @@
               "text": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "path",
@@ -90927,7 +90927,7 @@
         {
           "key": "levels",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "label": [
@@ -90950,7 +90950,7 @@
               "text": "Die Quellarten der Geschosse, durch `,` getrennt, etwa Geschosse eines Gebäudes."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "order",
@@ -91189,7 +91189,7 @@
         {
           "key": "content_kinds",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "label": [
@@ -91212,7 +91212,7 @@
               "text": "Die Quellarten des berücksichtigten Inhalts, durch `,` getrennt; ohne sie jedes erreichte Objekt."
             }
           ],
-          "references": "string"
+          "references": "selector"
         }
       ],
       "dimension": "length",
@@ -91258,7 +91258,7 @@
         {
           "key": "levels",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "label": [
@@ -91281,7 +91281,7 @@
               "text": "Die Quellarten der Geschosse, durch `,` getrennt."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "path",
@@ -91352,7 +91352,7 @@
         {
           "key": "levels",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "label": [
@@ -91375,7 +91375,7 @@
               "text": "Die Quellarten der Geschosse, durch `,` getrennt."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "path",
@@ -93782,7 +93782,7 @@
         {
           "key": "outline",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "label": [
@@ -93805,7 +93805,7 @@
               "text": "Die Quellarten der Objekte, deren vereinigte Grundrisse den Umriss bilden, durch `,` getrennt; Untertypen zählen mit. Ohne sie der eigene Grundriss des Objekts."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "outline_path",
@@ -95687,7 +95687,7 @@
         {
           "key": "flights",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "label": [
@@ -95710,7 +95710,7 @@
               "text": "Die Quellarten der Läufe unter den Teilen der Treppe."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "within",
@@ -97649,7 +97649,7 @@
         {
           "key": "alignment",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "label": [
@@ -97672,7 +97672,7 @@
               "text": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "path",
@@ -99702,7 +99702,7 @@
         {
           "key": "levels",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "label": [
@@ -99725,7 +99725,7 @@
               "text": "Die Quellarten der Geschosse, durch `,` getrennt, etwa Geschosse eines Gebäudes."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "order",
@@ -99964,7 +99964,7 @@
         {
           "key": "content_kinds",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "label": [
@@ -99987,7 +99987,7 @@
               "text": "Die Quellarten des berücksichtigten Inhalts, durch `,` getrennt; ohne sie jedes erreichte Objekt."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "tolerance",
@@ -103095,7 +103095,7 @@
         {
           "key": "roof",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "label": [
@@ -103118,7 +103118,7 @@
               "text": "Die Quellarten der Dächer (oder getrennt modellierten Giebel), die zur Wandhöhe hinzukommen, durch `,` getrennt; Untertypen zählen mit. Die der Quelle der Wand, deren Grundfläche die der Wand überlappt, fügen `roof_share` ihrer Höhe über der Wandoberkante hinzu. Nur mit `roof_share`."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "roof_share",
@@ -103331,7 +103331,7 @@
         {
           "key": "roof",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "label": [
@@ -103354,7 +103354,7 @@
               "text": "Die Quellarten der Dächer (oder getrennt modellierten Giebel), die zur Wandhöhe hinzukommen, durch `,` getrennt; Untertypen zählen mit. Die der Quelle der Wand, deren Grundfläche die der Wand überlappt, fügen `roof_share` ihrer Höhe über der Wandoberkante hinzu. Nur mit `roof_share`."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "roof_share",
@@ -103563,7 +103563,7 @@
         {
           "key": "roof",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "label": [
@@ -103586,7 +103586,7 @@
               "text": "Die Quellarten der Dächer (oder getrennt modellierten Giebel), die zur Wandhöhe hinzukommen, durch `,` getrennt; Untertypen zählen mit. Die der Quelle der Wand, deren Grundfläche die der Wand überlappt, fügen `roof_share` ihrer Höhe über der Wandoberkante hinzu. Nur mit `roof_share`."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "roof_share",
@@ -103867,7 +103867,7 @@
         {
           "key": "roof",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "label": [
@@ -103890,7 +103890,7 @@
               "text": "Die Quellarten der Dächer (oder getrennt modellierten Giebel), die zur Wandhöhe hinzukommen, durch `,` getrennt; Untertypen zählen mit. Die der Quelle der Wand, deren Grundfläche die der Wand überlappt, fügen `roof_share` ihrer Höhe über der Wandoberkante hinzu. Nur mit `roof_share`."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "roof_share",
@@ -106532,7 +106532,7 @@
         {
           "key": "alignment",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "label": [
@@ -106555,7 +106555,7 @@
               "text": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "path",
@@ -106630,7 +106630,7 @@
         {
           "key": "alignment",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "label": [
@@ -106653,7 +106653,7 @@
               "text": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "path",
@@ -106758,7 +106758,7 @@
         {
           "key": "alignment",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "label": [
@@ -106781,7 +106781,7 @@
               "text": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "path",
@@ -108713,7 +108713,7 @@
         {
           "key": "door_kinds",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "label": [
@@ -108736,7 +108736,7 @@
               "text": "Die Quellarten der Türen, durch `,` getrennt."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "walking_height",
@@ -111820,7 +111820,7 @@
         {
           "key": "alignment",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "label": [
@@ -111843,7 +111843,7 @@
               "text": "Die Quellarten der Achse, durch `,` getrennt; Untertypen zählen mit. Das eine Objekt dieser Arten, das der Pfad erreicht, oder ohne Pfad das eine in der Quelle des Objekts."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "path",
@@ -114772,7 +114772,7 @@
         {
           "key": "of",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "label": [
@@ -114795,7 +114795,7 @@
               "text": "Die Quellarten der Objekte, gegen die gemessen wird, etwa Fahrgassen, durch `,` getrennt."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "reach",
@@ -132606,7 +132606,7 @@
         {
           "key": "kinds",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "label": [
@@ -132629,7 +132629,7 @@
               "text": "Die Quellarten, von denen die Flure sein müssen, durch `,` getrennt; ohne Angabe jede."
             }
           ],
-          "references": "string"
+          "references": "selector"
         }
       ],
       "services": [
@@ -133946,7 +133946,7 @@
         {
           "key": "kinds",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "label": [
@@ -133969,7 +133969,7 @@
               "text": "Die Quellarten, von denen die Ausgänge sein müssen, durch `,` getrennt; ohne Angabe jede."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "between",
@@ -138589,7 +138589,7 @@
         {
           "key": "obstacles",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "label": [
@@ -138612,7 +138612,7 @@
               "text": "Die Quellarten, die den Boden verstellen; ohne Angabe die physischen Objekte (nie Räume, Zonen, Öffnungen oder virtuelle Elemente)."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "band_from",
@@ -138705,7 +138705,7 @@
         {
           "key": "swings",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "label": [
@@ -138728,7 +138728,7 @@
               "text": "Die Quellarten der Türen, deren Aufschlag den Boden verstellt."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "entrance_width",
@@ -138791,7 +138791,7 @@
         {
           "key": "doors",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "label": [
@@ -138814,12 +138814,12 @@
               "text": "Die Quellarten der Zugangstüren."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "openings",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "label": [
@@ -138842,7 +138842,7 @@
               "text": "Die Quellarten der Zugangsöffnungen."
             }
           ],
-          "references": "string"
+          "references": "selector"
         }
       ],
       "services": [
@@ -141845,7 +141845,7 @@
         {
           "key": "rails",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": true,
           "label": [
@@ -141868,7 +141868,7 @@
               "text": "Die Quellarten, die Handläufe sein können, durch `,` getrennt, Untertypen eingeschlossen."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "reach_across",
@@ -144687,7 +144687,7 @@
         {
           "key": "spaces",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "label": [
@@ -144710,7 +144710,7 @@
               "text": "Die Quellarten der Räume, die das Bauteil begrenzt, durch `,` getrennt; Untertypen zählen mit. Innen ist die Seite, an der solche Räume liegen, wenn an der anderen keiner liegt; ohne Angabe ist innen nicht entschieden."
             }
           ],
-          "references": "string"
+          "references": "selector"
         }
       ],
       "services": [
@@ -150433,7 +150433,7 @@
         {
           "key": "hosts",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "label": [
@@ -150456,7 +150456,7 @@
               "text": "Die Quellarten der Wirte, durch `,` getrennt, Untertypen eingeschlossen; ohne Angabe jedes erreichte Objekt."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "length_axis",
@@ -158965,7 +158965,7 @@
         {
           "key": "landing",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "label": [
@@ -158988,7 +158988,7 @@
               "text": "Die Quellarten, die ein Podest an den Enden eines Laufs tragen können; ohne Angabe sind die Podestfelder unentschieden."
             }
           ],
-          "references": "string"
+          "references": "selector"
         }
       ],
       "services": [
@@ -164681,7 +164681,7 @@
         {
           "key": "kinds",
           "kind": {
-            "type": "sourceKind"
+            "type": "objects"
           },
           "required": false,
           "label": [
@@ -164704,7 +164704,7 @@
               "text": "Die Quellarten der aufgeführten Räume, durch `,` getrennt, Untertypen eingeschlossen; ohne Angabe jeder erreichte Raum."
             }
           ],
-          "references": "string"
+          "references": "selector"
         },
         {
           "key": "towards",

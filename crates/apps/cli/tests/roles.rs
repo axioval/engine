@@ -363,3 +363,56 @@ fn the_report_for_people_tells_what_each_role_found() {
         assert!(page.contains(part), "no {part}");
     }
 }
+
+/// `validate` tells where a ruleset names a format's own words (#697).
+#[test]
+fn a_ruleset_that_names_a_formats_words_is_told_where() {
+    let town = Town::new("roles-neutral");
+    let validate = |args: &[&str]| {
+        let output = Command::new(env!("CARGO_BIN_EXE_axioval"))
+            .current_dir(&town.0)
+            .args([
+                "validate",
+                "--definitions",
+                "vocabulary.json",
+                "--ruleset",
+                "rules.json",
+            ])
+            .args(args)
+            .output()
+            .unwrap();
+        (
+            output.status.code(),
+            String::from_utf8_lossy(&output.stderr).into_owned(),
+        )
+    };
+    assert_eq!(validate(&["--neutral"]), (Some(0), String::new()));
+
+    let mut words = vocabulary();
+    words["objectTypes"] = json!({"v:wall": {"id": "v:wall", "name": text("Wall"),
+        "externalNames": [{"typeSystem": IFC4_TYPE_SYSTEM, "name": "IfcWall"}]}});
+    town.write("vocabulary.json", &words.to_string());
+    let mut rules = ruleset();
+    let rule = &mut rules["root"]["rules"][0];
+    rule["applicability"] = json!({"kind": "related", "path": ["IfcRelVoidsElement:backward"],
+        "selector": {"kind": "entityType", "objectType": "v:wall"}});
+    rule["parameters"]["requirement"]["value"] = json!({"kind": "isDefined", "operand":
+        {"kind": "property", "propertySet": "axioval:measured",
+         "property": "distance;to=IfcSlab,IfcWall"}});
+    town.write("rules.json", &rules.to_string());
+    let (status, said) = validate(&[]);
+    assert_eq!(status, Some(0), "{said}");
+    for part in [
+        "warning: storeys: `IfcRelVoidsElement` is a relationship of a format; every source \
+         answers `axioval:relationship.voids` (/root/rules/0/applicability/path/0)",
+        "`distance` takes `to` as the class `IfcSlab` of a format",
+        "warning: the rules select by `v:wall`, which `v:town` binds to IfcWall; a role",
+    ] {
+        assert!(said.contains(part), "no {part} in:\n{said}");
+    }
+    let (status, said) = validate(&["--neutral"]);
+    assert_eq!(status, Some(3));
+    assert!(said.contains("error: storeys:"), "{said}");
+    let (_, said) = validate(&["--locale", "de"]);
+    assert!(said.contains("ist eine Beziehung eines Formats"), "{said}");
+}

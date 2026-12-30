@@ -387,6 +387,42 @@ fn the_depth_is_the_factor_of_the_height_above_the_terrain_at_least_the_minimum(
     )
     .unwrap();
     assert!(holds(depth, 7.0, 0.1), "{depth:?}");
+    // The roof picked by a selector rises as its class does; one that may be
+    // picked leaves the depth open (#696).
+    let picked = |sure: &[&str], open: &[&str]| {
+        let name =
+            "setback_depth;terrain=original;factor=1;roof=roof;roof_share=0.3333333333333333";
+        let name = &name.replace("roof=roof", "roof=@roofs");
+        let mut call = axioval_ir::measured::parse(name).unwrap();
+        let ids = |of: &[&str]| of.iter().map(|object| id(object)).collect();
+        call.bind(
+            "roof",
+            axioval_ir::measured::MeasuredArgument::Objects(Arc::new(
+                axioval_ir::measured::MeasuredSelection {
+                    parameter: "roofs".into(),
+                    matched: ids(sure),
+                    undecided: ids(open),
+                    first_undecided: None,
+                    reasons: BTreeMap::default(),
+                },
+            )),
+        )
+        .unwrap();
+        let (project, services) = &site;
+        axioval_engine::MeasuredValues::of(services, project)
+            .read_bound_batch(name, &call, &[&id("south")])
+            .remove(0)
+            .map(|(read, _)| match read {
+                axioval_engine::MeasuredRead::Value(
+                    PropertyValue::Measured { lower, upper, .. },
+                    ..,
+                ) => (lower, upper, false),
+                other => panic!("{other:?}"),
+            })
+    };
+    assert_eq!(picked(&["roof"], &[]).unwrap(), depth);
+    let bare = picked(&[], &[]).unwrap();
+    assert!(holds(bare, 6.0, 0.1), "{bare:?}");
 }
 
 #[test]

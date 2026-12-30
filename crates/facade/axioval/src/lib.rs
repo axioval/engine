@@ -60,6 +60,18 @@ pub fn default_registry() -> Result<engine::CapabilityRegistry, engine::EngineEr
     rules::register_builtins(engine::CapabilityRegistry::new())
 }
 
+/// The words of every format the enabled features read, for telling where rules
+/// name one ([`engine::neutrality`]).
+#[must_use]
+pub fn source_words() -> Vec<&'static dyn engine::neutrality::SourceWords> {
+    vec![
+        #[cfg(feature = "ifc")]
+        &ifc::IfcWords,
+        #[cfg(feature = "city")]
+        &city::CityWords,
+    ]
+}
+
 /// The authoring catalogue of the default registry, with the concept
 /// vocabulary of `packages`: what a rule may be built from, as versioned
 /// JSON (see [`engine::catalogue`]).

@@ -683,7 +683,7 @@ parameter's `references`):
 | `path` | a `stringList` of steps |
 | `paths` | a `stringList` of paths, each its steps separated by spaces; an empty list names none |
 | `choices` | a `stringList` of its options, each once |
-| `choice`, `text`, `sourceKind` | a `string` (a choice among its options) |
+| `choice`, `text` | a `string` (a choice among its options) |
 | `vector`, `polygon` | a `string`, read as it would be written there: `x,y,z`, or `lateral:up` vertices |
 | `objects` | a `selector`; or `@anchor` |
 | `property` | a `propertyReference` |
@@ -740,7 +740,7 @@ them.
 Every measured name is declared once, in `axioval_ir::measured`
 (`MEASURED_VALUES`, sorted by name). A descriptor states the name, its
 typed parameters (`path`, `paths` (several paths, `,`-separated, each
-its steps separated by spaces), a `sourceKind`, a `length` with a minimum, a
+its steps separated by spaces), a `length` with a minimum, a
 `choice`, `choices` (several options, `,`-separated, each once), a
 `vector`, a `property`, a `text`, such as a discipline, or a
 `polygon` of `lateral:up` vertices, `,`-separated, at least three and never

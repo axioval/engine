@@ -83,9 +83,16 @@ impl Parameters {
             _ => None,
         };
         let roof = match (call.argument("roof"), call.argument("roof_share")) {
-            (Some(MeasuredArgument::SourceKind(kinds)), Some(MeasuredArgument::Number(share))) => {
-                Some((kinds.clone(), *share))
-            }
+            (
+                Some(roof @ (MeasuredArgument::SourceKind(_) | MeasuredArgument::Objects(_))),
+                Some(MeasuredArgument::Number(share)),
+            ) => Some((
+                match roof {
+                    MeasuredArgument::Objects(picked) => format!("{picked:?}"),
+                    kinds => format!("{kinds:?}"),
+                },
+                *share,
+            )),
             (None, None) => None,
             _ => {
                 return Err(invalid(

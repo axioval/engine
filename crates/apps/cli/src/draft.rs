@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use axioval::engine::draft::{
     DraftValidation, ExpressionTraces, validate_expression, validate_rule,
 };
+use axioval::engine::neutrality::words_of_a_source;
 use axioval::engine::{CapabilityRegistry, Runtime, check_definitions, compile_rulesets};
 use axioval::ir::wording::{Catalogue, Locale, Recording};
 use axioval::ir::{DefinitionPackage, RuleSetPackage};
@@ -62,6 +63,11 @@ pub(crate) struct ValidateArgs {
     /// `--serve`, for the requests that state no `locale` of their own.
     #[arg(long, value_name = "LANG", conflicts_with = "models")]
     locale: Option<Locale>,
+    /// Refuse rulesets that name a word of a format: a relationship or class
+    /// of its schema, or a concept bound to its names instead of a role.
+    /// Without it, each is a warning.
+    #[arg(long, requires = "rulesets", conflicts_with_all = ["rule", "expression", "serve"])]
+    neutral: bool,
 }
 
 fn read(path: &Path) -> Result<String, Box<dyn Error>> {
@@ -75,11 +81,15 @@ fn read(path: &Path) -> Result<String, Box<dyn Error>> {
 
 /// One draft's answer, without a dry run.
 fn answer(validation: &DraftValidation) -> Value {
-    json!({
+    let mut answer = json!({
         "valid": validation.diagnostics.is_empty(),
         "rule": validation.rule,
         "diagnostics": validation.diagnostics,
-    })
+    });
+    if !validation.warnings.is_empty() {
+        answer["warnings"] = json!(validation.warnings);
+    }
+    answer
 }
 
 /// Whether a report's rule id is the drafted rule's, qualified or not.
@@ -140,7 +150,8 @@ impl Context {
                 &self.definitions,
                 &self.rulesets,
                 &rule.to_string(),
-            ));
+            )
+            .warn_of(&axioval::source_words(), &rule.to_string()));
         }
         let expression = request
             .get("expression")
@@ -160,7 +171,8 @@ impl Context {
             into,
             parameter,
             &expression.to_string(),
-        ))
+        )
+        .warn_of(&axioval::source_words(), &expression.to_string()))
     }
 }
 
@@ -242,8 +254,36 @@ pub(crate) fn run(args: &ValidateArgs) -> Result<Outcome, Box<dyn Error>> {
             return Ok(Outcome::Passed);
         }
         let plan = compile_rulesets(&registry, &definitions, &rulesets)?;
+        let words = Words {
+            catalogue: catalogue()?,
+            locale: args.locale.unwrap_or(Locale::En),
+        };
+        let warnings = words.of(words.locale, || {
+            Ok::<_, Box<dyn Error>>(DraftValidation {
+                diagnostics: Vec::new(),
+                plan: None,
+                rule: None,
+                warnings: words_of_a_source(&axioval::source_words(), &definitions, &rulesets),
+            })
+        })?;
+        let warnings = warnings.warnings;
+        for warning in &warnings {
+            let rule = warning.rule.as_deref().map(|rule| format!("{rule}: "));
+            let at = warning.pointer.as_deref().map(|at| format!(" ({at})"));
+            eprintln!(
+                "{}: {}{}{}",
+                if args.neutral { "error" } else { "warning" },
+                rule.unwrap_or_default(),
+                warning.message,
+                at.unwrap_or_default()
+            );
+        }
         println!("validated {} executable rule(s)", plan.rules().len());
-        return Ok(Outcome::Passed);
+        return Ok(if args.neutral && !warnings.is_empty() {
+            Outcome::Findings
+        } else {
+            Outcome::Passed
+        });
     }
     let context = Context {
         registry,
@@ -276,20 +316,24 @@ pub(crate) fn run(args: &ValidateArgs) -> Result<Outcome, Box<dyn Error>> {
 /// The one draft the arguments name.
 fn validated(args: &ValidateArgs, context: &Context) -> Result<DraftValidation, Box<dyn Error>> {
     Ok(match (&args.rule, &args.expression) {
-        (Some(path), _) => validate_rule(
-            &context.registry,
-            &context.definitions,
-            &context.rulesets,
-            &read(path)?,
-        ),
-        (None, Some(path)) => validate_expression(
-            &context.registry,
-            &context.definitions,
-            &context.rulesets,
-            args.into.as_deref().unwrap_or_default(),
-            &args.parameter,
-            &read(path)?,
-        ),
+        (Some(path), _) => {
+            let draft = read(path)?;
+            let (registry, definitions) = (&context.registry, &context.definitions);
+            validate_rule(registry, definitions, &context.rulesets, &draft)
+                .warn_of(&axioval::source_words(), &draft)
+        }
+        (None, Some(path)) => {
+            let draft = read(path)?;
+            validate_expression(
+                &context.registry,
+                &context.definitions,
+                &context.rulesets,
+                args.into.as_deref().unwrap_or_default(),
+                &args.parameter,
+                &draft,
+            )
+            .warn_of(&axioval::source_words(), &draft)
+        }
         (None, None) => unreachable!("handled above"),
     })
 }

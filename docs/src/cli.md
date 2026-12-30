@@ -44,6 +44,21 @@ directory holding that package file. A file that is missing, outside that
 directory, of another digest or not fitting its declared columns fails the
 command (status 1) before any model is read.
 
+### Rulesets that name a format's words
+
+A ruleset that says `IfcRelVoidsElement:backward` or `to=IfcWall` checks models of one
+schema only. `validate` warns of each such word on stderr, with the rule and a pointer
+to it, and exits as ever; with `--neutral` it exits with 3. It tells
+
+- a relationship of a schema, and the neutral kind every source answers instead, such as
+  `axioval:relationship.voids`, or that there is none;
+- a class in a measured value, which takes a selector as `@name`;
+- an object type or property the rules read that a package binds to a schema's names,
+  where a [role](./roles.md) would leave that to a mapping.
+
+Rule definitions the rules use are looked through too. A package of mappings is made of
+such words and is not. A draft's answer lists them as `warnings`.
+
 ### MCS package archives
 
 Wherever a command takes `--ruleset` or `--definitions` (`validate`,

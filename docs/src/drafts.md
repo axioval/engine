@@ -25,6 +25,10 @@ does so with `--locale de`. A name that is suggested stays as it is, and so does
 the JSON reader says of a draft that does not parse, quoted within the message. A
 host tells refusals apart by their `code`.
 
+`DraftValidation::warn_of` adds `warnings`, diagnostics of a valid draft that name a
+word of a format: `sourceRelationship`, with the neutral kind as `suggestion`, and
+`sourceClass` ([what they mean](cli.md#rulesets-that-name-a-formats-words)).
+
 The compiler stops at the first refusal, so a draft has at most one
 diagnostic; fixing it shows the next. A refusal elsewhere in the context
 is reported too, with its rule and without a pointer.

@@ -285,9 +285,66 @@ pub fn truth(value: bool) -> Value {
     json!({"kind": "literal", "value": {"type": "boolean", "value": value}})
 }
 
+/// `requirement` with every argument that names classes, `=IfcWall,IfcSlab`,
+/// naming a selector of these classes instead (`=@picked0`), and the
+/// selectors; none where it names no class.
+fn by_selectors(requirement: &Value) -> Option<(Value, Vec<(String, Value)>)> {
+    let written = requirement.to_string();
+    let mut selectors: Vec<(String, Value)> = Vec::new();
+    let mut parts = written.split("=Ifc");
+    let mut text = parts.next()?.to_owned();
+    for part in parts {
+        let end = part
+            .find(|c: char| !(c.is_ascii_alphanumeric() || c == ','))
+            .unwrap_or(part.len());
+        if part.starts_with("Rel") {
+            // A step of a path.
+            text.push_str("=Ifc");
+            text.push_str(part);
+            continue;
+        }
+        let classes: Vec<Value> = format!("Ifc{}", &part[..end])
+            .split(',')
+            .map(of_class)
+            .collect();
+        let name = format!("picked{}", selectors.len());
+        text.push_str("=@");
+        text.push_str(&name);
+        text.push_str(&part[end..]);
+        selectors.push((name, json!({"kind": "anyOf", "operands": classes})));
+    }
+    let requirement = serde_json::from_str(&text).ok()?;
+    (!selectors.is_empty()).then_some((requirement, selectors))
+}
+
 /// The objects of `class` held against `requirement`, whose `@name` arguments
 /// `selectors` state: `broken` for each finding and why for each left open.
+///
+/// A requirement that names classes of the format is held a second time with
+/// selectors in their place, and has to come to the same (#696).
 pub fn outcomes(
+    name: &str,
+    drawing: &Drawing,
+    class: &str,
+    requirement: &Value,
+    selectors: &[(&str, Value)],
+) -> Vec<String> {
+    let found = held(name, drawing, class, requirement, selectors);
+    if let Some((neutral, picked)) = by_selectors(requirement) {
+        let picked = picked.iter().map(|(name, of)| (name.as_str(), of.clone()));
+        let every: Vec<(&str, Value)> = selectors.iter().cloned().chain(picked).collect();
+        let again = held(&format!("{name}-picked"), drawing, class, &neutral, &every);
+        let broken = |found: &[String]| found.iter().filter(|one| *one == "broken").count();
+        assert_eq!(
+            (broken(&again), again.len()),
+            (broken(&found), found.len()),
+            "{name}: by selectors {again:#?}, by classes {found:#?}"
+        );
+    }
+    found
+}
+
+fn held(
     name: &str,
     drawing: &Drawing,
     class: &str,

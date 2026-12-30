@@ -51,6 +51,7 @@ mod styles;
 mod tasks;
 mod temporal;
 mod windows;
+mod words;
 mod xml;
 pub use archive::{
     IFC_ZIP_EXTENSION, IfcZipError, IfcZipMember, import_ifc_zip_session, is_ifc_zip, read_ifc_zip,
@@ -65,6 +66,7 @@ pub use integrity::{
 pub use names::object_names;
 pub use release::{IFC2X3_TYPE_SYSTEM, IFC4_TYPE_SYSTEM, IFC4X3_TYPE_SYSTEM};
 pub use step::read_ifc_step;
+pub use words::IfcWords;
 pub use xml::{IFC_XML_EXTENSION, import_ifc_xml_session, is_ifc_xml, read_ifc_xml};
 
 use std::collections::BTreeSet;

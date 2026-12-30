@@ -459,3 +459,171 @@ fn public_models_hold_parity() {
         .collect();
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
+
+/// The measured values and lists whose objects may be named by classes or by
+/// a selector, each with the argument that names them (#696); those the drawn
+/// tests hold already are left out.
+const NAMED_EITHER_WAY: &[(&str, &str, bool)] = &[
+    ("boundary_area;kind=IfcWall;plane=0.01", "kind", false),
+    (
+        "level_rise;levels=IfcBuildingStorey;order=axioval:attributes/Elevation",
+        "levels",
+        false,
+    ),
+    (
+        "prevailing_rise;levels=IfcBuildingStorey;order=axioval:attributes/Elevation",
+        "levels",
+        false,
+    ),
+    (
+        "levels_above;levels=IfcBuildingStorey;path=axioval:relationship.containment:backward",
+        "levels",
+        false,
+    ),
+    (
+        "levels_below;levels=IfcBuildingStorey;path=axioval:relationship.containment:backward",
+        "levels",
+        false,
+    ),
+    (
+        "handrail_breaks;rails=IfcRailing;reach_across=0.5;reach_above=1.2;flights=IfcStairFlight;\
+         stair=axioval:relationship.aggregation",
+        "flights",
+        false,
+    ),
+    ("axes_within;of=IfcDoor;reach=3", "of", true),
+    ("layers;spaces=IfcSpace", "spaces", true),
+    (
+        "opening_placements;host_path=axioval:relationship.voids:backward;hosts=IfcWall",
+        "hosts",
+        true,
+    ),
+    ("runs;landing=IfcSlab", "landing", true),
+];
+
+/// `answer` without the words of its reasons, which name what was asked.
+fn unworded(answer: &str) -> String {
+    let mut parts = answer.split("why: \"");
+    let mut kept = parts.next().unwrap_or_default().to_owned();
+    for part in parts {
+        kept.push_str("why");
+        kept.push_str(part.split_once("\" }").map_or("", |(_, rest)| rest));
+    }
+    kept
+}
+
+/// Naming the objects a measured value is measured against by a selector gives
+/// the answers their classes give, on every object of the public models.
+#[test]
+#[ignore = "needs the public models in AXIOVAL_PARITY_MODELS (scripts/parity_models.py fetch)"]
+#[allow(clippy::too_many_lines)] // One comparison, set up and read.
+fn classes_and_selectors_measure_alike() {
+    use axioval::engine::{MeasuredValues, TypeHierarchyServiceHandle};
+    use axioval::ir::ObjectId;
+    use axioval::ir::measured::{MeasuredArgument, MeasuredSelection, parse, parse_members};
+    let directory = PathBuf::from(
+        std::env::var_os("AXIOVAL_PARITY_MODELS")
+            .expect("set AXIOVAL_PARITY_MODELS to the fetched public models"),
+    );
+    let mut answered: BTreeMap<&str, usize> = BTreeMap::new();
+    for (name, path) in models(&directory) {
+        let bytes = std::fs::read(&path).unwrap();
+        let session = axioval::ifc::import_ifc_session(name.clone(), &bytes).unwrap();
+        let source = session.snapshots().next().unwrap().source().clone();
+        let bytes = BTreeMap::from([(source.clone(), bytes)]);
+        let options = axioval::ifc_geometry::Options::meshes(false);
+        let (session, _) = axioval::ifc_geometry::attach(session, &bytes, options).unwrap();
+        let mut services = session.services().clone();
+        axioval::default_registry()
+            .unwrap()
+            .install_measured(&mut services, session.project());
+        let hierarchy = services
+            .get::<TypeHierarchyServiceHandle>()
+            .unwrap()
+            .clone();
+        let objects: Vec<&ObjectId> = session.project().objects().map(|o| &o.id).collect();
+        for (written, key, list) in NAMED_EITHER_WAY {
+            let by_class = if *list {
+                parse_members(written)
+            } else {
+                parse(written)
+            }
+            .unwrap_or_else(|error| panic!("{written}: {error}"));
+            let Some(MeasuredArgument::SourceKind(class)) = by_class.argument(key) else {
+                panic!("{written} names no class as `{key}`");
+            };
+            let picked = session
+                .project()
+                .objects()
+                .filter(|object| hierarchy.is_a(&source, object.kind(), class) == Ok(true))
+                .map(|object| object.id.clone())
+                .collect();
+            // Written as a rule writes it: answers are kept by the name written.
+            let referring = written.replace(&format!("{key}={class}"), &format!("{key}=@picked"));
+            assert_ne!(referring, *written);
+            let mut by_selector = if *list {
+                parse_members(&referring)
+            } else {
+                parse(&referring)
+            }
+            .unwrap_or_else(|error| panic!("{referring}: {error}"));
+            by_selector
+                .bind(
+                    key,
+                    MeasuredArgument::Objects(std::sync::Arc::new(MeasuredSelection {
+                        parameter: "picked".into(),
+                        matched: picked,
+                        undecided: BTreeSet::new(),
+                        first_undecided: None,
+                        reasons: BTreeMap::new(),
+                    })),
+                )
+                .unwrap();
+            // An answer without what names the way it was asked.
+            let answers = |written: &str,
+                           call: &axioval::ir::measured::MeasuredCall|
+             -> Vec<Option<String>> {
+                if *list {
+                    objects
+                        .iter()
+                        .map(|object| {
+                            axioval::engine::measured_members_bound(&services, object, call)
+                                .ok()
+                                .map(|(members, _)| {
+                                    let fields: Vec<_> =
+                                        members.iter().map(|member| &member.fields).collect();
+                                    format!("{fields:?}")
+                                })
+                        })
+                        .collect()
+                } else {
+                    MeasuredValues::of(&services, session.project())
+                        .read_bound_batch(written, call, &objects)
+                        .into_iter()
+                        .map(|read| match read.ok()?.0 {
+                            axioval::engine::MeasuredRead::Value(value, _, _) => {
+                                Some(format!("{value:?}"))
+                            }
+                            axioval::engine::MeasuredRead::Absent(_) => Some("absent".into()),
+                        })
+                        .collect()
+                }
+            };
+            let (classes, selectors) = (
+                answers(written, &by_class),
+                answers(&referring, &by_selector),
+            );
+            for ((object, class), selector) in objects.iter().zip(&classes).zip(&selectors) {
+                let (class, selector) = (
+                    class.as_deref().map(unworded),
+                    selector.as_deref().map(unworded),
+                );
+                assert_eq!(class, selector, "{name}: {written} of {object}");
+            }
+            *answered.entry(written).or_default() += classes.iter().flatten().count();
+        }
+    }
+    // Every one has been answered somewhere, so the comparison says something.
+    let silent: Vec<_> = answered.iter().filter(|(_, count)| **count == 0).collect();
+    assert!(silent.is_empty(), "never answered: {silent:?}");
+}

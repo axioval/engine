@@ -619,9 +619,7 @@ fn bound(
             MeasuredArgument::Text(text.clone())
         }
         (
-            MeasuredParameterKind::Choice { .. }
-            | MeasuredParameterKind::Text
-            | MeasuredParameterKind::SourceKind,
+            MeasuredParameterKind::Choice { .. } | MeasuredParameterKind::Text,
             ParameterValue::String { value: text },
         ) => match kind {
             MeasuredParameterKind::Choice { options } => MeasuredArgument::Choice(
@@ -640,14 +638,12 @@ fn bound(
             _ if text.trim().is_empty() => {
                 return Err(invalid(message!("{reference} is empty", reference)));
             }
-            MeasuredParameterKind::Text => MeasuredArgument::Text(text.trim().to_owned()),
-            _ => MeasuredArgument::SourceKind(text.trim().to_owned()),
+            _ => MeasuredArgument::Text(text.trim().to_owned()),
         },
         (
             MeasuredParameterKind::Choice { .. }
             | MeasuredParameterKind::Text
-            | MeasuredParameterKind::Pattern
-            | MeasuredParameterKind::SourceKind,
+            | MeasuredParameterKind::Pattern,
             _,
         ) => return Err(not("a string")),
         (

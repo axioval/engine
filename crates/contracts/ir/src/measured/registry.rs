@@ -196,7 +196,7 @@ const fn need_metres(key: &'static str, help: &'static [LocalizedText]) -> Measu
 const fn optional_kinds(key: &'static str, help: &'static [LocalizedText]) -> MeasuredParameter {
     MeasuredParameter {
         key,
-        kind: MeasuredParameterKind::SourceKind,
+        kind: MeasuredParameterKind::Objects,
         required: false,
         default: None,
         help,
@@ -1503,7 +1503,7 @@ pub(super) const TRAVERSAL: [MeasuredParameter; 5] = [
 /// What `level-spacing` orders a level among, shared by the level values.
 const LEVEL_KINDS: MeasuredParameter = MeasuredParameter {
     key: "levels",
-    kind: MeasuredParameterKind::SourceKind,
+    kind: MeasuredParameterKind::Objects,
     required: true,
     default: None,
     help: &en_de(
@@ -1580,7 +1580,7 @@ const LEVEL_ENDS: [MeasuredParameter; 4] = [
     },
     MeasuredParameter {
         key: "content_kinds",
-        kind: MeasuredParameterKind::SourceKind,
+        kind: MeasuredParameterKind::Objects,
         required: false,
         default: None,
         help: &en_de(
@@ -1710,7 +1710,7 @@ const SHELVING_UNMEASURED: &[&str] = &[
 const STOREYS: [MeasuredParameter; 2] = [
     MeasuredParameter {
         key: "levels",
-        kind: MeasuredParameterKind::SourceKind,
+        kind: MeasuredParameterKind::Objects,
         required: true,
         default: None,
         help: &en_de(
@@ -2457,7 +2457,7 @@ const HOST_OPENINGS: &[MeasuredParameter] = &[
 
 pub(super) const ALIGNMENT: MeasuredParameter = MeasuredParameter {
     key: "alignment",
-    kind: MeasuredParameterKind::SourceKind,
+    kind: MeasuredParameterKind::Objects,
     required: true,
     default: None,
     help: &en_de(
@@ -2510,7 +2510,7 @@ pub(super) const TERRAIN: MeasuredParameter = MeasuredParameter {
 
 const TERRAIN_OUTLINE: MeasuredParameter = MeasuredParameter {
     key: "outline",
-    kind: MeasuredParameterKind::SourceKind,
+    kind: MeasuredParameterKind::Objects,
     required: false,
     default: None,
     help: &en_de(
@@ -2652,7 +2652,7 @@ const SETBACK_MINIMUM: MeasuredParameter = MeasuredParameter {
 
 const SETBACK_ROOF: MeasuredParameter = MeasuredParameter {
     key: "roof",
-    kind: MeasuredParameterKind::SourceKind,
+    kind: MeasuredParameterKind::Objects,
     required: false,
     default: None,
     help: &en_de(
@@ -3756,7 +3756,7 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
         parameters: &[
             MeasuredParameter {
                 key: "kind",
-                kind: MeasuredParameterKind::SourceKind,
+                kind: MeasuredParameterKind::Objects,
                 required: true,
                 default: None,
                 help: &en_de(
@@ -5633,7 +5633,7 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
             ),
             MeasuredParameter {
                 key: "landing",
-                kind: MeasuredParameterKind::SourceKind,
+                kind: MeasuredParameterKind::Objects,
                 required: false,
                 default: None,
                 help: &en_de(
@@ -8600,7 +8600,7 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
             },
             MeasuredParameter {
                 key: "door_kinds",
-                kind: MeasuredParameterKind::SourceKind,
+                kind: MeasuredParameterKind::Objects,
                 required: false,
                 default: None,
                 help: &en_de(

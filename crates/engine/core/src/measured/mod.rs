@@ -87,8 +87,9 @@ pub(crate) enum MeasuredName {
     Plain(&'static str),
     /// The bottom above the one level the path reaches.
     BottomAboveLevel(Vec<PathSegment>),
-    /// The summed area of the space boundaries against elements of `kind`.
-    BoundaryArea { kind: String, plane: f64 },
+    /// The summed area of the space boundaries against the elements `kind`
+    /// names: source kinds, or those a selector picked.
+    BoundaryArea { kind: MeasuredArgument, plane: f64 },
     /// A slope, fall or tilt, measured from a face's normals or an axis.
     Surface(MeasuredCall),
     /// An angle to other objects or a bearing, with the path's steps.
@@ -205,7 +206,13 @@ fn of_call(call: MeasuredCall) -> Result<MeasuredName, String> {
             )
         }
         MEASURED_BOUNDARY_AREA => {
-            let Some(MeasuredArgument::SourceKind(kind)) = call.argument("kind") else {
+            let Some(
+                kind @ (MeasuredArgument::SourceKind(_)
+                | MeasuredArgument::Objects(_)
+                | MeasuredArgument::Parameter(_)
+                | MeasuredArgument::Anchor),
+            ) = call.argument("kind")
+            else {
                 return Err("`boundary_area` needs `kind`".into());
             };
             let Some(MeasuredArgument::Length(plane)) = call.argument("plane") else {
@@ -1964,7 +1971,7 @@ impl Measures {
     /// element may be of any kind, so it refuses the sum.
     fn boundary_area(
         &self,
-        kind: &str,
+        kind: &MeasuredArgument,
         plane: f64,
         space: &ObjectId,
     ) -> Result<Answer, PropertyResolutionError> {
@@ -1987,7 +1994,7 @@ impl Measures {
                     boundary = boundary.boundary()
                 )));
             };
-            if !self.is_kind(element, kind).map_err(unavailable)? {
+            if !self.is_named(element, kind).map_err(unavailable)? {
                 continue;
             }
             if let BoundaryPlacement::OnSurface { area } = boundary.placement() {
@@ -2002,10 +2009,38 @@ impl Measures {
             Some(QuantityDimension::Area),
             format!(
                 "{locator} kind={kind}",
-                locator = coverage.evidence().locator
+                locator = coverage.evidence().locator,
+                kind = match kind {
+                    MeasuredArgument::SourceKind(kinds) => kinds.clone(),
+                    MeasuredArgument::Objects(picked) => format!("@{}", picked.parameter),
+                    other => other.written().unwrap_or_default(),
+                }
             ),
             coverage.evidence().exact,
         ))
+    }
+
+    /// Whether `element` is among the objects `of` names: of one of its source
+    /// kinds, or picked by its selector.
+    fn is_named(&self, element: &ObjectId, of: &MeasuredArgument) -> Result<bool, String> {
+        match of {
+            MeasuredArgument::Objects(picked) if picked.undecided.contains(element) => {
+                Err(message!(
+                    "whether {opening} is selected is undecided",
+                    opening = element
+                ))
+            }
+            MeasuredArgument::Objects(picked) => Ok(picked.matched.contains(element)),
+            MeasuredArgument::SourceKind(kinds) => {
+                for kind in kinds.split(',') {
+                    if self.is_kind(element, kind.trim())? {
+                        return Ok(true);
+                    }
+                }
+                Ok(false)
+            }
+            _ => Ok(false),
+        }
     }
 
     /// Whether `element` is of the source kind `kind`, subtypes through the
@@ -2046,7 +2081,7 @@ mod tests {
         assert_eq!(
             parse("boundary_area;kind=IfcWall;plane=0.01"),
             Ok(MeasuredName::BoundaryArea {
-                kind: "IfcWall".into(),
+                kind: MeasuredArgument::SourceKind("IfcWall".into()),
                 plane: 0.01
             })
         );

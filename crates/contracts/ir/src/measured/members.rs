@@ -162,7 +162,7 @@ const fn optional_length(key: &'static str, help: &'static [LocalizedText]) -> M
 const fn optional_kinds(key: &'static str, help: &'static [LocalizedText]) -> MeasuredParameter {
     MeasuredParameter {
         key,
-        kind: MeasuredParameterKind::SourceKind,
+        kind: MeasuredParameterKind::Objects,
         required: false,
         default: None,
         help,
@@ -785,7 +785,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             parameters: &[
                 MeasuredParameter {
                     key: "of",
-                    kind: MeasuredParameterKind::SourceKind,
+                    kind: MeasuredParameterKind::Objects,
                     required: true,
                     default: None,
                     help: &en_de(
@@ -2631,7 +2631,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
                 },
                 MeasuredParameter {
                     key: "kinds",
-                    kind: MeasuredParameterKind::SourceKind,
+                    kind: MeasuredParameterKind::Objects,
                     required: false,
                     default: None,
                     help: &en_de(
@@ -2695,7 +2695,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
                 },
                 MeasuredParameter {
                     key: "kinds",
-                    kind: MeasuredParameterKind::SourceKind,
+                    kind: MeasuredParameterKind::Objects,
                     required: false,
                     default: None,
                     help: &en_de(
@@ -3419,7 +3419,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             parameters: &[
                 MeasuredParameter {
                     key: "rails",
-                    kind: MeasuredParameterKind::SourceKind,
+                    kind: MeasuredParameterKind::Objects,
                     required: true,
                     default: None,
                     help: &en_de(
@@ -4483,7 +4483,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
                 },
                 MeasuredParameter {
                     key: "hosts",
-                    kind: MeasuredParameterKind::SourceKind,
+                    kind: MeasuredParameterKind::Objects,
                     required: false,
                     default: None,
                     help: &en_de(
@@ -5414,7 +5414,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
             name: "runs",
             parameters: &[MeasuredParameter {
                 key: "landing",
-                kind: MeasuredParameterKind::SourceKind,
+                kind: MeasuredParameterKind::Objects,
                 required: false,
                 default: None,
                 help: &en_de(
@@ -6117,7 +6117,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
                 },
                 MeasuredParameter {
                     key: "kinds",
-                    kind: MeasuredParameterKind::SourceKind,
+                    kind: MeasuredParameterKind::Objects,
                     required: false,
                     default: None,
                     help: &en_de(

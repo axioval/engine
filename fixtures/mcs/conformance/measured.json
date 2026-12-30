@@ -4458,6 +4458,101 @@
       ],
       "valid": false,
       "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-160",
+      "title": "The alignment as a selector",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/lines",
+          "value": {"id": "lines", "name": {"default": "Lines"}, "kind": "selector"}
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/lines",
+          "value": {
+            "type": "selector",
+            "value": {"kind": "entityType", "objectType": "axioval:example.expressions.ramp"}
+          }
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "isDefined",
+            "operand": {"kind": "property", "propertySet": "axioval:measured", "property": "station;alignment=@lines"}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:f12efcc1acacc10ef95aff8aa4820f79d2cfbdf95b73d41f5bd324cc9950f20a",
+        "sha256:9e7186a99844c0f807afd6e23cae841f8e2a79fb2eafbbc1ea208af17f0d50ef"
+      ]
+    },
+    {
+      "id": "measured-161",
+      "title": "The alignment as a text that names its class",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/lines",
+          "value": {"id": "lines", "name": {"default": "Lines"}, "kind": "string"}
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/lines",
+          "value": {"type": "string", "value": "IfcAlignment"}
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "isDefined",
+            "operand": {"kind": "property", "propertySet": "axioval:measured", "property": "station;alignment=@lines"}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:a5059c6827fb40a73e2218df7064a1483299b3405533313bcb3a108be5fea8d2",
+        "sha256:8748f2121aaa99028bb833cd0ab3f380a1a736d9acef7d0f5dfe7e27190bc8bc"
+      ]
+    },
+    {
+      "id": "measured-162",
+      "title": "The alignment as a number",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "add",
+          "path": "/definitions/0/definitions/axioval:example.expression-requirement/parameters/lines",
+          "value": {"id": "lines", "name": {"default": "Lines"}, "kind": "number"}
+        },
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/lines",
+          "value": {"type": "number", "value": 1.0}
+        },
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "isDefined",
+            "operand": {"kind": "property", "propertySet": "axioval:measured", "property": "station;alignment=@lines"}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
     }
   ]
 }

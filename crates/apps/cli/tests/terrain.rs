@@ -275,12 +275,18 @@ impl Case {
             });
         }
         let capability = "axioval:capability.expression";
+        let mut signature = registry_signature(capability);
+        // What a measured name in the requirement picks its objects by.
+        if requirement.get("picked").is_some() {
+            signature["picked"] = json!({"id": "picked", "kind": "selector",
+                "name": {"default": "picked", "translations": {}}});
+        }
         definitions["definitions"]["axioval:example.under-test"] = json!({
             "id": "axioval:example.under-test",
             "name": {"default": "Under test", "translations": {}},
             "description": {"default": "The capability under test.", "translations": {}},
             "capability": capability,
-            "parameters": registry_signature(capability),
+            "parameters": signature,
             "citations": [],
             "tags": [],
         });
@@ -648,6 +654,14 @@ fn a_terrain_on_the_map_is_placed_through_the_map_conversion() {
     assert_eq!(output.status.code(), Some(3), "{}", stderr(&output));
     let found = heights(&result);
     assert_eq!(found.len(), 3, "{result:#}");
+    // The slab picked by a selector gives the outline its class does (#696).
+    let mut picked = below(&read(
+        "above_terrain;terrain=original;of=level;outline=@picked",
+    ));
+    picked["picked"] = json!({"type": "selector", "value": {"kind": "entityType",
+        "objectType": "axioval:example.ifc.slab", "includeSubtypes": true}});
+    let (_, result) = case.storey_rule(&models, picked, &args);
+    assert_eq!(heights(&result), found, "{result:#}");
     for ((storey, (lower, upper)), expected) in found.iter().zip([0.0, 3.0, 6.0]) {
         assert!(
             *lower <= expected - 0.05 && *upper >= expected + 0.05 && upper - lower < 0.1 + 1e-5,

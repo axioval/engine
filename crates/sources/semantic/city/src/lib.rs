@@ -34,7 +34,10 @@ pub use geometry::{
 };
 pub use kinds::CityRole;
 pub use model::{Attribute, CityModel, CityObject, CityParts, Format, Note};
+mod words;
+
 pub use services::{ATTRIBUTES, CHILDREN, session};
+pub use words::CityWords;
 
 #[cfg(doc)]
 use axioval_engine::EvidenceSession;

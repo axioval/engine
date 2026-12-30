@@ -20,6 +20,15 @@ supplied with the models how one is stated. See
   (#695).
 - A role tells measured values the kind of an object the source leaves open, such as a
   proxy's (#698).
+- Every parameter of a measured value that names objects takes a selector, `@name`, as
+  well as class names: `alignment`, `levels`, `roof`, `outline`, `spaces`, `hosts`,
+  `rails`, `landing` and the others that took only classes (#696). `sourceKind` is no
+  kind of parameter any more: **Breaking** for hosts that match
+  `MeasuredParameterKind::SourceKind`.
+- `axioval validate` warns where a ruleset names a word of a format: a relationship,
+  with the neutral kind that says the same, a class in a measured value, or a concept
+  bound to its names. `--neutral` refuses it. Validated drafts carry the same as
+  `warnings` (#697).
 - Packages may state `schemaVersion` 0.4.0 of the Model Checking Specification.
 - **Breaking** for Rust hosts that build them field by field: `DefinitionPackage` has
   `roles` and `mappings`, `PackageTest` `mappings`, `Report` `roles` and

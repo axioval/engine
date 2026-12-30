@@ -227,7 +227,7 @@ impl MaterialLayerMeasures {
         read: &MaterialLayers,
         context: &RuleContext<'_>,
     ) -> Result<Inside, String> {
-        let Some(MeasuredArgument::SourceKind(kinds)) = call.argument("spaces") else {
+        let Some(kinds) = call.argument("spaces") else {
             return Err("no space kinds are given (`spaces`)".into());
         };
         let direction = read
@@ -252,10 +252,12 @@ impl MaterialLayerMeasures {
         };
         let spaces = spaces_of(kinds, object, context)?;
         if spaces.is_empty() {
-            return Err(message!(
-                "no object of the kinds `{kinds}` is in its source",
-                kinds
-            ));
+            return Err(match kinds {
+                MeasuredArgument::SourceKind(kinds) => {
+                    message!("no object of the kinds `{kinds}` is in its source", kinds)
+                }
+                _ => "none of the spaces selected is in its source".into(),
+            });
         }
         let derived = context
             .services
@@ -341,10 +343,24 @@ fn words(layer: &MaterialLayer) -> String {
 /// The objects of the source kinds `kinds` in `object`'s source, subtypes
 /// through the source's type hierarchy, sorted.
 fn spaces_of(
-    kinds: &str,
+    spaces: &MeasuredArgument,
     object: &ObjectId,
     context: &RuleContext<'_>,
 ) -> Result<Vec<ObjectId>, String> {
+    let kinds = match spaces {
+        MeasuredArgument::Objects(picked) => {
+            let near = |id: &&ObjectId| **id != *object && id.source == object.source;
+            if let Some(open) = picked.undecided.iter().find(near) {
+                return Err(message!(
+                    "whether {opening} is selected is undecided",
+                    opening = open
+                ));
+            }
+            return Ok(picked.matched.iter().filter(near).cloned().collect());
+        }
+        MeasuredArgument::SourceKind(kinds) => kinds,
+        _ => return Err("no space kinds are given (`spaces`)".into()),
+    };
     let kinds: Vec<&str> = kinds.split(',').map(str::trim).collect();
     let hierarchy = context.services.get::<TypeHierarchyServiceHandle>();
     let mut found = Vec::new();

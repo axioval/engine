@@ -154,3 +154,48 @@ fn a_haunched_deck_is_as_deep_as_stated_at_its_middle() {
     );
     assert_eq!(outcomes("deck", &drawing, "IfcSlab", &rule, &[]), held());
 }
+
+/// Every value along an alignment is read of the one a selector picks as of
+/// the one its class names: `outcomes` holds each both ways (#696).
+#[test]
+fn values_along_an_alignment_take_a_selector_for_it() {
+    let mut drawing = road();
+    swept(
+        &mut drawing,
+        &[
+            (40.0, [-1.0, 1.0], [0.0, 2.0]),
+            (60.0, [-1.0, 1.0], [0.0, 2.0]),
+        ],
+    );
+    for (name, least) in [
+        ("station;alignment=IfcAlignment", Some(0.0)),
+        ("body_station;alignment=IfcAlignment;end=low", Some(39.0)),
+        ("offset;alignment=IfcAlignment", None),
+        ("height_above_gradient;alignment=IfcAlignment", None),
+        ("alignment_gradient;alignment=IfcAlignment", None),
+        ("alignment_curvature;alignment=IfcAlignment", None),
+        ("alignment_radius;alignment=IfcAlignment", None),
+        ("alignment_cant;alignment=IfcAlignment", None),
+        ("alignment_vertical_curvature;alignment=IfcAlignment", None),
+        (
+            "station_section_area;alignment=IfcAlignment;station=50",
+            None,
+        ),
+        (
+            "station_section_thickness;alignment=IfcAlignment;station=50",
+            None,
+        ),
+    ] {
+        let read = json!({"kind": "property", "propertySet": "axioval:measured", "property": name});
+        let requirement = match least {
+            Some(least) => compared(&read, "greaterThanOrEquals", &metres(least)),
+            None => json!({"kind": "isDefined", "operand": read}),
+        };
+        let test = name.split(';').next().unwrap();
+        outcomes(test, &drawing, "IfcElement", &requirement, &[]);
+    }
+    let near = json!({"kind": "property", "propertySet": "axioval:measured",
+        "property": "body_station;alignment=IfcAlignment;end=low"});
+    let near = compared(&near, "greaterThanOrEquals", &metres(39.0));
+    assert_eq!(outcomes("near", &drawing, "IfcElement", &near, &[]), held());
+}

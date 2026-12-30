@@ -63,9 +63,22 @@ pub struct DraftValidation {
     pub plan: Option<ExecutionPlan>,
     /// The id of the drafted rule, when the draft parsed.
     pub rule: Option<String>,
+    /// Where the draft names a word of a format
+    /// ([`Self::warn_of`]): it is valid nevertheless.
+    pub warnings: Vec<Diagnostic>,
 }
 
 impl DraftValidation {
+    /// These, warning where `draft`, the rule or expression validated, names a
+    /// word of a format ([`crate::neutrality`]).
+    #[must_use]
+    pub fn warn_of(mut self, words: &[&dyn crate::neutrality::SourceWords], draft: &str) -> Self {
+        if let Ok(draft) = serde_json::from_str(draft) {
+            self.warnings = crate::neutrality::in_document(words, &draft);
+        }
+        self
+    }
+
     /// Puts every `message` and `suggestion` into `locale`, from what
     /// `recording`, held since before the draft was validated, noted of them.
     /// What a rule's names say and what the JSON reader said stays as it is, and
@@ -73,7 +86,7 @@ impl DraftValidation {
     /// Tell refusals apart by their `code`, which no language changes.
     pub fn word(&mut self, recording: &Recording, catalogue: &Catalogue, locale: Locale) -> Gaps {
         let mut gaps = Gaps::default();
-        for diagnostic in &mut self.diagnostics {
+        for diagnostic in self.diagnostics.iter_mut().chain(&mut self.warnings) {
             let texts = std::iter::once(&mut diagnostic.message).chain(
                 diagnostic.suggestion.iter_mut().filter(|text| {
                     // A name suggested is no message.
@@ -92,6 +105,7 @@ impl DraftValidation {
 
     fn refused(diagnostic: Diagnostic) -> Self {
         Self {
+            warnings: Vec::new(),
             diagnostics: vec![diagnostic],
             plan: None,
             rule: None,
@@ -275,11 +289,13 @@ fn validate(
     };
     match compile_rulesets(registry, definitions, &context) {
         Ok(plan) => DraftValidation {
+            warnings: Vec::new(),
             diagnostics: Vec::new(),
             plan: Some(plan),
             rule: Some(id),
         },
         Err(error) => DraftValidation {
+            warnings: Vec::new(),
             diagnostics: vec![diagnose(
                 &error,
                 &Drafted {

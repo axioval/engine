@@ -476,24 +476,10 @@ impl Measures {
         object: &ObjectId,
     ) -> Result<Vec<ObjectId>, PropertyResolutionError> {
         let name = call.name();
-        let Some(MeasuredArgument::SourceKind(kinds)) = call.argument("outline") else {
+        if call.argument("outline").is_none() {
             return Ok(vec![object.clone()]);
-        };
-        let kinds: Vec<&str> = kinds.split(',').map(str::trim).collect();
-        let mut found = Vec::new();
-        for (candidate, held) in self.kinds.iter() {
-            for kind in &kinds {
-                let matched = held.eq_ignore_ascii_case(kind)
-                    || (self.hierarchy.is_some()
-                        && self
-                            .is_kind(candidate, kind)
-                            .map_err(|error| Self::unavailable(name, object, &error))?);
-                if matched {
-                    found.push(candidate.clone());
-                    break;
-                }
-            }
         }
+        let mut found = self.of_kinds_and_itself(call, "outline", object)?;
         if let Some(MeasuredArgument::Path(steps)) = call.argument("outline_path") {
             let steps: Vec<PathSegment> = steps
                 .iter()

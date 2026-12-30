@@ -15,6 +15,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use axioval_ir::catalogue::{EXPRESSION_KINDS, FieldKind};
 use axioval_ir::contract::{Expression, ParameterValue, RuleFolder, RuleInstance, RuleSetPackage};
+use axioval_ir::wording::{Catalogue, Gaps, Locale, Recording, quoted};
 use axioval_ir::{DefinitionPackage, Explanation, ObjectId};
 use serde::Serialize;
 
@@ -65,6 +66,30 @@ pub struct DraftValidation {
 }
 
 impl DraftValidation {
+    /// Puts every `message` and `suggestion` into `locale`, from what
+    /// `recording`, held since before the draft was validated, noted of them.
+    /// What a rule's names say and what the JSON reader said stays as it is, and
+    /// so does, in English, a text the catalogues lack: those are answered.
+    /// Tell refusals apart by their `code`, which no language changes.
+    pub fn word(&mut self, recording: &Recording, catalogue: &Catalogue, locale: Locale) -> Gaps {
+        let mut gaps = Gaps::default();
+        for diagnostic in &mut self.diagnostics {
+            let texts = std::iter::once(&mut diagnostic.message).chain(
+                diagnostic.suggestion.iter_mut().filter(|text| {
+                    // A name suggested is no message.
+                    recording.knows(text)
+                }),
+            );
+            for text in texts {
+                let wording = catalogue.word(recording, text, Some(locale), &mut gaps);
+                if let Some(translation) = wording.translation {
+                    *text = translation.message;
+                }
+            }
+        }
+        gaps
+    }
+
     fn refused(diagnostic: Diagnostic) -> Self {
         Self {
             diagnostics: vec![diagnostic],
@@ -136,19 +161,28 @@ pub fn validate_expression(
 }
 
 fn parse<T: serde::de::DeserializeOwned>(draft: &str) -> Result<T, Box<Diagnostic>> {
-    let refused = |code: &str, error: &serde_json::Error| {
+    let refused = |code: &str, message: String, error: &serde_json::Error| {
         Box::new(Diagnostic {
             code: code.into(),
-            message: error.to_string(),
+            message,
             line: Some(error.line()),
             column: Some(error.column()),
             ..Diagnostic::default()
         })
     };
-    let value: serde_json::Value =
-        serde_json::from_str(draft).map_err(|error| refused("syntax", &error))?;
+    // What the reader says is its own, in English, and named as such.
+    let value: serde_json::Value = serde_json::from_str(draft).map_err(|error| {
+        let said = quoted(&error);
+        refused(
+            "syntax",
+            message!("the draft is not JSON: {said}", said),
+            &error,
+        )
+    })?;
     serde_json::from_str(draft).map_err(|error| {
-        let mut diagnostic = refused("shape", &error);
+        let said = quoted(&error);
+        let message = message!("the draft does not have the shape asked for: {said}", said);
+        let mut diagnostic = refused("shape", message, &error);
         // The shape error's position is in the text; a pointer is not known.
         if value.is_null() {
             diagnostic.message = "the draft is `null`".into();

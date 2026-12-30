@@ -21,7 +21,7 @@ const MESSAGES: CatalogueFiles = CatalogueFiles {
 
 /// Every catalogue the command line words a result with: the facade's, and
 /// those of the IDS translation and of the command line itself.
-fn catalogue() -> Result<Catalogue, Box<dyn Error>> {
+pub(crate) fn catalogue() -> Result<Catalogue, Box<dyn Error>> {
     let mut files = axioval::message_files();
     files.extend([axioval_ids::MESSAGES, MESSAGES]);
     Ok(Catalogue::compile(&files)?)

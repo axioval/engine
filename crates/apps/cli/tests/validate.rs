@@ -152,3 +152,59 @@ fn drafts_are_served_as_json_lines() {
     assert_eq!(lines[1]["diagnostics"][0]["code"], "unknownRule");
     assert!(lines[2]["error"].as_str().unwrap().contains("not JSON"));
 }
+
+/// Every refusal is told in the language asked for, a name suggested as it is,
+/// and what the JSON reader says quoted.
+#[test]
+fn a_draft_is_refused_in_german() {
+    let rule = fixture_rule();
+    let id = rule["id"].as_str().unwrap();
+    let mut unknown = rule.clone();
+    unknown["definitionId"] = json!("axioval:example.nothing");
+    let request = |mut request: Value, locale: Option<&str>| {
+        if let Some(locale) = locale {
+            request["locale"] = json!(locale);
+        }
+        format!("{request}\n")
+    };
+    let input = [
+        request(json!({"rule": unknown}), None),
+        request(json!({"rule": unknown}), Some("en")),
+        request(json!({"expression": {"kind": "xx"}, "into": id}), None),
+        request(
+            json!({"expression": {"kind": "null"}, "into": "missing"}),
+            None,
+        ),
+        request(json!({"rule": rule}), Some("fr")),
+    ]
+    .concat();
+    let output = validate(&["--serve", "--locale", "de"], Some(&input));
+    let lines: Vec<Value> = String::from_utf8(output.stdout)
+        .unwrap()
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    let told = |line: usize| {
+        let diagnostic = &lines[line]["diagnostics"][0];
+        (
+            diagnostic["code"].as_str().unwrap().to_owned(),
+            diagnostic["message"].as_str().unwrap().to_owned(),
+        )
+    };
+    let (german, english) = (told(0), told(1));
+    assert_eq!(german.0, "unknownDefinition");
+    assert_eq!(german.0, english.0);
+    assert_ne!(german.1, english.1);
+    assert!(german.1.contains("axioval:example.nothing"), "{german:?}");
+    let shape = told(2);
+    assert_eq!(shape.0, "shape");
+    assert!(
+        shape
+            .1
+            .starts_with("der Entwurf hat nicht die verlangte Form: ")
+            && shape.1.contains("`xx`"),
+        "{shape:?}"
+    );
+    assert!(told(3).1.contains("keine Regel"), "{:?}", told(3));
+    assert!(lines[4]["error"].as_str().unwrap().contains("locale"));
+}

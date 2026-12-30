@@ -43,6 +43,11 @@ All notable changes are documented here. This project follows Semantic Versionin
   Hosts answer `TerrainService::measure_gap`, which refuses by default (#637).
 - `bends` lists the bends and corners of a pipe, a cable or a bar with their radius,
   angle and the straight lengths beside them (#657).
+- A draft's diagnostics can be had in German: `DraftValidation::word`, and
+  `axioval validate --locale de` or a served request's `locale` (#663).
+- The catalogue labels every parameter of a measured value or list and every option of a
+  choice in English and German (`label`, `optionLabels`), the options of the expression
+  kinds' choices included (#664).
 - `strike_places` lists the faces, edges and corners a rolling sphere touches past the air
   terminals, or that lie outside every protection angle (#656).
 - `view_angle` is the horizontal angle the windows of a space open to an eye, `sky_share`

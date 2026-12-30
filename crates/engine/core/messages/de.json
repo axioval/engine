@@ -1125,6 +1125,8 @@
   "the-door-cannot-be-read-exactly": "die Tür ist nicht exakt lesbar: {value}",
   "the-doors-leaves-cannot-be-derived-exactly": "die Flügel der Tür sind nicht exakt ableitbar: {value}",
   "the-doors-leaves-cannot-be-derived-exactly-2": "die Flügel der Tür sind nicht exakt ableitbar: {reason}",
+  "the-draft-does-not-have-the-shape-asked": "der Entwurf hat nicht die verlangte Form: {said}",
+  "the-draft-is-not-json": "der Entwurf ist kein JSON: {said}",
   "the-draft-is-null": "der Entwurf ist `null`",
   "the-driving-service-answered-another-request-than-asked": "der Fahrdienst hat auf eine andere als die gestellte Anfrage geantwortet",
   "the-element-states-no-layers": "das Bauteil gibt keine Schichten an",

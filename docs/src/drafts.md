@@ -19,6 +19,12 @@ The library entry points are `axioval_engine::draft::validate_rule` and
 | `line`, `column` | Where a draft that does not parse goes wrong. |
 | `suggestion` | A fix: the nearest known definition, parameter, concept, measured value or rule for an unknown one (`did you mean `t.Cover`?`), or the parameter a rule must add, or remove when its definition fixes it. |
 
+`DraftValidation::word` puts `message` and `suggestion` into German, from the message
+catalogues and what a `Recording` held around the validation noted; `axioval validate`
+does so with `--locale de`. A name that is suggested stays as it is, and so does what
+the JSON reader says of a draft that does not parse, quoted within the message. A
+host tells refusals apart by their `code`.
+
 The compiler stops at the first refusal, so a draft has at most one
 diagnostic; fixing it shows the next. A refusal elsewhere in the context
 is reported too, with its rule and without a pointer.
@@ -44,8 +50,10 @@ so an editor can validate on every edit:
 
 ```json
 {"rule": {"id": "cover", "definitionId": "…", "name": {"default": "Cover"}, "parameters": {…}}}
-{"expression": {"kind": "compare", …}, "into": "cover", "parameter": "requirement"}
+{"expression": {"kind": "compare", …}, "into": "cover", "parameter": "requirement", "locale": "de"}
 ```
+
+A request's `locale` goes before the one `--locale` states.
 
 Each answer is one line: `{"valid", "rule", "diagnostics"}`, or
 `{"valid": false, "error"}` for a request that is not JSON or names

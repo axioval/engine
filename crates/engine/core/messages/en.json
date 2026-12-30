@@ -1125,6 +1125,8 @@
   "the-door-cannot-be-read-exactly": "the door cannot be read exactly: {value}",
   "the-doors-leaves-cannot-be-derived-exactly": "the door's leaves cannot be derived exactly: {value}",
   "the-doors-leaves-cannot-be-derived-exactly-2": "the door's leaves cannot be derived exactly: {reason}",
+  "the-draft-does-not-have-the-shape-asked": "the draft does not have the shape asked for: {said}",
+  "the-draft-is-not-json": "the draft is not JSON: {said}",
   "the-draft-is-null": "the draft is `null`",
   "the-driving-service-answered-another-request-than-asked": "the driving service answered another request than asked",
   "the-element-states-no-layers": "the element states no layers",

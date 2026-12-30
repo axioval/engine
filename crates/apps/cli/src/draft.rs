@@ -10,10 +10,12 @@ use axioval::engine::draft::{
     DraftValidation, ExpressionTraces, validate_expression, validate_rule,
 };
 use axioval::engine::{CapabilityRegistry, Runtime, check_definitions, compile_rulesets};
+use axioval::ir::wording::{Catalogue, Locale, Recording};
 use axioval::ir::{DefinitionPackage, RuleSetPackage};
 use clap::Args;
 use serde_json::{Value, json};
 
+use crate::wordings::catalogue;
 use crate::{ModelArg, Outcome, model_arg, packages};
 
 #[derive(Args)]
@@ -56,6 +58,10 @@ pub(crate) struct ValidateArgs {
     /// With `--model`, mesh the model's bodies so geometric values answer.
     #[arg(long, requires = "models")]
     geometry: bool,
+    /// Say what is wrong with a draft in this language, `en` or `de`. With
+    /// `--serve`, for the requests that state no `locale` of their own.
+    #[arg(long, value_name = "LANG", conflicts_with = "models")]
+    locale: Option<Locale>,
 }
 
 fn read(path: &Path) -> Result<String, Box<dyn Error>> {
@@ -82,6 +88,42 @@ fn is_rule(reported: &str, drafted: &str) -> bool {
         || reported
             .strip_suffix(drafted)
             .is_some_and(|package| package.ends_with('/'))
+}
+
+/// The catalogue and the language diagnostics are worded in.
+struct Words {
+    catalogue: Catalogue,
+    /// Where a request states none.
+    locale: Locale,
+}
+
+impl Words {
+    /// What `validate` answers, worded in `locale`.
+    fn of<E>(
+        &self,
+        locale: Locale,
+        validate: impl FnOnce() -> Result<DraftValidation, E>,
+    ) -> Result<DraftValidation, E> {
+        if locale == Locale::En {
+            return validate();
+        }
+        // Held for one draft, so that a served process keeps no notes.
+        let recording = Recording::start();
+        let mut validation = validate()?;
+        validation.word(&recording, &self.catalogue, locale);
+        Ok(validation)
+    }
+
+    /// The language a request asks for.
+    fn asked(&self, request: &Value) -> Result<Locale, String> {
+        match request.get("locale") {
+            None => Ok(self.locale),
+            Some(tag) => tag
+                .as_str()
+                .and_then(|tag| tag.parse().ok())
+                .ok_or_else(|| format!("`locale` is `en` or `de`, not {tag}")),
+        }
+    }
 }
 
 struct Context {
@@ -122,7 +164,7 @@ impl Context {
     }
 }
 
-fn serve(context: &Context) -> Result<Outcome, Box<dyn Error>> {
+fn serve(context: &Context, words: &Words) -> Result<Outcome, Box<dyn Error>> {
     let stdin = std::io::stdin();
     let mut stdout = std::io::stdout().lock();
     for line in stdin.lock().lines() {
@@ -131,7 +173,10 @@ fn serve(context: &Context) -> Result<Outcome, Box<dyn Error>> {
             continue;
         }
         let response = match serde_json::from_str::<Value>(&line) {
-            Ok(request) => match context.validate(&request) {
+            Ok(request) => match words
+                .asked(&request)
+                .and_then(|locale| words.of(locale, || context.validate(&request)))
+            {
                 Ok(validation) => answer(&validation),
                 Err(why) => json!({"valid": false, "error": why}),
             },
@@ -205,10 +250,32 @@ pub(crate) fn run(args: &ValidateArgs) -> Result<Outcome, Box<dyn Error>> {
         definitions,
         rulesets,
     };
+    let words = Words {
+        catalogue: catalogue()?,
+        locale: args.locale.unwrap_or(Locale::En),
+    };
     if args.serve {
-        return serve(&context);
+        return serve(&context, &words);
     }
-    let validation = match (&args.rule, &args.expression) {
+    let validation = words.of(words.locale, || validated(args, &context))?;
+    let mut output = answer(&validation);
+    let valid = validation.diagnostics.is_empty();
+    if valid && !args.models.is_empty() {
+        output["dryRun"] = dry_run(args, validation)?;
+    }
+    let mut json = serde_json::to_string_pretty(&output)?;
+    json.push('\n');
+    std::io::stdout().write_all(json.as_bytes())?;
+    Ok(if valid {
+        Outcome::Passed
+    } else {
+        Outcome::Findings
+    })
+}
+
+/// The one draft the arguments name.
+fn validated(args: &ValidateArgs, context: &Context) -> Result<DraftValidation, Box<dyn Error>> {
+    Ok(match (&args.rule, &args.expression) {
         (Some(path), _) => validate_rule(
             &context.registry,
             &context.definitions,
@@ -224,19 +291,6 @@ pub(crate) fn run(args: &ValidateArgs) -> Result<Outcome, Box<dyn Error>> {
             &read(path)?,
         ),
         (None, None) => unreachable!("handled above"),
-    };
-    let mut output = answer(&validation);
-    let valid = validation.diagnostics.is_empty();
-    if valid && !args.models.is_empty() {
-        output["dryRun"] = dry_run(args, validation)?;
-    }
-    let mut json = serde_json::to_string_pretty(&output)?;
-    json.push('\n');
-    std::io::stdout().write_all(json.as_bytes())?;
-    Ok(if valid {
-        Outcome::Passed
-    } else {
-        Outcome::Findings
     })
 }
 

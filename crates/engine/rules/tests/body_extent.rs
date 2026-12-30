@@ -447,6 +447,17 @@ fn a_range_bounds_the_extent() {
             ),
         ]
     );
+    // What was measured and both ends of the range, as data (#677).
+    let compared = evaluation.findings()[0].comparison.as_ref().unwrap();
+    let (least, most) = (
+        compared.at_least.as_ref().unwrap(),
+        compared.at_most.as_ref().unwrap(),
+    );
+    assert!((compared.value.lower.get() - 0.25).abs() < 1e-9);
+    assert_eq!(compared.value.unit.as_deref(), Some("m"));
+    assert_eq!(least.parameter.as_deref(), Some("minimum"));
+    assert_eq!(most.parameter.as_deref(), Some("maximum"));
+    assert!((compared.missing().unwrap().upper.get() - 0.01).abs() < 1e-9);
 }
 
 #[test]

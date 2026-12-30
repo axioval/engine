@@ -47,6 +47,7 @@ mod counterpart_coverage;
 mod counts;
 mod course;
 mod cover;
+mod deciding;
 mod distance;
 mod door_swing;
 mod door_swing_direction;

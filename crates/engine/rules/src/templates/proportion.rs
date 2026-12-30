@@ -273,6 +273,7 @@ pub(super) fn judged(
         Some((false, requirement)) => {
             read.named.insert("requirement", requirement);
             Outcome::Finding {
+                comparison: None,
                 severity: None,
                 message: render(plan, &read, plan.form.fail),
                 evidence: read.evidence,

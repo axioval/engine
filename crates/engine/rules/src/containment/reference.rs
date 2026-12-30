@@ -36,6 +36,7 @@ impl Run<'_> {
     ) {
         self.evaluation.push_finding(
             Finding {
+                comparison: None,
                 explanation: None,
                 wording: None,
                 id: None,

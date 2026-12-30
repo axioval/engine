@@ -255,6 +255,7 @@ fn a_clean_run_says_it_passed_and_a_decision_is_shown() {
 fn an_expression_rules_finding_shows_its_deciding_path() {
     let step = |path: &str, kind: &str, label: Option<&str>, value: &str, deciding: bool| {
         axioval_ir::ExplanationEntry {
+            members: None,
             wording: None,
             path: path.to_owned(),
             kind: kind.to_owned(),
@@ -504,6 +505,7 @@ fn hostile_text_stays_text_everywhere() {
     finding.decision = Some(decision);
     let explanation = axioval_ir::Explanation {
         entries: vec![axioval_ir::ExplanationEntry {
+            members: None,
             wording: None,
             path: evil(),
             kind: evil(),

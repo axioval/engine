@@ -16,6 +16,7 @@ use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
 
 use axioval_engine::comparison::{Order, Tolerance, Undecided, numbers};
+use axioval_engine::expression::Unit;
 use axioval_engine::template::{
     Bound, ClassSeverities, Operand, PairClass, PairGrades, PairGroups, PairOrder, PairTest, Pairs,
     When,
@@ -24,9 +25,11 @@ use axioval_engine::{
     CapabilityEvaluation, CompiledRule, MeasuredMember, Measurement, MemberValue, RuleContext,
 };
 use axioval_ir::contract::{ParameterValue, ScalarValue};
-use axioval_ir::{Evidence, NotEvaluatedReason, ObjectId, Severity};
+use axioval_ir::{
+    Amount, Compared, Comparison, Evidence, Limit, NotEvaluatedReason, ObjectId, Severity,
+};
 
-use super::items::rounding;
+use super::items::{dimension, rounding};
 use super::{Constant, Plan, Read, formatted, placeholder, project_object};
 use crate::measured_arguments::Arguments;
 use crate::selection::select_shared;
@@ -156,6 +159,8 @@ struct Reported {
     message: String,
     severity: Severity,
     evidence: Vec<Evidence>,
+    /// What put the pair in its class, where one comparison did.
+    comparison: Option<Comparison>,
 }
 
 /// The judge of one rule: its plan and the decision's data.
@@ -331,6 +336,56 @@ impl Judge<'_, '_> {
                 }
             }
         }
+    }
+
+    /// The one comparison that puts the pair in `class`, as what the rule
+    /// asks for instead; `None` where the class takes several. A bound of
+    /// zero every pair of the class passes decides nothing.
+    fn compared(&self, member: &MeasuredMember, class: &PairClass) -> Option<Comparison> {
+        let mut deciding = class.holds.iter().filter_map(|test| match *test {
+            #[allow(clippy::float_cmp)]
+            PairTest::Compare {
+                value,
+                order,
+                bound,
+                zero,
+            } => match self.bound(member, bound) {
+                Ok(Some(span)) if !(zero && span == (0.0, 0.0)) => {
+                    Some((value, order, bound, span))
+                }
+                _ => None,
+            },
+            _ => None,
+        });
+        let (value, order, bound, span) = deciding.next()?;
+        if deciding.next().is_some() {
+            return None;
+        }
+        let Field::Number(measured) = field(member, value) else {
+            return None;
+        };
+        let unit = dimension(member, value).map(|dimension| Unit::of(Some(dimension)).to_string());
+        let limit = Some(Limit {
+            amount: Amount::new(span.0, span.1, unit.clone())?,
+            exclusive: matches!(order, PairOrder::AtMost | PairOrder::AtLeast),
+            parameter: match bound {
+                Bound::Operand(Operand::Parameter(name)) => Some(name.to_owned()),
+                _ => None,
+            },
+        });
+        let (at_least, at_most) = match order {
+            PairOrder::Below | PairOrder::AtMost => (limit, None),
+            PairOrder::Above | PairOrder::AtLeast => (None, limit),
+        };
+        Some(Comparison {
+            compared: Compared::Field {
+                list: self.pairs.list.split(';').next().map(str::to_owned),
+                field: value.to_owned(),
+            },
+            value: Amount::new(measured.0, measured.1, unit)?,
+            at_least,
+            at_most,
+        })
     }
 
     /// The pair judged by its classes from `index` on.
@@ -666,6 +721,7 @@ pub(super) fn run(
                 opened.insert((subject, reason, message));
             }
             Judged::Finding(class, message) => {
+                let comparison = judge.compared(&member, &pairs.classes[class]);
                 let class = pairs.classes[class].name;
                 let (severity, graded) = judge.severity(&member, class);
                 let mut message = message;
@@ -685,6 +741,7 @@ pub(super) fn run(
                     message,
                     severity,
                     evidence,
+                    comparison,
                 };
                 if grouping.is_some() {
                     reported.push((found, member));
@@ -754,6 +811,7 @@ fn push(evaluation: &mut CapabilityEvaluation, rule: &CompiledRule, found: Repor
     )
     .with_related(found.related);
     finding.severity = found.severity;
+    finding.comparison = found.comparison.map(Box::new);
     evaluation.push_finding(finding);
 }
 
@@ -853,6 +911,7 @@ fn group(
                 message,
                 severity,
                 evidence,
+                comparison: None,
             },
         );
     }

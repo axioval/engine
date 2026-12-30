@@ -764,6 +764,14 @@ pub trait RuleCapability: Send + Sync {
     fn grades_deviation(&self) -> bool {
         false
     }
+    /// Whether a finding states the value it compared and the limit it was
+    /// held to as data ([`axioval_ir::Finding::comparison`]), wherever one
+    /// comparison decided it. A capability answering `false` compares
+    /// nothing, or says it in its message alone.
+    fn states_comparison(&self) -> bool {
+        self.template()
+            .is_some_and(template::Template::states_comparison)
+    }
     /// Whether a rule definition may declare parameters beyond
     /// [`RuleCapability::parameters`]: scalar values, string lists and
     /// tables with the columns the definition declares, which the rule's

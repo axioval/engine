@@ -41,6 +41,7 @@ impl RuleCapability for EveryObject {
                     related.push(id("b", "1"));
                 }
                 Finding {
+                    comparison: None,
                     id: None,
                     rule_id: rule.id.clone(),
                     scope: Scope::Object((*subject).clone()),

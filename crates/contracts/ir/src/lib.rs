@@ -31,8 +31,14 @@ pub mod catalogue;
 /// The editor-neutral block tree of expressions and its lossless mapping.
 pub mod blocks;
 
+/// What a finding compared, as data.
+mod comparison;
 /// Explanations of expression verdicts in findings and outcomes.
 pub mod explanation;
+pub use comparison::{
+    Amount, Compared, Comparison, DecidingMember, DecidingMembers, Figure, Limit,
+    MAX_DECIDING_MEMBERS, MemberPlace,
+};
 pub use explanation::{Explanation, ExplanationEntry, MAX_EXPLANATION_ENTRIES};
 
 /// Calendar dates and date-times with a UTC offset.
@@ -1416,6 +1422,10 @@ pub struct Finding {
     /// How an expression rule reached the finding. `None` (and absent on
     /// the wire) for every other rule.
     pub explanation: Option<Explanation>,
+    /// The value the finding compared and the limit it was held to, where one
+    /// comparison decided it. `None` (and absent on the wire) where a finding
+    /// compares nothing, or several things of which none alone decided.
+    pub comparison: Option<Box<Comparison>>,
     /// What the message says, by code and arguments, and its text in
     /// another language, when the host asked ([`Report::word`]). `None`
     /// (and absent on the wire) otherwise.
@@ -1440,6 +1450,7 @@ impl Finding {
     ) -> Self {
         Self {
             explanation: None,
+            comparison: None,
             wording: None,
             id: None,
             rule_id,
@@ -1515,6 +1526,8 @@ struct FindingWire {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     explanation: Option<Explanation>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    comparison: Option<Box<Comparison>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     wording: Option<Box<wording::Wording>>,
 }
 
@@ -1534,6 +1547,7 @@ impl From<Finding> for FindingWire {
             categories: finding.categories,
             decision: finding.decision,
             explanation: finding.explanation,
+            comparison: finding.comparison,
             wording: finding.wording,
         }
     }
@@ -1554,6 +1568,7 @@ impl TryFrom<FindingWire> for Finding {
             categories: wire.categories,
             decision: wire.decision,
             explanation: wire.explanation,
+            comparison: wire.comparison,
             wording: wire.wording,
         })
     }

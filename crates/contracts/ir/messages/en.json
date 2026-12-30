@@ -8,6 +8,7 @@
   "a-expression-has-no-operands": "a `{kind}` expression has no operands",
   "a-expression-is-read-only-within-the-value": "a `{kind}` expression is read only within the `value` of a `pairs` expression",
   "a-expression-names-a-blank": "a `{kind}` expression names a blank {field}",
+  "a-figure-is-finite": "a figure is finite",
   "a-fraction-has-one-to-nine-digits": "a fraction has one to nine digits",
   "a-leap-second-cannot-be-ordered": "a leap second cannot be ordered",
   "a-literal-number-is-not-finite": "a literal number is not finite",

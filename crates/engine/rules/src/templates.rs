@@ -44,8 +44,8 @@ use axioval_ir::contract::{
 };
 use axioval_ir::wording::Noted;
 use axioval_ir::{
-    Evidence, NotEvaluatedReason, Object, ObjectId, PropertyValue, QuantityDimension, ReportColumn,
-    ReportTable, ReportValue, Severity,
+    Compared, Comparison, Evidence, NotEvaluatedReason, Object, ObjectId, PropertyValue,
+    QuantityDimension, ReportColumn, ReportTable, ReportValue, Severity,
 };
 use serde_json::Value as Json;
 
@@ -1754,6 +1754,13 @@ struct Judged {
     /// what a graded finding's deviation is measured from.
     minimum: Option<f64>,
     maximum: Option<f64>,
+    /// The judged value and the parameters its bounds come from, if each is
+    /// one.
+    value: &'static str,
+    parameters: [Option<&'static str>; 2],
+    /// The range a reference and a tolerance about it leave, in place of
+    /// bounds.
+    about: Option<((f64, f64), (f64, f64))>,
 }
 
 /// The generic range judge over one object's values, in plain binary
@@ -1812,6 +1819,7 @@ fn within(plan: &Plan<'_>, read: &Read, decision: &Decision) -> Option<Judged> {
             Tolerance::measured(&axioval_engine::expression::Unit::NONE.within(*rounding))
         },
     );
+    let parameters = [minimum, maximum].map(|terms| stating(terms.as_deref()));
     let minimum = match minimum {
         Some(terms) => Some(sum(terms)?),
         None => None,
@@ -1832,11 +1840,89 @@ fn within(plan: &Plan<'_>, read: &Read, decision: &Decision) -> Option<Judged> {
         upper,
         minimum,
         maximum,
+        value,
+        parameters,
+        about: None,
     })
 }
 
 /// The rounding a comparison of the values `names` allows for: that of the
 /// geometry one of them was measured from ([`Tolerance::measured`]).
+/// The parameter stating the bound `terms` sum: the first, what is added to
+/// it being an allowance.
+fn stating(terms: Option<&[Term]>) -> Option<&'static str> {
+    match terms?.first()?.operand {
+        Operand::Parameter(name) => Some(name),
+        Operand::Value(_) => None,
+    }
+}
+
+/// What the plan's value `name` reads, as a finding states it.
+fn compared_by(plan: &Plan<'_>, name: &str) -> Compared {
+    plan.values()
+        .find(|(step, _)| step.name == name)
+        .map_or(Compared::Computed, |(_, expression)| {
+            axioval_engine::expression::compared::read(expression)
+        })
+}
+
+/// What `judged` compared, as data.
+fn compared(plan: &Plan<'_>, read: &Read, judged: &Judged) -> Option<Comparison> {
+    let unit = match read.values.get(judged.value) {
+        Some(Value::Number { unit, .. }) if !unit.is_plain() => Some(unit.to_string()),
+        _ => None,
+    };
+    let read = compared_by(plan, judged.value);
+    let [minimum, maximum] = judged.parameters;
+    let bounds = match judged.about {
+        Some((least, most)) => (Some(least), Some(most)),
+        None => (
+            judged.minimum.map(|at| (at, at)),
+            judged.maximum.map(|at| (at, at)),
+        ),
+    };
+    ranged_comparison(
+        read,
+        (judged.lower, judged.upper),
+        (bounds.0, minimum),
+        (bounds.1, maximum),
+        unit.as_deref(),
+    )
+}
+
+/// A value held to a least and a greatest bound, each an interval with the
+/// parameter that states it; `None` without a bound, or where a number is
+/// not finite.
+fn ranged_comparison(
+    compared: Compared,
+    (lower, upper): (f64, f64),
+    minimum: (Option<(f64, f64)>, Option<&str>),
+    maximum: (Option<(f64, f64)>, Option<&str>),
+    unit: Option<&str>,
+) -> Option<Comparison> {
+    let amount =
+        |(lower, upper): (f64, f64)| axioval_ir::Amount::new(lower, upper, unit.map(str::to_owned));
+    let limit = |(bound, parameter): (Option<(f64, f64)>, Option<&str>)| match bound {
+        None => Some(None),
+        Some(bound) => amount(bound).map(|amount| {
+            Some(axioval_ir::Limit {
+                amount,
+                exclusive: false,
+                parameter: parameter.map(str::to_owned),
+            })
+        }),
+    };
+    if minimum.0.is_none() && maximum.0.is_none() {
+        return None;
+    }
+    Some(Comparison {
+        compared,
+        value: amount((lower, upper))?,
+        at_least: limit(minimum)?,
+        at_most: limit(maximum)?,
+    })
+}
+
 fn rounding_of(read: &Read, names: &[&'static str]) -> Tolerance {
     measured_unit(read, names).map_or(Tolerance::EXACT, Tolerance::measured)
 }
@@ -1894,6 +1980,9 @@ fn near_judged(
         upper,
         minimum: None,
         maximum: None,
+        value,
+        parameters: [None, None],
+        about: Some(each::about(reference, tolerance)),
     })
 }
 
@@ -2505,6 +2594,8 @@ enum Outcome {
         evidence: Vec<Evidence>,
         related: Vec<ObjectId>,
         deviation: Option<Deviation>,
+        /// What it compared, where one comparison decided it.
+        comparison: Option<Box<Comparison>>,
         /// The severity a grading gave it, in place of the rule's own.
         severity: Option<Severity>,
     },
@@ -2517,6 +2608,7 @@ enum Outcome {
 impl Outcome {
     fn finding(message: String, evidence: Vec<Evidence>) -> Self {
         Self::Finding {
+            comparison: None,
             message,
             evidence,
             related: Vec::new(),
@@ -3169,8 +3261,10 @@ fn ungraded(outcome: Outcome) -> Outcome {
             evidence,
             related,
             severity,
+            comparison,
             ..
         } => Outcome::Finding {
+            comparison,
             message,
             evidence,
             related,
@@ -3219,10 +3313,12 @@ fn graded(outcome: Outcome, severity: Option<Severity>) -> Outcome {
                 evidence,
                 related,
                 deviation,
+                comparison,
                 ..
             },
             Some(severity),
         ) => Outcome::Finding {
+            comparison,
             message,
             evidence,
             related,
@@ -3669,11 +3765,13 @@ fn judge_object(
                         related,
                         deviation,
                         severity,
+                        comparison,
                     },
                     Some(tally),
                 ) => {
                     evidence.extend(tally.evidence.iter().cloned());
                     Outcome::Finding {
+                        comparison,
                         message,
                         evidence,
                         related,
@@ -3764,6 +3862,7 @@ fn judge_object(
         let outcome = match read.values.get(value) {
             Some(Value::Boolean(true)) => Outcome::Passed,
             Some(Value::Boolean(false)) => Outcome::Finding {
+                comparison: None,
                 message: render(plan, &read, plan.form.fail),
                 evidence: read.evidence,
                 related,
@@ -3801,7 +3900,15 @@ fn judge_object(
             );
         let outcome = match comparison.holds(stated.as_ref(), measured.as_ref()) {
             Ok(true) => Outcome::Passed,
-            Ok(false) => Outcome::finding(render(plan, &read, plan.form.fail), read.evidence),
+            Ok(false) => {
+                let made = comparison.compared(stated.as_ref(), compared_by(plan, value));
+                let mut found =
+                    Outcome::finding(render(plan, &read, plan.form.fail), read.evidence);
+                if let Outcome::Finding { comparison, .. } = &mut found {
+                    *comparison = made.map(Box::new);
+                }
+                found
+            }
             Err((reason, why)) => Outcome::Open(reason, why),
         };
         return Judgement {
@@ -3902,6 +4009,7 @@ fn ranged_as(
         Verdict::Fail(bound) => {
             read.bound = Some(bound.clone());
             Outcome::Finding {
+                comparison: compared(plan, read, judged).map(Box::new),
                 message: render(plan, read, fail),
                 evidence: std::mem::take(&mut read.evidence),
                 related,
@@ -4002,6 +4110,7 @@ fn push_on(
             related,
             deviation,
             severity,
+            comparison,
         } => {
             let mut cited: Vec<Evidence> = Vec::with_capacity(evidence.len());
             for evidence in evidence {
@@ -4010,6 +4119,7 @@ fn push_on(
                 }
             }
             let mut found = finding(rule, id, message, cited, related);
+            found.comparison = comparison;
             // An object's own outcome is placed on it already: only a
             // stand-in is placed anew, without copying the id twice.
             if stand_in(id) {
@@ -5247,6 +5357,7 @@ mod tests {
         let source = SourceId::new("test", "model").unwrap();
         let mut evaluation = axioval_engine::CapabilityEvaluation::default();
         let found = |message: &str| super::Outcome::Finding {
+            comparison: None,
             message: message.to_owned(),
             evidence: Vec::new(),
             related: Vec::new(),

@@ -598,4 +598,4 @@ sorted, so identical input renders identical bytes.
 dialog, or a headless browser (`chromium --headless --no-pdf-header-footer
 --print-to-pdf=report.pdf report.html`). The sink writes no PDF and depends on no browser.
 
-An expression rule's finding or not-evaluated outcome shows its deciding path under the message (`<ol class="why">`), one line per step, `cover (requirement.compare.left) = 0.035 m`; see [Explanations](./ir.md#explanations). A BCF topic of one lists the same lines after `Why:` in its description.
+An expression rule's finding or not-evaluated outcome shows its deciding path under the message (`<ol class="why">`), one line per step, `cover (requirement.compare.left) = 0.035 m`; see [Explanations](./ir.md#explanations). A BCF topic of one lists the same lines after `Why:` in its description. Where members of a list decided a step, each is a line under it: its place in the list, what was measured against which limit, where it lies and how long it is, `8/25 · 0.9 m (≥ 1 m) · (1.154; -4.759; 3) → (3.545; -3.379; 3) · 2.761 m`.

@@ -23,6 +23,13 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Added
 
+- The explanation of a finding names the members of a measured list that decided it,
+  such as the edges without a guard: where each lies, how long it is, its lasting key
+  and the comparison it failed. HTML and BCF reports show them (#676).
+- A finding carries the value it compared and the limit as data (`Finding::comparison`):
+  what was measured, its interval and unit, the limits and the parameters they come
+  from. `RuleCapability::states_comparison` tells which checks do (#677). **Breaking**
+  for Rust hosts that build a `Finding` or an `ExplanationEntry` field by field.
 - An expression node's `label` takes a text with translations as well as one text.
   Findings and explanations use the name in the language asked for, else the one
   there is. **Breaking** for Rust hosts: a label is a `contract::Label`, and

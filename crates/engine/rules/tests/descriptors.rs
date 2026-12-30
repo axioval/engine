@@ -77,3 +77,53 @@ fn every_capability_keeps_its_outside_contract() {
          --test descriptors` only for a deliberate contract change"
     );
 }
+
+/// Capabilities whose findings compare nothing with a bound: a text, a kind,
+/// or whether something is there.
+const COMPARE_NOTHING: [&str; 13] = [
+    "classification",
+    "door-swing",
+    "empty-host",
+    "manual-issue",
+    "property-data-type",
+    "property-exists",
+    "property-required",
+    "property-value-equals",
+    "same-container",
+    "selector-conformance",
+    "space-connection",
+    "unclassified-object",
+    "unique-value",
+];
+
+/// Capabilities that hold a value to a bound and say so in the message
+/// alone.
+const SAY_IT_IN_WORDS: [&str; 11] = [
+    "allowed-profile",
+    "consistent-value",
+    "coordinate-consistency",
+    "corridor-end-openings",
+    "model-comparison",
+    "opening-area",
+    "property-comparison",
+    "property-requirements",
+    "property-value",
+    "quantity-takeoff",
+    "relative-count",
+];
+
+/// Every other capability states what it compared as data (#677): one that is
+/// new, or whose decision changes, has to be told apart here.
+#[test]
+fn every_capability_that_compares_a_value_states_it_but_these() {
+    let registry =
+        axioval_rules::register_builtins(CapabilityRegistry::new()).expect("built-ins register");
+    let silent: Vec<&str> = registry
+        .ids()
+        .filter(|id| !registry.get(id).unwrap().states_comparison())
+        .map(|id| id.strip_prefix("axioval:capability.").unwrap())
+        .collect();
+    let mut known: Vec<&str> = [&COMPARE_NOTHING[..], &SAY_IT_IN_WORDS[..]].concat();
+    known.sort_unstable();
+    assert_eq!(silent, known);
+}

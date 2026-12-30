@@ -8,6 +8,7 @@
   "a-expression-has-no-operands": "ein `{kind}`-Ausdruck hat keine Operanden",
   "a-expression-is-read-only-within-the-value": "ein `{kind}`-Ausdruck wird nur im `value` eines `pairs`-Ausdrucks gelesen",
   "a-expression-names-a-blank": "in einem `{kind}`-Ausdruck ist eine Angabe leer: {field}",
+  "a-figure-is-finite": "eine Zahlenangabe ist endlich",
   "a-fraction-has-one-to-nine-digits": "ein Sekundenbruchteil hat eine bis neun Ziffern",
   "a-leap-second-cannot-be-ordered": "eine Schaltsekunde lässt sich nicht zeitlich einordnen",
   "a-literal-number-is-not-finite": "eine angegebene Zahl ist nicht endlich",

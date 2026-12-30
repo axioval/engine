@@ -25,6 +25,8 @@ pub(super) struct Bound {
     /// The stated target as the rule declares it, after a space; nothing
     /// for a presence test.
     pub(super) target: String,
+    /// The parameter stating the target, if the test takes one.
+    parameter: Option<&'static str>,
 }
 
 /// One bound test.
@@ -235,6 +237,7 @@ pub(super) fn bind(rule: &CompiledRule, comparison: &Comparison) -> Result<Bound
             break;
         }
     }
+    let parameter = bound.as_ref().map(|(_, target)| target.parameter);
     let (judge, target) = if let Some((judge, target)) = bound {
         (
             judge,
@@ -276,10 +279,45 @@ pub(super) fn bind(rule: &CompiledRule, comparison: &Comparison) -> Result<Bound
         tolerance,
         precision: stated_precision,
         target,
+        parameter,
     })
 }
 
 impl Bound {
+    /// The number `actual` and the bound it was held to, as data: `None`
+    /// for a test of anything else, and for one that asks for no bound.
+    pub(super) fn compared(
+        &self,
+        actual: Option<&PropertyValue>,
+        compared: axioval_ir::Compared,
+    ) -> Option<axioval_ir::Comparison> {
+        #[allow(clippy::cast_precision_loss)]
+        let (order, bound) = match &self.judge {
+            Judge::Integer(order, value) => (*order, *value as f64),
+            Judge::Number(order, value) | Judge::Quantity(order, value, _) => (*order, *value),
+            _ => return None,
+        };
+        let (lower, upper, dimension) = crate::support::number_bounds(actual?)?;
+        let unit = dimension.map(|dimension| Unit::of(Some(dimension)).to_string());
+        let limit = axioval_ir::Limit {
+            amount: axioval_ir::Amount::new(bound, bound, unit.clone())?,
+            exclusive: matches!(order, Order::Less | Order::Greater),
+            parameter: self.parameter.map(str::to_owned),
+        };
+        let (at_least, at_most) = match order {
+            Order::Equal => (Some(limit.clone()), Some(limit)),
+            Order::Greater | Order::GreaterOrEqual => (Some(limit), None),
+            Order::Less | Order::LessOrEqual => (None, Some(limit)),
+            Order::NotEqual => return None,
+        };
+        Some(axioval_ir::Comparison {
+            compared,
+            value: axioval_ir::Amount::new(lower, upper, unit)?,
+            at_least,
+            at_most,
+        })
+    }
+
     /// ` (<tolerance>)`, or nothing when exact.
     pub(super) fn tolerance_suffix(&self) -> String {
         self.tolerance.suffix()

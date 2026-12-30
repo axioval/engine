@@ -39,6 +39,7 @@ fn model() -> Project {
 fn report() -> Report {
     let source = SourceId::new("ifc-step", "a.ifc").unwrap();
     let finding = |rule: &str, object, severity, message: &str| Finding {
+        comparison: None,
         explanation: None,
         wording: None,
         id: None,

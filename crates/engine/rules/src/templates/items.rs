@@ -22,9 +22,9 @@ use axioval_engine::{MeasuredMember, Measurement, MemberValue};
 use axioval_ir::contract::{ParameterValue, ScalarValue};
 use axioval_ir::wording;
 use axioval_ir::wording::Listed as _;
-use axioval_ir::{Evidence, NotEvaluatedReason, Object, ObjectId};
+use axioval_ir::{Compared, Comparison, Evidence, NotEvaluatedReason, Object, ObjectId};
 
-use super::{Constant, Outcome, Plan, Read, placeholder};
+use super::{Constant, Outcome, Plan, Read, placeholder, ranged_comparison};
 use crate::expression_leaves::ObjectLeaves;
 use crate::level_spacing::{metres, shown};
 use crate::places::PLACING;
@@ -32,6 +32,25 @@ use crate::plan_area::{Verdict, deviation, judge_measured};
 
 /// An interval of an item's number.
 type Span = (f64, f64);
+
+/// The unit an item's number is measured in, none for a plain one.
+const fn measuring(unit: ItemUnit) -> Option<&'static str> {
+    match unit {
+        ItemUnit::Length => Some("m"),
+        ItemUnit::Degrees => Some("rad"),
+        ItemUnit::Area => Some("m²"),
+        ItemUnit::Ratio | ItemUnit::Count => None,
+    }
+}
+
+/// `outcome`, a finding stating what it compared, unless another check found
+/// it and says so.
+fn comparing(mut outcome: Outcome, made: Option<Box<Comparison>>) -> Outcome {
+    if let Outcome::Finding { comparison, .. } = &mut outcome {
+        *comparison = comparison.take().or(made);
+    }
+    outcome
+}
 
 /// One field of an item as the member states it.
 enum Field<'m> {
@@ -96,6 +115,43 @@ impl<'p, 't> Scope<'_, 'p, 't> {
     fn named(&mut self, name: &'static str, text: String) {
         self.named.retain(|(key, _)| *key != name);
         self.named.push((name, text));
+    }
+
+    /// The item's number `field` (how many items there are without one) held
+    /// to its bounds, each beside the requirements it was chosen from.
+    fn compared(
+        &self,
+        field: Option<&str>,
+        value: Span,
+        (minimum, at_least): (Option<Span>, &[Requirement]),
+        (maximum, at_most): (Option<Span>, &[Requirement]),
+    ) -> Option<Box<Comparison>> {
+        // The parameter a bound comes from, where one requirement states it.
+        let stating = |requirements: &[Requirement]| {
+            let mut stated = requirements.iter().filter_map(|requirement| {
+                requirement
+                    .options
+                    .iter()
+                    .find(|choice| self.holds(&choice.when))
+                    .map(|choice| choice.bound)
+            });
+            match (stated.next(), stated.next()) {
+                (Some(Bound::Operand(Operand::Parameter(name))), None) => Some(name),
+                _ => None,
+            }
+        };
+        let list = || self.items.list.split(';').next().map(str::to_owned);
+        ranged_comparison(
+            field.map_or(Compared::Count, |field| Compared::Field {
+                list: list(),
+                field: field.to_owned(),
+            }),
+            value,
+            (minimum, stating(at_least)),
+            (maximum, stating(at_most)),
+            field.and(measuring(self.unit)),
+        )
+        .map(Box::new)
     }
 
     /// Whether every condition holds for the rule and the item.
@@ -310,6 +366,22 @@ fn plain_bound(
 /// binary rounding of decimal coordinates, as the capabilities allowed it.
 fn slack(scale: f64) -> f64 {
     8.0 * f64::EPSILON * scale.abs().max(1.0)
+}
+
+/// The dimension of a member's number `name`, none for a plain one.
+pub(super) fn dimension(
+    member: &MeasuredMember,
+    name: &str,
+) -> Option<axioval_ir::QuantityDimension> {
+    match member.fields.get(name)? {
+        MemberValue::Measured(measured) => match measured.parts().0 {
+            Measurement::Value { dimension, .. }
+            | Measurement::Rounded { dimension, .. }
+            | Measurement::Cited { dimension, .. } => *dimension,
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 /// The rounding of the geometry the number `name` of `member` was measured
@@ -589,6 +661,15 @@ fn open(message: String) -> Outcome {
     Outcome::Open(NotEvaluatedReason::IncompleteEvidence, message)
 }
 
+/// The comparison of findings told in one: that of a finding alone, none
+/// where several decided it.
+fn alone(mut compared: Vec<Option<Box<Comparison>>>) -> Option<Box<Comparison>> {
+    if compared.len() > 1 {
+        return None;
+    }
+    compared.pop()?
+}
+
 /// An item's outcomes as one ([`Items::joined`]): its findings joined by
 /// `separator`, relating and citing what each does, graded by the worst
 /// deviation where each states one; where none is a finding, the first
@@ -598,6 +679,7 @@ fn joined(outcomes: Vec<Outcome>, separator: &str) -> Outcome {
     let mut cited = Vec::new();
     let mut relating = Vec::new();
     let mut deviations = Vec::new();
+    let mut compared = Vec::new();
     let mut first_open = None;
     for outcome in outcomes {
         match outcome {
@@ -606,12 +688,14 @@ fn joined(outcomes: Vec<Outcome>, separator: &str) -> Outcome {
                 evidence,
                 related,
                 deviation,
+                comparison,
                 ..
             } => {
                 messages.push(message);
                 cited.extend(evidence);
                 relating.extend(related);
                 deviations.push(deviation);
+                compared.push(comparison);
             }
             open @ Outcome::Open(..) => {
                 first_open.get_or_insert(open);
@@ -623,6 +707,7 @@ fn joined(outcomes: Vec<Outcome>, separator: &str) -> Outcome {
         return first_open.unwrap_or(Outcome::Passed);
     }
     Outcome::Finding {
+        comparison: alone(compared),
         severity: None,
         message: messages.listed(separator),
         evidence: cited,
@@ -875,6 +960,7 @@ fn combine(
     let mut cited: Vec<Evidence> = Vec::new();
     let mut related: Vec<ObjectId> = Vec::new();
     let mut worst: Option<Deviation> = None;
+    let mut compared = Vec::new();
     let mut opened: Vec<(NotEvaluatedReason, String)> = Vec::new();
     for outcome in kept {
         match outcome {
@@ -883,9 +969,11 @@ fn combine(
                 evidence,
                 related: objects,
                 deviation,
+                comparison,
                 ..
             } => {
                 messages.push(message);
+                compared.push(comparison);
                 cited.extend(evidence);
                 related.extend(objects);
                 worst = match (worst, deviation) {
@@ -904,6 +992,7 @@ fn combine(
         related.sort();
         related.dedup();
         return vec![Outcome::Finding {
+            comparison: alone(compared),
             message: whole.render(combined.fail),
             evidence: cited,
             related,
@@ -1035,6 +1124,7 @@ fn merged(outcomes: Vec<Outcome>) -> Vec<Outcome> {
             evidence,
             related,
             deviation,
+            comparison,
             severity,
         } = outcome
         else {
@@ -1047,8 +1137,15 @@ fn merged(outcomes: Vec<Outcome>) -> Vec<Outcome> {
                 evidence: kept_evidence,
                 related: kept_related,
                 deviation: kept_deviation,
+                comparison: kept_comparison,
                 ..
-            } if *kept_message == message => Some((kept_evidence, kept_related, kept_deviation)),
+            } if *kept_message == message => {
+                // Alike in words and not in what was measured: none of them.
+                if *kept_comparison != comparison {
+                    *kept_comparison = None;
+                }
+                Some((kept_evidence, kept_related, kept_deviation))
+            }
             _ => None,
         });
         if let Some((kept_evidence, kept_related, kept_deviation)) = alike {
@@ -1069,6 +1166,7 @@ fn merged(outcomes: Vec<Outcome>) -> Vec<Outcome> {
                 related.sort();
                 related.dedup();
                 merged.push(Outcome::Finding {
+                    comparison,
                     message,
                     evidence,
                     related,
@@ -1166,6 +1264,7 @@ fn null(scope: &Scope<'_, '_, '_>, on: OnNull, listed: &[Evidence], object: &Obj
         OnNull::Skip => Stop::Here(None),
         OnNull::Open(message) => Stop::Here(Some(open(scope.render(message)))),
         OnNull::Fail(message) => Stop::Here(Some(Outcome::Finding {
+            comparison: None,
             severity: None,
             message: scope.render(message),
             evidence: cited(scope, listed, object),
@@ -1215,6 +1314,7 @@ fn test_item(
                 return outcome;
             }
             Outcome::Finding {
+                comparison: None,
                 severity: None,
                 message,
                 evidence: cited(scope, listed, object),
@@ -1336,12 +1436,21 @@ fn test_item(
             match verdict {
                 Ranged::Pass => passed(&scope),
                 Ranged::Fail { below, deviation } => {
+                    let comparison = scope.compared(
+                        Some(range.value),
+                        value,
+                        (minimum, &range.at_least),
+                        (maximum, &range.at_most),
+                    );
                     scope.named(
                         "bound:plain",
                         plain_bound(value, minimum, maximum, Some(below)),
                     );
                     let graded = scope.plan.template.grades && range.grade;
-                    finding(&scope, deviation.filter(|_| graded), below)
+                    comparing(
+                        finding(&scope, deviation.filter(|_| graded), below),
+                        comparison,
+                    )
                 }
                 Ranged::Undecided => {
                     scope.named("bound:plain", plain_bound(value, minimum, maximum, None));
@@ -1452,6 +1561,7 @@ fn judge_rows(
     if verdicts.iter().all(|verdict| *verdict == Some(false)) {
         let graded = scope.plan.template.grades;
         Outcome::Finding {
+            comparison: None,
             severity: None,
             message: scope.render(test.fail),
             evidence: cited(&scope, listed, object),
@@ -1484,6 +1594,7 @@ fn judge_every(
     scope.named("bound", bound_words(minimum, maximum, range.unit));
     let mut failing = Vec::new();
     let mut missed = None;
+    let mut compared = Vec::new();
     let mut straddling = Vec::new();
     let mut unmeasured = Vec::new();
     // Open items in item order: (straddling, worded).
@@ -1539,6 +1650,12 @@ fn judge_every(
             Verdict::Pass => {}
             Verdict::Fail(_) => {
                 failing.push(item.render(every.item));
+                compared.push(item.compared(
+                    Some(range.value),
+                    span,
+                    (minimum.map(|at| (at, at)), &range.at_least),
+                    (maximum.map(|at| (at, at)), &range.at_most),
+                ));
                 missed = worse(missed, deviation(lower, upper, minimum, maximum));
             }
             Verdict::Undecided(_) => {
@@ -1555,6 +1672,7 @@ fn judge_every(
         scope.named("failing", failing.listed(", "));
         let graded = scope.plan.template.grades && range.grade;
         return Outcome::Finding {
+            comparison: alone(compared),
             severity: None,
             message: scope.render(every.fail),
             evidence: cited(&scope, listed, object),
@@ -1667,6 +1785,7 @@ fn judge_truths(
     if !failing.is_empty() {
         scope.named("failing", failing.listed(", "));
         return Outcome::Finding {
+            comparison: None,
             severity: None,
             message: scope.render(truths.fail),
             evidence: cited(&scope, listed, object),
@@ -1729,6 +1848,7 @@ fn judge_any(
     }
     scope.named("failing", failing.listed(", "));
     Outcome::Finding {
+        comparison: None,
         message: scope.render(any.fail),
         evidence: cited(&scope, listed, object),
         related,
@@ -1803,6 +1923,20 @@ fn judge_spread(
         (Verdict::Pass | Verdict::Undecided(_), Some(why)) => open(why.to_owned()),
         (Verdict::Pass, None) => Outcome::Passed,
         (Verdict::Fail(_), _) => Outcome::Finding {
+            comparison: ranged_comparison(
+                Compared::Computed,
+                (lower, upper),
+                (None, None),
+                (
+                    Some((tolerance, tolerance)),
+                    match spread.tolerance {
+                        Operand::Parameter(name) => Some(name),
+                        Operand::Value(_) => None,
+                    },
+                ),
+                measuring(spread.unit),
+            )
+            .map(Box::new),
             severity: None,
             message: scope.render(spread.fail),
             evidence: cited(&scope, listed, object),
@@ -1851,6 +1985,12 @@ fn judge_count(
         return Outcome::Passed;
     };
     Outcome::Finding {
+        comparison: scope.compared(
+            None,
+            (number, most),
+            (minimum.map(|at| (at, at)), &count.at_least),
+            (maximum.map(|at| (at, at)), &count.at_most),
+        ),
         severity: None,
         message: scope.render(count.fail),
         evidence: cited(&scope, listed, object),
@@ -1937,6 +2077,15 @@ fn judge_least(
         &rounding(narrowest, least.value),
     ) {
         Verdict::Fail(_) => Outcome::Finding {
+            comparison: scope.compared(
+                Some(least.value),
+                (lower, upper),
+                (
+                    Some((minimum, minimum)),
+                    std::slice::from_ref(&least.at_least),
+                ),
+                (None, &[]),
+            ),
             severity: None,
             message: scope.render(least.fail),
             evidence,
@@ -2068,6 +2217,7 @@ mod raised_and_merged {
     #[test]
     fn findings_worded_alike_merge() {
         let finding = |message: &str, related: &[&str]| Outcome::Finding {
+            comparison: None,
             message: message.to_owned(),
             evidence: Vec::new(),
             related: related.iter().map(|local| id(local)).collect(),
@@ -2116,6 +2266,7 @@ mod joined {
 
     fn found(message: &str, related: &str, deviation: Option<f64>) -> Outcome {
         Outcome::Finding {
+            comparison: None,
             severity: None,
             message: message.to_owned(),
             evidence: Vec::new(),

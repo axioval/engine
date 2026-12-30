@@ -5,6 +5,7 @@
 //! runs package code, and every expression terminates.
 mod aggregate;
 pub mod budget;
+pub mod compared;
 mod elementary;
 mod evaluate;
 mod extreme;
@@ -19,8 +20,9 @@ pub use crate::catalogues::{catalogue_value, catalogue_value_at};
 pub use crate::values::derived_value;
 pub use budget::{Cost, DEFAULT_EVALUATION_BUDGET, EvaluationBudget};
 pub use evaluate::{
-    Evaluation, ExpressionContext, Leaf, Member, NotEvaluated, PairRead, Ranked, Read, Reason,
-    RuleRead, Sequenced, Source, Value, ZoneNamed, evaluate, evaluate_untraced, from_geometry,
+    Evaluation, ExpressionContext, Held, Leaf, Member, NotEvaluated, PairRead, Ranked, Read,
+    Reason, RuleRead, Sequenced, Source, Value, ZoneNamed, evaluate, evaluate_compared,
+    evaluate_untraced, from_geometry,
 };
 pub(crate) use interval::add_bounds;
 pub use interval::{Interval, IntervalFailure, IntervalResult};

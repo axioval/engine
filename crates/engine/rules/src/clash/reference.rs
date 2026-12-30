@@ -464,6 +464,7 @@ impl Reported {
     /// The pair's own finding: on its subject, relating its counterpart.
     fn finding(self, rule: &CompiledRule) -> Finding {
         Finding {
+            comparison: None,
             explanation: None,
             wording: None,
             id: None,
@@ -581,6 +582,7 @@ fn group_finding(rule: &CompiledRule, by: GroupBy, key: &Key, members: Vec<Repor
         }
     }
     Finding {
+        comparison: None,
         explanation: None,
         wording: None,
         id: None,

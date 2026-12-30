@@ -14,7 +14,7 @@ use axioval_engine::{CompiledRule, RuleContext};
 use axioval_ir::contract::Expression;
 use axioval_ir::{NotEvaluatedReason, Object, ObjectId};
 
-use super::{Outcome, Plan, Read, Scope, effective_of, read_values, render, within};
+use super::{Outcome, Plan, Read, Scope, compared, effective_of, read_values, render, within};
 use crate::expression_leaves::ObjectLeaves;
 use crate::measured_arguments::Arguments;
 use crate::plan_area::Verdict;
@@ -148,11 +148,13 @@ fn judge_member(
             ),
         ));
     };
+    let comparison = compared(plan, &read, &judged).map(Box::new);
     match judged.verdict {
         Verdict::Pass => None,
         Verdict::Fail(bound) => {
             read.bound = Some(bound);
             Some(Outcome::Finding {
+                comparison,
                 message: render(plan, &read, check.fail),
                 evidence: read.evidence,
                 related: vec![anchor.id.clone()],

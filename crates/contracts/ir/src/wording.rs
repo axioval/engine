@@ -65,7 +65,7 @@ impl Locale {
     }
 
     /// A number written with a decimal point, as the language writes it.
-    fn number(self, value: &str) -> String {
+    pub(crate) fn number(self, value: &str) -> String {
         match self {
             Self::En => value.to_owned(),
             Self::De => value.replace('.', ","),

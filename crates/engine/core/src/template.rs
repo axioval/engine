@@ -2033,6 +2033,59 @@ pub enum End {
     Upper,
 }
 
+impl Template {
+    /// Whether a finding of it states the comparison that decided it as
+    /// data: one of its decisions holds a number to a bound.
+    #[must_use]
+    pub fn states_comparison(&self) -> bool {
+        self.forms.iter().any(|form| {
+            let members = form.members.iter().flat_map(|members| &members.checks);
+            form.decision.states_comparison()
+                || form
+                    .checks
+                    .iter()
+                    .chain(&form.project)
+                    .any(|check| check.decision.states_comparison())
+                || members
+                    .into_iter()
+                    .any(|check| check.decision.states_comparison())
+        })
+    }
+}
+
+impl Decision {
+    fn states_comparison(&self) -> bool {
+        fn item(check: &ItemCheck) -> bool {
+            match check {
+                ItemCheck::Test(test) => matches!(test.judge, Judge::Range(_)),
+                ItemCheck::Group(group) => group.checks.iter().any(item),
+            }
+        }
+        match self {
+            Self::Within { .. } | Self::Near { .. } | Self::Compare { .. } | Self::Pairs(_) => true,
+            Self::Items(items) => {
+                items.checks.iter().any(item)
+                    || items.together.as_ref().is_some_and(|together| {
+                        !matches!(
+                            together.judge,
+                            TogetherJudge::Truths(_) | TogetherJudge::Any(_)
+                        )
+                    })
+            }
+            Self::Each(each) => each
+                .checks
+                .iter()
+                .chain(each.nested.iter().flat_map(|nested| &nested.checks))
+                .any(|check| check.decision.states_comparison()),
+            Self::Parts(parts) => parts
+                .checks
+                .iter()
+                .any(|check| check.decision.states_comparison()),
+            _ => false,
+        }
+    }
+}
+
 impl Form {
     /// The value a form whose decision only reads it requires stated: its
     /// `Within` has no bound, and the value is not optional, so a `null`

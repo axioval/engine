@@ -211,6 +211,7 @@ fn evaluate(
         match ground.judge(space) {
             Ok(None) => {}
             Ok(Some(absent)) => evaluation.push_finding(Finding {
+                comparison: None,
                 explanation: None,
                 wording: None,
                 id: None,

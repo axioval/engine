@@ -409,6 +409,7 @@ fn judge(
             related,
             deviation,
             severity,
+            comparison,
         } => {
             // A scope's finding takes the severity of the first band of
             // the form's grading that holds over its values.
@@ -433,6 +434,7 @@ fn judge(
                 .evidence
                 .sort_by(|a, b| (&a.source, &a.locator).cmp(&(&b.source, &b.locator)));
             finding.evidence.dedup();
+            finding.comparison = comparison;
             evaluation.push_finding_deviating(finding, deviation);
         }
         Outcome::Open(reason, message) => {

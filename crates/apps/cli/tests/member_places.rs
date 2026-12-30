@@ -43,6 +43,18 @@ fn outcome(name: &str, model: &str, requirement: &Value) -> (usize, usize) {
 
 /// [`outcome`] of every object of `kind`.
 fn of_kind(kind: &str, name: &str, model: &str, requirement: &Value) -> (usize, usize) {
+    let report = report(kind, name, model, requirement);
+    let count = |key: &str| {
+        report[key]
+            .as_array()
+            .unwrap_or_else(|| panic!("{report:#}"))
+            .len()
+    };
+    (count("findings"), count("not_evaluated"))
+}
+
+/// The report on `requirement` of every object of `kind`.
+fn report(kind: &str, name: &str, model: &str, requirement: &Value) -> Value {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -87,14 +99,8 @@ fn of_kind(kind: &str, name: &str, model: &str, requirement: &Value) -> (usize, 
         .unwrap();
     let text = std::fs::read_to_string(dir.join("result.json"))
         .unwrap_or_else(|_| panic!("{}", String::from_utf8_lossy(&output.stderr)));
-    let result: Value = serde_json::from_str(&text).unwrap();
-    let count = |key: &str| {
-        result["report"][key]
-            .as_array()
-            .unwrap_or_else(|| panic!("{result:#}"))
-            .len()
-    };
-    (count("findings"), count("not_evaluated"))
+    let mut result: Value = serde_json::from_str(&text).unwrap();
+    result["report"].take()
 }
 
 /// How one export writes a model.
@@ -631,6 +637,136 @@ fn the_ends_of_a_rail_say_what_they_meet() {
                     (0, 0),
                     "{kind} {gap} at {place:?}"
                 );
+            }
+        }
+    }
+}
+
+/// `model` with a railing of `height` along each of `sides` of `outline`, both
+/// drawn at `place`.
+fn railed(
+    model: &str,
+    outline: &[[f64; 2]],
+    place: ([f64; 2], f64),
+    sides: &[usize],
+    height: f64,
+) -> String {
+    let mut text = String::new();
+    for &side in sides {
+        let id = 20_000 + 100 * side;
+        let (a, b) = (outline[side], outline[(side + 1) % outline.len()]);
+        let length = (b[0] - a[0]).hypot(b[1] - a[1]);
+        // Its left is inside: the outline runs counter-clockwise.
+        let inwards = [-(b[1] - a[1]) / length, (b[0] - a[0]) / length];
+        let inner = |[x, y]: [f64; 2]| [x + 0.05 * inwards[0], y + 0.05 * inwards[1]];
+        let corners = [a, b, inner(b), inner(a)].map(|corner| {
+            let [x, y] = moved(corner, place);
+            format!("({x:?},{y:?})")
+        });
+        writeln!(
+            text,
+            "#{id}=IFCCARTESIANPOINTLIST2D(({}),$);\n\
+             #{}=IFCINDEXEDPOLYCURVE(#{id},(IFCLINEINDEX((1,2,3,4,1))),.F.);\n\
+             #{}=IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#{});\n\
+             #{}=IFCCARTESIANPOINT((0.,0.,3.));\n\
+             #{}=IFCAXIS2PLACEMENT3D(#{},$,$);\n\
+             #{}=IFCEXTRUDEDAREASOLID(#{},#{},#4,{height:?});\n\
+             #{}=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',(#{}));\n\
+             #{}=IFCPRODUCTDEFINITIONSHAPE($,$,(#{}));\n\
+             #{}=IFCRAILING('{id:022}',$,$,$,$,$,#{},$,.GUARDRAIL.);",
+            corners.join(","),
+            id + 1,
+            id + 2,
+            id + 1,
+            id + 3,
+            id + 4,
+            id + 3,
+            id + 5,
+            id + 2,
+            id + 4,
+            id + 6,
+            id + 5,
+            id + 7,
+            id + 6,
+            id + 8,
+            id + 7,
+        )
+        .unwrap();
+    }
+    model.replace("ENDSEC;\nEND-ISO", &(text + "ENDSEC;\nEND-ISO"))
+}
+
+/// #676, #677: a slab with nine edges, one of them open and one with a guard
+/// too low: the finding names both, with their ends, and says of each what was
+/// measured and what was asked for.
+#[test]
+fn a_finding_names_the_edges_that_are_not_guarded() {
+    let outline: Vec<[f64; 2]> = (0..9)
+        .map(|corner| {
+            let angle = f64::from(corner) * std::f64::consts::TAU / 9.0;
+            [5.0 * angle.cos(), 5.0 * angle.sin()]
+        })
+        .collect();
+    let edges = "guard_edges;barrier_gap=0.1;platform_gap=0.1;landing_gap=0.3;landing_width=0.3;\
+                 climb_distance=0.3;climb_side=0.1;surfaces=IfcSlab;barriers=IfcRailing;climbables=IfcFurniture;\
+                 corner=30";
+    let metres = |value: f64| json!({"kind": "literal", "value": {"type": "quantity", "value": value, "unit": "m"}});
+    let guarded = json!({"kind": "aggregate", "function": "all",
+        "over": {"kind": "measured", "name": edges},
+        "value": {"kind": "compare", "operator": "greaterThanOrEquals",
+                  "left": {"kind": "coalesce", "operands": [field("guarded_height"), metres(0.0)]},
+                  "right": metres(1.0)}});
+    for (name, place) in [
+        ("nine-edges", ([0.0; 2], 0.0)),
+        ("nine-edges-turned", ([1200.0, 450.0], 0.6)),
+    ] {
+        let slab = model(&outline, place, FIRST);
+        let high: Vec<usize> = (0..9).filter(|side| ![3, 7].contains(side)).collect();
+        let text = railed(&slab, &outline, place, &high, 1.1);
+        let text = railed(&text, &outline, place, &[7], 0.9);
+        let report = report("IfcSlab", name, &text, &guarded);
+        let findings = report["findings"].as_array().unwrap();
+        assert_eq!(findings.len(), 1, "{report:#}");
+        assert!(findings[0].get("comparison").is_none(), "{report:#}");
+        let entry = findings[0]["explanation"]["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|entry| entry["kind"] == "aggregate")
+            .unwrap();
+        // A stretch ends where the railing of the next side comes near, so
+        // each side is named in three.
+        let named = entry["members"]["members"].as_array().unwrap();
+        assert_eq!(named.len(), 6, "{entry:#}");
+        for (side, height) in [(3, 0.0), (7, 0.9)] {
+            let [from, to] = [side, side + 1].map(|corner| moved(outline[corner % 9], place));
+            let away = |at: &Value| {
+                let [x, y, z] = [0, 1, 2].map(|axis| at[axis].as_f64().unwrap());
+                assert!((z - 3.0).abs() < 1e-6, "{at}");
+                [from, to].map(|[east, north]| (x - east).hypot(y - north))
+            };
+            let whole = (to[0] - from[0]).hypot(to[1] - from[1]);
+            let on_side = |at: &Value| (away(at).iter().sum::<f64>() - whole).abs() < 1e-6;
+            let edges: Vec<&Value> = named
+                .iter()
+                .filter(|edge| on_side(&edge["place"]["start"]) && on_side(&edge["place"]["end"]))
+                .collect();
+            let length: f64 = edges
+                .iter()
+                .map(|edge| edge["length"].as_f64().unwrap())
+                .sum();
+            assert!((length - whole).abs() < 1e-6, "{name}: {side}: {entry:#}");
+            for edge in edges {
+                assert!(edge["key"].is_string(), "{edge:#}");
+                let compared = &edge["comparison"];
+                let value = compared["value"]["lower"].as_f64().unwrap();
+                assert!((value - height).abs() < 1e-6, "{edge:#}");
+                assert_eq!(compared["value"]["unit"], "m");
+                assert_eq!(
+                    compared["compared"],
+                    json!({"kind": "field", "field": "guarded_height"})
+                );
+                assert_eq!(compared["atLeast"]["amount"]["lower"], 1.0, "{edge:#}");
             }
         }
     }

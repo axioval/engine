@@ -142,6 +142,7 @@ fn finding(
     evidence: Vec<Evidence>,
 ) -> Finding {
     Finding {
+        comparison: None,
         explanation: None,
         wording: None,
         id: None,

@@ -18,8 +18,8 @@ use axioval_ir::{
 };
 
 use super::{
-    BATCH, Constant, Outcome, Plan, Read, Scope, batched, effective_of, holds, prefetch,
-    read_values, render, within,
+    BATCH, Constant, Outcome, Plan, Read, Scope, batched, compared, compared_by, effective_of,
+    holds, prefetch, ranged_comparison, read_values, render, within,
 };
 use crate::counts::{Population, relation_text, tally};
 use crate::expression_leaves::ObjectLeaves;
@@ -216,9 +216,13 @@ fn judge(
             Some(member) => vec![member.object.id.clone()],
             None => subject.next.iter().cloned().collect(),
         };
+        let made;
         let verdict = match &decision {
             Decision::Within { .. } => match within(plan, &read, &decision) {
-                Some(judged) => judged.verdict,
+                Some(judged) => {
+                    made = compared(plan, &read, &judged);
+                    judged.verdict
+                }
                 None => continue,
             },
             Decision::Near {
@@ -242,6 +246,14 @@ fn judge(
                     continue;
                 };
                 read.values.insert("reference", number((least, most)));
+                let (at_least, at_most) = about((least, most), tolerance);
+                made = ranged_comparison(
+                    compared_by(plan, value),
+                    (lower, upper),
+                    (Some(at_least), None),
+                    (Some(at_most), None),
+                    Some("m"),
+                );
                 near((lower, upper), (least, most), tolerance, &length_rounding())
             }
             _ => continue,
@@ -250,13 +262,15 @@ fn judge(
             Verdict::Pass => {}
             Verdict::Fail(bound) => {
                 read.bound = Some(bound);
-                evaluation.push_finding(finding(
+                let mut found = finding(
                     rule,
                     &subject.object.id,
                     render(plan, &read, judgement.fail),
                     subject.evidence.clone(),
                     related,
-                ));
+                );
+                found.comparison = made.map(Box::new);
+                evaluation.push_finding(found);
             }
             Verdict::Undecided(bound) => {
                 read.bound = Some(bound);
@@ -268,6 +282,15 @@ fn judge(
             }
         }
     }
+}
+
+/// The least and the greatest a value may be to lie within `tolerance` of
+/// `reference`.
+pub(super) fn about(reference: Span, tolerance: f64) -> (Span, Span) {
+    (
+        (reference.0 - tolerance, reference.1 - tolerance),
+        (reference.0 + tolerance, reference.1 + tolerance),
+    )
 }
 
 /// Whether `value` agrees with `reference` within `tolerance`: a finding

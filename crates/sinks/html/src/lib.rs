@@ -1033,7 +1033,10 @@ impl View<'_> {
             );
         }
         html.push_str(&escape(finding.shown_message()));
-        html.push_str(&explanation(finding.explanation.as_ref()));
+        html.push_str(&explanation(
+            finding.explanation.as_ref(),
+            self.options.locale,
+        ));
         if !finding.related.is_empty() {
             let _ = write!(
                 html,
@@ -1234,7 +1237,7 @@ impl View<'_> {
                     labels::say(self.options.locale, labels::reason(&outcome.reason)),
                     self.subject(&outcome.scope),
                     escape(outcome.shown_message()),
-                    explanation(outcome.explanation.as_ref()),
+                    explanation(outcome.explanation.as_ref(), self.options.locale),
                 );
                 if located {
                     let _ = write!(
@@ -1544,14 +1547,32 @@ fn decision(locale: Locale, decision: Option<&FindingDecision>) -> String {
 }
 
 /// The deciding path of an expression rule's explanation, as a list under
-/// the message; nothing for any other rule.
-fn explanation(explanation: Option<&axioval_ir::Explanation>) -> String {
+/// the message, with the members that decided a step under it; nothing for
+/// any other rule.
+fn explanation(explanation: Option<&axioval_ir::Explanation>, locale: Locale) -> String {
     let Some(explanation) = explanation else {
         return String::new();
     };
     let mut html = String::from("<ol class=\"why\">");
     for step in explanation.deciding() {
-        let _ = write!(html, "<li>{}</li>", escape(&step.shown()));
+        let _ = write!(html, "<li>{}", escape(&step.shown()));
+        for (index, line) in step
+            .members
+            .iter()
+            .flat_map(|members| members.lines(locale))
+            .enumerate()
+        {
+            let open = if index == 0 { "<ul>" } else { "" };
+            let _ = write!(html, "{open}<li>{}</li>", escape(&line));
+        }
+        if step
+            .members
+            .as_ref()
+            .is_some_and(|members| !members.members.is_empty())
+        {
+            html.push_str("</ul>");
+        }
+        html.push_str("</li>");
     }
     html.push_str("</ol>");
     html

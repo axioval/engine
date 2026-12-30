@@ -161,6 +161,29 @@ unless set, so a report serializes exactly as before. See
 
 A finding or not-evaluated outcome of an expression rule carries an `explanation` (`axioval_ir::Explanation`, absent on the wire for every other rule, so reports serialize as before): its `entries` are the subexpressions the evaluation went through, in evaluation order (operands before the node they feed), each with its `path`, `kind`, `label`, rendered `value` or why it was `notEvaluated`, and whether it is `deciding`. The deciding path is the subexpression that failed or was not evaluated, its ancestors and everything below it, and is always kept whole; at most `MAX_EXPLANATION_ENTRIES` (64) other entries follow, and `truncated` says when some were left out. The order is the evaluation's, so the same run explains the same way. The HTML and BCF sinks show the deciding path under the message.
 
+An `any`, `all`, `none`, `min` or `max` on the deciding path also names the `members` that decided it (`DecidingMembers`): the edges without a guard, not only that there are some. At most `MAX_DECIDING_MEMBERS` (16) are listed, in the order of the list; `more` counts the others and `of` the whole list. Each has its `index` and `name`, the value of the aggregate for it or why it was `notEvaluated`, the `comparison` it failed, and, where the list states them, its lasting `key`, its `length` and its `place` (`start` and `end` of an edge, `start` alone of a point, in metres in the model's coordinates). A place is the middle of what is known of it: good to find and mark it, not to measure from.
+
+```json
+{"path": "requirement", "kind": "aggregate", "value": "false", "deciding": true,
+ "members": {"of": 25, "members": [{
+   "index": 8, "name": "member 8 of 25", "value": "false",
+   "comparison": {"compared": {"kind": "field", "field": "guarded_height"},
+                  "value": {"lower": 0.9, "upper": 0.9, "unit": "m"},
+                  "atLeast": {"amount": {"lower": 1.0, "upper": 1.0, "unit": "m"}}},
+   "key": "edge:1154,-4759,3000/3545,-3379,3000", "length": 2.761,
+   "place": {"start": [1.154, -4.759, 3.0], "end": [3.545, -3.379, 3.0]}}]}}
+```
+
+### Comparisons
+
+A finding one comparison decided carries it as `comparison` (`axioval_ir::Comparison`), so a host need not read numbers out of the message:
+
+- `compared` says what was compared: a `measured` value by its name, a `property`, a `field` of a list's members, a `count`, an `aggregate`, a `parameter`, a `derived` value, or `computed` where it comes from several.
+- `value` is its value, an interval from `lower` to `upper` in SI units with the `unit` messages show.
+- `atLeast` and `atMost` are the limits, both for a range. `exclusive` marks one that itself fails, and `parameter` names the rule's parameter it comes from.
+
+`Comparison::missing` says how far the value misses its limit. The field is absent where a finding compares nothing, where several comparisons decided it together, and for a check whose `RuleCapability::states_comparison` is `false`.
+
 ### Rule status
 
 `Report::rules` holds one `RuleSummary` per rule when the host asked for

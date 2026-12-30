@@ -1,6 +1,7 @@
 //! Explanations of an expression's verdict, carried by the findings and
 //! not-evaluated outcomes of expression rules.
 
+use crate::DecidingMembers;
 use crate::contract::Label;
 use crate::wording::Verbatim;
 use serde::{Deserialize, Serialize};
@@ -42,6 +43,9 @@ pub struct ExplanationEntry {
     /// failed or was not evaluated, its ancestors and its operands.
     #[serde(default, skip_serializing_if = "is_false")]
     pub deciding: bool,
+    /// Of an aggregate on that path: the members that decided it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub members: Option<Box<DecidingMembers>>,
     /// What [`ExplanationEntry::describe`] says, by code and arguments, and
     /// its text in another language, when the host asked
     /// ([`crate::Report::word`]).

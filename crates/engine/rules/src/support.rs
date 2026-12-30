@@ -748,6 +748,7 @@ pub(crate) fn finding(
     evidence.sort_by(|a, b| (&a.source, &a.locator).cmp(&(&b.source, &b.locator)));
     evidence.dedup();
     Finding {
+        comparison: None,
         explanation: None,
         wording: None,
         id: None,

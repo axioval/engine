@@ -24,10 +24,11 @@ use axioval_ir::contract::{
     PropertyScope, ScalarValue, Selector, SlopeForm, TableRow,
 };
 use axioval_ir::{
-    Date, DateTime, Evidence, Explanation, ExplanationEntry, MAX_EXPLANATION_ENTRIES,
+    Comparison, Date, DateTime, Evidence, Explanation, ExplanationEntry, MAX_EXPLANATION_ENTRIES,
     PropertyValue, QuantityDimension,
 };
 
+use super::compared;
 use super::interval::{Interval, IntervalFailure};
 use super::unit::{Unit, parse_unit, parse_whole_unit};
 
@@ -844,6 +845,17 @@ pub trait ExpressionContext {
     }
 }
 
+/// A comparison of two numbers within an expression.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Held {
+    /// Where in the expression, such as `requirement.and[1]`.
+    pub path: String,
+    /// Whether it held; `None` where that is undecided.
+    pub held: Option<bool>,
+    /// What it compared.
+    pub comparison: Comparison,
+}
+
 /// An expression's value for one object, and every leaf it read.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Evaluation {
@@ -856,6 +868,9 @@ pub struct Evaluation {
     pub labelled: BTreeMap<String, Value>,
     /// Every subexpression evaluated, operands before the node they feed.
     pub trace: Vec<ExplanationEntry>,
+    /// Every comparison of two numbers that did not hold, and with
+    /// [`evaluate_compared`] those that did.
+    pub compared: Vec<Held>,
 }
 
 impl Evaluation {
@@ -909,7 +924,7 @@ pub fn evaluate(
     root: &str,
     context: &mut dyn ExpressionContext,
 ) -> Evaluation {
-    evaluate_with(expression, root, context, true)
+    evaluate_with(expression, root, context, (true, false))
 }
 
 /// [`evaluate`] without the explanation: the same value and reads, an
@@ -921,21 +936,34 @@ pub fn evaluate_untraced(
     root: &str,
     context: &mut dyn ExpressionContext,
 ) -> Evaluation {
-    evaluate_with(expression, root, context, false)
+    evaluate_with(expression, root, context, (false, false))
+}
+
+/// [`evaluate`], [`Evaluation::compared`] holding every comparison made and
+/// not only those that did not hold: for a caller explaining why something
+/// is true.
+pub fn evaluate_compared(
+    expression: &Expression,
+    root: &str,
+    context: &mut dyn ExpressionContext,
+) -> Evaluation {
+    evaluate_with(expression, root, context, (true, true))
 }
 
 fn evaluate_with(
     expression: &Expression,
     root: &str,
     context: &mut dyn ExpressionContext,
-    traced: bool,
+    (traced, every): (bool, bool),
 ) -> Evaluation {
     let mut evaluator = Evaluator {
         context,
         reads: Vec::new(),
         labelled: BTreeMap::new(),
         trace: Vec::new(),
+        compared: Vec::new(),
         traced,
+        every,
     };
     let outcome = evaluator.eval(expression, root);
     Evaluation {
@@ -943,6 +971,7 @@ fn evaluate_with(
         reads: evaluator.reads,
         labelled: evaluator.labelled,
         trace: evaluator.trace,
+        compared: evaluator.compared,
     }
 }
 
@@ -953,8 +982,11 @@ struct Evaluator<'c> {
     reads: Vec<Read>,
     labelled: BTreeMap<String, Value>,
     trace: Vec<ExplanationEntry>,
+    compared: Vec<Held>,
     /// Whether each step is recorded in `trace`.
     traced: bool,
+    /// Whether a comparison that holds is kept, too.
+    every: bool,
 }
 
 /// `parts` joined into one string allocated at its exact length. The
@@ -1038,8 +1070,29 @@ impl Evaluator<'_> {
             value,
             not_evaluated,
             deciding: false,
+            members: None,
         });
         outcome
+    }
+
+    /// Keeps the comparison at `path` where it did not hold: what a finding
+    /// it decides carries.
+    fn note(
+        &mut self,
+        path: &str,
+        held: Option<bool>,
+        comparison: impl FnOnce() -> Option<Comparison>,
+    ) {
+        if self.traced
+            && (self.every || held != Some(true))
+            && let Some(comparison) = comparison()
+        {
+            self.compared.push(Held {
+                path: path.to_owned(),
+                held,
+                comparison,
+            });
+        }
     }
 
     #[allow(clippy::too_many_lines)]
@@ -1273,12 +1326,15 @@ impl Evaluator<'_> {
                 case_sensitive,
                 ..
             } => {
+                let read = (left.as_ref(), right.as_ref());
                 let left = self.eval(left, &child("left"));
                 let right = self.eval(right, &child("right"));
                 let (left, right) = (left?, right?);
-                compare(*operator, &left, &right, *case_sensitive)
-                    .map(truth_value)
-                    .map_err(here)
+                let held = compare(*operator, &left, &right, *case_sensitive);
+                self.note(path, held.as_ref().ok().copied().flatten(), || {
+                    compared::compare(*operator, (read.0, &left), (read.1, &right))
+                });
+                held.map(truth_value).map_err(here)
             }
             Expression::Between {
                 operand,
@@ -1288,6 +1344,7 @@ impl Evaluator<'_> {
                 high_inclusive,
                 ..
             } => {
+                let read = (operand.as_ref(), low.as_ref(), high.as_ref());
                 let value = self.eval(operand, &child("operand"));
                 let low = self.eval(low, &child("low"));
                 let high = self.eval(high, &child("high"));
@@ -1304,7 +1361,15 @@ impl Evaluator<'_> {
                 };
                 let above = compare(above, &value, &low, true).map_err(here);
                 let below = compare(below, &value, &high, true).map_err(here);
-                kleene(&[above, below], false).map(truth_value)
+                let held = kleene(&[above, below], false);
+                self.note(path, held.as_ref().ok().copied().flatten(), || {
+                    compared::between(
+                        (read.0, &value),
+                        ((read.1, &low), *low_inclusive),
+                        ((read.2, &high), *high_inclusive),
+                    )
+                });
+                held.map(truth_value)
             }
             Expression::OneOf {
                 operand,

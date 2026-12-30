@@ -229,6 +229,7 @@ fn finding(
     evidence: &Evidence,
 ) -> Finding {
     Finding {
+        comparison: None,
         explanation: None,
         wording: None,
         id: None,

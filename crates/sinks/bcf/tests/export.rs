@@ -51,6 +51,7 @@ fn report(document: &str, first: u64) -> Report {
         superseded: Vec::new(),
         findings: vec![
             Finding {
+                comparison: None,
                 explanation: None,
                 wording: None,
                 id: None,
@@ -66,6 +67,7 @@ fn report(document: &str, first: u64) -> Report {
             }
             .with_related([id(document, first + 1)]),
             Finding {
+                comparison: None,
                 explanation: None,
                 wording: None,
                 id: None,
@@ -357,6 +359,7 @@ fn related_objects_alone_are_never_selected() {
     let mut report = report("a.ifc", 1);
     report.findings = vec![
         Finding {
+            comparison: None,
             explanation: None,
             wording: None,
             id: None,

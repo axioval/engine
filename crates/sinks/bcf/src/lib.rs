@@ -799,11 +799,15 @@ fn explain(
         return;
     };
     description.push(say(locale, "Why:").to_owned());
-    description.extend(
-        explanation
-            .deciding()
-            .map(|step| format!("- {}", step.shown())),
-    );
+    for step in explanation.deciding() {
+        description.push(format!("- {}", step.shown()));
+        let members = step.members.iter();
+        description.extend(
+            members
+                .flat_map(|members| members.lines(locale))
+                .map(|line| format!("  - {line}")),
+        );
+    }
 }
 
 impl Entry {

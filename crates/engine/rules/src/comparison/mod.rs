@@ -1375,6 +1375,7 @@ impl Projection<'_> {
             self.severity.clone()
         };
         let finding = Finding {
+            comparison: None,
             explanation: None,
             wording: None,
             id: None,

@@ -103,6 +103,24 @@ fn answered(read: MeasuredRead) -> Answered {
     }
 }
 
+/// The members an aggregate ranged over, and what it read of each.
+pub(crate) struct Kept<'a> {
+    /// The path of the aggregate's `value`.
+    pub(crate) path: String,
+    pub(crate) members: KeptMembers<'a>,
+    /// Whether each surely is a member, and its value.
+    pub(crate) values: Vec<(
+        bool,
+        Result<Value, axioval_engine::expression::NotEvaluated>,
+    )>,
+}
+
+/// Members, in listing order.
+pub(crate) enum KeptMembers<'a> {
+    Measured(Vec<MeasuredMember>),
+    Objects(Vec<&'a Object>),
+}
+
 /// Answers an expression's leaves for one selected object.
 pub(crate) struct ObjectLeaves<'a> {
     context: &'a RuleContext<'a>,
@@ -162,6 +180,9 @@ pub(crate) struct ObjectLeaves<'a> {
     /// The pair in scope within a `pairs` value, earlier member first: what
     /// `previous` and `next` read.
     pair: Option<[Scope<'a>; 2]>,
+    /// The members each aggregate ranged over, where they are kept
+    /// ([`Self::keeping_members`]).
+    pub(crate) kept: Option<Vec<Kept<'a>>>,
 }
 
 /// A property resolved for an object (the object in scope, or the subject
@@ -227,6 +248,7 @@ impl<'a> ObjectLeaves<'a> {
             ranked: Vec::new(),
             sequence: Sequence::Objects(Vec::new()),
             pair: None,
+            kept: None,
         }
     }
 
@@ -240,7 +262,7 @@ impl<'a> ObjectLeaves<'a> {
 
     /// The leaves of `member`, in an aggregate's member scope: the same
     /// subject and parameters.
-    fn member(&self, member: &'a Object) -> Self {
+    pub(crate) fn member(&self, member: &'a Object) -> Self {
         Self {
             context: self.context,
             object: member,
@@ -264,12 +286,13 @@ impl<'a> ObjectLeaves<'a> {
             ranked: Vec::new(),
             sequence: Sequence::Objects(Vec::new()),
             pair: None,
+            kept: None,
         }
     }
 
     /// The leaves of a measured member of the object in scope: the same
     /// object, its fields read in `axioval:member`.
-    fn measured_member(&self, member: &'a MeasuredMember) -> Self {
+    pub(crate) fn measured_member(&self, member: &'a MeasuredMember) -> Self {
         Self {
             context: self.context,
             object: self.object,
@@ -293,6 +316,7 @@ impl<'a> ObjectLeaves<'a> {
             ranked: Vec::new(),
             sequence: Sequence::Objects(Vec::new()),
             pair: None,
+            kept: None,
         }
     }
 
@@ -344,6 +368,13 @@ impl<'a> ObjectLeaves<'a> {
     /// `arguments`, read once per rule.
     pub(crate) fn with_arguments(mut self, arguments: &'a Arguments) -> Self {
         self.arguments = Some(arguments);
+        self
+    }
+
+    /// The same leaves, keeping the members its aggregates range over for
+    /// [`Self::deciding`]: for a rule that explains its findings.
+    pub(crate) fn keeping_members(mut self) -> Self {
+        self.kept = Some(Vec::new());
         self
     }
 
@@ -900,7 +931,23 @@ impl<'a> ObjectLeaves<'a> {
                 evidence,
             });
         }
+        if value.is_some() {
+            self.keep(path, KeptMembers::Measured(measured), &members);
+        }
         Ok(members)
+    }
+
+    fn keep(&mut self, path: &str, members: KeptMembers<'a>, read: &[Member]) {
+        if let Some(kept) = &mut self.kept {
+            kept.push(Kept {
+                path: path.to_owned(),
+                members,
+                values: read
+                    .iter()
+                    .map(|member| (member.certain, member.value.clone()))
+                    .collect(),
+            });
+        }
     }
 
     /// The members of `list` measured of the object in scope, the
@@ -1112,7 +1159,11 @@ fn cited(evaluation: &axioval_engine::expression::Evaluation) -> Vec<Evidence> {
 /// words, else its place in the list, and the objects relating it. The key
 /// it keeps in the next delivery is no name to read, nor is what the end of a
 /// handrail meets.
-fn measured_words(member: &MeasuredMember, index: usize, count: usize) -> (String, Vec<ObjectId>) {
+pub(crate) fn measured_words(
+    member: &MeasuredMember,
+    index: usize,
+    count: usize,
+) -> (String, Vec<ObjectId>) {
     let named = !member.fields.contains_key("ahead_kind");
     let words = member.fields.iter().find_map(|(name, field)| match field {
         MemberValue::Text { text } if named && *name != crate::places::KEY => Some(text.clone()),
@@ -1741,6 +1792,8 @@ impl ObjectLeaves<'_> {
             return self.measured_members(name, value, path);
         }
         let mut members = Vec::new();
+        let mut kept = Vec::new();
+        let explained = value.is_some() && self.kept.is_some();
         for (object, mut certain, mut evidence) in self.candidates(over)? {
             if let Some(filter) = filter {
                 match selector_matches(self.context, filter, object, &mut evidence) {
@@ -1748,6 +1801,9 @@ impl ObjectLeaves<'_> {
                     Selection::NoMatch => continue,
                     Selection::NotEvaluated(..) => certain = false,
                 }
+            }
+            if explained {
+                kept.push(object);
             }
             let value = match value {
                 None => Ok(Value::Null),
@@ -1773,6 +1829,9 @@ impl ObjectLeaves<'_> {
             if until_unreadable && unreadable {
                 break;
             }
+        }
+        if explained {
+            self.keep(path, KeptMembers::Objects(kept), &members);
         }
         Ok(members)
     }

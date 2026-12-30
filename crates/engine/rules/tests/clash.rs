@@ -614,6 +614,14 @@ fn coming_closer_than_the_clearance_is_a_clearance_clash() {
     );
     assert_eq!(outcome.findings().len(), 1);
     assert!(outcome.findings()[0].message.starts_with("clearance clash"));
+    // The separation and the clearance as data, too (#677).
+    let compared = serde_json::to_value(&outcome.findings()[0].comparison).unwrap();
+    assert_eq!(compared["compared"]["kind"], "field", "{compared}");
+    assert_eq!(compared["value"]["unit"], "m", "{compared}");
+    assert!((compared["value"]["upper"].as_f64().unwrap() - 0.05).abs() < 1e-9);
+    assert_eq!(compared["atLeast"]["parameter"], "clearance_metres");
+    assert_eq!(compared["atLeast"]["amount"]["lower"], 0.1);
+    assert!(compared.get("atMost").is_none(), "{compared}");
 }
 
 /// A tessellated pair with a certified separation is judged on that

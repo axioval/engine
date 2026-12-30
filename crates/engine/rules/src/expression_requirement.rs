@@ -12,6 +12,7 @@ use axioval_engine::{
 use axioval_ir::contract::{Expression, ParameterValue};
 use axioval_ir::{Explanation, NotEvaluatedReason};
 
+use crate::deciding::{decided, name_members};
 use crate::expression_leaves::ObjectLeaves;
 use crate::selection::select_objects;
 use crate::support::finding;
@@ -62,6 +63,10 @@ impl RuleCapability for ExpressionRequirement {
         true
     }
 
+    fn states_comparison(&self) -> bool {
+        true
+    }
+
     fn evaluate(&self, context: &RuleContext<'_>, rule: &CompiledRule) -> CapabilityEvaluation {
         let Some(ParameterValue::Expression { value: requirement }) =
             rule.parameters.get(REQUIREMENT)
@@ -99,8 +104,9 @@ fn judge(
     object: &axioval_ir::Object,
 ) -> (CapabilityEvaluation, Option<ObjectTrace>) {
     let mut evaluation = CapabilityEvaluation::default();
-    let mut leaves =
-        ObjectLeaves::new(context, object, Some(&rule.parameters)).with_arguments(arguments);
+    let mut leaves = ObjectLeaves::new(context, object, Some(&rule.parameters))
+        .with_arguments(arguments)
+        .keeping_members();
     let result = evaluate(requirement, REQUIREMENT, &mut leaves);
     let trace = context
         .services
@@ -154,7 +160,10 @@ fn judge(
             related.sort();
             related.dedup();
             let mut found = finding(rule, &object.id, message, cited, related);
-            found.explanation = Some(result.explain(&deciding));
+            let mut explanation = result.explain(&deciding);
+            name_members((requirement, REQUIREMENT), &mut leaves, &mut explanation);
+            found.explanation = Some(explanation);
+            found.comparison = decided(requirement, REQUIREMENT, &result).map(Box::new);
             evaluation.push_finding_deviating(found, deviation);
         }
         Ok(other) => evaluation.push_object_not_evaluated(
@@ -170,6 +179,8 @@ fn judge(
                 .first_reason()
                 .filter(|_| matches!(why.reason, Reason::Unreadable(_)))
                 .unwrap_or_else(|| reason_of(why));
+            let mut explanation = result.explain(&why.path);
+            name_members((requirement, REQUIREMENT), &mut leaves, &mut explanation);
             evaluation.push_object_not_evaluated_explained(
                 object.id.clone(),
                 reason,
@@ -178,7 +189,7 @@ fn judge(
                     why,
                     result = read_values(&result)
                 ),
-                result.explain(&why.path),
+                explanation,
             );
         }
     }
@@ -247,7 +258,11 @@ pub(crate) fn reason_of(why: &NotEvaluated) -> NotEvaluatedReason {
 /// through `and` (the first operand the evaluation found as untrue as the
 /// requirement: false, else `null`) and through `implies` (its consequent,
 /// or a `null` antecedent), reading the values the evaluation traced.
-fn failing(expression: &Expression, path: &str, evaluation: &Evaluation) -> (String, String) {
+pub(crate) fn failing(
+    expression: &Expression,
+    path: &str,
+    evaluation: &Evaluation,
+) -> (String, String) {
     let value = |path: &str| {
         evaluation
             .trace

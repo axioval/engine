@@ -170,7 +170,7 @@ impl Case {
                       "value": {"type": "quantity", "value": limit, "unit": "m"}},
         });
         let ruleset = json!({
-            "schemaVersion": "0.1.0", "package": package("ex:rules"),
+            "schemaVersion": "0.3.0", "package": package("ex:rules"),
             "definitionPackages": ["ex:definitions"],
             "root": {"id": "root", "name": name("root"), "folders": [], "rules": [{
                 "id": "under-test", "definitionId": "ex:requirement",

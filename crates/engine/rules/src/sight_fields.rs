@@ -65,9 +65,6 @@ fn members(
         *length = metres(call, key)
             .ok_or_else(|| invalid(message!("`{name}` is required", name = key)))?;
     }
-    if lengths[3] <= lengths[2] {
-        return Err(invalid("`high` lies not above `low`"));
-    }
     let picked = selection(context, call, "bodies", Some(alignment))
         .map_err(property_error)?
         .ok_or_else(|| invalid(message!("`{name}` is required", name = "bodies")))?;
@@ -80,6 +77,9 @@ fn members(
         .collect();
     let mut found = Vec::new();
     for other in others {
+        if lengths[3] <= lengths[2] {
+            return Err(invalid("`high` lies not above `low`"));
+        }
         let field = looked(
             (alignment, other.clone()),
             lengths,

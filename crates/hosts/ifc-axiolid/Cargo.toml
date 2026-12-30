@@ -59,6 +59,9 @@ ifc-alignment.workspace = true
 openbim_ifc = { workspace = true, features = ["colour"] }
 ifc-model.workspace = true
 ifc-spatial.workspace = true
+# Tells whether a source's bytes are those its kept bodies were meshed from
+# (#679).
+sha2.workspace = true
 
 [dev-dependencies]
 serde_json.workspace = true

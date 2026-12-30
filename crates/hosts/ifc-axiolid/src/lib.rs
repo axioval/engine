@@ -192,9 +192,9 @@ use axioval_engine::{
     EnvelopeMembershipService, EnvelopeMembershipServiceHandle, EvidenceSession,
     FacadeAreaServiceHandle, FreeSpaceServiceHandle, GuardServiceHandle, LeafGlazingServiceHandle,
     LinearQuantityServiceHandle, LocalOrigin, LocalOrigins, MemberAxisServiceHandle,
-    MetricRoutingServiceHandle, PlanAreaServiceHandle, PlanSpanServiceHandle, PropertyRequest,
-    PropertyResolution, PropertyResolutionServiceHandle, ProximityRequest, ProximityService,
-    ProximityServiceHandle, RelationshipEdgesRequest, RelationshipQuery,
+    MetricRoutingServiceHandle, Parallelism, PlanAreaServiceHandle, PlanSpanServiceHandle,
+    PropertyRequest, PropertyResolution, PropertyResolutionServiceHandle, ProximityRequest,
+    ProximityService, ProximityServiceHandle, RelationshipEdgesRequest, RelationshipQuery,
     RelationshipSelectionRequest, RelationshipSelectionServiceHandle, SemanticRelationship,
     SightServiceHandle, SourceSnapshot, SpaceServiceHandle, TerrainServiceHandle,
     TraversalDirection, TriangleCountServiceHandle, TypeHierarchyServiceHandle,
@@ -221,6 +221,7 @@ pub use cloud::{
 };
 pub use derived::{DEFAULT_TOLERANCE_METRES, DerivedMatch, MatchedBy, Matching, Unmatched};
 pub use model_data::ModelDataCauses;
+pub use prepared::KeptBodies;
 
 mod alignment;
 mod authored_faces;
@@ -234,6 +235,7 @@ mod library;
 mod local_frame;
 mod model_data;
 mod outer_bound;
+mod prepared;
 mod proof;
 mod sliver;
 mod timings;
@@ -719,6 +721,12 @@ pub struct Options {
     /// on what was kept (the determinism gate, #441); every answer is
     /// then built afresh, and the same.
     pub reuse: bool,
+    /// How many threads prepare the objects' bodies, one unless stated
+    /// ([`Self::with_parallelism`]).
+    pub parallelism: Parallelism,
+    /// Where bodies are kept for the next [`attach`]
+    /// ([`Self::with_kept_bodies`]), nowhere by default.
+    pub kept_bodies: Option<KeptBodies>,
 }
 
 impl Default for Options {
@@ -755,6 +763,33 @@ impl Options {
             city_lod: LodChoice::Highest,
             point_clouds: None,
             reuse: true,
+            parallelism: Parallelism::SERIAL,
+            kept_bodies: None,
+        }
+    }
+
+    /// The same, preparing bodies on up to `parallelism` threads (#679).
+    /// What is registered and reported is the same on any number of them.
+    /// Each thread holds the body it is at work on, so more of them take
+    /// more memory while they prepare.
+    #[must_use]
+    pub fn with_parallelism(self, parallelism: Parallelism) -> Self {
+        Self {
+            parallelism,
+            ..self
+        }
+    }
+
+    /// The same, reusing the bodies `kept` holds of sources whose bytes are
+    /// unchanged and leaving it this [`attach`]'s bodies (#679), for a host
+    /// checking several models again of which one changed. What is
+    /// registered and reported is the same as without. Without
+    /// [`Self::reuse`] the store is neither read nor written.
+    #[must_use]
+    pub fn with_kept_bodies(self, kept: KeptBodies) -> Self {
+        Self {
+            kept_bodies: Some(kept),
+            ..self
         }
     }
 
@@ -1582,31 +1617,62 @@ pub fn attach(
     // many.
     let mut open_surfaces: Vec<(ObjectId, usize)> = Vec::new();
 
+    // What each object is asked for, none where it is not to be meshed:
+    // prepared on several threads, merged below in the objects' order.
+    let preparing = prepared::Preparing::new(
+        &backend,
+        &parsed,
+        options.exact_boundaries,
+        options.parallelism,
+        options.kept_bodies.as_ref().filter(|_| options.reuse),
+        (models, &origins),
+    );
+    let mut asked: Vec<(ObjectId, prepared::Wanted)> = Vec::new();
+    for object in session.project().objects() {
+        let id = &object.id;
+        let measured = parsed.get(&id.source).is_some_and(|p| p.units.is_ok())
+            && !unaligned.contains_key(&id.source);
+        if !measured
+            || cities.holds(&id.source)
+            || wanted.as_ref().is_some_and(|wanted| !wanted.contains(id))
+        {
+            continue;
+        }
+        let Ok(entity) = prepared::record(id) else {
+            continue;
+        };
+        if bodied(id, &is_a) {
+            asked.push((id.clone(), prepared::Wanted::Body(entity)));
+        } else if is_a(id, "IfcOpeningElement") {
+            asked.push((id.clone(), prepared::Wanted::Void(entity)));
+        }
+    }
+    let ready = preparing.all(&asked);
+    let mut ready: BTreeMap<ObjectId, prepared::Prepared> = asked
+        .into_iter()
+        .zip(ready)
+        .filter_map(|((id, _), ready)| Some((id, ready?)))
+        .collect();
+
     for object in session.project().objects() {
         let id = object.id.clone();
         if cities.holds(&id.source) {
             continue;
         }
-        let Some(Parsed {
-            model,
-            units,
-            net,
-            linear,
-        }) = parsed.get(&id.source)
-        else {
+        let Some(Parsed { units, .. }) = parsed.get(&id.source) else {
             return Err(message!("no model for source `{source}`", source = id.source).into());
         };
         // Neither needs a body, nor is one missing where it has none.
         let is_space = is_a(&id, "IfcSpace") || is_a(&id, "IfcSite");
         let bodiless = !bodied(&id, &is_a);
-        let units = units.as_ref().map_err(Clone::clone);
         // Why this source's objects are unmeasured: its units first, then
-        // its frame.
+        // its frame, then the object's own id.
         let refusal = units
             .as_ref()
             .err()
             .or_else(|| unaligned.get(&id.source))
-            .cloned();
+            .cloned()
+            .or_else(|| prepared::record(&id).err());
         // An opening's void is meshed too, so it is left out alike.
         if wanted.as_ref().is_some_and(|wanted| !wanted.contains(&id))
             && (!bodiless || is_a(&id, "IfcOpeningElement"))
@@ -1615,111 +1681,55 @@ pub fn attach(
             continue;
         }
         if bodiless {
-            if let (true, Some(reason)) = (is_a(&id, "IfcOpeningElement"), &refusal) {
-                voids.push((id.clone(), Err(reason.clone())));
-            } else if is_a(&id, "IfcOpeningElement") {
-                let void = entity_id(&id)
-                    .ok_or_else(|| "not a STEP instance id".to_owned())
-                    .and_then(|entity| {
-                        mesh(
-                            &backend,
-                            model,
-                            units.clone()?,
-                            linear,
-                            entity,
-                            false,
-                            NetOptions::default(),
-                        )
-                    })
-                    .and_then(|meshed| match meshed {
-                        Some(body) => Ok((body.mesh, body.fit)),
-                        // No `Body`: the void is its `Reference` solid, when
-                        // that is closed (#473).
-                        None => units
-                            .clone()
-                            .and_then(|units| {
-                                entity_id(&id)
-                                    .ok_or_else(|| "not a STEP instance id".to_owned())
-                                    .map(|entity| {
-                                        reference_void(&backend, model, units, linear, entity)
-                                    })
-                            })
-                            .and_then(|void| void)
-                            .map_err(|reason| {
-                                message!(
-                                    "no body representation, and no closed Reference: {reason}",
-                                    reason
-                                )
-                            }),
-                    });
-                voids.push((id.clone(), void));
+            if is_a(&id, "IfcOpeningElement") {
+                match (refusal, ready.remove(&id)) {
+                    (Some(reason), _) => voids.push((id.clone(), Err(reason))),
+                    (None, Some(prepared::Prepared::Void(void))) => voids.push((id.clone(), void)),
+                    (None, _) => unreachable!("the void of every opening measured is prepared"),
+                }
             }
             geometry = geometry.with_no_body(id);
             report.no_body += 1;
             continue;
         }
-        let units = match (units, refusal) {
-            (Ok(units), None) => units,
-            (Err(reason), _) | (Ok(_), Some(reason)) => {
-                report.unmeasured.push((id.clone(), reason.clone()));
-                geometry = geometry.with_unmeasured(id, reason);
-                continue;
-            }
-        };
-        let Some(entity) = entity_id(&id) else {
-            report
-                .unmeasured
-                .push((id.clone(), "not a STEP instance id".into()));
-            geometry = geometry.with_unmeasured(id, "not a STEP instance id");
+        if let Some(reason) = refusal {
+            report.unmeasured.push((id.clone(), reason.clone()));
+            geometry = geometry.with_unmeasured(id, reason);
             continue;
-        };
-        let meshed = mesh(
-            &backend,
-            model,
-            units,
-            linear,
-            entity,
-            options.exact_boundaries,
-            *net,
-        )
-        .and_then(|body| applied(&id, body));
-        match meshed {
-            Ok(Some(body)) => {
-                if !axiolid_mesh::audit_mesh(&body.mesh, TOLERANCE).is_closed_two_manifold()
-                    && let Some(open) = authored_faces::open_edges(model, entity)
-                    && open > 0
-                {
+        }
+        match ready.remove(&id) {
+            Some(prepared::Prepared::Body(body, open)) => {
+                if let Some(open) = open {
                     open_surfaces.push((id.clone(), open));
                 }
-                bodies.insert(id, body);
+                bodies.insert(id, *body);
             }
             // A space without a body is still no material; it cannot be
             // measured itself, but it obstructs nothing.
-            Ok(None) if is_space => {
+            Some(prepared::Prepared::Bodiless(..)) if is_space => {
                 geometry = geometry.with_no_body(id);
                 report.no_body += 1;
             }
-            Ok(None) => {
+            Some(prepared::Prepared::Bodiless(why, bound)) => {
                 // Kept for the whole in case its parts cannot measure it.
-                if let Some(bound) = stated_box(model, units, linear, entity) {
+                if let Some(bound) = bound {
                     stated.insert(id.clone(), bound);
                 }
-                unbodied.insert(id.clone(), Bodiless::of(model, entity));
+                unbodied.insert(id.clone(), why);
                 wholes.push(id);
             }
-            Err(error) => {
-                report.unmeasured.push((id.clone(), error.clone()));
-                geometry = geometry.with_unmeasured(id.clone(), error);
-                if let Some(boxes) = stated_box(model, units, linear, entity)
-                    .or_else(|| gross_bound(&backend, model, units, linear, entity, *net))
-                    .map(|bound| vec![bound])
-                    .or_else(|| outer_bound::outer_bound(&backend, model, units, linear, entity))
-                {
+            Some(prepared::Prepared::Unmeasured(unmeasured)) => {
+                let prepared::Unmeasured {
+                    reason,
+                    bounds,
+                    enclosure,
+                } = *unmeasured;
+                report.unmeasured.push((id.clone(), reason.clone()));
+                geometry = geometry.with_unmeasured(id.clone(), reason);
+                if let Some(boxes) = bounds {
                     geometry = geometry.with_unmeasured_bounds(id.clone(), boxes);
                 }
-                if let Some((enclosure, kept)) =
-                    enclosure(&backend, model, units, linear, entity, *net)
-                {
+                if let Some((enclosure, kept)) = enclosure {
                     geometry = geometry.with_unmeasured_enclosure(
                         id.clone(),
                         enclosure.mesh,
@@ -1735,6 +1745,9 @@ pub fn attach(
                         geometry = geometry.with_unmeasured_points(id, kept);
                     }
                 }
+            }
+            Some(prepared::Prepared::Void(_) | prepared::Prepared::Cut(_)) | None => {
+                unreachable!("the body of every product measured is prepared")
             }
         }
     }
@@ -1765,13 +1778,7 @@ pub fn attach(
         &bodies,
         &voids,
     );
-    cuts.subtract(
-        &backend,
-        &parsed,
-        &mut bodies,
-        options.exact_boundaries,
-        &mut report,
-    );
+    cuts.subtract(&preparing, &mut bodies, &mut report);
     for (part, (reason, bound)) in std::mem::take(&mut cuts.unmeasured_parts) {
         let uncut = bodies.remove(&part);
         report.unmeasured.push((part.clone(), reason.clone()));
@@ -2680,48 +2687,47 @@ impl WholeOpenings {
     /// openings each body had subtracted, the wholes' included.
     fn subtract(
         &mut self,
-        backend: &Compiler,
-        parsed: &BTreeMap<SourceId, Parsed>,
+        preparing: &prepared::Preparing<'_>,
         bodies: &mut BTreeMap<ObjectId, Body>,
-        boundary: bool,
         report: &mut GeometryReport,
     ) {
         let mut done: BTreeMap<ObjectId, Vec<ObjectId>> = BTreeMap::new();
+        // Each part to be cut, with its openings: what one is cut to says
+        // nothing of another, so they are cut on several threads and merged
+        // in order.
+        let mut asked = Vec::new();
+        let mut cutting: Vec<(&ObjectId, Vec<ObjectId>, Option<usize>)> = Vec::new();
         for (part, openings) in &self.cut {
-            if self.unmeasured_parts.contains_key(part) {
+            if self.unmeasured_parts.contains_key(part) || !bodies.contains_key(part) {
                 continue;
             }
-            let Some(bound) = bodies.get(part).map(body_box) else {
-                continue;
-            };
             let mut ids: Vec<ObjectId> = openings
                 .iter()
                 .map(|(opening, _)| opening.clone())
                 .collect();
             ids.sort();
             ids.dedup();
+            let entities: Vec<EntityId> = ids.iter().filter_map(entity_id).collect();
+            let index = entity_id(part)
+                .filter(|_| entities.len() == ids.len())
+                .map(|entity| {
+                    asked.push((part.clone(), prepared::Wanted::Cut(entity, entities)));
+                    asked.len() - 1
+                });
+            cutting.push((part, ids, index));
+        }
+        let mut ready = preparing.all(&asked);
+        for (part, ids, index) in cutting {
+            let Some(bound) = bodies.get(part).map(body_box) else {
+                continue;
+            };
             let names = ids
                 .iter()
                 .map(ToString::to_string)
                 .collect::<Vec<_>>()
                 .listed(", ");
-            let entities: Vec<EntityId> = ids.iter().filter_map(entity_id).collect();
-            let cut = match (parsed.get(&part.source), entity_id(part)) {
-                (Some(source), Some(entity)) if entities.len() == ids.len() => source
-                    .units()
-                    .and_then(|units| {
-                        mesh_less(
-                            backend,
-                            &source.model,
-                            units,
-                            &source.linear,
-                            entity,
-                            boundary,
-                            source.net,
-                            &entities,
-                        )
-                    })
-                    .and_then(|body| applied(part, body)),
+            let cut = match index.and_then(|index| ready[index].take()) {
+                Some(prepared::Prepared::Cut(cut)) => *cut,
                 _ => Err("not a STEP instance id".to_owned()),
             };
             match cut {
@@ -5597,6 +5603,7 @@ fn space_frame(
 }
 
 /// One product's meshed body.
+#[derive(Clone, Debug)]
 struct Body {
     mesh: axiolid_mesh::TriMesh,
     /// How the mesh stands for the body.
@@ -7013,6 +7020,64 @@ mod tests {
             assert_eq!(id.source.document, "b.ifc", "{id}");
             assert!(reason.contains("units cannot be resolved"), "{reason}");
         }
+    }
+
+    /// Threads and kept bodies change nothing of what is reported, and only
+    /// a source whose bytes are the same is spared its meshing (#679).
+    #[test]
+    fn bodies_prepared_on_threads_or_kept_are_those_of_a_fresh_serial_attach() {
+        let plain = wall_with_openings(&[
+            (Cut::Box(1.0, 2.0, 1.0, 2.0), -0.1, 0.35),
+            (Cut::Disk(3.5, 1.5, 0.4), -0.1, 0.35),
+        ]);
+        let rooms = rooms_and_door();
+        let attached =
+            |sources: [&str; 2], threads: usize, kept: Option<&super::KeptBodies>, reuse| {
+                let names = ["a.ifc", "b.ifc"];
+                let sessions = [0, 1].map(|at| {
+                    axioval_ifc::import_ifc_session(names[at], sources[at].as_bytes()).unwrap()
+                });
+                let session = axioval_engine::EvidenceSession::federate(sessions).unwrap();
+                let models: super::ModelBytes = session
+                    .snapshots()
+                    .map(|snapshot| {
+                        let at = usize::from(snapshot.source().document == names[1]);
+                        (snapshot.source().clone(), sources[at].as_bytes().to_vec())
+                    })
+                    .collect();
+                let mut options = super::Options::meshes(true)
+                    .with_exact_boundaries(true)
+                    .with_reuse(reuse)
+                    .with_parallelism(super::Parallelism::new(threads.try_into().unwrap()));
+                if let Some(kept) = kept {
+                    options = options.with_kept_bodies(kept.clone());
+                }
+                format!("{:?}", attach(session, &models, options).unwrap().1)
+            };
+        let run = |sources, threads, kept| attached(sources, threads, kept, true);
+        // One room a millimetre wider, so `b.ifc` differs in one body.
+        let wider = rooms.replacen("#11,4,4)", "#11,4.001,4)", 1);
+        assert_ne!(rooms, wider);
+        let fresh = run([&plain, &rooms], 1, None);
+        let fresh_wider = run([&plain, &wider], 1, None);
+        assert_ne!(fresh, fresh_wider);
+        assert_eq!(run([&plain, &rooms], 4, None), fresh);
+
+        let kept = super::KeptBodies::new();
+        assert_eq!(run([&plain, &rooms], 4, Some(&kept)), fresh);
+        let all = kept.len();
+        assert_eq!(kept.reused(), 0);
+        assert_eq!(run([&plain, &rooms], 4, Some(&kept)), fresh);
+        assert_eq!(kept.reused(), all);
+        // Without reuse the store is left as it is.
+        let unused = super::KeptBodies::new();
+        assert_eq!(attached([&plain, &rooms], 4, Some(&unused), false), fresh);
+        assert!(unused.is_empty());
+        assert_eq!(run([&plain, &wider], 4, Some(&kept)), fresh_wider);
+        assert!(0 < kept.reused() && kept.reused() < all, "{kept:?}");
+        // The bodies of `b.ifc` as it was are gone, never taken for these.
+        assert_eq!(run([&plain, &rooms], 1, Some(&kept)), fresh);
+        assert!(kept.reused() < all);
     }
 
     /// A section without fillets or rounded edges meshes to its exact

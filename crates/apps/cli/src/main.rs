@@ -1486,6 +1486,7 @@ fn geometry_options(
         })
         .with_derived_tolerance(args.derived_tolerance)
         .with_reuse(!args.no_reuse)
+        .with_parallelism(parallelism(args.threads)?)
         .with_city_lod(args.city_lod);
     let documents: Vec<&SourceId> = session
         .snapshots()

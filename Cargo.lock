@@ -839,6 +839,7 @@ dependencies = [
  "ifc-spatial",
  "openbim-ifc",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]

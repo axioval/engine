@@ -14,7 +14,7 @@ benchmark) is its first consumer.
   it a sink (BCF, HTML, spreadsheets) or any command-line concern.
 - Its public API is what a host needs and nothing more: `attach`,
   `unattached`, `service_types`,
-  `Options` (with `Frame`), `ModelBytes`, `GeometryReport`, `KeptMesh`, `KeptColour`,
+  `Options` (with `Frame`), `ModelBytes`, `KeptBodies`, `GeometryReport`, `KeptMesh`, `KeptColour`,
   `ModelData`, the model-data integrity codes, and the derived-source
   vocabulary (`Matching`, `MatchedBy`, `DerivedMatch`, `Unmatched`,
   `DEFAULT_TOLERANCE_METRES`). Everything else is
@@ -24,6 +24,16 @@ benchmark) is its first consumer.
 - `Options::reuse` (on by default, `with_reuse`) is handed to the
   free-space service; off, it keeps nothing for a later request, only for
   the determinism gate (#441). It never changes an answer.
+- `src/prepared.rs` (#679) prepares every body, void and refusal of one
+  object on `Options::parallelism` threads, and keeps them in a host's
+  `KeptBodies` from one `attach` to the next. What it prepares reads the
+  object's own source alone (`Wanted`, `Prepared`), so it may be made in any
+  order; `attach` merges in the objects' order. A question that reads another
+  object's body or another source never goes there. A source's kept bodies are
+  reused only under the same `Basis` (its bytes' digest, its local origin,
+  whether boundaries are built): anything else a body comes to depend on has
+  to join it. `bodies_prepared_on_threads_or_kept_are_those_of_a_fresh_serial_attach`
+  pins that the report stays the same.
 - `Options::timings` prints `timing: <seconds> s geometry: <phase>` on
   stderr (`src/timings.rs`), the CLI's `--timings` format; it never changes
   the result.

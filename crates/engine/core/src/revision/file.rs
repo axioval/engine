@@ -43,7 +43,7 @@ use sha2::{Digest as _, Sha256};
 use super::{Boxed, ContentDigest, Entry, Noted, Refusal, Region};
 use crate::written::{Reader, Writer, lasting};
 
-const MAGIC: &[u8; 16] = b"axioval kept 1\r\n";
+const MAGIC: &[u8; 16] = b"axioval-kept-1\r\n";
 
 /// The engine whose answers a file holds: another may measure otherwise.
 const ENGINE: &str = env!("CARGO_PKG_VERSION");

@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use axioval_engine::comparison::Order;
 use axioval_engine::template::{ProportionGroups, ProportionParameters};
-use axioval_engine::{CapabilityEvaluation, CompiledRule, RuleContext};
+use axioval_engine::{CapabilityEvaluation, CompiledRule, JudgedAs, RuleContext};
 use axioval_ir::contract::{ParameterValue, ScalarValue};
 use axioval_ir::{Evidence, NotEvaluatedReason, ObjectId, PropertyValue};
 
@@ -302,6 +302,7 @@ pub(super) fn parse(
 /// `{requirement}`; `None` where a count is no such number.
 pub(super) fn judged(
     plan: &Plan<'_>,
+    object: &ObjectId,
     mut read: Read,
     (provided, required): (&str, &str),
     related: Vec<ObjectId>,
@@ -319,7 +320,16 @@ pub(super) fn judged(
         _ => None,
     };
     let (provided, required) = (count(provided)?, count(required)?);
-    Some(match mode.judge(provided, required) {
+    let judged = mode.judge(provided, required);
+    let verdict = if matches!(judged, Some((false, _))) {
+        JudgedAs::Failed
+    } else {
+        JudgedAs::Passed
+    };
+    plan.record(object, verdict, || {
+        mode.compared(provided, required).map(|made| *made)
+    });
+    Some(match judged {
         Some((false, requirement)) => {
             read.named.insert("requirement", requirement);
             Outcome::Finding {

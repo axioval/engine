@@ -11,8 +11,8 @@ use axioval_engine::comparison::Tolerance;
 use axioval_engine::expression::Unit;
 use axioval_engine::template::RequirementParameters;
 use axioval_engine::{
-    CapabilityEvaluation, CompiledRule, NamePattern, NotEvaluatedReason, PropertyEnumeration,
-    RuleContext,
+    CapabilityEvaluation, CompiledRule, JudgedAs, NamePattern, NotEvaluatedReason,
+    PropertyEnumeration, RuleContext,
 };
 use axioval_ir::contract::Selector;
 use axioval_ir::{
@@ -34,7 +34,7 @@ use crate::support::{
 /// Checks a rule's requirements table as the capability checked it: every
 /// row parsed, each refusal naming its row.
 pub(super) fn bind(rule: &CompiledRule, names: &RequirementParameters) -> Result<(), Unavailable> {
-    parse(&Parameters(rule), names).map(|_| ())
+    parse(rule, &Parameters(rule), names).map(|_| ())
 }
 
 /// Runs a form judging each selected object against every applicable row.
@@ -44,7 +44,7 @@ pub(super) fn run(
     rule: &CompiledRule,
 ) -> CapabilityEvaluation {
     // Checked when the rule was bound (`bind`).
-    let Ok(declared) = parse(&Parameters(rule), names) else {
+    let Ok(declared) = parse(rule, &Parameters(rule), names) else {
         return CapabilityEvaluation::default();
     };
     let (subjects, mut evaluation) = select_shared(context, &rule.selector);
@@ -286,6 +286,7 @@ impl RequirementRow {
 }
 
 struct Declared<'a> {
+    rule: &'a CompiledRule,
     rows: Vec<RequirementRow>,
     area_property: Option<PropertyRef<'a>>,
     volume_property: Option<PropertyRef<'a>>,
@@ -294,6 +295,7 @@ struct Declared<'a> {
 }
 
 fn parse<'a>(
+    rule: &'a CompiledRule,
     parameters: &Parameters<'a>,
     names: &RequirementParameters,
 ) -> Result<Declared<'a>, Unavailable> {
@@ -314,6 +316,7 @@ fn parse<'a>(
         rows.push(parsed);
     }
     Ok(Declared {
+        rule,
         rows,
         area_property,
         volume_property,
@@ -1118,7 +1121,11 @@ fn check_row(
         )?),
         None => None,
     };
-    match meets(condition, found, divisor, include) {
+    let held = meets(condition, found, divisor, include);
+    declared.record(context, subject, (&held, include), || {
+        out_of_range(condition, found, property)
+    });
+    match held {
         Holds::No(quotient) if include => Ok(Some(Failure {
             shown: None,
             result: WRONG_VALUE,
@@ -1135,6 +1142,28 @@ fn check_row(
         )),
         Holds::Undecided(why) => Err((NotEvaluatedReason::IncompleteEvidence, why)),
         Holds::Yes | Holds::No(_) => Ok(None),
+    }
+}
+
+impl Declared<'_> {
+    /// Records whether what a row asks of a value holds, for a host that asked.
+    fn record(
+        &self,
+        context: &RuleContext<'_>,
+        subject: &Object,
+        (held, include): (&Holds, bool),
+        comparison: impl FnOnce() -> Option<Box<axioval_ir::Comparison>>,
+    ) {
+        let judged = match held {
+            Holds::Undecided(_) => JudgedAs::NotEvaluated,
+            Holds::Yes if include => JudgedAs::Passed,
+            Holds::No(_) if !include => JudgedAs::Passed,
+            _ => JudgedAs::Failed,
+        };
+        // A row that forbids a range states no limit to keep to.
+        super::record_stated(context, self.rule, &subject.id, judged, || {
+            include.then(comparison).flatten()
+        });
     }
 }
 
@@ -1798,7 +1827,15 @@ fn matched_values(
             }
             continue;
         }
-        let judged = match meets(condition, &found.value, divisor, include) {
+        let held = meets(condition, &found.value, divisor, include);
+        declared.record(context, subject, (&held, include), || {
+            let property = PropertyRef {
+                set: Some(&found.property_set),
+                name: &found.name,
+            };
+            out_of_range(condition, &found.value, property)
+        });
+        let judged = match held {
             Holds::No(quotient) if include => {
                 let (label, mut failure) = matched.failure(
                     WRONG_VALUE,

@@ -21321,9 +21321,10 @@
                     {
                       "kind": "test",
                       "judge": {
-                        "kind": "truth",
+                        "kind": "fits",
                         "value": "fits",
-                        "finding": false
+                        "largest": "largest",
+                        "parameter": "diameter_metres"
                       },
                       "fail": "NO_FREE_FLOOR_SPACE_FOR_CIRCLE{unreached_note}{largest_note}{area_note}{possible_note}",
                       "undecided": "{why}",
@@ -21912,9 +21913,10 @@
                     {
                       "kind": "test",
                       "judge": {
-                        "kind": "truth",
+                        "kind": "fits",
                         "value": "fits",
-                        "finding": false
+                        "largest": "largest_width",
+                        "parameter": "width_metres"
                       },
                       "fail": "NO_FREE_FLOOR_SPACE_FOR_RECTANGLE{unreached_note}{largest_note}{area_note}{possible_note}",
                       "undecided": "{why}",
@@ -79782,11 +79784,11 @@
           "label": [
             {
               "language": "en",
-              "text": "Overall height"
+              "text": "Overall size"
             },
             {
               "language": "de",
-              "text": "Gesamthöhe"
+              "text": "Gesamtmaß"
             }
           ],
           "help": [
@@ -80008,11 +80010,11 @@
           "label": [
             {
               "language": "en",
-              "text": "Overall height"
+              "text": "Overall size"
             },
             {
               "language": "de",
-              "text": "Gesamthöhe"
+              "text": "Gesamtmaß"
             }
           ],
           "help": [

@@ -43,9 +43,25 @@ operands.
 With a model, a valid draft is run as `check` runs it, and the
 `ExpressionTraces` service makes the `expression` capability record how
 it judged every object it selected, passes included: the verdict and every
-subexpression it evaluated, with its value, in order. Other capabilities
-report their findings and not-evaluated outcomes. A run without the
-service records nothing and is unchanged.
+subexpression it evaluated, with its value, in order.
+
+The built-in checks record what they compared in another service,
+`ObjectComparisons`: for each object they judged, passes included, the verdict
+and the comparison a finding would state, a value with its limits. So a host
+can show how the measured values lie around a limit. Where a check judges
+several places of an object, such as the treads of a stair, each has an entry
+of its own. `measuredWith` names the parameters of the rule that are part of
+what was measured. With another value of one of them the object has to be
+measured again: a circle of 1.50 m that fits says nothing of 1.60 m, so such an
+entry has no number, and one that does not fit states the largest that does. A
+limit that is not named there, such as the least share of window area, is only
+compared with the value.
+
+An entry says what one comparison came to. An exception the rule grants beside it
+can still leave the object without a finding. `consistent-value` records nothing:
+it holds its objects to one another and not to a limit.
+
+A run without these services records nothing and is unchanged.
 
 ## Editors
 

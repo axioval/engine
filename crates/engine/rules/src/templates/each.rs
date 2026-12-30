@@ -258,6 +258,9 @@ fn judge(
             }
             _ => continue,
         };
+        plan.record(&subject.object.id, super::judged_as(&verdict), || {
+            made.clone()
+        });
         match verdict {
             Verdict::Pass => {}
             Verdict::Fail(bound) => {

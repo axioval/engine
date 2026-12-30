@@ -22,7 +22,8 @@ use axioval_engine::template::{
     When,
 };
 use axioval_engine::{
-    CapabilityEvaluation, CompiledRule, MeasuredMember, Measurement, MemberValue, RuleContext,
+    CapabilityEvaluation, CompiledRule, JudgedAs, MeasuredMember, Measurement, MemberValue,
+    RuleContext,
 };
 use axioval_ir::contract::{ParameterValue, ScalarValue};
 use axioval_ir::{
@@ -389,6 +390,17 @@ impl Judge<'_, '_> {
         })
     }
 
+    /// What put the pair in `class`, or would have put one that is in none in
+    /// the one class that compares a number.
+    fn nearest(&self, member: &MeasuredMember, class: Option<usize>) -> Option<Comparison> {
+        if let Some(class) = class {
+            return self.compared(member, &self.pairs.classes[class]);
+        }
+        let classes = self.pairs.classes.iter();
+        let mut made = classes.filter_map(|class| self.compared(member, class));
+        made.next().filter(|_| made.next().is_none())
+    }
+
     /// The pair judged by its classes from `index` on.
     fn classify(&self, member: &MeasuredMember, index: usize) -> Judged {
         let Some(class) = self.pairs.classes.get(index) else {
@@ -716,6 +728,14 @@ pub(super) fn run(
                 continue;
             }
         };
+        if plan.is_recorded() {
+            let (verdict, class) = match &judged {
+                Judged::Pass => (JudgedAs::Passed, None),
+                Judged::Open(..) => (JudgedAs::NotEvaluated, None),
+                Judged::Finding(class, _) => (JudgedAs::Failed, Some(*class)),
+            };
+            plan.record(&subject, verdict, || judge.nearest(member_ref, class));
+        }
         match judged {
             Judged::Pass => {}
             Judged::Open(reason, message) => {

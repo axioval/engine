@@ -1467,6 +1467,7 @@ mod metric_routing;
 mod narrow_way;
 mod network;
 pub mod neutrality;
+mod object_comparisons;
 mod object_frame;
 mod overhang;
 mod pairwise;
@@ -1677,6 +1678,7 @@ pub use network::{
     DistributionNetworkService, DistributionNetworkServiceHandle, EndRoute, FLOW_RELATIONSHIP,
     FlowGraph, FlowGraphs, NetworkServiceError, ROUTE_BOUND, RouteQuery, RouteRefusal, Routes,
 };
+pub use object_comparisons::{JudgedAs, ObjectComparison, ObjectComparisons};
 pub use object_frame::{
     ObjectFrame, ObjectFrameError, ObjectFrameService, ObjectFrameServiceHandle, ObjectFront,
 };

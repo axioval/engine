@@ -23,8 +23,9 @@
 
 use axioval_engine::template::FacetParameters;
 use axioval_engine::{
-    CapabilityEvaluation, CompiledRule, NamePattern, NotEvaluatedReason, PropertyResolution,
-    PropertyResolutionError, PropertyResolutionServiceHandle, RuleContext, UnreadableValue,
+    CapabilityEvaluation, CompiledRule, JudgedAs, NamePattern, NotEvaluatedReason,
+    PropertyResolution, PropertyResolutionError, PropertyResolutionServiceHandle, RuleContext,
+    UnreadableValue,
 };
 use axioval_ir::contract::{ParameterValue, Quantifier};
 use axioval_ir::{
@@ -340,7 +341,15 @@ fn check_exact(
     match service.resolve(&request) {
         Ok(PropertyResolution::Present(resolved)) => {
             let property = resolved.property();
-            match judge(property, &subject, constraints) {
+            let verdict = judge(property, &subject, constraints);
+            record(
+                (context, rule, object),
+                &verdict,
+                &property.value,
+                (set, name),
+                constraints,
+            );
+            match verdict {
                 Verdict::Meets => {}
                 Verdict::Fails(message) => {
                     let mut found = finding(
@@ -470,7 +479,15 @@ fn check_matched(
     }
     for property in enumeration.properties() {
         let label = property_subject(Some(&property.property_set), &property.name);
-        match judge(property, &label, constraints) {
+        let verdict = judge(property, &label, constraints);
+        record(
+            (context, rule, object),
+            &verdict,
+            &property.value,
+            (Some(&property.property_set), &property.name),
+            constraints,
+        );
+        match verdict {
             Verdict::Meets => {}
             Verdict::Fails(message) => {
                 let mut evidence = vec![enumeration.evidence().clone()];
@@ -1038,6 +1055,26 @@ fn bounds(number: Number, actual: f64, constraints: &Constraints<'_>) -> Verdict
     Verdict::Meets
 }
 
+/// Records how the property `name` of `object` was judged, for a host that
+/// asked.
+fn record(
+    (context, rule, object): (&RuleContext<'_>, &CompiledRule, &Object),
+    verdict: &Verdict,
+    value: &PropertyValue,
+    (set, name): (Option<&str>, &str),
+    constraints: &Constraints<'_>,
+) {
+    let judged = match verdict {
+        Verdict::Meets => JudgedAs::Passed,
+        Verdict::Fails(_) => JudgedAs::Failed,
+        Verdict::Inapplicable(..) => JudgedAs::NotEvaluated,
+    };
+    super::record_stated(context, rule, &object.id, judged, || match verdict {
+        Verdict::Fails(_) => out_of_bounds(value, compared(set, name), constraints),
+        _ => bounded(value, compared(set, name), constraints),
+    });
+}
+
 /// The bounds a number fails, as data; `None` where it fails anything else.
 fn out_of_bounds(
     value: &PropertyValue,
@@ -1056,6 +1093,15 @@ fn out_of_bounds(
     {
         return None;
     }
+    bounded(value, compared, constraints)
+}
+
+/// The bounds a number is held to, as data; `None` for any other value.
+fn bounded(
+    value: &PropertyValue,
+    compared: axioval_ir::Compared,
+    constraints: &Constraints<'_>,
+) -> Option<Box<axioval_ir::Comparison>> {
     let names = constraints.names?;
     let stated = |inclusive: Option<&str>, exclusive: Option<&str>, names: [&'static str; 2]| {
         let (literal, open, name) = match (inclusive, exclusive) {

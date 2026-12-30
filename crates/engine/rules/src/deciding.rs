@@ -371,6 +371,18 @@ pub(crate) fn decided(
     }
 }
 
+/// The comparison that made `expression` what it is, true included.
+pub(crate) fn judged(
+    expression: &Expression,
+    root: &str,
+    evaluation: &Evaluation,
+) -> Option<Comparison> {
+    match &evaluation.outcome {
+        Ok(Value::Boolean(true)) => alone(evaluation, root, Some(true)),
+        _ => decided(expression, root, evaluation),
+    }
+}
+
 /// The one comparison that came to `held` among those whose truth is that of
 /// `root`, but for what stands beside them in an `and` or an `or`, or where a
 /// condition chose it; `None` where several did.

@@ -11,7 +11,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use axioval_engine::template::ComparedParameters;
 use axioval_engine::{
-    AbsentEndPolicy, CapabilityEvaluation, CompiledRule, NotEvaluatedReason,
+    AbsentEndPolicy, CapabilityEvaluation, CompiledRule, JudgedAs, NotEvaluatedReason,
     PropertyResolutionServiceHandle, RelationshipQuery, RelationshipSelectionError,
     RelationshipSelectionRequest, RelationshipSelectionServiceHandle, RuleContext,
     SemanticRelationship,
@@ -860,18 +860,24 @@ fn each(
                 )
             }),
         };
+        let made = || {
+            resolved.value().and_then(|value| {
+                let property = axioval_ir::Compared::Property {
+                    property_set: compared.set.map(Into::into),
+                    property: compared.name.into(),
+                };
+                held(property, value, &target, config)
+            })
+        };
+        let judged = match verdict {
+            Ok(true) => JudgedAs::Passed,
+            Ok(false) => JudgedAs::Failed,
+            Err(_) => JudgedAs::NotEvaluated,
+        };
+        super::record_stated(context, rule, &object.id, judged, made);
         match verdict {
             Ok(true) => any_match = true,
-            Ok(false) => {
-                let made = resolved.value().and_then(|value| {
-                    let property = axioval_ir::Compared::Property {
-                        property_set: compared.set.map(Into::into),
-                        property: compared.name.into(),
-                    };
-                    held(property, value, &target, config)
-                });
-                mismatches.push((candidate, evidence, made));
-            }
+            Ok(false) => mismatches.push((candidate, evidence, made())),
             Err((reason, message)) => uncertainties.push((reason, message)),
         }
     }
@@ -1312,7 +1318,24 @@ fn aggregate(
             return;
         }
     };
-    match compare_side(&left, &target, config) {
+    let made = || {
+        let summed = if let Quantifier::Count = config.quantifier {
+            axioval_ir::Compared::Count
+        } else {
+            axioval_ir::Compared::Aggregate {
+                function: axioval_ir::contract::AggregateFunction::Sum,
+            }
+        };
+        held(summed, &left, &target, config)
+    };
+    let verdict = compare_side(&left, &target, config);
+    let judged = match verdict {
+        Ok(true) => JudgedAs::Passed,
+        Ok(false) => JudgedAs::Failed,
+        Err(_) => JudgedAs::NotEvaluated,
+    };
+    super::record_stated(context, rule, &object.id, judged, made);
+    match verdict {
         Ok(true) => {}
         Ok(false) => {
             let factor = if exact_one(config.factor) {
@@ -1333,14 +1356,7 @@ fn aggregate(
                 ),
                 combined(&evidence, target.evidence(), &[]),
             );
-            let summed = if let Quantifier::Count = config.quantifier {
-                axioval_ir::Compared::Count
-            } else {
-                axioval_ir::Compared::Aggregate {
-                    function: axioval_ir::contract::AggregateFunction::Sum,
-                }
-            };
-            outcome.comparing(held(summed, &left, &target, config));
+            outcome.comparing(made());
         }
         Err(message) => outcome.unevaluated.push((
             crate::support::undecided_reason(&target.beside(&left)),

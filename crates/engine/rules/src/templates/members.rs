@@ -149,6 +149,9 @@ fn judge_member(
         ));
     };
     let comparison = compared(plan, &read, &judged).map(Box::new);
+    plan.record(&member.id, super::judged_as(&judged.verdict), || {
+        comparison.as_deref().cloned()
+    });
     match judged.verdict {
         Verdict::Pass => None,
         Verdict::Fail(bound) => {

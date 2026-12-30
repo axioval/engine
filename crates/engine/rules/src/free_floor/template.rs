@@ -137,7 +137,11 @@ fn measured_texts(largest: [&'static str; 2]) -> Vec<ItemText> {
 }
 
 /// The search's answer judged: no placement a finding worded `fail`.
-fn fit(list: &'static str, fail: &'static str, largest: [&'static str; 2]) -> FormCheck {
+fn fit(
+    (list, sized): (&'static str, (&'static str, &'static str)),
+    fail: &'static str,
+    largest: [&'static str; 2],
+) -> FormCheck {
     FormCheck {
         values: Vec::new(),
         derived: Vec::new(),
@@ -148,9 +152,10 @@ fn fit(list: &'static str, fail: &'static str, largest: [&'static str; 2]) -> Fo
             checks: vec![ItemCheck::Test(Box::new(ItemTest {
                 applies: Applies::default(),
                 when: Vec::new(),
-                judge: Judge::Truth {
+                judge: Judge::Fits {
                     value: "fits",
-                    finding: false,
+                    largest: sized.0,
+                    parameter: sized.1,
                 },
                 fail,
                 undecided: "{why}",
@@ -205,6 +210,8 @@ fn template(
     (id, name): (&'static str, &'static str),
     parameters: Vec<ParameterDescriptor>,
     list: &'static str,
+    // The largest shape's number and the parameter it is held to.
+    sized: (&'static str, &'static str),
     (fail, largest): (&'static str, [&'static str; 2]),
 ) -> Template {
     Template {
@@ -253,7 +260,7 @@ fn template(
             grading: None,
             derived: Vec::new(),
             related: None,
-            checks: vec![fit(list, fail, largest)],
+            checks: vec![fit((list, sized), fail, largest)],
             once: Vec::new(),
             joined: None,
             project: Vec::new(),
@@ -268,6 +275,7 @@ pub(crate) fn circle() -> Template {
         ("axioval:capability.free-floor-circle", "free-floor-circle"),
         circle_parameters(),
         CIRCLE,
+        ("largest", "diameter_metres"),
         (
             "NO_FREE_FLOOR_SPACE_FOR_CIRCLE{unreached_note}{largest_note}{area_note}\
              {possible_note}",
@@ -292,6 +300,7 @@ pub(crate) fn rectangle() -> Template {
         ),
         rectangle_parameters(),
         RECTANGLE,
+        ("largest_width", "width_metres"),
         (
             "NO_FREE_FLOOR_SPACE_FOR_RECTANGLE{unreached_note}{largest_note}{area_note}\
              {possible_note}",

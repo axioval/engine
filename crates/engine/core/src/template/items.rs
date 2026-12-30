@@ -279,6 +279,14 @@ pub enum Judge {
     /// A truth: `finding` is a finding, the other value passes, an
     /// undecided truth leaves the item open with its reason.
     Truth { value: &'static str, finding: bool },
+    /// Whether a shape of the size `parameter` asks for fits, the truth `value`:
+    /// where it does not, the largest that does is the number `largest`, a
+    /// length, where one was found.
+    Fits {
+        value: &'static str,
+        largest: &'static str,
+        parameter: &'static str,
+    },
     /// Some row of a table parameter holds: each row bounds item numbers
     /// from above.
     Rows(Box<Rows>),
@@ -758,6 +766,7 @@ impl Items {
             match &test.judge {
                 Judge::Range(bounds) => operands.extend(range(bounds)),
                 Judge::Truth { value, finding } => operands.push(truth(value, *finding)),
+                Judge::Fits { value, .. } => operands.push(truth(value, false)),
                 Judge::Fails => {}
                 Judge::Rows(rows) => {
                     for column in &rows.columns {

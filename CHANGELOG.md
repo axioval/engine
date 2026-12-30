@@ -30,12 +30,28 @@ supplied with the models how one is stated. See
   bound to its names. `--neutral` refuses it. Validated drafts carry the same as
   `warnings` (#697).
 - Packages may state `schemaVersion` 0.4.0 of the Model Checking Specification.
+- `Runtime::recognise_session` and `axioval roles --objects` tell which objects each
+  role recognised and by which mapping, which cannot be told and why, and all without a
+  role (#702).
 - **Breaking** for Rust hosts that build them field by field: `DefinitionPackage` has
   `roles` and `mappings`, `PackageTest` `mappings`, `Report` `roles` and
   `without_role`, `Names` `roles`, and `Selector` a variant `Role`.
 
 ### Checking again
 
+- `check --keep FILE` keeps what a check measures in a file, and a later check of the
+  same or a changed model, with these rules or others, measures only what no check
+  before it did (#689, #699). `--keep-limit` bounds it. `KeptMeasurements::in_file`,
+  `save` and `absorb` do the same for hosts. The file is as confidential as the models.
+  See [Kept measurements](docs/src/kept-measurements.md).
+- A host can read what a check asked and was answered: `KeptMeasurements::answers_since`
+  gives each question with its numbers and their bounds or why there is none, its
+  evidence and the objects it was measured from (#690). `KeptExport` writes a number of
+  them as supplied measurements for another check.
+- An answer is reused under another memory budget wherever that budget admits its steps.
+  Before, any other budget measured everything again.
+- The digest of a whole that is made of parts no longer depends on which question asked
+  for it first, so more is reused.
 - A changed limit costs less where a host keeps measurements (#686). The range of a
   view, the height of a free floor and the size of a circle no longer measure again
   what they do not shape; see [a changed limit](docs/src/performance.md#a-changed-limit).
@@ -52,10 +68,21 @@ supplied with the models how one is stated. See
   2.4 MB about 0.5 GB instead of 6.8 GB, and a fifth of the time, or a sixtieth where
   the measurements are kept. The step is admitted
   to the memory budget by what it holds.
-- `axioval_engine::kept_computation` keeps what an adapter computes of an input alone.
+- `axioval_engine::kept_computation` keeps what an adapter computes of an input alone, in
+  a file only where the type of the answer has a written form (`Nameless`).
 - **Breaking** for hosts that build guard evidence: `GuardEdge::climbables` returns
   `Climbables`, which edges share, `GuardEvidence::retain` replaces
   `GuardEdge::retain`, candidates take their objects shared or not, and `GuardEvidence::into_edges` is gone.
+
+### What was compared
+
+- A dry run records what the built-in checks compared for every object they judged,
+  passes included, and which parameters are part of what was measured: the host service
+  `ObjectComparisons`, and `comparisons` in the answer of `axioval validate` (#701).
+- A finding of `free-floor-circle` and `free-floor-rectangle` states its comparison as
+  data: the largest shape that fits and the size asked for.
+- The parameter `overall` of a measured value is called "Overall size" and no longer
+  "Overall height": it is a width in `door_clear_width` (#700).
 
 ## [0.13.0] - 2026-12-30
 

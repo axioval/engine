@@ -2080,7 +2080,9 @@ impl Decision {
     fn states_comparison(&self) -> bool {
         fn item(check: &ItemCheck) -> bool {
             match check {
-                ItemCheck::Test(test) => matches!(test.judge, Judge::Range(_)),
+                ItemCheck::Test(test) => {
+                    matches!(test.judge, Judge::Range(_) | Judge::Fits { .. })
+                }
                 ItemCheck::Group(group) => group.checks.iter().any(item),
             }
         }

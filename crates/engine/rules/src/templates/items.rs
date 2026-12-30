@@ -18,13 +18,13 @@ use axioval_engine::template::{
     Guard, ItemCheck, ItemTest, ItemUnit, Items, Judge, Least, On, OnNull, OpenItems, Operand,
     Requirement, Rows, Spread, TogetherJudge, Truths, When,
 };
-use axioval_engine::{MeasuredMember, Measurement, MemberValue};
+use axioval_engine::{JudgedAs, MeasuredMember, Measurement, MemberValue};
 use axioval_ir::contract::{ParameterValue, ScalarValue};
 use axioval_ir::wording;
 use axioval_ir::wording::Listed as _;
 use axioval_ir::{Compared, Comparison, Evidence, NotEvaluatedReason, Object, ObjectId};
 
-use super::{Constant, Outcome, Plan, Read, placeholder, ranged_comparison};
+use super::{Constant, Outcome, Plan, Read, judged_as, placeholder, ranged_comparison};
 use crate::expression_leaves::ObjectLeaves;
 use crate::level_spacing::{metres, shown};
 use crate::places::PLACING;
@@ -152,6 +152,19 @@ impl<'p, 't> Scope<'_, 'p, 't> {
             field.and(measuring(self.unit)),
         )
         .map(Box::new)
+    }
+
+    /// Records what the item, or `object` where the items are judged on it,
+    /// was judged as ([`Plan::record`]).
+    fn record(
+        &self,
+        object: &Object,
+        verdict: JudgedAs,
+        made: impl FnOnce() -> Option<Box<Comparison>>,
+    ) {
+        let at = objects(self.member, self.items.at).into_iter().next();
+        let at = at.as_ref().unwrap_or(&object.id);
+        self.plan.record(at, verdict, || made().map(|made| *made));
     }
 
     /// Whether every condition holds for the rule and the item.
@@ -1357,6 +1370,56 @@ fn test_item(
                 ),
             ),
         },
+        Judge::Fits {
+            value,
+            largest,
+            parameter,
+        } => {
+            scope.unit = ItemUnit::Length;
+            let made = || match (
+                field(member, largest),
+                operand(scope.plan, None, Operand::Parameter(parameter)),
+            ) {
+                (Field::Number(found), Some(asked)) => ranged_comparison(
+                    Compared::Field {
+                        list: scope.items.list.split(';').next().map(Into::into),
+                        field: (*largest).into(),
+                    },
+                    found,
+                    (Some(asked), Some(*parameter)),
+                    (None, None),
+                    measuring(ItemUnit::Length),
+                )
+                .map(Box::new),
+                _ => None,
+            };
+            match field(member, value) {
+                Field::Truth(false) => {
+                    let made = made();
+                    scope.record(object, JudgedAs::Failed, || made.clone());
+                    comparing(finding(&scope, None, false), made)
+                }
+                Field::Truth(true) => {
+                    // How much larger it could be was not measured.
+                    scope.record(object, JudgedAs::Passed, || None);
+                    passed(&scope)
+                }
+                Field::Null => Outcome::Passed,
+                Field::Undecided(why) => {
+                    scope.record(object, JudgedAs::NotEvaluated, made);
+                    scope.named("why", why.to_owned());
+                    straddles(&scope)
+                }
+                _ => Outcome::Open(
+                    NotEvaluatedReason::InvalidEvidence,
+                    message!(
+                        "`{value}` of the members of `{list}` is no truth",
+                        value,
+                        list = scope.items.list
+                    ),
+                ),
+            }
+        }
         Judge::Range(range) => {
             scope.unit = range.unit;
             let (minimum, mut chosen) = bound(&scope, &range.at_least, true);
@@ -1417,6 +1480,14 @@ fn test_item(
                     );
                 }
             };
+            let made = |scope: &Scope<'_, '_, '_>| {
+                scope.compared(
+                    Some(range.value),
+                    value,
+                    (minimum, &range.at_least),
+                    (maximum, &range.at_most),
+                )
+            };
             let verdict = match range.allowance {
                 Allowance::Raised { value: raised } => raised_range(
                     value,
@@ -1433,15 +1504,16 @@ fn test_item(
                     &rounding_beside(member, range.value, widened),
                 ),
             };
+            let judged = match &verdict {
+                Ranged::Pass => JudgedAs::Passed,
+                Ranged::Fail { .. } => JudgedAs::Failed,
+                Ranged::Undecided => JudgedAs::NotEvaluated,
+            };
+            scope.record(object, judged, || made(&scope));
             match verdict {
                 Ranged::Pass => passed(&scope),
                 Ranged::Fail { below, deviation } => {
-                    let comparison = scope.compared(
-                        Some(range.value),
-                        value,
-                        (minimum, &range.at_least),
-                        (maximum, &range.at_most),
-                    );
+                    let comparison = made(&scope);
                     scope.named(
                         "bound:plain",
                         plain_bound(value, minimum, maximum, Some(below)),
@@ -1646,16 +1718,20 @@ fn judge_every(
             Verdict::Fail(_) if every.zero && lower <= widened => Verdict::Undecided(String::new()),
             verdict => verdict,
         };
+        let made = |item: &Scope<'_, '_, '_>| {
+            item.compared(
+                Some(range.value),
+                span,
+                (minimum.map(|at| (at, at)), &range.at_least),
+                (maximum.map(|at| (at, at)), &range.at_most),
+            )
+        };
+        item.record(object, judged_as(&verdict), || made(&item));
         match verdict {
             Verdict::Pass => {}
             Verdict::Fail(_) => {
                 failing.push(item.render(every.item));
-                compared.push(item.compared(
-                    Some(range.value),
-                    span,
-                    (minimum.map(|at| (at, at)), &range.at_least),
-                    (maximum.map(|at| (at, at)), &range.at_most),
-                ));
+                compared.push(made(&item));
                 missed = worse(missed, deviation(lower, upper, minimum, maximum));
             }
             Verdict::Undecided(_) => {
@@ -1914,29 +1990,35 @@ fn judge_spread(
         .map_or(Tolerance::EXACT, |member| {
             rounding_beside(member, spread.value, spread.allowance)
         });
-    match (
-        judge_measured(lower, upper, None, Some(tolerance + allowance), &rounding),
-        unknown,
-    ) {
+    let made = || {
+        ranged_comparison(
+            Compared::Computed,
+            (lower, upper),
+            (None, None),
+            (
+                Some((tolerance, tolerance)),
+                match spread.tolerance {
+                    Operand::Parameter(name) => Some(name),
+                    Operand::Value(_) => None,
+                },
+            ),
+            measuring(spread.unit),
+        )
+        .map(Box::new)
+    };
+    let verdict = judge_measured(lower, upper, None, Some(tolerance + allowance), &rounding);
+    let judged = match (&verdict, unknown) {
+        (Verdict::Pass | Verdict::Undecided(_), Some(_)) => JudgedAs::NotEvaluated,
+        (verdict, _) => judged_as(verdict),
+    };
+    scope.record(object, judged, made);
+    match (verdict, unknown) {
         // A number not known only widens the spread: what the others differ
         // by already stands, and nothing else does.
         (Verdict::Pass | Verdict::Undecided(_), Some(why)) => open(why.to_owned()),
         (Verdict::Pass, None) => Outcome::Passed,
         (Verdict::Fail(_), _) => Outcome::Finding {
-            comparison: ranged_comparison(
-                Compared::Computed,
-                (lower, upper),
-                (None, None),
-                (
-                    Some((tolerance, tolerance)),
-                    match spread.tolerance {
-                        Operand::Parameter(name) => Some(name),
-                        Operand::Value(_) => None,
-                    },
-                ),
-                measuring(spread.unit),
-            )
-            .map(Box::new),
+            comparison: made(),
             severity: None,
             message: scope.render(spread.fail),
             evidence: cited(&scope, listed, object),
@@ -1970,6 +2052,14 @@ fn judge_count(
     let (minimum, maximum) = (minimum.map(|span| span.0), maximum.map(|span| span.0));
     scope.named("count", certain.to_string());
     scope.named("bound", bound_words(minimum, maximum, ItemUnit::Count));
+    let made = |scope: &Scope<'_, '_, '_>| {
+        scope.compared(
+            None,
+            (number, most),
+            (minimum.map(|at| (at, at)), &count.at_least),
+            (maximum.map(|at| (at, at)), &count.at_most),
+        )
+    };
     let deviation = if minimum.is_some_and(|minimum| most < minimum) {
         minimum.map(|minimum| Deviation::below(minimum, number, most))
     } else if maximum.is_some_and(|maximum| number > maximum) {
@@ -1980,17 +2070,15 @@ fn judge_count(
         scope.named("most", present.len().to_string());
         let why = present.iter().find_map(|member| unsure(member));
         scope.named("why", why.unwrap_or_default().to_owned());
+        scope.record(object, JudgedAs::NotEvaluated, || made(&scope));
         return open(scope.render(count.undecided));
     } else {
+        scope.record(object, JudgedAs::Passed, || made(&scope));
         return Outcome::Passed;
     };
+    scope.record(object, JudgedAs::Failed, || made(&scope));
     Outcome::Finding {
-        comparison: scope.compared(
-            None,
-            (number, most),
-            (minimum.map(|at| (at, at)), &count.at_least),
-            (maximum.map(|at| (at, at)), &count.at_most),
-        ),
+        comparison: made(&scope),
         severity: None,
         message: scope.render(count.fail),
         evidence: cited(&scope, listed, object),
@@ -2000,6 +2088,7 @@ fn judge_count(
 }
 
 /// The least of the items' numbers at least a bound.
+#[allow(clippy::too_many_lines)] // One judgement, worded in one place.
 fn judge_least(
     scope: &Scope<'_, '_, '_>,
     least: &Least,
@@ -2069,23 +2158,33 @@ fn judge_least(
         return Outcome::Passed;
     };
     let allowance = least.times * slack(upper);
-    match judge_measured(
+    let made = || {
+        scope.compared(
+            Some(least.value),
+            (lower, upper),
+            (
+                Some((minimum, minimum)),
+                std::slice::from_ref(&least.at_least),
+            ),
+            (None, &[]),
+        )
+    };
+    let verdict = judge_measured(
         lower,
         upper,
         Some(minimum - allowance),
         None,
         &rounding(narrowest, least.value),
-    ) {
+    );
+    let judged = match &verdict {
+        // One not measured may be less.
+        Verdict::Pass if !unknown.is_empty() => JudgedAs::NotEvaluated,
+        verdict => judged_as(verdict),
+    };
+    scope.record(object, judged, made);
+    match verdict {
         Verdict::Fail(_) => Outcome::Finding {
-            comparison: scope.compared(
-                Some(least.value),
-                (lower, upper),
-                (
-                    Some((minimum, minimum)),
-                    std::slice::from_ref(&least.at_least),
-                ),
-                (None, &[]),
-            ),
+            comparison: made(),
             severity: None,
             message: scope.render(least.fail),
             evidence,

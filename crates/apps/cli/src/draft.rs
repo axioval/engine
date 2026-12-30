@@ -10,7 +10,9 @@ use axioval::engine::draft::{
     DraftValidation, ExpressionTraces, validate_expression, validate_rule,
 };
 use axioval::engine::neutrality::words_of_a_source;
-use axioval::engine::{CapabilityRegistry, Runtime, check_definitions, compile_rulesets};
+use axioval::engine::{
+    CapabilityRegistry, ObjectComparisons, Runtime, check_definitions, compile_rulesets,
+};
 use axioval::ir::wording::{Catalogue, Locale, Recording};
 use axioval::ir::{DefinitionPackage, RuleSetPackage};
 use clap::Args;
@@ -216,8 +218,11 @@ fn dry_run(args: &ValidateArgs, validation: DraftValidation) -> Result<Value, Bo
         session
     };
     let recorder = ExpressionTraces::new();
+    let comparisons = ObjectComparisons::new();
     let snapshots: Vec<_> = session.snapshots().cloned().collect();
-    let session = session.with_host_service(recorder.clone(), &snapshots)?;
+    let session = session
+        .with_host_service(recorder.clone(), &snapshots)?
+        .with_host_service(comparisons.clone(), &snapshots)?;
     let report = Runtime::new(axioval::default_registry()?).run_session(&session, plan)?;
     let traced: Vec<_> = recorder
         .take()
@@ -234,8 +239,11 @@ fn dry_run(args: &ValidateArgs, validation: DraftValidation) -> Result<Value, Bo
         .iter()
         .filter(|outcome| is_rule(&outcome.rule_id.to_string(), &rule))
         .collect();
+    let mut compared = comparisons.take();
+    compared.retain(|one| is_rule(&one.rule, &rule));
     Ok(json!({
         "traces": traced,
+        "comparisons": compared,
         "findings": findings,
         "notEvaluated": not_evaluated,
     }))

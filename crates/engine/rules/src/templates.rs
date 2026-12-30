@@ -36,8 +36,9 @@ use axioval_engine::template::{
     Template, TemplateValue, Term, UndecidedMembers,
 };
 use axioval_engine::{
-    CapabilityEvaluation, CompiledRule, Deviation, MeasuredValues, Parallelism,
-    ParameterDescriptor, ParameterType, RuleCapability, RuleContext,
+    CapabilityEvaluation, CompiledRule, Deviation, JudgedAs, MeasuredValues, ObjectComparison,
+    ObjectComparisons, Parallelism, ParameterDescriptor, ParameterType, RuleCapability,
+    RuleContext,
 };
 use axioval_ir::contract::{
     AggregateSource, Expression, Label, ParameterValue, ScalarValue, Selector,
@@ -159,6 +160,100 @@ struct Plan<'t> {
     template: &'t Template,
     form: &'t Form,
     bound: Arc<Bound>,
+    /// Where a host wants to know what was compared for every object.
+    compared: Option<Recorder>,
+}
+
+/// Records what a rule compared for each object it judges, for a host that
+/// asked for it ([`ObjectComparisons`]).
+struct Recorder {
+    to: ObjectComparisons,
+    rule: String,
+    /// The parameters the form's measured values are taken with.
+    measured_with: Arc<[String]>,
+}
+
+impl Plan<'_> {
+    /// Records what `object` was judged as, where a host asked; `comparison`
+    /// is made for that alone.
+    fn record(
+        &self,
+        object: &ObjectId,
+        verdict: JudgedAs,
+        comparison: impl FnOnce() -> Option<Comparison>,
+    ) {
+        if let Some(recorder) = &self.compared
+            && !stand_in(object)
+        {
+            recorder.to.record(ObjectComparison::new(
+                recorder.rule.clone(),
+                object.clone(),
+                verdict,
+                comparison(),
+                Arc::clone(&recorder.measured_with),
+            ));
+        }
+    }
+
+    /// Whether a host wants to know what was compared.
+    fn is_recorded(&self) -> bool {
+        self.compared.is_some()
+    }
+}
+
+/// Records what `object` was judged as by a check of a property the model
+/// states, none of whose limits is part of a measurement, where a host asked.
+fn record_stated(
+    context: &RuleContext<'_>,
+    rule: &CompiledRule,
+    object: &ObjectId,
+    verdict: JudgedAs,
+    comparison: impl FnOnce() -> Option<Box<Comparison>>,
+) {
+    if let Some(to) = context.services.get::<ObjectComparisons>() {
+        to.record(ObjectComparison::new(
+            rule.id.to_string(),
+            object.clone(),
+            verdict,
+            comparison().map(|made| *made),
+            Arc::default(),
+        ));
+    }
+}
+
+/// How a bound's verdict judges.
+fn judged_as(verdict: &Verdict) -> JudgedAs {
+    match verdict {
+        Verdict::Pass => JudgedAs::Passed,
+        Verdict::Fail(_) => JudgedAs::Failed,
+        Verdict::Undecided(_) => JudgedAs::NotEvaluated,
+    }
+}
+
+/// The rule parameters the measured names and lists of `form` are written
+/// with (`…=@name`), of those `stated`.
+fn measured_with(form: &Form, stated: &BTreeMap<String, ParameterValue>) -> Arc<[String]> {
+    fn collect(json: &Json, names: &mut std::collections::BTreeSet<String>) {
+        match json {
+            Json::String(text) => {
+                for part in text.split("=@").skip(1) {
+                    let end = part
+                        .find(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                        .unwrap_or(part.len());
+                    names.insert(part[..end].to_owned());
+                }
+            }
+            Json::Array(items) => items.iter().for_each(|item| collect(item, names)),
+            Json::Object(fields) => fields.values().for_each(|item| collect(item, names)),
+            _ => {}
+        }
+    }
+    let mut names = std::collections::BTreeSet::new();
+    if let Ok(json) = serde_json::to_value(form) {
+        collect(&json, &mut names);
+    }
+    names.retain(|name| stated.contains_key(name));
+    names.into_iter().collect()
 }
 
 /// What binding a rule into its template comes to. A pure function of the
@@ -382,6 +477,7 @@ fn plan<'t>(
         template,
         form: &template.forms[bound.form],
         bound,
+        compared: None,
     })
 }
 
@@ -1871,6 +1967,29 @@ fn truth_compared(
     crate::deciding::decided(expression, name, &evaluation).map(Box::new)
 }
 
+/// How the truth `name` judges, and the one comparison that made it so, for a
+/// host that wants to know of every object.
+fn truth_judged(
+    plan: &Plan<'_>,
+    name: &str,
+    read: &Read,
+    leaves: &mut ObjectLeaves<'_>,
+) -> (JudgedAs, Option<Comparison>) {
+    let verdict = match read.values.get(name) {
+        Some(Value::Boolean(true)) => JudgedAs::Passed,
+        Some(Value::Boolean(false)) => JudgedAs::Failed,
+        _ => JudgedAs::NotEvaluated,
+    };
+    let made = plan.values().find(|(step, _)| step.name == name);
+    let made = made.and_then(|(_, expression)| {
+        let (evaluation, _) = axioval_engine::expression::budget::built(|| {
+            axioval_engine::expression::evaluate_compared(expression, name, leaves)
+        });
+        crate::deciding::judged(expression, name, &evaluation)
+    });
+    (verdict, made)
+}
+
 /// What the plan's value `name` reads, as a finding states it.
 fn compared_by(plan: &Plan<'_>, name: &str) -> Compared {
     plan.values()
@@ -3199,6 +3318,9 @@ fn judge_checks_in(
             ));
             continue;
         };
+        plan.record(&object.id, judged_as(&judged.verdict), || {
+            compared(plan, &checked, &judged)
+        });
         checked.bounds = Some((judged.minimum, judged.maximum));
         let related = check
             .related
@@ -3848,16 +3970,22 @@ fn judge_object(
         });
     let checks = judge_checks(plan, &read, context, object, &mut leaves);
     if let Decision::Proportion(decided) = decision {
-        let outcome = proportion::judged(plan, read, (decided.provided, decided.required), related)
-            .unwrap_or_else(|| {
-                Outcome::Open(
-                    NotEvaluatedReason::InvalidEvidence,
-                    message!(
-                        "{template}: a count the decision reads is no count",
-                        template = plan.template.name
-                    ),
-                )
-            });
+        let outcome = proportion::judged(
+            plan,
+            &object.id,
+            read,
+            (decided.provided, decided.required),
+            related,
+        )
+        .unwrap_or_else(|| {
+            Outcome::Open(
+                NotEvaluatedReason::InvalidEvidence,
+                message!(
+                    "{template}: a count the decision reads is no count",
+                    template = plan.template.name
+                ),
+            )
+        });
         return Judgement {
             outcome,
             row,
@@ -3873,6 +4001,10 @@ fn judge_object(
         };
     }
     if let Decision::Holds { value } = decision {
+        if plan.is_recorded() {
+            let (verdict, comparison) = truth_judged(plan, value, &read, &mut leaves);
+            plan.record(&object.id, verdict, || comparison);
+        }
         let outcome = match read.values.get(value) {
             Some(Value::Boolean(true)) => Outcome::Passed,
             Some(Value::Boolean(false)) => Outcome::Finding {
@@ -3925,6 +4057,15 @@ fn judge_object(
             }
             Err((reason, why)) => Outcome::Open(reason, why),
         };
+        let verdict = match outcome {
+            Outcome::Passed => JudgedAs::Passed,
+            Outcome::Finding { .. } => JudgedAs::Failed,
+            _ => JudgedAs::NotEvaluated,
+        };
+        plan.record(&object.id, verdict, || {
+            let made = comparison.compared(stated.as_ref(), compared_by(plan, value));
+            made.map(|made| *made)
+        });
         return Judgement {
             outcome,
             row,
@@ -3944,6 +4085,9 @@ fn judge_object(
             checks,
         };
     };
+    plan.record(&object.id, judged_as(&judged.verdict), || {
+        compared(plan, &read, &judged)
+    });
     read.bounds = Some((judged.minimum, judged.maximum));
     if undecided > 0
         && let Some(scope) = scope
@@ -4419,7 +4563,7 @@ pub(crate) fn run(
         }
         selected = Some((objects, evaluation));
     }
-    let plan = match plan(template, plans, rule) {
+    let mut plan = match plan(template, plans, rule) {
         Ok(plan) => plan,
         Err((reason, message)) => {
             // A rule-scoped refusal names the capability; one reported per
@@ -4477,6 +4621,14 @@ pub(crate) fn run(
             services.message.to_owned(),
         );
     }
+    plan.compared = context
+        .services
+        .get::<ObjectComparisons>()
+        .map(|to| Recorder {
+            to: to.clone(),
+            rule: rule.id.to_string(),
+            measured_with: measured_with(plan.form, &plan.bound.parameters),
+        });
     let arguments = Arguments::of_rule(rule).planned(&plan.bound.measured);
     let mut ran = match read_once(&plan, context, &arguments) {
         Ok((once, opened)) => Ran {
@@ -5062,6 +5214,7 @@ pub fn fork(capability: &dyn RuleCapability, rule: &CompiledRule) -> Result<Fork
         template,
         form: &template.forms[binding.form],
         bound: Arc::new(binding),
+        compared: None,
     };
     // The checks applying to the rule: one that does not is never judged.
     let applying: Vec<usize> = (0..plan.form.checks.len())

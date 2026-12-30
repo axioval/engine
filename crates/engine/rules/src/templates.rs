@@ -39,7 +39,9 @@ use axioval_engine::{
     CapabilityEvaluation, CompiledRule, Deviation, MeasuredValues, Parallelism,
     ParameterDescriptor, ParameterType, RuleCapability, RuleContext,
 };
-use axioval_ir::contract::{AggregateSource, Expression, ParameterValue, ScalarValue, Selector};
+use axioval_ir::contract::{
+    AggregateSource, Expression, Label, ParameterValue, ScalarValue, Selector,
+};
 use axioval_ir::wording::Noted;
 use axioval_ir::{
     Evidence, NotEvaluatedReason, Object, ObjectId, PropertyValue, QuantityDimension, ReportColumn,
@@ -1163,6 +1165,13 @@ fn bound_read(
         Some(Some(filled)) => filled,
         _ => field.clone(),
     };
+    let label = match label {
+        Some(Label::Text(text)) => match filled(text) {
+            Some(filled) => filled.map(Label::Text),
+            None => label.clone(),
+        },
+        _ => label.clone(),
+    };
     let property = match filled(property) {
         Some(Some(filled)) => filled,
         // A required field dropped leaves no expression to bind into.
@@ -1178,7 +1187,7 @@ fn bound_read(
         property_set: optional(property_set),
         property,
         of: *of,
-        label: optional(label),
+        label,
     })
 }
 
@@ -4783,7 +4792,7 @@ fn read_step(
         return (
             Value::from_literal(value).map_err(|why| NotEvaluated {
                 path: root.to_owned(),
-                label: expression.label().map(str::to_owned),
+                label: expression.label().cloned(),
                 reason: Reason::Mismatch(why),
             }),
             Vec::new(),
@@ -5123,7 +5132,7 @@ pub fn fork(capability: &dyn RuleCapability, rule: &CompiledRule) -> Result<Fork
                 label: None,
             }),
             case_sensitive: true,
-            label: Some(message!("unless {unless}", unless = unless.value.name)),
+            label: Some(message!("unless {unless}", unless = unless.value.name).into()),
         })
         .collect();
     // Every check applying to the rule is required beside the form's own

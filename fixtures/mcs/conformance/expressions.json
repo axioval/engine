@@ -4272,6 +4272,68 @@
         "sha256:d2ba29c953f6d71fe87927ab519522cb962855b3937ef99b08be665246fd2b2e",
         "sha256:14e3e9a9cd92dd5913ac7e88fae67317f6430df7bc82d34341fdfb84a7a2cd94"
       ]
+    },
+    {
+      "id": "expressions-84",
+      "title": "a label in one text",
+      "base": "ramp",
+      "change": [
+        {"op": "add", "path": "/ruleset/root/rules/0/parameters/requirement/value/label", "value": "slope"}
+      ],
+      "valid": true,
+      "needs": "0.1.0",
+      "digests": [
+        "sha256:6777e6fac932eca8c762aca373a5f009c0ad11d9edc9ae8babd9cb511ef28039",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "expressions-85",
+      "title": "a label with a translation",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/label",
+          "value": {"default": "slope", "translations": {"de": "Neigung"}}
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:95d273c9ad991a8a6654e61913f64945973b76a9c52718c7b7dc885300db1b9b",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "expressions-86",
+      "title": "schemaVersion: a label with a translation needs format version 0.3.0",
+      "base": "ramp",
+      "change": [
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/label",
+          "value": {"default": "slope", "translations": {"de": "Neigung"}}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "expressions-87",
+      "title": "rule `ramp-slope` parameter `requirement`: a label with a blank text",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "add",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value/label",
+          "value": {"default": " ", "translations": {"de": "Neigung"}}
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
     }
   ]
 }

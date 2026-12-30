@@ -23,6 +23,10 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Added
 
+- An expression node's `label` takes a text with translations as well as one text.
+  Findings and explanations use the name in the language asked for, else the one
+  there is. **Breaking** for Rust hosts: a label is a `contract::Label`, and
+  `wording::Argument` has a `Named` (#672).
 - The catalogue states the `unit` a measured value's parameter is in: `m`, `m2`,
   `m3` or `deg`. Angles, areas, volumes and shares were listed as lengths
   or plain numbers; they have their own kind now, and `references` follows it. An

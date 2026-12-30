@@ -36,6 +36,11 @@ fn registry_signature(capability: &str) -> Value {
 /// Every object of `kind` in `model` checked against `requirement`: the saved
 /// result.
 fn check(name: &str, model: &str, kind: &str, requirement: &Value) -> Value {
+    check_with(name, model, kind, requirement, &[])
+}
+
+/// [`check`] with more arguments.
+fn check_with(name: &str, model: &str, kind: &str, requirement: &Value, more: &[&str]) -> Value {
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -76,6 +81,7 @@ fn check(name: &str, model: &str, kind: &str, requirement: &Value) -> Value {
         .args(["check", "--model", "model.ifc", "--geometry"])
         .args(["--definitions", "definitions.json"])
         .args(["--ruleset", "ruleset.json", "--report", "result.json"])
+        .args(more)
         .output()
         .unwrap();
     let text = std::fs::read_to_string(dir.join("result.json"))
@@ -489,4 +495,43 @@ fn a_railing_delivered_again_keeps_the_key_of_its_run() {
             );
         }
     }
+}
+
+/// #672: a finding calls a block by its name in the language asked for, and
+/// so does its explanation.
+#[test]
+fn a_finding_calls_a_block_by_its_name_in_the_language_asked_for() {
+    let text = model(&[slab([0.0, 4.0], [0.0, 4.0])], [0.0; 3], 0.0);
+    let requirement = json!({
+        "kind": "compare", "operator": "lessThanOrEquals",
+        "label": {"default": "thin enough", "translations": {"de": "dünn genug"}},
+        "left": {"kind": "property", "propertySet": "axioval:measured", "property": "extent_z",
+                 "label": {"default": "thickness", "translations": {"de": "Dicke"}}},
+        "right": {"kind": "literal", "value": {"type": "quantity", "value": 0.1, "unit": "m"}},
+    });
+    let result = check_with(
+        "label-in-german",
+        &text,
+        "IfcSlab",
+        &requirement,
+        &["--locale", "de"],
+    );
+    let finding = &result["report"]["findings"][0];
+    let english = finding["message"].as_str().unwrap();
+    assert!(english.contains("`thin enough`"), "{english}");
+    let german = finding["wording"]["translation"]["message"]
+        .as_str()
+        .unwrap();
+    assert!(
+        german.contains("`dünn genug`") && !german.contains("thin"),
+        "{german}"
+    );
+    let entries = finding["explanation"]["entries"].as_array().unwrap();
+    let left = entries
+        .iter()
+        .find(|entry| entry["path"] == "requirement.compare.left")
+        .unwrap();
+    assert_eq!(left["label"]["translations"]["de"], "Dicke");
+    let step = left["wording"]["translation"]["message"].as_str().unwrap();
+    assert!(step.starts_with("Dicke ("), "{step}");
 }

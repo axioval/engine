@@ -141,6 +141,15 @@ fn structure_serde_cannot_state_is_refused_by_validation() {
     );
     assert_eq!(
         invalid(
+            &json!({"kind": "null", "label": {"default": " ", "translations": {"de": "Höhe"}}})
+        ),
+        ExpressionError::Blank {
+            kind: "null",
+            field: "label"
+        }
+    );
+    assert_eq!(
+        invalid(
             &json!({"kind": "lookup", "table": "limits", "column": "maximum",
             "keys": {"height": {"kind": "null"}}, "steps": {"width": "upTo"}})
         ),
@@ -239,4 +248,19 @@ fn size_and_aggregate_nesting_are_bounded() {
             "value": {"kind": "aggregate", "function": "any",
                 "over": {"kind": "path", "path": ["Hosts"]}, "value": {"kind": "null"}}}}});
     assert_eq!(invalid(&filtered), ExpressionError::AggregatesTooDeep);
+}
+
+/// A label in one text is written as that text, so its document keeps its
+/// digest; one with translations keeps them.
+#[test]
+fn a_label_is_one_text_or_one_with_translations() {
+    let localized = json!({"default": "slope", "translations": {"de": "Neigung"}});
+    for (label, translated) in [(json!("slope"), 0), (localized, 1)] {
+        let written = json!({"kind": "null", "label": label});
+        let read: Expression = serde_json::from_value(written.clone()).unwrap();
+        let named = read.label().unwrap();
+        assert_eq!(named.text(), "slope");
+        assert_eq!(named.translations().count(), translated);
+        assert_eq!(serde_json::to_value(&read).unwrap(), written);
+    }
 }

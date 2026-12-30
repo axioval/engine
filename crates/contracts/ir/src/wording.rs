@@ -29,6 +29,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::contract::Label;
 use crate::renumbering::Renumbering;
 use crate::{Date, DateTime, ObjectId, Report, RuleId, SourceId};
 
@@ -132,6 +133,15 @@ pub enum Argument {
     /// Words of the model, of a package or of a host, or a name the engine
     /// gives a parameter: never translated.
     Text { text: String },
+    /// A name a package's author gives in several languages: `text` as the
+    /// English message shows it, `translations` by language tag. A message
+    /// in a language none of them is in shows `default`, the text in the
+    /// package's own language.
+    Named {
+        text: String,
+        default: String,
+        translations: BTreeMap<String, String>,
+    },
     /// What a library the engine calls says, in that library's words: a
     /// translation quotes it and says so.
     Quoted { text: String },
@@ -482,6 +492,62 @@ impl<T: Display> Shown for Verbatim<T> {
         Raw::Known(Argument::Text {
             text: self.0.to_string(),
         })
+    }
+}
+
+/// The text `translations` hold in `locale`: under its own tag, or else
+/// under that of a region (`de-AT` for German).
+fn translated(translations: &BTreeMap<String, String>, locale: Locale) -> Option<&str> {
+    let tag = locale.tag();
+    let language = |stated: &str| stated.split('-').next().unwrap_or_default().to_owned();
+    translations
+        .iter()
+        .find(|(stated, _)| stated.eq_ignore_ascii_case(tag))
+        .or_else(|| {
+            translations
+                .iter()
+                .find(|(stated, _)| language(stated).eq_ignore_ascii_case(tag))
+        })
+        .map(|(_, text)| text.as_str())
+}
+
+/// An author's name for something as a message states it, `around` it on both
+/// sides in every language.
+fn named(label: &Label, around: &str) -> Argument {
+    let whole = |text: &str| format!("{around}{text}{around}");
+    let translations: BTreeMap<String, String> = label
+        .translations()
+        .map(|(tag, text)| (tag.to_owned(), whole(text)))
+        .collect();
+    let default = whole(label.text());
+    if translations.is_empty() {
+        return Argument::Text { text: default };
+    }
+    Argument::Named {
+        text: translated(&translations, Locale::En)
+            .unwrap_or(&default)
+            .to_owned(),
+        default,
+        translations,
+    }
+}
+
+/// `label` between backticks, noted as what it is in each language.
+#[must_use]
+pub fn ticked(label: &Label) -> String {
+    shown(named(label, "`"))
+}
+
+/// In English where the author translated it, else in the package's own
+/// language.
+impl Display for Label {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&simple(&named(self, ""), Locale::En))
+    }
+}
+impl Shown for Label {
+    fn shown_as(&self, _: Option<usize>) -> Raw {
+        Raw::Known(named(self, ""))
     }
 }
 
@@ -1411,6 +1477,14 @@ fn simple(argument: &Argument, locale: Locale) -> String {
         }
         Argument::Object { object } => written(object),
         Argument::Text { text } => text.clone(),
+        Argument::Named { text, .. } if locale == Locale::En => text.clone(),
+        Argument::Named {
+            default,
+            translations,
+            ..
+        } => translated(translations, locale)
+            .unwrap_or(default)
+            .to_owned(),
         Argument::Quoted { text } => match locale {
             Locale::En => text.clone(),
             Locale::De => format!("„{text}“ (Meldung der Programmbibliothek)"),
@@ -2021,6 +2095,48 @@ mod tests {
         // Gone, nothing naming it can be written.
         let gone = Renumbering::new(numbered("#7"), numbered("#8"));
         assert!(!noted.renumbered(&gone).1.contains_key(&written));
+    }
+
+    /// An author's name for a value: in the language asked for, or else in
+    /// the author's own; English where it is stated, whatever is the default.
+    #[test]
+    fn a_name_in_several_languages_is_told_in_each() {
+        let recording = Recording::start();
+        let label = |default: &str, others: &[(&str, &str)]| {
+            Label::from(crate::contract::LocalizedText {
+                default: default.to_owned(),
+                translations: others
+                    .iter()
+                    .map(|(tag, text)| ((*tag).to_owned(), (*text).to_owned()))
+                    .collect(),
+            })
+        };
+        let slope = label("slope", &[("de", "Neigung")]);
+        let width = label("Breite", &[("en", "width"), ("fr", "largeur")]);
+        let austrian = label("height", &[("de-AT", "Höhe"), ("de", " ")]);
+        let plain = Label::from("cover");
+        let messages: Vec<String> = [&slope, &width, &austrian, &plain]
+            .map(|label| {
+                message!(
+                    "{height} m above {floor}: {why}",
+                    height = 2,
+                    floor = label,
+                    why = ticked(label)
+                )
+            })
+            .to_vec();
+        assert_eq!(messages[0], "2 m above slope: `slope`");
+        assert_eq!(messages[1], "2 m above width: `width`");
+        let (german, _) = worded(&messages, &recording);
+        assert_eq!(
+            german,
+            [
+                "2 m über Neigung: `Neigung`",
+                "2 m über Breite: `Breite`",
+                "2 m über Höhe: `Höhe`",
+                "2 m über cover: `cover`",
+            ]
+        );
     }
 
     fn worded(messages: &[String], recording: &Recording) -> (Vec<String>, Gaps) {

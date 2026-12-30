@@ -759,7 +759,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -789,7 +789,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -814,7 +814,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -866,7 +866,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -896,7 +896,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -938,7 +938,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -996,7 +996,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1056,7 +1056,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1122,7 +1122,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1150,7 +1150,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1208,7 +1208,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1237,7 +1237,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1270,7 +1270,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1311,7 +1311,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1338,7 +1338,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1376,7 +1376,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1423,7 +1423,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1468,7 +1468,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1511,7 +1511,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1549,7 +1549,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1578,7 +1578,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1619,7 +1619,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1646,7 +1646,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1679,7 +1679,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1712,7 +1712,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1745,7 +1745,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1778,7 +1778,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1811,7 +1811,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1840,7 +1840,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1869,7 +1869,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1902,7 +1902,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1935,7 +1935,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -1969,7 +1969,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2009,7 +2009,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2049,7 +2049,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2086,7 +2086,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2114,7 +2114,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2144,7 +2144,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2174,7 +2174,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2204,7 +2204,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2233,7 +2233,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2262,7 +2262,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2291,7 +2291,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2330,7 +2330,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2365,7 +2365,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2403,7 +2403,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2460,7 +2460,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2511,7 +2511,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2566,7 +2566,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2620,7 +2620,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2649,7 +2649,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2678,7 +2678,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2708,7 +2708,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2738,7 +2738,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2768,7 +2768,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2798,7 +2798,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2831,7 +2831,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2860,7 +2860,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2889,7 +2889,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2918,7 +2918,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2952,7 +2952,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -2992,7 +2992,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -3026,7 +3026,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -3058,7 +3058,7 @@
             "label": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/NonBlankText"
+                  "$ref": "#/$defs/Label"
                 },
                 {
                   "type": "null"
@@ -3369,6 +3369,18 @@
       ],
       "type": "string",
       "x-since": "0.3.0"
+    },
+    "Label": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/NonBlankText"
+        },
+        {
+          "$ref": "#/$defs/LocalizedText",
+          "x-since": "0.3.0"
+        }
+      ],
+      "description": "What an author calls a node of an expression: one text, or a text with translations."
     },
     "LocalizedText": {
       "additionalProperties": false,

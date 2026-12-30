@@ -213,7 +213,9 @@ fn shown(evaluation: &Evaluation) -> BTreeMap<String, String> {
     let mut shown = BTreeMap::new();
     for step in &evaluation.trace {
         if let (Some(label), Some(value)) = (&step.label, &step.value) {
-            shown.entry(label.clone()).or_insert_with(|| value.clone());
+            shown
+                .entry(label.text().to_owned())
+                .or_insert_with(|| value.clone());
         }
     }
     shown
@@ -264,7 +266,7 @@ fn descend(
     value: &dyn Fn(&str) -> Option<String>,
 ) -> (String, String) {
     let name = match expression.label() {
-        Some(label) => format!("`{label}`"),
+        Some(label) => axioval_ir::wording::ticked(label),
         None => message!("`{path}` ({kind})", path, kind = expression.kind()),
     };
     let is = |path: &str, wanted: &str| value(path).as_deref() == Some(wanted);

@@ -991,7 +991,7 @@ impl Scopes {
             selector: Box::new(axioval_ir::contract::Selector::Expression {
                 expression: Box::new(Expression::Parameter {
                     name: SELECTION.to_owned(),
-                    label: Some("the objects the rule selects in the scope".to_owned()),
+                    label: Some("the objects the rule selects in the scope".into()),
                 }),
             }),
         }
@@ -2092,7 +2092,7 @@ impl Form {
             .filter(|unless| unless.guard)
             .map(|unless| Expression::IsDefined {
                 operand: boxed(value(unless.value.name, &unless.value.expression)),
-                label: Some(message!("guard {unless}", unless = unless.value.name)),
+                label: Some(message!("guard {unless}", unless = unless.value.name).into()),
             })
             .collect();
         let decided = if self.unless.iter().all(|unless| unless.guard) {
@@ -2122,7 +2122,7 @@ impl Form {
                             label: None,
                         }),
                         case_sensitive: true,
-                        label: Some(message!("unless {unless}", unless = unless.value.name)),
+                        label: Some(message!("unless {unless}", unless = unless.value.name).into()),
                     });
                     Expression::And {
                         operands: terms,
@@ -2191,7 +2191,7 @@ impl Form {
             Some(Derived::Difference(difference)) => Expression::Subtract {
                 left: boxed(inline(difference.minuend)),
                 right: boxed(inline(difference.subtrahend)),
-                label: Some(name.to_owned()),
+                label: Some(name.into()),
             },
             Some(Derived::Ratio {
                 numerator,
@@ -2200,7 +2200,7 @@ impl Form {
             }) => Expression::Divide {
                 left: boxed(inline(numerator)),
                 right: boxed(inline(denominator)),
-                label: Some(name.to_owned()),
+                label: Some(name.into()),
             },
             // The value as read: a part that cannot be read leaves the
             // evaluator's sum not evaluated.
@@ -2676,11 +2676,9 @@ impl Comparison {
                 label: None,
             }),
             case_sensitive: true,
-            label: Some(message!(
-                "`{operator}` is `{word}`",
-                operator = self.operator,
-                word
-            )),
+            label: Some(
+                message!("`{operator}` is `{word}`", operator = self.operator, word).into(),
+            ),
         };
         let mut branches: Vec<axioval_ir::contract::Branch> = self
             .presence
@@ -2707,10 +2705,13 @@ impl Comparison {
                         operands: vec![
                             Expression::IsDefined {
                                 operand: boxed(parameter(target.parameter)),
-                                label: Some(message!(
-                                    "`{parameter}` is stated",
-                                    parameter = target.parameter
-                                )),
+                                label: Some(
+                                    message!(
+                                        "`{parameter}` is stated",
+                                        parameter = target.parameter
+                                    )
+                                    .into(),
+                                ),
                             },
                             names(operation.word),
                         ],

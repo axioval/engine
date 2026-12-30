@@ -580,9 +580,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "value": {
@@ -604,9 +608,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -624,9 +632,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "of": {
@@ -665,9 +677,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "name": {
@@ -689,9 +705,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "name": {
@@ -723,9 +743,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "steps": {
@@ -768,9 +792,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "table": {
@@ -813,9 +841,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "rowKey": {
@@ -867,9 +899,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -890,9 +926,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "standsIn": {
@@ -927,9 +967,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -950,9 +994,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operands": {
@@ -976,9 +1024,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operands": {
@@ -1009,9 +1061,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -1030,9 +1086,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "left": {
@@ -1062,9 +1122,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "left": {
@@ -1100,9 +1164,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "low": {
@@ -1135,9 +1203,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -1169,9 +1241,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -1200,9 +1276,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -1224,9 +1304,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -1257,9 +1341,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -1279,9 +1367,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operands": {
@@ -1305,9 +1397,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "left": {
@@ -1332,9 +1428,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "left": {
@@ -1359,9 +1459,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "left": {
@@ -1386,9 +1490,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "left": {
@@ -1414,9 +1522,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -1437,9 +1549,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -1460,9 +1576,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operands": {
@@ -1486,9 +1606,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operands": {
@@ -1513,9 +1637,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -1541,9 +1669,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -1575,9 +1707,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -1608,9 +1744,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -1638,9 +1778,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -1660,9 +1804,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -1684,9 +1832,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -1708,9 +1860,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -1732,9 +1888,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -1756,9 +1916,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -1780,9 +1944,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -1804,9 +1972,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "x": {
@@ -1835,9 +2007,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -1864,9 +2040,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -1895,9 +2075,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "over": {
@@ -1943,9 +2127,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "over": {
@@ -1985,9 +2173,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "over": {
@@ -2030,9 +2222,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "over": {
@@ -2076,9 +2272,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -2100,9 +2300,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -2124,9 +2328,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "rule": {
@@ -2148,9 +2356,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "rule": {
@@ -2172,9 +2384,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "rule": {
@@ -2196,9 +2412,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "rule": {
@@ -2219,9 +2439,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operands": {
@@ -2246,9 +2470,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -2269,9 +2497,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -2292,9 +2524,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -2315,9 +2551,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -2343,9 +2583,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -2375,9 +2619,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "operand": {
@@ -2402,9 +2650,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "to": {
@@ -2427,9 +2679,13 @@
               "type": "string"
             },
             "label": {
-              "type": [
-                "string",
-                "null"
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Label"
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "months": {
@@ -2650,6 +2906,19 @@
           "type": "string"
         }
       ]
+    },
+    "Label": {
+      "anyOf": [
+        {
+          "description": "One text for every language.",
+          "type": "string"
+        },
+        {
+          "$ref": "#/$defs/LocalizedText",
+          "description": "A text in the package's own language, with translations: boxed, so an\nexpression's nodes stay as small as one text leaves them."
+        }
+      ],
+      "description": "What an author calls a node of an expression: one text, or a text with\ntranslations.\n\nOne text is written as it is, so a document that states no translation\nkeeps its bytes and its digest."
     },
     "LocalizedText": {
       "additionalProperties": false,

@@ -3,7 +3,7 @@
 //! The language is total. It has no loops, no recursion, no user-defined
 //! functions and no package-provided code, so evaluating a finite tree
 //! always terminates. The engine evaluates it; this module only states it.
-use super::{ParameterValue, Selector};
+use super::{Label, ParameterValue, Selector};
 use crate::{Date, DateTime};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -36,12 +36,12 @@ pub enum Expression {
     Literal {
         value: ScalarValue,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// The source states no value.
     Null {
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// A property of the object in scope, as a property selector names it;
     /// `axioval:measured` names carry their parameters
@@ -59,19 +59,19 @@ pub enum Expression {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         of: Option<PropertyScope>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// A parameter of the rule, by name.
     Parameter {
         name: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// A derived value the ruleset names.
     Derived {
         name: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// The `column` cell of the most specific row of the `table` parameter
     /// whose key columns match `keys`, as `keyed-limit` selects a row.
@@ -87,7 +87,7 @@ pub enum Expression {
         steps: BTreeMap<String, KeySide>,
         column: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// The `column` cell of the `table` parameter at `key` of its numeric
     /// key column `keyColumn`, interpolated linearly between the two rows
@@ -103,7 +103,7 @@ pub enum Expression {
         #[serde(default, skip_serializing_if = "is_false")]
         clamp: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// The `column` cell of the `table` parameter at two keys, `rowKey` in
     /// the key column `rowKeyColumn` and `columnKey` in `columnKeyColumn`:
@@ -134,7 +134,7 @@ pub enum Expression {
         #[serde(default, skip_serializing_if = "is_false")]
         clamp: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// The `column` value of the entry of the ruleset's catalogue
     /// `catalogue` whose key equals `key` exactly (a material name, a
@@ -155,7 +155,7 @@ pub enum Expression {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         at: Option<Box<Expression>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// A value a context zone supplied beside the model states (#324),
     /// such as the snow load zone of a zone map: of the zone named by its
@@ -173,35 +173,35 @@ pub enum Expression {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         value: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     Not {
         operand: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     And {
         operands: Vec<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     Or {
         operands: Vec<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// `antecedent → consequent`.
     Implies {
         antecedent: Box<Expression>,
         consequent: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     Xor {
         left: Box<Expression>,
         right: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// `left operator right`.
     Compare {
@@ -216,7 +216,7 @@ pub enum Expression {
         )]
         case_sensitive: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// `low ≤ operand ≤ high`, each bound inclusive unless stated
     /// otherwise.
@@ -237,7 +237,7 @@ pub enum Expression {
         )]
         high_inclusive: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// Whether `operand` equals one of `values`.
     OneOf {
@@ -250,7 +250,7 @@ pub enum Expression {
         )]
         case_sensitive: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// Whether `operand` equals none of `values`.
     NoneOf {
@@ -263,19 +263,19 @@ pub enum Expression {
         )]
         case_sensitive: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// Whether `operand` has a value: not `null`.
     IsDefined {
         operand: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// Whether `operand` is `null`.
     IsUndefined {
         operand: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// The `then` of the first branch whose `when` holds, else `else`. A
     /// ternary is the one-branch case.
@@ -284,65 +284,65 @@ pub enum Expression {
         #[serde(rename = "else")]
         otherwise: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// The first operand that is not `null`.
     Coalesce {
         operands: Vec<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     Add {
         left: Box<Expression>,
         right: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     Subtract {
         left: Box<Expression>,
         right: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     Multiply {
         left: Box<Expression>,
         right: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     Divide {
         left: Box<Expression>,
         right: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// Unary minus.
     Negate {
         operand: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     Abs {
         operand: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     Min {
         operands: Vec<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     Max {
         operands: Vec<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// `operand` rounded to the nearest multiple of `step`.
     Round {
         operand: Box<Expression>,
         step: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// `operand` rounded down: to the greatest whole number not above it,
     /// or with a `step` to the greatest multiple of `step` not above it.
@@ -351,7 +351,7 @@ pub enum Expression {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         step: Option<Box<Expression>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// `operand` rounded up: to the least whole number not below it, or
     /// with a `step` to the least multiple of `step` not below it.
@@ -360,12 +360,12 @@ pub enum Expression {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         step: Option<Box<Expression>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     Sqrt {
         operand: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// `base` raised to `exponent`, a plain number. A base with a unit
     /// takes a literal exponent that leaves whole unit exponents: the
@@ -374,50 +374,50 @@ pub enum Expression {
         base: Box<Expression>,
         exponent: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// Euler's number raised to a plain number.
     Exp {
         operand: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// The natural logarithm of a plain number.
     Ln {
         operand: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// The logarithm to base 10 of a plain number.
     Log10 {
         operand: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// The sine of a plane angle.
     Sin {
         operand: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// The cosine of a plane angle.
     Cos {
         operand: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// The tangent of a plane angle.
     Tan {
         operand: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// The plane angle of the vector `(x, y)`.
     Atan2 {
         y: Box<Expression>,
         x: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// A slope restated in another form: `1:12` as a ratio is `8.33` as a
     /// percentage and about `4.76°` as an angle.
@@ -426,7 +426,7 @@ pub enum Expression {
         from: SlopeForm,
         to: SlopeForm,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// `operand` restated in `unit` (`mm`, `cm`, `%`), a written unit of
     /// the same dimension: the same value, shown in that unit.
@@ -434,7 +434,7 @@ pub enum Expression {
         operand: Box<Expression>,
         unit: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// An aggregate over the objects `over` reaches from the object in
     /// scope, those `filter` (`where`) selects: `value` is evaluated with
@@ -448,7 +448,7 @@ pub enum Expression {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         value: Option<Box<Expression>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// The `value` of the member whose `by` is least, among the objects
     /// `over` reaches that `filter` (`where`) selects; `by` and `value` are
@@ -464,7 +464,7 @@ pub enum Expression {
         by: Box<Expression>,
         value: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// [`Expression::Argmin`] for the member whose `by` is greatest.
     Argmax {
@@ -474,7 +474,7 @@ pub enum Expression {
         by: Box<Expression>,
         value: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// `function` over the consecutive pairs of the members `over` reaches
     /// that `filter` (`where`) selects, ordered by `by` ascending (a station,
@@ -492,14 +492,14 @@ pub enum Expression {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         value: Option<Box<Expression>>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// `operand` evaluated with the earlier member of the pair in scope;
     /// only within the `value` of a [`Expression::Pairs`].
     Previous {
         operand: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// `operand` evaluated with the later member of the pair in scope (the
     /// one a `pairs` value reads anyway), so a pair can be written
@@ -507,7 +507,7 @@ pub enum Expression {
     Next {
         operand: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// How the rule `rule` of the same ruleset judged the object in scope:
     /// true when it passed it, false when it reported a finding about it,
@@ -517,21 +517,21 @@ pub enum Expression {
     RuleOutcome {
         rule: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// Whether the rule `rule` of the same ruleset selected the object in
     /// scope: true or false, and not evaluated when it could not decide.
     Selected {
         rule: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// How many findings the rule `rule` reported about the object in
     /// scope: 0 when it passed or did not select it.
     FindingCount {
         rule: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// The greatest graded deviation (how far a value misses its bound,
     /// relative to it) of the rule `rule`'s findings about the object in
@@ -539,33 +539,33 @@ pub enum Expression {
     Deviation {
         rule: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     Concat {
         operands: Vec<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// The number of characters of a text.
     Length {
         operand: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     Lower {
         operand: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     Upper {
         operand: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     Trim {
         operand: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// The part of a text the one capture group of `pattern` matches, the
     /// pattern matching the whole text as the `matches` comparison does;
@@ -581,7 +581,7 @@ pub enum Expression {
         )]
         case_sensitive: bool,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// The plain number the whole text states, in digits.
     ToNumber {
@@ -594,7 +594,7 @@ pub enum Expression {
         )]
         decimal_separator: DecimalSeparator,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// The whole days from one date to another, or from one date-time to
     /// another: negative where `to` is the earlier.
@@ -602,7 +602,7 @@ pub enum Expression {
         from: Box<Expression>,
         to: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
     /// The date or date-time a whole number of calendar months later, or
     /// earlier for a negative one; the last day of the month where it has
@@ -611,7 +611,7 @@ pub enum Expression {
         operand: Box<Expression>,
         months: Box<Expression>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        label: Option<String>,
+        label: Option<Label>,
     },
 }
 
@@ -991,7 +991,7 @@ impl Expression {
 
     /// The author's label, if the node carries one.
     #[must_use]
-    pub fn label(&self) -> Option<&str> {
+    pub fn label(&self) -> Option<&Label> {
         match self {
             Self::Literal { label, .. }
             | Self::Null { label }
@@ -1056,7 +1056,7 @@ impl Expression {
             | Self::Extract { label, .. }
             | Self::ToNumber { label, .. }
             | Self::DaysBetween { label, .. }
-            | Self::AddMonths { label, .. } => label.as_deref(),
+            | Self::AddMonths { label, .. } => label.as_ref(),
         }
     }
 
@@ -1509,7 +1509,7 @@ impl Expression {
             return Err(ExpressionError::TooDeep);
         }
         let kind = self.kind();
-        if self.label().is_some_and(|label| label.trim().is_empty()) {
+        if self.label().is_some_and(Label::is_blank) {
             return Err(ExpressionError::Blank {
                 kind,
                 field: "label",

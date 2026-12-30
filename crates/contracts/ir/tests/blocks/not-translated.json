@@ -1,0 +1,47 @@
+{
+  "expression": {
+    "kind": "not",
+    "operand": {
+      "kind": "property",
+      "propertySet": "axioval:measured",
+      "property": "distance;to=IfcDoor",
+      "label": {
+        "default": "way to the door",
+        "translations": {
+          "de": "Weg zur Tür"
+        }
+      }
+    },
+    "label": {
+      "default": "no way out",
+      "translations": {
+        "de": "kein Ausgang"
+      }
+    }
+  },
+  "blocks": {
+    "type": "expression.not",
+    "label": {
+      "default": "no way out",
+      "translations": {
+        "de": "kein Ausgang"
+      }
+    },
+    "inputs": {
+      "operand": {
+        "block": {
+          "type": "measured.distance",
+          "label": {
+            "default": "way to the door",
+            "translations": {
+              "de": "Weg zur Tür"
+            }
+          },
+          "fields": {
+            "to": "IfcDoor"
+          }
+        }
+      }
+    }
+  }
+}

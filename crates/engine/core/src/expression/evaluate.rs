@@ -20,7 +20,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use axioval_ir::contract::{
-    AggregateFunction, AggregateSource, Branch, Expression, ExpressionComparison, KeySide,
+    AggregateFunction, AggregateSource, Branch, Expression, ExpressionComparison, KeySide, Label,
     PropertyScope, ScalarValue, Selector, SlopeForm, TableRow,
 };
 use axioval_ir::{
@@ -383,7 +383,7 @@ pub struct NotEvaluated {
     /// Where in the expression, such as `requirement.and[2].compare.left`.
     pub path: String,
     /// The node's author label, if it carries one.
-    pub label: Option<String>,
+    pub label: Option<Label>,
     /// Why.
     pub reason: Reason,
 }
@@ -805,7 +805,7 @@ pub trait ExpressionContext {
         (
             Err(NotEvaluated {
                 path: value.1.to_owned(),
-                label: value.0.label().map(str::to_owned),
+                label: value.0.label().cloned(),
                 reason: Reason::Unreadable("pairs cannot be read here".into()),
             }),
             Vec::new(),
@@ -988,7 +988,7 @@ fn decimal(mut index: usize, buffer: &mut [u8; 20]) -> &str {
 fn fail(expression: &Expression, path: &str, reason: Reason) -> NotEvaluated {
     NotEvaluated {
         path: path.to_owned(),
-        label: expression.label().map(str::to_owned),
+        label: expression.label().cloned(),
         reason,
     }
 }
@@ -1016,7 +1016,7 @@ impl Evaluator<'_> {
         };
         if let (Some(label), Ok(value)) = (expression.label(), &outcome) {
             self.labelled
-                .entry(label.to_owned())
+                .entry(label.text().to_owned())
                 .or_insert_with(|| value.clone());
         }
         if !self.traced {
@@ -1034,7 +1034,7 @@ impl Evaluator<'_> {
             wording: None,
             path: path.to_owned(),
             kind: expression.kind().to_owned(),
-            label: expression.label().map(str::to_owned),
+            label: expression.label().cloned(),
             value,
             not_evaluated,
             deciding: false,

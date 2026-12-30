@@ -1,6 +1,7 @@
 //! Explanations of an expression's verdict, carried by the findings and
 //! not-evaluated outcomes of expression rules.
 
+use crate::contract::Label;
 use crate::wording::Verbatim;
 use serde::{Deserialize, Serialize};
 
@@ -30,7 +31,7 @@ pub struct ExplanationEntry {
     pub kind: String,
     /// The author's label, if the node carries one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub label: Option<String>,
+    pub label: Option<Label>,
     /// Its value, rendered with its unit and interval (`0.045..0.055 m`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<String>,
@@ -75,11 +76,7 @@ impl ExplanationEntry {
     #[must_use]
     pub fn describe(&self) -> String {
         let name = match &self.label {
-            Some(label) => message!(
-                "{label} ({path})",
-                label = Verbatim(label),
-                path = Verbatim(&self.path)
-            ),
+            Some(label) => message!("{label} ({path})", label, path = Verbatim(&self.path)),
             None => message!(
                 "{path} ({kind})",
                 path = Verbatim(&self.path),

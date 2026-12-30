@@ -318,7 +318,7 @@ impl Pairs {
                 }
                 Expression::And {
                     operands,
-                    label: Some(class.name.to_owned()),
+                    label: Some(class.name.into()),
                 }
             })
             .collect();

@@ -35,7 +35,7 @@ use serde_json::{Map, Value};
 
 use crate::MEASURED_SET;
 use crate::catalogue::{AGGREGATE_SOURCES, EXPRESSION_KINDS, Field, FieldKind, SELECTOR_KINDS};
-use crate::contract::{AggregateSource, Expression, Selector};
+use crate::contract::{AggregateSource, Expression, Label, Selector};
 use crate::measured::{
     MEASURED_MEMBERS, MEASURED_VALUES, MeasuredDescriptor, MeasuredError, parse, parse_members,
 };
@@ -65,7 +65,7 @@ pub struct Block {
     pub block_type: String,
     /// The author's label of an expression node.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub label: Option<String>,
+    pub label: Option<Label>,
     /// Scalar settings, by field name: operators, names, choices, flags,
     /// literal and parameter values, paths and measured parameters, each
     /// in its JSON form. A field the node leaves unstated is absent.
@@ -266,7 +266,7 @@ fn node_block(family: Family, json: &Value, path: &str) -> Result<Block, BlockEr
         match name.as_str() {
             "kind" => continue,
             "label" if family == Family::Expression => {
-                block.label = value.as_str().map(str::to_owned);
+                block.label = Label::deserialize(value).ok();
                 continue;
             }
             _ => {}
@@ -401,11 +401,15 @@ fn measured_block(json: &Value) -> Option<Block> {
         block_type: format!("{MEASURED_PREFIX}{}", descriptor.name),
         label: object
             .get("label")
-            .and_then(Value::as_str)
-            .map(str::to_owned),
+            .and_then(|label| Label::deserialize(label).ok()),
         fields,
         inputs: BTreeMap::new(),
     })
+}
+
+/// `label` as a document writes it.
+fn label_json(label: &Label) -> Value {
+    serde_json::to_value(label).unwrap_or_default()
 }
 
 fn members_block(json: &Value) -> Option<Block> {
@@ -504,7 +508,7 @@ fn node_json(family: Family, block: &Block, path: &str) -> Result<Value, BlockEr
         ));
     }
     if let Some(label) = &block.label {
-        object.insert("label".into(), Value::String(label.clone()));
+        object.insert("label".into(), label_json(label));
     }
     let json = Value::Object(object);
     family
@@ -640,7 +644,7 @@ fn measured_json(block: &Block, name: &str, path: &str) -> Result<Value, BlockEr
         object.insert("of".into(), of.clone());
     }
     if let Some(label) = &block.label {
-        object.insert("label".into(), Value::String(label.clone()));
+        object.insert("label".into(), label_json(label));
     }
     let json = Value::Object(object);
     Family::Expression

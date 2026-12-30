@@ -265,6 +265,17 @@ fn roles_tells_what_each_mapping_recognises() {
     let told: Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(told["roles"].as_array().unwrap().len(), 2);
     assert!(told["roles"].to_string().contains("\"stated\":false"));
+    assert!(told.get("objects").is_none(), "only when asked for");
+    let output = town.run(
+        "roles",
+        &["--json", "--objects", "--mapping", "ifc-mapping.json"],
+    );
+    let told: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let building = &told["objects"]["roles"]["v:building"];
+    assert_eq!(building["objects"][0]["mapping"], "m:ifc", "{told:#}");
+    assert_eq!(building["objects"].as_array().unwrap().len(), 1);
+    let kinds = told["objects"]["without_role"].as_array().unwrap();
+    assert_eq!(kinds.len(), told["without_role"].as_array().unwrap().len());
 }
 
 #[test]

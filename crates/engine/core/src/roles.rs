@@ -22,6 +22,7 @@ use axioval_ir::wording::Listed as _;
 use axioval_ir::{
     CheckedMapping, NotEvaluatedReason, Object, ObjectId, Project, RoleCount, SourceId, WithoutRole,
 };
+use serde::Serialize;
 use serde_json::Value;
 
 use crate::concepts::{ConceptCatalog, ObjectNature, TypeHierarchyServiceHandle};
@@ -795,11 +796,11 @@ impl Roles {
 
     /// The physical objects of `project` that surely have none of the roles
     /// derived, by source and kind.
-    pub(crate) fn without(
+    fn unrecognised<'p>(
         &self,
-        project: &Project,
+        project: &'p Project,
         hierarchy: Option<&TypeHierarchyServiceHandle>,
-    ) -> Vec<WithoutRole> {
+    ) -> BTreeMap<(&'p SourceId, &'p str), Vec<&'p ObjectId>> {
         let mut found: BTreeMap<(&SourceId, &str), Vec<&ObjectId>> = BTreeMap::new();
         for object in project.objects() {
             let source = &object.id.source;
@@ -822,6 +823,15 @@ impl Roles {
             }
         }
         found
+    }
+
+    /// [`Self::unrecognised`] as a report states them, with the first of each.
+    pub(crate) fn without(
+        &self,
+        project: &Project,
+        hierarchy: Option<&TypeHierarchyServiceHandle>,
+    ) -> Vec<WithoutRole> {
+        self.unrecognised(project, hierarchy)
             .into_iter()
             .map(|((source, kind), objects)| WithoutRole {
                 source: source.clone(),
@@ -831,4 +841,113 @@ impl Roles {
             })
             .collect()
     }
+
+    /// Every object of every role derived.
+    pub(crate) fn recognised(
+        &self,
+        project: &Project,
+        hierarchy: Option<&TypeHierarchyServiceHandle>,
+    ) -> Recognised {
+        let roles = self.mappings.roles.keys().filter_map(|role| {
+            let table = self.tables.get(role)?.get()?;
+            let mut recognised = RecognisedRole {
+                unstated: table.unstated.iter().cloned().collect(),
+                ..RecognisedRole::default()
+            };
+            for (object, told) in &table.objects {
+                let object = object.clone();
+                match told {
+                    Told::Has(package) => {
+                        let mapping = self.mappings.packages.get(*package)?.id.clone();
+                        let found = RecognisedObject { object, mapping };
+                        recognised.objects.push(found);
+                    }
+                    Told::Open(reason, why) => recognised.undecided.push(UndecidedObject {
+                        object,
+                        reason: reason.clone(),
+                        why: why.clone(),
+                    }),
+                }
+            }
+            recognised.objects.sort_by(|a, b| a.object.cmp(&b.object));
+            recognised.undecided.sort_by(|a, b| a.object.cmp(&b.object));
+            Some((role.clone(), recognised))
+        });
+        Recognised {
+            mappings: self.mappings.packages.clone(),
+            roles: roles.collect(),
+            without_role: self
+                .unrecognised(project, hierarchy)
+                .into_iter()
+                .map(|((source, kind), objects)| UnrecognisedKind {
+                    source: source.clone(),
+                    kind: kind.to_owned(),
+                    objects: objects.into_iter().cloned().collect(),
+                })
+                .collect(),
+        }
+    }
+}
+
+/// Which objects the mappings supplied with the models recognise, object by
+/// object ([`Runtime::recognise_session`](crate::Runtime::recognise_session)).
+/// As long as the model is: a report has the counts alone.
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[non_exhaustive]
+pub struct Recognised {
+    /// The packages of mappings, in the order they apply.
+    pub mappings: Vec<CheckedMapping>,
+    /// By the id of each role declared.
+    pub roles: BTreeMap<String, RecognisedRole>,
+    /// The physical objects that surely have no role, by source and by what
+    /// the source calls them.
+    pub without_role: Vec<UnrecognisedKind>,
+}
+
+/// The objects of one role ([`Recognised`]).
+#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[non_exhaustive]
+pub struct RecognisedRole {
+    /// Those that have it, by identity.
+    pub objects: Vec<RecognisedObject>,
+    /// Those that cannot be told, by identity.
+    pub undecided: Vec<UndecidedObject>,
+    /// The sources no mapping states it for: whether an object there that is
+    /// in neither list has it is not known.
+    pub unstated: Vec<SourceId>,
+}
+
+/// An object that has a role ([`RecognisedRole::objects`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
+pub struct RecognisedObject {
+    /// The object.
+    pub object: ObjectId,
+    /// The id of the package of mappings that says so.
+    pub mapping: String,
+}
+
+/// An object of which it cannot be told whether it has a role
+/// ([`RecognisedRole::undecided`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
+pub struct UndecidedObject {
+    /// The object.
+    pub object: ObjectId,
+    /// Why, as rules report it.
+    pub reason: NotEvaluatedReason,
+    /// Why, in words.
+    pub why: String,
+}
+
+/// The objects of one kind that have no role ([`Recognised::without_role`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
+pub struct UnrecognisedKind {
+    /// The source.
+    pub source: SourceId,
+    /// What the source calls them, such as `IfcBuildingElementProxy`.
+    pub kind: String,
+    /// All of them, by identity.
+    pub objects: Vec<ObjectId>,
 }

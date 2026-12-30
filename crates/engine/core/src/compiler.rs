@@ -145,6 +145,7 @@ pub fn compile(
         values: Arc::new(values),
         mappings: Arc::new(crate::roles::Mappings::declared(role_definitions)),
         every_role: false,
+        recognised: None,
         dependencies,
     })
 }
@@ -1031,6 +1032,7 @@ pub fn compile_rulesets(
         types: Arc::new(types),
         mappings: Arc::new(crate::roles::Mappings::declared(role_definitions)),
         every_role: false,
+        recognised: None,
         dependencies,
     })
 }

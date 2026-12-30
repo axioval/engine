@@ -133,5 +133,12 @@ It prints for each model and role how many objects have it, how many cannot be t
 and why, objects the model says are of another kind, and the physical objects without
 any role by what the model calls them, which is where the next entry of a mapping is
 to be found. `--json` prints it as data, `--geometry` measures bodies for mappings
-that ask about them. Hosts build the plan with `recognition_plan` and read
-`Report::roles` and `Report::without_role`.
+that ask about them. `--objects` adds the objects behind the counts: each that has a
+role with the mapping that says so, each that cannot be told with the reason, and all
+without a role.
+
+Hosts build the plan with `recognition_plan` and read `Report::roles` and
+`Report::without_role`. `Runtime::recognise_session` gives them the objects
+(`Recognised`), of that plan or of the one a check runs, for every role the packages
+declare, whether or not a rule names it. No rule runs for it, and the lists are not
+part of the report: they are as long as the model.

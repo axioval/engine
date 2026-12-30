@@ -18,7 +18,7 @@ use axioval_ir::wording::Listed as _;
 use std::{
     any::TypeId,
     collections::{BTreeMap, BTreeSet},
-    sync::Arc,
+    sync::{Arc, OnceLock},
 };
 
 pub use axioval_ir::NotEvaluatedReason;
@@ -1046,6 +1046,9 @@ pub struct ExecutionPlan {
     /// Whether every declared role is derived, named by a rule or not
     /// ([`recognition_plan`]).
     every_role: bool,
+    /// Where the objects of every role go, for a host that asked for them
+    /// ([`Runtime::recognise_session`]).
+    recognised: Option<Arc<OnceLock<Recognised>>>,
     /// The types the ruleset declares for its expressions' reads.
     types: Arc<expression::DeclaredTypes>,
     /// The rules each rule reads the outcomes of, through gates,
@@ -1741,7 +1744,10 @@ pub use revision::{
     KeptMark, KeptMeasurements, KeptQuantity, KeptStatistics, KeptUnit, MeasuredContent, Nameless,
     kept_computation,
 };
-pub use roles::{Mappings, ROLE_LOCATOR_PREFIX, Roles};
+pub use roles::{
+    Mappings, ROLE_LOCATOR_PREFIX, Recognised, RecognisedObject, RecognisedRole, Roles,
+    UndecidedObject, UnrecognisedKind,
+};
 pub use route_legs::{LegEntrance, RouteLeg, RouteLegs, RouteLegsRequest};
 pub use rule_outcomes::{ObjectVerdict, RuleOutcomes, RuleRecord, RuleVerdict, SelectorVerdict};
 pub use section::{
@@ -2319,6 +2325,33 @@ impl Runtime {
         self.run_in_session(session, plan).map(|(report, _)| report)
     }
 
+    /// Which objects of `session` the mappings supplied to `plan` recognise,
+    /// for every role its packages declare, whether or not a rule names it.
+    /// No rule runs. A host shows them in the model, or leads from the count of
+    /// undecided objects in a [`Report`] to the objects.
+    ///
+    /// `plan` is one a check runs, or one of the packages alone
+    /// ([`recognition_plan`]).
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::run_session`].
+    pub fn recognise_session(
+        &self,
+        session: &EvidenceSession,
+        mut plan: ExecutionPlan,
+    ) -> Result<Recognised, EngineError> {
+        let recognised = Arc::new(OnceLock::new());
+        plan.rules.clear();
+        plan.deferred.clear();
+        plan.dependencies.clear();
+        plan.refinements.clear();
+        plan.every_role = true;
+        plan.recognised = Some(Arc::clone(&recognised));
+        self.run_session(session, plan)?;
+        Ok(recognised.get().cloned().unwrap_or_default())
+    }
+
     fn run_in_session(
         &self,
         session: &EvidenceSession,
@@ -2708,6 +2741,10 @@ impl Runtime {
             report.roles = roles.counts(plan.roles_named(), (project, &type_systems), hierarchy);
             if plan.every_role {
                 report.without_role = roles.without(project, hierarchy);
+            }
+            if let Some(recognised) = &plan.recognised {
+                // One run, so nothing was set before.
+                let _ = recognised.set(roles.recognised(project, hierarchy));
             }
         }
         Ok((report, outcomes))

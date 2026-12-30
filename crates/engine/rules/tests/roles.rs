@@ -317,6 +317,59 @@ fn what_each_role_finds_is_told_without_a_rule() {
     assert_eq!(without.examples, [id("proxy")]);
 }
 
+/// The objects behind the counts, from a plan with rules or without (#702).
+#[test]
+fn which_objects_each_role_has_is_told_on_request() {
+    let registry = registry();
+    let mut rules = ruleset(vec![needs_rating(role("v:wall"))]);
+    rules.schema_version = "0.4.0".into();
+    rules.definition_packages.push("v:roles".into());
+    let definitions = definitions(&registry, &[EXISTS], &["wall"], &[], &[]);
+    let packages = [definitions, vocabulary()];
+    let plans = [
+        recognition_plan(&registry, &[vocabulary()]).unwrap(),
+        compile(&registry, &packages, &rules).unwrap(),
+    ];
+    for mut plan in plans {
+        plan.supply_mapping(&format()).unwrap();
+        let recognised = Runtime::new(self::registry())
+            .recognise_session(&session(model()), plan)
+            .unwrap();
+        let bearing = &recognised.roles["v:bearing"];
+        let objects = |role: &str| -> Vec<_> {
+            let objects = &recognised.roles[role].objects;
+            objects
+                .iter()
+                .map(|one| one.object.local_id.clone())
+                .collect()
+        };
+        assert_eq!(
+            (objects("v:bearing").len(), objects("v:wall").len()),
+            (1, 3)
+        );
+        assert_eq!(bearing.objects[0].mapping, recognised.mappings[0].id);
+        let [undecided] = &bearing.undecided[..] else {
+            panic!("{bearing:?}");
+        };
+        assert_eq!(undecided.object, id("silent"));
+        assert!(!undecided.why.is_empty() && bearing.unstated.is_empty());
+        let [kind] = &recognised.without_role[..] else {
+            panic!("{:?}", recognised.without_role);
+        };
+        assert_eq!(
+            (kind.kind.as_str(), &kind.objects[..]),
+            ("proxy", &[id("proxy")][..])
+        );
+    }
+    // Without a mapping nothing is known of any object.
+    let plan = recognition_plan(&registry, &[vocabulary()]).unwrap();
+    let recognised = Runtime::new(self::registry())
+        .recognise_session(&session(model()), plan)
+        .unwrap();
+    let wall = &recognised.roles["v:wall"];
+    assert!(wall.objects.is_empty() && wall.unstated.len() == 1);
+}
+
 #[test]
 fn what_a_mapping_cannot_say_is_refused_before_anything_runs() {
     let refused =

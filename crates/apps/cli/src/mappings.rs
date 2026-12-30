@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::path::PathBuf;
 
-use axioval::engine::{ExecutionPlan, Runtime};
+use axioval::engine::{ExecutionPlan, Recognised, Runtime};
 use axioval::ir::{CheckedMapping, Report, RoleCount, WithoutRole, message};
 use clap::Args;
 use serde::Serialize;
@@ -45,6 +45,10 @@ pub(crate) struct RolesArgs {
     /// Mesh the models' bodies, for mappings that measure.
     #[arg(long)]
     geometry: bool,
+    /// Tell each object as well: those that have a role and by which mapping,
+    /// those that cannot be told and why, and all without any role.
+    #[arg(long)]
+    objects: bool,
     /// Print the result as JSON.
     #[arg(long)]
     json: bool,
@@ -52,10 +56,13 @@ pub(crate) struct RolesArgs {
 
 /// What `axioval roles --json` prints.
 #[derive(Serialize)]
-struct Recognised<'a> {
+struct Counted<'a> {
     mappings: &'a [CheckedMapping],
     roles: &'a [RoleCount],
     without_role: &'a [WithoutRole],
+    /// With `--objects` alone.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    objects: Option<&'a Recognised>,
 }
 
 /// Tells what each role found. The outcome is passed where every role is
@@ -80,18 +87,27 @@ pub(crate) fn run(args: &RolesArgs) -> Result<Outcome, Box<dyn Error>> {
         .iter()
         .map(|(id, role)| (id.clone(), role.name.default.clone()))
         .collect();
-    let report = Runtime::new(registry).run_session(&session, plan)?;
+    let runtime = Runtime::new(registry);
+    let recognised = args
+        .objects
+        .then(|| runtime.recognise_session(&session, plan.clone()))
+        .transpose()?;
+    let report = runtime.run_session(&session, plan)?;
     if args.json {
         println!(
             "{}",
-            serde_json::to_string_pretty(&Recognised {
+            serde_json::to_string_pretty(&Counted {
                 mappings: &mappings,
                 roles: &report.roles,
                 without_role: &report.without_role,
+                objects: recognised.as_ref(),
             })?
         );
     } else {
         print(&report, &names);
+        if let Some(recognised) = &recognised {
+            print_objects(recognised);
+        }
     }
     let open = report
         .roles
@@ -102,6 +118,24 @@ pub(crate) fn run(args: &RolesArgs) -> Result<Outcome, Box<dyn Error>> {
     } else {
         Outcome::Passed
     })
+}
+
+fn print_objects(recognised: &Recognised) {
+    for (role, found) in &recognised.roles {
+        println!("{role}");
+        for one in &found.objects {
+            println!("  {} ({})", one.object, one.mapping);
+        }
+        for one in &found.undecided {
+            println!("  {}: {}", one.object, one.why);
+        }
+    }
+    for group in &recognised.without_role {
+        println!("{} {}", group.source, group.kind);
+        for object in &group.objects {
+            println!("  {object}");
+        }
+    }
 }
 
 fn print(report: &Report, names: &BTreeMap<String, String>) {

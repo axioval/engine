@@ -163,15 +163,12 @@ impl KeptAnswer {
         &self.0.request
     }
 
-    /// The objects the request names, in its order.
+    /// The objects the request names, in its order. A list to be searched, such
+    /// as every wall for the obstacles of a room, is left out here and in
+    /// [`Self::request`] and [`Self::answer`]: the answer holds for other lists
+    /// too, and [`Self::read`] tells which of them it was measured from.
     pub fn asked(&self) -> impl Iterator<Item = &ObjectId> {
         self.0.asked.iter().map(AsRef::as_ref)
-    }
-
-    /// The objects it was to be searched among beside them, such as the
-    /// obstacles of a room: every wall, as a rule.
-    pub fn among(&self) -> impl Iterator<Item = &ObjectId> {
-        self.0.list.iter().map(AsRef::as_ref)
     }
 
     /// The objects whose geometry it was measured from. Where

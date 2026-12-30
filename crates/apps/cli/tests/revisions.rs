@@ -906,7 +906,7 @@ fn sweep(
         }
         // What a host reads of it is of this revision, by its ids (#690).
         for answer in kept.answers_since(mark) {
-            for object in answer.asked().chain(answer.read()).chain(answer.among()) {
+            for object in answer.asked().chain(answer.read()) {
                 let id = object.local_id.trim_start_matches('#').parse().unwrap();
                 assert!(numbers.contains(&id), "{answer:?} names {object}");
             }

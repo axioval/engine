@@ -1668,7 +1668,12 @@ impl MetricRoutingServiceHandle {
         request.sound()?;
         self.climbing(Some(&request.connectors))?;
         self.bounding(request.targets.iter().chain([&request.origin]))?;
-        let found = self.0.route_legs(request)?;
+        let found = crate::revision::kept(
+            ("metric-routing", "route-legs"),
+            self.0.content(),
+            request,
+            || self.0.route_legs(request),
+        )?;
         found.answers(request)?;
         Ok(found)
     }

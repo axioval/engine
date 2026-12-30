@@ -224,12 +224,12 @@ fn exact_complete_no_placement_emits_native_circle_issue() {
     assert_eq!(outcome.findings().len(), 1);
     let finding = &outcome.findings()[0];
     // The proof's code, then what the absence leaves of the floor (#391):
-    // a circle of 1.12 m placed, one of 1.125 m proven absent, the free
+    // a circle of 1.119 m placed, one of 1.123 m proven absent, the free
     // floor and the chair taking it.
     assert_eq!(
         finding.message,
-        "NO_FREE_FLOOR_SPACE_FOR_CIRCLE: the largest free circle is between 1.12 m and \
-         1.125 m across, centred at (0 m, 0 m, 0 m); required 1.5 m; the free floor is 6.25 m²"
+        "NO_FREE_FLOOR_SPACE_FOR_CIRCLE: the largest free circle is between 1.119 m and \
+         1.123 m across, centred at (0 m, 0 m, 0 m); required 1.5 m; the free floor is 6.25 m²"
     );
     assert_eq!(finding.related, [ObjectId::new(source(), "chair").unwrap()]);
     let locators: Vec<&str> = finding
@@ -241,7 +241,7 @@ fn exact_complete_no_placement_emits_native_circle_issue() {
         "complete-search",
         "placement",
         "free-floor",
-        "axioval:free-floor:cad:model/room:largest=[1.12,1.125]:centre=[0,0,0]",
+        "axioval:free-floor:cad:model/room:largest=[1.119,1.123]:centre=[0,0,0]",
         "axioval:free-floor:cad:model/room:area=[6.25,6.25]",
     ] {
         assert!(locators.contains(&cited), "{cited} in {locators:?}");

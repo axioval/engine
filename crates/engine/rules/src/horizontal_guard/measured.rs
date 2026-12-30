@@ -28,13 +28,14 @@
 //! barriers (`barrier_share`), when `landing_fall` is within the fall
 //! allowed.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use axioval_engine::{
     Citation, GuardCandidate, GuardEdge, GuardEvidence, GuardSearch, GuardServiceHandle,
     LocalOrigin, MeasuredMember, MeasuredMemo, MeasuredProvider, Measurement, MemberFields,
-    MemberValue, NotEvaluatedReason, PropertyResolutionError, RuleContext,
+    MemberValue, NotEvaluatedReason, PropertyResolutionError, RuleContext, Sifted,
 };
 use axioval_ir::measured::{MeasuredArgument, MeasuredCall, MeasuredSelection};
 use axioval_ir::wording::Listed as _;
@@ -83,44 +84,38 @@ fn named(call: &MeasuredCall, key: &str) -> Option<Named> {
 
 /// What one search measured, for every surface it names.
 struct Measured {
-    /// The edges of each surface, every candidate the search does not
-    /// admit for its role removed.
-    edges: BTreeMap<ObjectId, Vec<GuardEdge>>,
+    /// What was measured, every candidate the search does not admit for its
+    /// role removed.
+    evidence: GuardEvidence,
+    /// The places in it of each surface's edges.
+    edges: BTreeMap<ObjectId, Vec<usize>>,
     /// Why a surface's edges could not be measured.
     refused: BTreeMap<ObjectId, String>,
-    evaluated: usize,
-    exact: bool,
-    locator: String,
 }
 
 impl Measured {
-    /// What `search` measured. Its edges are taken over, never copied: they
-    /// are most of what the search holds.
+    /// What `search` measured. Its edges are shared, never copied: they are
+    /// most of what the search holds.
     fn of(evidence: GuardEvidence, search: &GuardSearch) -> Self {
         let refused = search
             .surfaces()
             .iter()
             .filter_map(|surface| Some((surface.clone(), evidence.refusal(surface)?.to_owned())))
             .collect();
-        let evaluated = evidence.evaluated_surfaces();
-        let exact = evidence.evidence().exact;
-        let locator = evidence.evidence().locator.clone();
-        let mut edges: BTreeMap<ObjectId, Vec<GuardEdge>> = BTreeMap::new();
-        for edge in evidence.into_edges() {
-            let edge = admitted(edge, search);
+        let evidence = admitted(evidence, search);
+        let mut edges: BTreeMap<ObjectId, Vec<usize>> = BTreeMap::new();
+        for (at, edge) in evidence.edges().iter().enumerate() {
             match edges.get_mut(edge.surface()) {
-                Some(held) => held.push(edge),
+                Some(held) => held.push(at),
                 None => {
-                    edges.insert(edge.surface().clone(), vec![edge]);
+                    edges.insert(edge.surface().clone(), vec![at]);
                 }
             }
         }
         Self {
+            evidence,
             edges,
             refused,
-            evaluated,
-            exact,
-            locator,
         }
     }
 }
@@ -325,13 +320,14 @@ pub(super) fn edge_member(
     exact: bool,
     call: &MeasuredCall,
     edge: &GuardEdge,
+    sifted: &RefCell<Sifted>,
     at: &dyn Fn(&str) -> String,
 ) -> MeasuredMember {
-    let mut fields = edge_fields(call, edge, at);
+    let mut fields = edge_fields(call, edge, sifted, at);
     let possible = edge.at_most();
     if let Some(possible) = &possible {
         let because: Vec<String> = edge.because().iter().map(ToString::to_string).collect();
-        let most = edge_fields(call, possible, at);
+        let most = edge_fields(call, possible, sifted, at);
         for (name, value) in fields.iter_mut() {
             // An object that may stand there, but too tall to climb, is
             // none whichever it is.
@@ -399,9 +395,15 @@ fn climb_height(call: &MeasuredCall) -> Option<f64> {
     }
 }
 
-/// The fields of one edge, under the searches and gaps `call` states.
+/// The fields of one edge, under the searches and gaps `call` states;
+/// `sifted` is one for every edge of the same call.
 #[allow(clippy::too_many_lines)]
-fn edge_fields(call: &MeasuredCall, edge: &GuardEdge, at: &dyn Fn(&str) -> String) -> MemberFields {
+fn edge_fields(
+    call: &MeasuredCall,
+    edge: &GuardEdge,
+    sifted: &RefCell<Sifted>,
+    at: &dyn Fn(&str) -> String,
+) -> MemberFields {
     // Every filter is the capability's own, under the gaps the list states.
     let (barrier_gap, platform_gap) = (length(call, "barrier_gap"), length(call, "platform_gap"));
     let gap = coverage_gap(barrier_gap, platform_gap);
@@ -433,17 +435,20 @@ fn edge_fields(call: &MeasuredCall, edge: &GuardEdge, at: &dyn Fn(&str) -> Strin
         .cloned()
         .collect();
     let nearest = nearest_landing(edge);
-    let climbing = || {
-        edge.climbables()
-            .iter()
-            .filter(|climbable| may_climb(climbable, climb_distance, climb_side))
-    };
-    let climbable = climbing()
+    // Edges share the lists of what stands beside a barrier, and one test.
+    let climbing = edge
+        .climbables()
+        .sift(&mut sifted.borrow_mut(), &|climbable| {
+            may_climb(climbable, climb_distance, climb_side)
+        });
+    let climbable = climbing
+        .iter()
         .map(axioval_engine::ClimbableCandidate::top_offset_metres)
         .reduce(f64::min);
     // The first no taller than `climb_height`, as the capability names it.
     let defeating = climb_height(call).and_then(|most| {
-        climbing()
+        climbing
+            .iter()
             .find(|climbable| at_most(climbable.top_offset_metres(), most))
             .map(|climbable| climbable.element().clone())
     });
@@ -542,17 +547,20 @@ fn edges(
     let total = edges.len();
     let name = call.name();
     let origin = local_origin(context, &object.source);
+    let sifted = RefCell::default();
+    let exact = measured.evidence.evidence().exact;
     let mut members: Vec<MeasuredMember> = edges
         .iter()
         .enumerate()
         .map(|(index, edge)| {
+            let edge = &measured.evidence.edges()[*edge];
             let at = |field: &str| {
                 // Kept for every field of every edge: without spare room.
                 let mut locator = format!("{name}:{object}#{}/{total}:{field}", index + 1);
                 locator.shrink_to_fit();
                 locator
             };
-            let mut member = edge_member(measured.exact, call, edge, &at);
+            let mut member = edge_member(exact, call, edge, &sifted, &at);
             member
                 .fields
                 .extend(place_fields(call, edge, origin, unread, &at));
@@ -595,13 +603,13 @@ impl MeasuredProvider for GuardMeasures {
             ))
         })?;
         #[allow(clippy::cast_precision_loss)]
-        let count = measured.evaluated as f64;
+        let count = measured.evidence.evaluated_surfaces() as f64;
         Ok((
             interval(
                 (count, count),
                 None,
-                measured.exact,
-                measured.locator.clone(),
+                measured.evidence.evidence().exact,
+                measured.evidence.evidence().locator.clone(),
             ),
             Citation::default(),
         ))

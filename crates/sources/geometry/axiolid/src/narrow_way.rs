@@ -24,12 +24,12 @@ use axioval_engine::{NarrowPlace, NarrowWayRequest, NarrowWays, SweptDoor};
 use axioval_ir::{Evidence, ObjectId};
 
 use crate::driving::{
-    AxiolidDrivingService, JOINT, Surface, area, heights, meets, moved_extent, named,
+    AxiolidDrivingService, JOINT, Surface, about_all, area, heights, meets, moved_extent, named,
 };
 use crate::free_space::{
     Measuring, Near, Occupied, swept_rings, within_bounds, within_deviation, without_shape,
 };
-use crate::geometry::mesh_extent;
+use crate::geometry::{NOWHERE, mesh_extent};
 use crate::placement;
 use crate::planar::{self, Morphology, morphology, ring_area};
 use crate::walkable;
@@ -41,7 +41,7 @@ const LYING: f64 = 1.0e-4;
 
 /// How far apart in height two surfaces may lie where they meet and still be
 /// walked on over, in metres.
-const LEVEL: f64 = 0.05;
+pub(crate) const LEVEL: f64 = 0.05;
 
 /// A slice of a surface no higher than twice this is level, in metres: the
 /// hair a slice is cut wider by.
@@ -316,14 +316,13 @@ impl AxiolidDrivingService {
         }
         let mut left = Vec::new();
         for object in &request.continuing {
-            if self.geometry.has_no_body(object) {
-                continue;
-            }
-            let extent = self
-                .geometry
-                .mesh(object)
-                .and_then(mesh_extent)
-                .ok_or_else(|| self.geometry.why_no_mesh(object))?;
+            // Read without a note where it can be told apart below.
+            let extent = match self.geometry.occupied(object) {
+                Some(held) if held != NOWHERE => self.geometry.extent_unnoted(object),
+                _ if self.geometry.has_no_body(object) => continue,
+                _ => self.geometry.mesh(object).and_then(mesh_extent),
+            };
+            let extent = extent.ok_or_else(|| self.geometry.why_no_mesh(object))?;
             left.push((object, moved_extent(&extent, about)));
         }
         let mut next = 0;
@@ -352,6 +351,13 @@ impl AxiolidDrivingService {
             }
             left = kept;
             next += 1;
+        }
+        // The way goes on over none of the others. Nothing more is read of
+        // one that lies apart from it, so the answer holds while it does.
+        let slices = found.iter().flat_map(|surface| &surface.slices);
+        let region = about_all(slices, about, 2.0 * JOINT + LEVEL);
+        for (object, _) in left {
+            self.geometry.lies_apart(object, &region, false);
         }
         Ok(found)
     }

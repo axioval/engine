@@ -54,9 +54,9 @@ fn whole(evidence: &GuardEvidence) -> GuardEdge {
         all(GuardEdge::landings),
         edges
             .iter()
-            .flat_map(GuardEdge::climbables)
+            .flat_map(|edge| edge.climbables().iter())
             .cloned()
-            .collect(),
+            .collect::<Vec<_>>(),
     )
 }
 

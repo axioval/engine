@@ -22328,7 +22328,7 @@ fn with_geometry_a_curved_wall_with_a_flush_niche_is_measured() {
             assert!(
                 findings
                     .iter()
-                    .all(|(_, message)| message.contains("between 1.127 m and 1.133 m across")),
+                    .all(|(_, message)| message.contains("between 1.127 m and 1.131 m across")),
                 "{args:?} {centre}: {findings:?}"
             );
         }

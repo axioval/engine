@@ -127,7 +127,7 @@ impl RuleCapability for HorizontalGuard {
             }
         };
         let measured = match service.measure_guard_edges(search.clone()) {
-            Ok(measured) => measured,
+            Ok(measured) => admitted(measured, &search),
             Err(error) => {
                 evaluation.push_not_evaluated(unmeasured_reason(&error), error.to_string());
                 return evaluation;
@@ -157,8 +157,7 @@ impl RuleCapability for HorizontalGuard {
             if !surfaces.contains(edge.surface()) {
                 continue;
             }
-            let edge = admitted(edge.clone(), &search);
-            let Some(diagnosis) = edge_diagnosis(&edge, &policy) else {
+            let Some(diagnosis) = edge_diagnosis(edge, &policy) else {
                 continue;
             };
             grouped

@@ -183,7 +183,11 @@ Geometry evidence for any source, measured with the Axiolid kernel.
   stands there and, where a body is curved or unmeasured, what may
   (`GuardEdge::at_most`): bodies shrunk and grown by their deviation and the
   surface's, unmeasured ones anywhere in their certified boxes. Only an
-  admitted body without any box refuses the whole request (#605).
+  admitted body without any box refuses the whole request (#605). The
+  climbing aids of a barrier are one list every edge it reaches shares
+  (`Climbables`, #691): never copy them to an edge. A segment looks only at
+  the bodies and faces within reach of it (`Local::apart`, `Local::near`); a
+  landing's width alone reads the whole body.
 - `src/barrier.rs` answers `measure_barrier` (#628, #623): one barrier told
   apart into straight runs (`barrier/runs.rs`, along its own edges, never
   along the coordinate axes) and seen from the side. `barrier/free.rs` finds

@@ -17,14 +17,18 @@
 //! states a corner, every stretch ends there too, so none depends on where
 //! the outline starts (#621). Each edge says where it lies.
 
+use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
 
 use axiolid_core::Point2;
 use axiolid_overlay::{Polygon, Ring};
 use axioval_engine::edge_curves::{outermost, outline_edges};
+use axioval_engine::memory;
 use axioval_engine::{
-    ClimbableCandidate, GuardCandidate, GuardEdge, GuardError, GuardEvidence, GuardPlace,
-    GuardPossible, GuardRefusal, GuardSearch, GuardService, GuardSide, UnmeasuredBodies,
+    ClimbableCandidate, Climbables, GuardCandidate, GuardEdge, GuardError, GuardEvidence,
+    GuardPlace, GuardPossible, GuardRefusal, GuardSearch, GuardService, GuardSide,
+    UnmeasuredBodies,
 };
 use axioval_ir::{Evidence, ObjectId, SourceId};
 
@@ -172,11 +176,7 @@ impl AxiolidGuardService {
             let mut faces = triangles(mesh);
             faces.retain(|triangle| near(triangle, radius + deviation));
             if !faces.is_empty() {
-                found.push(Body {
-                    id,
-                    triangles: faces,
-                    known: Known::Within(deviation),
-                });
+                found.push(Body::new(id, faces, Known::Within(deviation)));
             }
         }
         for (id, _) in self.geometry.unmeasured() {
@@ -186,11 +186,7 @@ impl AxiolidGuardService {
             for part in self.geometry.certified_boxes(id).unwrap_or_default() {
                 let faces = box_triangles(&part);
                 if faces.iter().any(|triangle| near(triangle, radius)) {
-                    found.push(Body {
-                        id,
-                        triangles: faces,
-                        known: Known::Boxed,
-                    });
+                    found.push(Body::new(id, faces, Known::Boxed));
                 }
             }
         }
@@ -209,6 +205,7 @@ impl AxiolidGuardService {
     ) -> Result<GuardEvidence, GuardError> {
         let own: BTreeSet<ObjectId> = sides.iter().map(|side| side.surface().clone()).collect();
         self.placed(search, &own)?;
+        let ids = RefCell::default();
         let mut edges = Vec::with_capacity(sides.len());
         for side in sides {
             let surface = side.surface();
@@ -232,13 +229,10 @@ impl AxiolidGuardService {
                 climbables: &[],
                 barriers: &[],
                 inexact,
+                ids: &ids,
             };
             // Nothing of the surface itself catches a step off its side.
-            let body = Body {
-                id: surface,
-                triangles: Vec::new(),
-                known: Known::Within(side.within_metres()),
-            };
+            let body = Body::new(surface, Vec::new(), Known::Within(side.within_metres()));
             let (mut pieces, mut length) = (Vec::new(), 0.0);
             for pair in side.points().windows(2) {
                 let [a, b] = [pair[0], pair[1]].map(|[x, y, _]| Point2::new(x, y));
@@ -324,7 +318,7 @@ impl AxiolidGuardService {
             || bodies.iter().any(|body| !body.known.exact())
             || asked.climbables.iter().any(|shape| !shape.known.exact());
         let mut edges = Vec::new();
-        let mut aids: BTreeMap<(&ObjectId, bool), Vec<ClimbableCandidate>> = BTreeMap::new();
+        let mut aids: BTreeMap<(&ObjectId, bool), Arc<[ClimbableCandidate]>> = BTreeMap::new();
         // Every segment an opposite rim may lie on, whichever ring.
         let rims: Vec<(Point2, Point2)> = rings.iter().flat_map(ring_segments).collect();
         for run in rings.iter().flat_map(|ring| runs(ring, asked.search)) {
@@ -467,7 +461,7 @@ fn box_triangles((min, max): &Extent) -> Vec<Triangle> {
 struct Side {
     barriers: Vec<GuardCandidate>,
     landings: Vec<GuardCandidate>,
-    climbables: Vec<ClimbableCandidate>,
+    climbables: Climbables,
 }
 
 impl Side {
@@ -476,10 +470,10 @@ impl Side {
         asked: &Asked<'mesh>,
         (piece, along): (&Piece<'mesh>, [f64; 2]),
         may: bool,
-        aids: &mut BTreeMap<(&'mesh ObjectId, bool), Vec<ClimbableCandidate>>,
+        aids: &mut BTreeMap<(&'mesh ObjectId, bool), Arc<[ClimbableCandidate]>>,
     ) -> Result<(), GuardError> {
         let entry = GuardCandidate::try_new(
-            piece.id.clone(),
+            asked.shared(piece.id),
             piece.gap,
             piece.top,
             along,
@@ -500,16 +494,12 @@ impl Side {
         let near = match aids.entry((piece.id, may)) {
             std::collections::btree_map::Entry::Occupied(found) => found.into_mut(),
             std::collections::btree_map::Entry::Vacant(place) => {
-                place.insert(asked.climbing_aids(piece.id, may)?)
+                place.insert(asked.climbing_aids(piece.id, may)?.into())
             }
         };
         // Only a LOWER object helps defeat a barrier: something taller is a
         // barrier in its own right, not a step up to this one.
-        for aid in near.iter() {
-            if aid.top_offset_metres() < piece.top && !self.climbables.contains(aid) {
-                self.climbables.push(aid.clone());
-            }
-        }
+        self.climbables.add_below(near, piece.top);
         Ok(())
     }
 }
@@ -529,9 +519,22 @@ struct Asked<'a> {
     barriers: &'a [Shape<'a>],
     /// The bodies, or the surface, not known exactly.
     inexact: BTreeSet<&'a ObjectId>,
+    /// The ids told so far, each held once.
+    ids: &'a RefCell<BTreeMap<ObjectId, Arc<ObjectId>>>,
 }
 
 impl Asked<'_> {
+    /// `object`'s id, shared by every candidate of this measurement.
+    fn shared(&self, object: &ObjectId) -> Arc<ObjectId> {
+        let mut ids = self.ids.borrow_mut();
+        if let Some(held) = ids.get(object) {
+            return Arc::clone(held);
+        }
+        let held = Arc::new(object.clone());
+        ids.insert(object.clone(), Arc::clone(&held));
+        held
+    }
+
     /// By how much `body` is shrunk to where it surely is relative to the
     /// surface, or grown to where it may be; `None` where it surely is
     /// nowhere.
@@ -583,8 +586,8 @@ impl Asked<'_> {
                     aid.high
                 };
                 let found = ClimbableCandidate::try_new(
-                    aid.id.clone(),
-                    barrier.clone(),
+                    self.shared(aid.id),
+                    self.shared(barrier),
                     gap,
                     top - self.level + sign * (second + self.surface.up),
                     (aid.side - sign * 2.0 * second).max(0.0),
@@ -609,19 +612,20 @@ fn segment_pieces<'mesh>(
     bodies: &[Body<'mesh>],
 ) -> Vec<Piece<'mesh>> {
     let spacing = asked.search.sample_spacing_metres();
-    let mut pieces = Vec::new();
+    let mut pieces: Vec<Piece<'mesh>> = Vec::new();
+    // The places in `pieces` of each body's, as a barrier and as a landing.
+    let mut told: BTreeMap<(&'mesh ObjectId, bool), Vec<usize>> = BTreeMap::new();
     let mut push = |id: &'mesh ObjectId, span: &Span, width: Option<f64>| {
         // Told already as near and no lower, within a lesser reach.
         let (from, to) = (start + span.from, start + span.to);
-        if pieces.iter().any(|told: &Piece<'_>| {
-            told.id == id
-                && told.width.is_some() == width.is_some()
-                && told.from <= from
-                && told.to >= to
-                && told.top >= span.top
+        let told = told.entry((id, width.is_some())).or_default();
+        if told.iter().any(|at| {
+            let told = &pieces[*at];
+            told.from <= from && told.to >= to && told.top >= span.top
         }) {
             return;
         }
+        told.push(pieces.len());
         pieces.push(Piece {
             id,
             from,
@@ -637,11 +641,19 @@ fn segment_pieces<'mesh>(
         .iter()
         .filter_map(|body| {
             let grown = asked.grown(body.known, sure)?;
-            Some((body, local.faces(&body.triangles), grown))
+            // Most bodies at the surface are nowhere near this segment.
+            let reach = asked.search.candidate_radius_metres() + grown.plan.max(0.0);
+            if local.apart(&body.plan, reach) {
+                return None;
+            }
+            let faces = local.near(&body.triangles, reach);
+            (!faces.is_empty()).then_some((body, faces, grown))
         })
         .collect();
     let barrier =
         |body: &Body<'_>| asked.search.admits_barrier(body.id) && !asked.surfaces.contains(body.id);
+    // All of a body, also what lies beyond the reach: a landing's width.
+    let whole: Vec<OnceCell<Vec<_>>> = bodies.iter().map(|_| OnceCell::new()).collect();
     for reach in asked.search.reaches() {
         // How far each barrier is closed from the walking level up, all of
         // them together: a railing stands on its parapet.
@@ -673,6 +685,7 @@ fn segment_pieces<'mesh>(
                             push(body.id, &Span { top, ..*span }, Some(body.diagonal()));
                         }
                     } else if span.top <= highest {
+                        let faces = whole[index].get_or_init(|| local.faces(&body.triangles));
                         let width = along::width(faces, span, reach, spacing);
                         push(body.id, span, Some((width + 2.0 * grown.plan).max(0.0)));
                     }
@@ -692,16 +705,49 @@ fn segment_pieces<'mesh>(
     // Across an opening or a notch no wider than the reach, the surface
     // itself catches the step.
     let slack = if sure { -2.0 } else { 2.0 } * asked.surface.plan;
-    let faces = local.faces(&own.triangles);
+    let faces = OnceCell::new();
     for reach in asked.search.reaches().filter(|reach| reach + slack >= 0.0) {
         for mut span in local.across(rims, reach + slack) {
-            let width = along::width_across(&faces, &span, spacing);
+            let faces = faces.get_or_init(|| local.faces(&own.triangles));
+            let width = along::width_across(faces, &span, spacing);
             span.gap = (span.gap - slack).clamp(0.0, reach);
             push(own.id, &span, Some((width + slack).max(0.0)));
         }
     }
     pieces
 }
+
+/// The memory the edges of a surface with the outline `rings` may take, in
+/// bytes: an edge names what stands at it, a segment has about as many edges
+/// as bodies near it, and each is looked at by its triangles.
+///
+/// Where a body is not known exactly, the edge names what may stand there
+/// beside what surely does.
+fn needs(asked: &Asked<'_>, rings: &[Ring], bodies: &[Body<'_>]) -> u64 {
+    let told_twice = !asked.inexact.is_empty();
+    let reach = asked.search.candidate_radius_metres();
+    let (mut told, mut triangles) = (0_usize, 0_usize);
+    for (a, b) in rings.iter().flat_map(ring_segments) {
+        let Some(local) = Local::along(a, b, [asked.level; 2]) else {
+            continue;
+        };
+        let near = bodies.iter().filter(|body| !local.apart(&body.plan, reach));
+        let (mut count, mut faces) = (0_usize, 0_usize);
+        for body in near {
+            count += 1;
+            faces += body.triangles.len();
+        }
+        told = told.saturating_add(count.saturating_mul(count));
+        triangles = triangles.max(faces);
+    }
+    let bytes = told
+        .saturating_mul(CANDIDATE_BYTES * if told_twice { 4 } else { 2 })
+        .saturating_add(triangles.saturating_mul(2 * size_of::<Triangle>()));
+    u64::try_from(bytes).unwrap_or(u64::MAX)
+}
+
+/// What one candidate at one edge takes; its id is shared.
+const CANDIDATE_BYTES: usize = size_of::<GuardCandidate>();
 
 /// The parts of a ring walked as one, each a run of segments: the whole ring
 /// from its first point, or, where the search states a corner, every edge
@@ -821,20 +867,32 @@ struct Body<'mesh> {
     id: &'mesh ObjectId,
     triangles: Vec<Triangle>,
     known: Known,
+    /// Its box in plan, `(min_x, max_x, min_y, max_y)`.
+    plan: [f64; 4],
 }
 
-impl Body<'_> {
+impl<'mesh> Body<'mesh> {
+    fn new(id: &'mesh ObjectId, triangles: Vec<Triangle>, known: Known) -> Self {
+        let plan = triangles.iter().flatten().fold(
+            [f64::MAX, f64::MIN, f64::MAX, f64::MIN],
+            |[x0, x1, y0, y1], p| [x0.min(p.x), x1.max(p.x), y0.min(p.y), y1.max(p.y)],
+        );
+        Self {
+            id,
+            triangles,
+            known,
+            plan,
+        }
+    }
+
     fn low(&self) -> f64 {
         vertical_span(&self.triangles).map_or(f64::INFINITY, |(low, _)| low)
     }
 
     /// The longest way across it in plan.
     fn diagonal(&self) -> f64 {
-        let points = self.triangles.iter().flatten();
-        let (x, y) = points.fold(((f64::MAX, f64::MIN), (f64::MAX, f64::MIN)), |(x, y), p| {
-            ((x.0.min(p.x), x.1.max(p.x)), (y.0.min(p.y), y.1.max(p.y)))
-        });
-        (x.1 - x.0).hypot(y.1 - y.0)
+        let [x0, x1, y0, y1] = self.plan;
+        (x1 - x0).hypot(y1 - y0)
     }
 }
 
@@ -1016,9 +1074,12 @@ impl GuardService for AxiolidGuardService {
         let climbables = self.shapes(|id| search.admits_climbable(id) && !surfaces.contains(id));
         let barriers = self.shapes(|id| search.admits_barrier(id) && !surfaces.contains(id));
 
+        let ids = RefCell::default();
         let mut edges = Vec::new();
         let mut refused = Vec::new();
         let mut evaluated = 0usize;
+        // Held until all is measured: the edges of every surface are.
+        let mut admitted = Vec::new();
         for surface in &surfaces {
             let Some(mesh) = self.geometry.mesh(surface) else {
                 continue;
@@ -1046,11 +1107,7 @@ impl GuardService for AxiolidGuardService {
             evaluated += 1;
 
             let bodies = self.bodies(surface, &search, &surfaces);
-            let own = Body {
-                id: surface,
-                triangles: surface_triangles,
-                known: Known::Within(deviation),
-            };
+            let own = Body::new(surface, surface_triangles, Known::Within(deviation));
             let inexact = bodies
                 .iter()
                 .chain([&own])
@@ -1071,7 +1128,15 @@ impl GuardService for AxiolidGuardService {
                 climbables: &climbables,
                 barriers: &barriers,
                 inexact,
+                ids: &ids,
             };
+            match memory::admit(needs(&asked, &rings, &bodies)) {
+                Ok(step) => admitted.push(step),
+                Err(over) => {
+                    refused.push(GuardRefusal::new(surface.clone(), over.to_string()));
+                    continue;
+                }
+            }
             edges.extend(Self::ring_edges(&asked, &own, &rings, &bodies)?);
         }
 

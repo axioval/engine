@@ -380,7 +380,7 @@ impl AxiolidGeometry {
 
     /// Notes a question about `object`: on what is being measured for a
     /// later revision (#409) and on the left-out watch.
-    fn ask(&self, object: &ObjectId) {
+    pub(crate) fn ask(&self, object: &ObjectId) {
         revision::note_object(object);
         self.watch(object);
     }
@@ -1222,6 +1222,12 @@ impl AxiolidGeometry {
             None => 0.0,
         };
         Some((min.map(|v| v - deviation), max.map(|v| v + deviation)))
+    }
+
+    /// The extent of `object`'s mesh, noting nothing: whoever reads it notes
+    /// what it found of the object ([`Self::lies_apart`]).
+    pub(crate) fn extent_unnoted(&self, object: &ObjectId) -> Option<Extent> {
+        mesh_extent(self.data.meshes.get(object)?)
     }
 
     /// The meshed objects whose bodies may share a point with `region`, in

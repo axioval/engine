@@ -87,3 +87,8 @@ impl FarthestPlace {
         Ok(())
     }
 }
+
+crate::renamed::named! {
+    struct FarthestPlaceRequest { object, sources, possible_sources, blockers }
+    struct FarthestPlace { request, distance, at, evidence }
+}

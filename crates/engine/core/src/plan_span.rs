@@ -914,7 +914,12 @@ impl PlanSpanServiceHandle {
         request: FarthestPlaceRequest,
     ) -> Result<FarthestPlace, PlanSpanError> {
         let request = request.tidied()?;
-        let found = crate::timing::host("plan-span", || self.0.measure_farthest_place(&request))?;
+        let found = crate::revision::kept(
+            ("plan-span", "farthest-place"),
+            self.0.content(),
+            &request,
+            || self.0.measure_farthest_place(&request),
+        )?;
         found.answers(&request)?;
         Ok(found)
     }

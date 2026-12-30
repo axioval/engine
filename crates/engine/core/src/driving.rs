@@ -15,7 +15,8 @@ use std::sync::Arc;
 use axioval_ir::{Evidence, ObjectId};
 use thiserror::Error;
 
-use crate::narrow_way::{NarrowWayRequest, NarrowWays};
+use crate::narrow_way::{NarrowPlace, NarrowWayRequest, NarrowWays};
+use crate::revision::{Listing, kept_listed};
 use crate::vehicle_path::Vehicle;
 
 /// Which side of a body is driven on.
@@ -86,6 +87,15 @@ pub enum DrivingError {
 
 /// Measures where a vehicle gets.
 pub trait DrivingService: Send + Sync + 'static {
+    /// What the service measures from beside its requests, for a run that
+    /// keeps measurements for the next revision of its model
+    /// ([`crate::KeptMeasurements`], #687). None unless the service states
+    /// it: it is then asked again in every run.
+    // gate: reads
+    fn content(&self) -> Option<&dyn crate::MeasuredContent> {
+        None
+    }
+
     /// Every target of `request` with its outcome, in the request's order.
     // gate: measures length
     fn drives(&self, request: &DrivingRequest) -> Result<Vec<Drive>, DrivingError>;
@@ -114,7 +124,13 @@ impl DrivingServiceHandle {
     /// Every target of `request` with its outcome, in the request's order;
     /// an answer for other targets is refused.
     pub fn drives(&self, request: &DrivingRequest) -> Result<Vec<Drive>, DrivingError> {
-        let found = self.0.drives(request)?;
+        let found = kept_listed(
+            ("driving", "drives"),
+            self.0.content(),
+            request,
+            || self.0.drives(request),
+            |answer, _| answer,
+        )?;
         if !found
             .iter()
             .map(|drive| &drive.target)
@@ -129,8 +145,59 @@ impl DrivingServiceHandle {
     /// refused.
     pub fn narrow_ways(&self, request: NarrowWayRequest) -> Result<NarrowWays, DrivingError> {
         let request = request.tidied()?;
-        let found = self.0.narrow_ways(&request)?;
+        let found = kept_listed(
+            ("driving", "narrow-ways"),
+            self.0.content(),
+            &request,
+            || self.0.narrow_ways(&request),
+            |mut answer, asked| {
+                if let Ok(ways) = &mut answer {
+                    ways.request = asked.clone();
+                }
+                answer
+            },
+        )?;
         found.answers(&request)?;
         Ok(found)
     }
 }
+
+/// Without its obstacles: each lies near the surfaces or takes no part.
+impl Listing for DrivingRequest {
+    fn list(&self) -> &[ObjectId] {
+        &self.obstacles
+    }
+    fn unlisted(&self) -> Self {
+        Self {
+            obstacles: Vec::new(),
+            ..self.clone()
+        }
+    }
+}
+
+/// As [`DrivingRequest`].
+impl Listing for NarrowWayRequest {
+    fn list(&self) -> &[ObjectId] {
+        &self.obstacles
+    }
+    fn unlisted(&self) -> Self {
+        Self {
+            obstacles: Vec::new(),
+            ..self.clone()
+        }
+    }
+}
+
+crate::renamed::named! {
+    struct Drive { target, outcome, evidence }
+    enum DrivingOutcome { Reached { length }, Separated, Undecided(why) }
+    enum DrivingError { Unavailable(why), ResponseRequestMismatch }
+    struct NarrowWays { request, narrowest, places, evidence }
+    struct NarrowWayRequest {
+        surface, continuing, side, obstacles, possible_obstacles, swept, possible_swept,
+        unread_doors, band, recess, user_width, below,
+    }
+    struct NarrowPlace { width, length, bypassed, certain, middle, within, height }
+}
+
+crate::renamed::nameless!(DrivenSide);

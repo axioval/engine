@@ -732,6 +732,69 @@ fn side_record<'l>(
     record.strip_prefix(&head)
 }
 
+/// One derived edge from a subject, and how it was found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DerivedEdge {
+    pub target: ObjectId,
+    pub note: String,
+}
+
+/// Everything derived for one subject: its edges and the notes that make
+/// the absence of an edge reviewable (an opening's outside side).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DerivedEdges {
+    pub edges: Vec<DerivedEdge>,
+    pub notes: Vec<String>,
+}
+
+/// The edges of `subject` under `derivation`, or why they are undecided:
+/// those a store of kept measurements holds, where all they were derived
+/// from of `content` is unchanged, or as `derive` derives them (#687).
+///
+/// For a provider to call where it derives one subject's edges: a request
+/// walks through many subjects and names a universe of candidates, so it is
+/// no question to keep an answer to.
+///
+/// # Errors
+///
+/// What `derive` refuses with.
+pub fn kept_edges(
+    content: &dyn crate::MeasuredContent,
+    derivation: &Derivation,
+    subject: &ObjectId,
+    derive: impl FnOnce() -> Result<DerivedEdges, String>,
+) -> Result<DerivedEdges, String> {
+    crate::revision::kept(
+        (HOST, "edges"),
+        Some(content),
+        &(derivation, subject),
+        derive,
+    )
+}
+
+/// How two bodies share volume, `None` where they do not, or why it is
+/// undecided: kept as [`kept_edges`] are. The answer is of the pair, so the
+/// lesser identity goes first.
+///
+/// # Errors
+///
+/// What `derive` refuses with.
+pub fn kept_intersection(
+    content: &dyn crate::MeasuredContent,
+    pair: (&ObjectId, &ObjectId),
+    derive: impl FnOnce() -> Result<Option<String>, String>,
+) -> Result<Option<String>, String> {
+    crate::revision::kept((HOST, "intersection"), Some(content), &pair, derive)
+}
+
+crate::renamed::named! {
+    struct DerivedEdge { target, note }
+    struct DerivedEdges { edges, notes }
+}
+
+/// What the service's time and kept answers are counted under.
+const HOST: &str = "derived-relationships";
+
 /// Trusted provider of relationships derived from geometry.
 ///
 /// It answers exactly what a [`RelationshipSelectionService`] answers for a
@@ -781,7 +844,7 @@ impl DerivedRelationshipServiceHandle {
     /// ([`DerivedRelationshipService::enclosing_box`]).
     #[must_use]
     pub fn enclosing_box(&self, object: &ObjectId) -> Option<Bounds3> {
-        crate::timing::host("derived-relationships", || self.0.enclosing_box(object))
+        crate::timing::host(HOST, || self.0.enclosing_box(object))
     }
 
     /// Derives a selection and validates it as the relationship handle does,
@@ -800,9 +863,7 @@ impl DerivedRelationshipServiceHandle {
             .ok_or(RelationshipSelectionError::InvalidRequest)?;
         let selection = validate_selection(
             request,
-            crate::timing::host("derived-relationships", || {
-                self.0.derive(&derivation, request)
-            })?,
+            crate::timing::host(HOST, || self.0.derive(&derivation, request))?,
         )?;
         let name = derivation.name();
         if selection

@@ -211,7 +211,7 @@ fn exact_complete_no_placement_emits_native_rectangle_issue() {
     assert_eq!(
         outcome.findings()[0].message,
         "NO_FREE_FLOOR_SPACE_FOR_RECTANGLE: the largest free rectangle of its proportions is \
-         between 1.758 m and 1.761 m by between 1.465 m and 1.4675 m, centred at (0 m, 0 m, \
+         between 1.759 m and 1.763 m by between 1.465833 m and 1.469167 m, centred at (0 m, 0 m, \
          0 m); required 1.8 m by 1.5 m"
     );
     assert!(

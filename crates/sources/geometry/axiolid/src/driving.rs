@@ -28,7 +28,8 @@ use axioval_engine::{
 use axioval_ir::wording::Listed as _;
 use axioval_ir::{Evidence, ObjectId};
 
-use crate::geometry::{AxiolidGeometry, Extent, Triangle, mesh_extent, triangles};
+use crate::geometry::{AxiolidGeometry, Extent, NOWHERE, Triangle, mesh_extent, triangles};
+use crate::narrow_way::LEVEL;
 use crate::placement::bracketed_footprint;
 use crate::planar::{Morphology, morphology, ring_area};
 use crate::walkable::{self, bounded_obstacles};
@@ -372,6 +373,41 @@ fn runs_on(
     })
 }
 
+/// The box the regions of `slices` lie in, in the model's frame, grown by
+/// `margin` in plan and [`LEVEL`] in height; [`NOWHERE`] where there is none.
+pub(crate) fn about_all<'a>(
+    slices: impl Iterator<Item = &'a Slice>,
+    about: [f64; 2],
+    margin: f64,
+) -> Extent {
+    slices.fold(NOWHERE, |held, slice| {
+        let corners = slice.region.polygons().iter();
+        corners
+            .flat_map(|polygon| &polygon.outer.points)
+            .fold(held, |(low, high), p| {
+                let (x, y) = (p.x + about[0], p.y + about[1]);
+                (
+                    [
+                        low[0].min(x - margin),
+                        low[1].min(y - margin),
+                        low[2].min(slice.low - LEVEL),
+                    ],
+                    [
+                        high[0].max(x + margin),
+                        high[1].max(y + margin),
+                        high[2].max(slice.high + LEVEL),
+                    ],
+                )
+            })
+    })
+}
+
+crate::content::measured_content!(
+    AxiolidDrivingService,
+    |service| service.geometry,
+    service.geometry.state("driving", None, None)
+);
+
 impl AxiolidDrivingService {
     #[allow(clippy::too_many_lines)] // One request, step by step.
     fn measure(&self, request: &DrivingRequest) -> Result<Vec<Drive>, String> {
@@ -423,11 +459,22 @@ impl AxiolidDrivingService {
             .chain(&request.possible_surfaces)
             .collect();
         let mut hidden = Vec::new();
+        // One apart in plan from every surface stands in no way, and nothing
+        // else of it is read, so an answer holds while it stays apart (#687).
+        let region = about_all(
+            surfaces
+                .iter()
+                .chain(&besides)
+                .flat_map(|surface| &surface.slices),
+            about,
+            0.0,
+        );
         for (objects, certain) in [
             (&request.obstacles, true),
             (&request.possible_obstacles, false),
         ] {
-            for object in objects.iter().filter(|object| !taken.contains(object)) {
+            let near = self.geometry.near(objects, &region, true);
+            for object in near.into_iter().filter(|object| !taken.contains(object)) {
                 let Ok((measured, bounded)) =
                     bounded_obstacles(&self.geometry, std::iter::once(object))
                 else {
@@ -689,6 +736,10 @@ fn parts(region: &Region, tolerance: Tolerance) -> Result<Vec<Region>, String> {
 }
 
 impl DrivingService for AxiolidDrivingService {
+    fn content(&self) -> Option<&dyn axioval_engine::MeasuredContent> {
+        Some(self)
+    }
+
     fn drives(&self, request: &DrivingRequest) -> Result<Vec<Drive>, DrivingError> {
         self.measure(request).map_err(DrivingError::Unavailable)
     }

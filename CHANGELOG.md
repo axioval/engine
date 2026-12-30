@@ -34,6 +34,29 @@ supplied with the models how one is stated. See
   `roles` and `mappings`, `PackageTest` `mappings`, `Report` `roles` and
   `without_role`, `Names` `roles`, and `Selector` a variant `Role`.
 
+### Checking again
+
+- A changed limit costs less where a host keeps measurements (#686). The range of a
+  view, the height of a free floor and the size of a circle no longer measure again
+  what they do not shape; see [a changed limit](docs/src/performance.md#a-changed-limit).
+  The largest shape that fits is found by sizes that rest on no limit. The bracket a
+  finding states for it is about as narrow as before and may end at other
+  millimetres, which gives such a finding another id.
+- Narrow ways, drives, the legs of a walk, farthest places, derived relationships and
+  measurements against point clouds are kept as well (#687). ADR 0008 names every
+  measurement that is not, with the reason, and a gate holds the list to the code.
+- `KeptBodies` reuses the bodies of a model that changed wherever the records they are
+  meshed from are the same, also in a file numbered anew (#688).
+- The driving service is timed like the others (#687).
+- The guards of a building's slabs take far less memory and time (#691): on a house of
+  2.4 MB about 0.5 GB instead of 6.8 GB, and a fifth of the time, or a sixtieth where
+  the measurements are kept. The step is admitted
+  to the memory budget by what it holds.
+- `axioval_engine::kept_computation` keeps what an adapter computes of an input alone.
+- **Breaking** for hosts that build guard evidence: `GuardEdge::climbables` returns
+  `Climbables`, which edges share, `GuardEvidence::retain` replaces
+  `GuardEdge::retain`, candidates take their objects shared or not, and `GuardEvidence::into_edges` is gone.
+
 ## [0.13.0] - 2026-12-30
 
 A finding says as data what was measured, which limit it missed and which edges or

@@ -12,6 +12,7 @@
 //! separation an adapter has to read the rule declaration to size its search,
 //! which is how policy leaked behind the seam in the first place.
 
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use axioval_ir::wording::{Listed as _, because_of};
@@ -266,7 +267,8 @@ impl GuardSearch {
 /// An element near an exposed edge, with the geometry a policy needs.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GuardCandidate {
-    element: ObjectId,
+    /// Shared: a body stands at a thousand edges.
+    element: Arc<ObjectId>,
     horizontal_gap_metres: f64,
     /// Height of the candidate's top above the walking surface. Negative when
     /// the candidate lies below it, which is how a landing is distinguished
@@ -281,7 +283,7 @@ pub struct GuardCandidate {
 
 impl GuardCandidate {
     pub fn try_new(
-        element: ObjectId,
+        element: impl Into<Arc<ObjectId>>,
         horizontal_gap_metres: f64,
         top_offset_metres: f64,
         edge_interval: [f64; 2],
@@ -305,7 +307,7 @@ impl GuardCandidate {
             return Err(GuardError::InvalidQuantity);
         }
         Ok(Self {
-            element,
+            element: element.into(),
             horizontal_gap_metres,
             top_offset_metres,
             edge_interval,
@@ -337,8 +339,8 @@ impl GuardCandidate {
 /// An object next to a barrier that could be climbed to defeat it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ClimbableCandidate {
-    element: ObjectId,
-    barrier: ObjectId,
+    element: Arc<ObjectId>,
+    barrier: Arc<ObjectId>,
     distance_to_barrier_metres: f64,
     top_offset_metres: f64,
     minimum_side_length_metres: f64,
@@ -346,8 +348,8 @@ pub struct ClimbableCandidate {
 
 impl ClimbableCandidate {
     pub fn try_new(
-        element: ObjectId,
-        barrier: ObjectId,
+        element: impl Into<Arc<ObjectId>>,
+        barrier: impl Into<Arc<ObjectId>>,
         distance_to_barrier_metres: f64,
         top_offset_metres: f64,
         minimum_side_length_metres: f64,
@@ -361,8 +363,8 @@ impl ClimbableCandidate {
             return Err(GuardError::InvalidQuantity);
         }
         Ok(Self {
-            element,
-            barrier,
+            element: element.into(),
+            barrier: barrier.into(),
             distance_to_barrier_metres,
             top_offset_metres,
             minimum_side_length_metres,
@@ -382,6 +384,117 @@ impl ClimbableCandidate {
     }
     pub fn minimum_side_length_metres(&self) -> f64 {
         self.minimum_side_length_metres
+    }
+}
+
+/// What can be climbed at an edge: for each barrier there, those of the
+/// objects beside it that are lower than the barrier is at this edge.
+///
+/// The objects beside a barrier are the same wherever it stands, so every
+/// edge it reaches shares one list of them (#691): a building's slabs have
+/// thousands of edges, and a wall hundreds of bodies beside it.
+#[derive(Clone, Default)]
+pub struct Climbables {
+    parts: Vec<Beside>,
+}
+
+/// The objects of one list whose top lies from `from` up to below `below`.
+#[derive(Clone)]
+struct Beside {
+    all: Arc<[ClimbableCandidate]>,
+    from: f64,
+    below: f64,
+}
+
+impl Beside {
+    fn iter(&self) -> impl Iterator<Item = &ClimbableCandidate> {
+        self.all
+            .iter()
+            .filter(|aid| aid.top_offset_metres >= self.from && aid.top_offset_metres < self.below)
+    }
+}
+
+impl Climbables {
+    /// Adds those of `all` whose top lies below `height`, except the ones an
+    /// earlier call with the same list added.
+    pub fn add_below(&mut self, all: &Arc<[ClimbableCandidate]>, height: f64) {
+        let from = self
+            .parts
+            .iter()
+            .filter(|part| Arc::ptr_eq(&part.all, all))
+            .map(|part| part.below)
+            .fold(f64::NEG_INFINITY, f64::max);
+        let part = Beside {
+            all: Arc::clone(all),
+            from,
+            below: height,
+        };
+        if part.iter().next().is_some() {
+            self.parts.push(part);
+        }
+    }
+    /// Every one of them.
+    pub fn iter(&self) -> impl Iterator<Item = &ClimbableCandidate> {
+        self.parts.iter().flat_map(Beside::iter)
+    }
+    /// Whether there is none.
+    pub fn is_empty(&self) -> bool {
+        self.iter().next().is_none()
+    }
+    /// Those `admits` admits. Handed the same `sifted` for several edges, it
+    /// looks at a list they share once: the test has to be the same for all.
+    #[must_use]
+    pub fn sift(&self, sifted: &mut Sifted, admits: &impl Fn(&ClimbableCandidate) -> bool) -> Self {
+        let mut found = self.clone();
+        found.retain(admits, &mut sifted.0);
+        found
+    }
+    /// Keeps those `admits` admits, looking at a shared list once for all the
+    /// edges `seen` is handed along.
+    fn retain(&mut self, admits: &impl Fn(&ClimbableCandidate) -> bool, seen: &mut Seen) {
+        self.parts.retain_mut(|part| {
+            let (_, kept) = seen
+                .entry(Arc::as_ptr(&part.all).cast::<ClimbableCandidate>())
+                .or_insert_with(|| {
+                    let kept = if part.all.iter().all(admits) {
+                        Arc::clone(&part.all)
+                    } else {
+                        part.all.iter().filter(|aid| admits(aid)).cloned().collect()
+                    };
+                    (Arc::clone(&part.all), kept)
+                });
+            part.all = Arc::clone(kept);
+            part.iter().next().is_some()
+        });
+    }
+}
+
+/// The lists [`Climbables::sift`] looked at with one test.
+#[derive(Default)]
+pub struct Sifted(Seen);
+
+/// The lists already looked at, by where they are, each held so that no other
+/// can take its place, with what was kept of it.
+type Seen =
+    HashMap<*const ClimbableCandidate, (Arc<[ClimbableCandidate]>, Arc<[ClimbableCandidate]>)>;
+
+impl From<Vec<ClimbableCandidate>> for Climbables {
+    fn from(all: Vec<ClimbableCandidate>) -> Self {
+        let mut found = Self::default();
+        found.add_below(&all.into(), f64::INFINITY);
+        found
+    }
+}
+
+impl std::fmt::Debug for Climbables {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_list().entries(self.iter()).finish()
+    }
+}
+
+impl PartialEq for Climbables {
+    fn eq(&self, other: &Self) -> bool {
+        self.iter().eq(other.iter())
     }
 }
 
@@ -501,7 +614,7 @@ pub struct GuardEdge {
     surface: ObjectId,
     barriers: Vec<GuardCandidate>,
     landings: Vec<GuardCandidate>,
-    climbables: Vec<ClimbableCandidate>,
+    climbables: Climbables,
     possible: Option<Box<GuardPossible>>,
     place: Option<GuardPlace>,
 }
@@ -513,7 +626,7 @@ pub struct GuardEdge {
 pub struct GuardPossible {
     barriers: Vec<GuardCandidate>,
     landings: Vec<GuardCandidate>,
-    climbables: Vec<ClimbableCandidate>,
+    climbables: Climbables,
     because: Vec<ObjectId>,
 }
 
@@ -522,13 +635,13 @@ impl GuardPossible {
     pub fn new(
         barriers: Vec<GuardCandidate>,
         landings: Vec<GuardCandidate>,
-        climbables: Vec<ClimbableCandidate>,
+        climbables: impl Into<Climbables>,
         because: Vec<ObjectId>,
     ) -> Self {
         Self {
             barriers,
             landings,
-            climbables,
+            climbables: climbables.into(),
             because: canonical(because),
         }
     }
@@ -543,13 +656,13 @@ impl GuardEdge {
         surface: ObjectId,
         barriers: Vec<GuardCandidate>,
         landings: Vec<GuardCandidate>,
-        climbables: Vec<ClimbableCandidate>,
+        climbables: impl Into<Climbables>,
     ) -> Self {
         Self {
             surface,
             barriers,
             landings,
-            climbables,
+            climbables: climbables.into(),
             possible: None,
             place: None,
         }
@@ -587,13 +700,20 @@ impl GuardEdge {
             possible.climbables.clone(),
         ))
     }
+    /// What surely stands at the edge, and what may.
+    fn sides(&self) -> impl Iterator<Item = (&[GuardCandidate], &[GuardCandidate], &Climbables)> {
+        let may = self.possible.as_deref();
+        std::iter::once((&*self.barriers, &*self.landings, &self.climbables))
+            .chain(may.map(|may| (&*may.barriers, &*may.landings, &may.climbables)))
+    }
     /// Keeps only the barriers, landings and climbable objects each test
     /// admits, among what surely stands at the edge and what may.
-    pub fn retain(
+    fn retain(
         &mut self,
-        barrier: impl Fn(&GuardCandidate) -> bool,
-        landing: impl Fn(&GuardCandidate) -> bool,
-        climbable: impl Fn(&ClimbableCandidate) -> bool,
+        barrier: &impl Fn(&GuardCandidate) -> bool,
+        landing: &impl Fn(&GuardCandidate) -> bool,
+        climbable: &impl Fn(&ClimbableCandidate) -> bool,
+        seen: &mut Seen,
     ) {
         fn keep<T>(all: &mut Vec<T>, admits: impl Fn(&T) -> bool) {
             let before = all.len();
@@ -602,13 +722,13 @@ impl GuardEdge {
                 all.shrink_to_fit();
             }
         }
-        keep(&mut self.barriers, &barrier);
-        keep(&mut self.landings, &landing);
-        keep(&mut self.climbables, &climbable);
+        keep(&mut self.barriers, barrier);
+        keep(&mut self.landings, landing);
+        self.climbables.retain(climbable, seen);
         if let Some(possible) = &mut self.possible {
-            keep(&mut possible.barriers, &barrier);
-            keep(&mut possible.landings, &landing);
-            keep(&mut possible.climbables, &climbable);
+            keep(&mut possible.barriers, barrier);
+            keep(&mut possible.landings, landing);
+            possible.climbables.retain(climbable, seen);
         }
     }
     pub fn surface(&self) -> &ObjectId {
@@ -620,7 +740,7 @@ impl GuardEdge {
     pub fn landings(&self) -> &[GuardCandidate] {
         &self.landings
     }
-    pub fn climbables(&self) -> &[ClimbableCandidate] {
+    pub fn climbables(&self) -> &Climbables {
         &self.climbables
     }
 
@@ -656,7 +776,9 @@ impl GuardEdge {
 /// Measured fall-protection geometry for a model.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GuardEvidence {
-    edges: Vec<GuardEdge>,
+    /// Shared with whoever keeps the answer for the next run: a building's
+    /// slabs have thousands of edges, each with what stands at it.
+    edges: Arc<[GuardEdge]>,
     evaluated_surfaces: usize,
     evidence: Evidence,
     refused: Vec<GuardRefusal>,
@@ -695,7 +817,7 @@ impl GuardEvidence {
             return Err(GuardError::InexactEvidence);
         }
         Ok(Self {
-            edges,
+            edges: edges.into(),
             evaluated_surfaces,
             evidence,
             refused: Vec::new(),
@@ -717,11 +839,43 @@ impl GuardEvidence {
     pub fn edges(&self) -> &[GuardEdge] {
         &self.edges
     }
-    /// The edges alone, given up rather than copied: an outline may have a
-    /// hundred stretches, each with what stands at it.
-    #[must_use]
-    pub fn into_edges(self) -> Vec<GuardEdge> {
-        self.edges
+    /// Keeps only the barriers, landings and climbable objects each test
+    /// admits at every edge, among what surely stands there and what may. A
+    /// landing is tested with the surface its edge is of.
+    pub fn retain(
+        &mut self,
+        barrier: impl Fn(&GuardCandidate) -> bool,
+        landing: impl Fn(&ObjectId, &GuardCandidate) -> bool,
+        climbable: impl Fn(&ClimbableCandidate) -> bool,
+    ) {
+        // A service that asked for whom it may name has nobody else: then
+        // nothing changes, and nothing is copied.
+        let mut looked: HashSet<*const ClimbableCandidate> = HashSet::new();
+        let all = self.edges.iter().all(|edge| {
+            edge.sides().all(|(barriers, landings, climbables)| {
+                barriers.iter().all(&barrier)
+                    && landings.iter().all(|found| landing(&edge.surface, found))
+                    && climbables.parts.iter().all(|part| {
+                        !looked.insert(Arc::as_ptr(&part.all).cast())
+                            || part.all.iter().all(&climbable)
+                    })
+            })
+        });
+        if all {
+            return;
+        }
+        let mut seen = Seen::new();
+        let mut edges = self.edges.to_vec();
+        for edge in &mut edges {
+            let surface = edge.surface.clone();
+            edge.retain(
+                &barrier,
+                &|found| landing(&surface, found),
+                &climbable,
+                &mut seen,
+            );
+        }
+        self.edges = edges.into();
     }
     /// How many walking surfaces the measurement considered.
     pub fn evaluated_surfaces(&self) -> usize {
@@ -824,6 +978,8 @@ impl GuardServiceHandle {
 }
 
 crate::renamed::named! {
+    struct Climbables { parts }
+    struct Beside { all, from, below }
     struct ClimbableCandidate { element, barrier, distance_to_barrier_metres, top_offset_metres, minimum_side_length_metres }
     struct GuardCandidate { element, horizontal_gap_metres, top_offset_metres, edge_interval, landing_width_metres, curb_top_offset_metres }
     struct GuardPossible { barriers, landings, climbables, because }
@@ -846,6 +1002,61 @@ mod tests {
     }
     fn candidate(gap: f64, interval: [f64; 2]) -> GuardCandidate {
         GuardCandidate::try_new(oid("rail"), gap, 1.1, interval, 0.0, None).unwrap()
+    }
+
+    fn aid(element: &str, top: f64) -> ClimbableCandidate {
+        ClimbableCandidate::try_new(oid(element), oid("rail"), 0.1, top, 0.5).unwrap()
+    }
+    fn elements(climbables: &Climbables) -> Vec<String> {
+        climbables
+            .iter()
+            .map(|aid| aid.element().local_id.clone())
+            .collect()
+    }
+
+    /// An edge names the objects lower than its barrier in the order of the
+    /// barrier's list, those only a higher part of the barrier admits after
+    /// them, and none twice.
+    #[test]
+    fn an_edge_takes_what_is_lower_than_its_barrier_from_the_shared_list() {
+        let all: Arc<[_]> = vec![aid("cupboard", 0.9), aid("box", 0.3), aid("sill", 0.8)].into();
+        let mut found = Climbables::default();
+        found.add_below(&all, 0.3);
+        assert!(found.is_empty(), "nothing is lower than 0.3 m");
+        found.add_below(&all, 0.85);
+        found.add_below(&all, 0.5);
+        assert_eq!(elements(&found), ["box", "sill"]);
+        found.add_below(&all, 1.0);
+        assert_eq!(elements(&found), ["box", "sill", "cupboard"]);
+        let own = vec![aid("box", 0.3), aid("sill", 0.8), aid("cupboard", 0.9)];
+        assert_eq!(found, Climbables::from(own));
+    }
+
+    /// What is not admitted goes from every edge, and the edges go on
+    /// sharing one list.
+    #[test]
+    fn edges_share_a_list_after_it_was_sifted() {
+        let all: Arc<[_]> = vec![aid("cupboard", 0.9), aid("box", 0.3)].into();
+        let edge = |height: f64| {
+            let mut found = Climbables::default();
+            found.add_below(&all, height);
+            GuardEdge::new(oid("slab"), Vec::new(), Vec::new(), found)
+        };
+        let evidence = Evidence::exact(SourceId::new("cad", "m").unwrap(), "x");
+        let mut measured =
+            GuardEvidence::try_new(vec![edge(1.0), edge(0.5), edge(1.0)], 1, evidence).unwrap();
+        measured.retain(
+            |_| true,
+            |_, _| true,
+            |aid| aid.element().local_id != "cupboard",
+        );
+        let lists = measured.edges().iter().map(GuardEdge::climbables);
+        let mut shared = Vec::new();
+        for list in lists {
+            assert_eq!(elements(list), ["box"]);
+            shared.push(Arc::as_ptr(&list.parts[0].all));
+        }
+        assert!(shared.windows(2).all(|pair| std::ptr::eq(pair[0], pair[1])));
     }
 
     /// Two rails guarding the same half of an edge guard half of it. Summing

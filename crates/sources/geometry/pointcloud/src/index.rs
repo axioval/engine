@@ -8,14 +8,16 @@
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use axioval_engine::memory::Held;
 use axioval_engine::{
-    BodySurface, MemoryBudget, POINT_CLOUD_LOCATOR_PREFIX, PointCloudError, PointCloudService,
-    ScanDistanceEvidence, ScanDistanceRequest, ScanShapeEvidence, ScanSideEvidence,
-    ScanSideRequest,
+    Apart, Asked, BodySurface, ContentDigest, ContentHasher, MeasuredContent, MemoryBudget,
+    POINT_CLOUD_LOCATOR_PREFIX, PointCloudError, PointCloudService, ScanDistanceEvidence,
+    ScanDistanceRequest, ScanShapeEvidence, ScanSideEvidence, ScanSideRequest,
 };
+
+use axioval_ir::ObjectId;
 
 use crate::error::{PointCloudFileError, invalid};
 use crate::triangle::{Vector, distance};
@@ -222,6 +224,7 @@ impl ScanIndexBuilder {
             kept: self.kept,
             bytes,
             locator,
+            digest: OnceLock::new(),
             _held: self.budget.map(|budget| budget.hold(bytes)),
         })
     }
@@ -237,7 +240,38 @@ pub struct ScanIndex {
     kept: u64,
     bytes: u64,
     locator: String,
+    /// The digest of all it answers from, taken once.
+    digest: OnceLock<ContentDigest>,
     _held: Option<Held>,
+}
+
+/// It names no object: a request states the body, and the answer rests on
+/// that and the points held.
+impl MeasuredContent for ScanIndex {
+    fn state(&self) -> ContentDigest {
+        *self.digest.get_or_init(|| {
+            // The points of the files within these cubes, whichever bodies
+            // the cubes were marked for.
+            let mut cubes: Vec<Key> = self.cubes.keys().copied().collect();
+            cubes.sort_unstable();
+            let mut hasher = ContentHasher::default();
+            hasher.shown(&("point-cloud", env!("CARGO_PKG_VERSION"), &self.locator));
+            hasher.shown(&(self.reach, self.edge, self.error, self.kept));
+            hasher.number(cubes.len() as u64);
+            hasher.indices(cubes.iter().flatten().map(|at| at.cast_unsigned()));
+            hasher.finish()
+        })
+    }
+    fn object(&self, _: &ObjectId) -> ContentDigest {
+        self.state()
+    }
+    fn every(&self) -> ContentDigest {
+        self.state()
+    }
+    fn apart(&self, _: &Apart) -> bool {
+        false
+    }
+    fn ask_again(&self, _: Asked<'_>) {}
 }
 
 impl ScanIndex {
@@ -322,6 +356,10 @@ impl ScanIndex {
 }
 
 impl PointCloudService for ScanIndex {
+    fn content(&self) -> Option<&dyn MeasuredContent> {
+        Some(self)
+    }
+
     fn measure_scanned_side(
         &self,
         request: &ScanSideRequest,

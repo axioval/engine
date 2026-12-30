@@ -27,7 +27,8 @@ use std::sync::LazyLock;
 use axioval_engine::template::Template;
 use axioval_engine::{
     CapabilityEvaluation, ClimbableCandidate, CompiledRule, GuardCandidate, GuardEdge, GuardError,
-    GuardSearch, NotEvaluatedReason, ParameterDescriptor, RuleCapability, RuleContext,
+    GuardEvidence, GuardSearch, NotEvaluatedReason, ParameterDescriptor, RuleCapability,
+    RuleContext,
 };
 
 use crate::plan_area::{Verdict, judge_length};
@@ -99,23 +100,22 @@ pub(crate) fn unmeasured_reason(error: &GuardError) -> NotEvaluatedReason {
     }
 }
 
-/// The edge with every candidate the search did not admit for its role
-/// removed.
+/// What was measured with every candidate the search did not admit for its
+/// role removed.
 ///
 /// The adapter is asked to filter already; repeating it here keeps a service
 /// that ignores the sets from letting a cupboard count as a railing.
-pub(crate) fn admitted(mut edge: GuardEdge, search: &GuardSearch) -> GuardEdge {
-    let surface = edge.surface().clone();
-    edge.retain(
+pub(crate) fn admitted(mut measured: GuardEvidence, search: &GuardSearch) -> GuardEvidence {
+    measured.retain(
         |barrier| search.admits_barrier(barrier.element()),
         // Across a narrow opening the surface itself is stepped on.
-        |landing| *landing.element() == surface || search.admits_landing(landing.element()),
+        |surface, landing| landing.element() == surface || search.admits_landing(landing.element()),
         |climbable| {
             search.admits_climbable(climbable.element())
                 && search.admits_barrier(climbable.barrier())
         },
     );
-    edge
+    measured
 }
 
 /// The widest opening below or within a barrier where a rule states none, in

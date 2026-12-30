@@ -132,3 +132,10 @@ impl RouteLegs {
         }
     }
 }
+
+crate::renamed::named! {
+    struct RouteLegsRequest { origin, targets, profile, connectors, turn }
+    struct LegEntrance { object, width }
+    struct RouteLeg { object, climbs, entrance, length, one_way, width, step, rise, plan_length, turn, start, end }
+    struct RouteLegs { request, target, legs, evidence }
+}

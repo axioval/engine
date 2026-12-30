@@ -8,13 +8,14 @@
 //! body means among the others (a whole of its parts, a group, an opening a
 //! whole's parts are cut by) is decided after every one is prepared.
 //!
-//! A kept body is reused only for a source whose bytes, local origin and
-//! wish for exact boundaries are what it was prepared from
-//! ([`KeptBodies`]); a model that changed at all is prepared anew.
+//! A kept body is reused for a source whose bytes, local origin and wish for
+//! exact boundaries are what it was prepared from ([`KeptBodies`]). In a
+//! model that changed, a body is reused where the records it was prepared from
+//! are the same ([`Records`], #688).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use axioval_engine::{LocalOrigins, Parallelism};
 use axioval_ir::wording::{self, Noted};
@@ -22,6 +23,7 @@ use axioval_ir::{ObjectId, SourceId};
 use ifc_model::EntityId;
 use sha2::{Digest as _, Sha256};
 
+use super::records::{Content, Records};
 use super::{
     Bodiless, Body, Compiler, Extent, Meshed, ModelBytes, NetOptions, Parsed, TOLERANCE, Void,
     applied, authored_faces, enclosure, entity_id, gross_bound, mesh, mesh_less, outer_bound,
@@ -29,13 +31,14 @@ use super::{
 };
 
 /// Bodies a host keeps from one [`super::attach`] to the next, so that a
-/// check of several models of which one changed meshes that one alone
-/// ([`super::Options::with_kept_bodies`]).
+/// check of several models of which one changed meshes what changed in that
+/// one alone ([`super::Options::with_kept_bodies`]).
 ///
 /// A clone shares the store. It holds the bodies of the sources of the last
 /// `attach` it was handed to and lets the others go, so it takes about the
 /// memory their meshes take. It never changes a report: a body is reused
-/// only where its source's bytes and all it was prepared under are the same.
+/// only where its source's bytes, or the records it is prepared from, and all
+/// it was prepared under are the same.
 #[derive(Clone, Default)]
 pub struct KeptBodies(Arc<Store>);
 
@@ -99,6 +102,9 @@ struct Basis {
 struct OfSource {
     from: Basis,
     made: BTreeMap<Wanted, Arc<Made>>,
+    /// What was made for the source as it was before it changed, by the
+    /// records it was prepared from; let go once this `attach` is through.
+    before: HashMap<[u8; 32], Arc<Made>>,
 }
 
 /// What was prepared, and how the messages worded doing so are composed;
@@ -106,6 +112,8 @@ struct OfSource {
 struct Made {
     prepared: Prepared,
     notes: Option<Noted>,
+    /// The records it was prepared from.
+    from: Content,
 }
 
 /// What is asked of one object of a source.
@@ -151,6 +159,19 @@ pub(super) struct Preparing<'a> {
     pub(super) boundaries: bool,
     pub(super) threads: Parallelism,
     kept: Option<&'a KeptBodies>,
+    /// The digest of each source's file, and its records once asked for.
+    records: BTreeMap<SourceId, ([u8; 32], OnceLock<Records<'a>>)>,
+}
+
+impl Drop for Preparing<'_> {
+    /// Lets go what the sources' earlier files had and these have not.
+    fn drop(&mut self) {
+        if let Some(kept) = self.kept {
+            for source in kept.held().values_mut() {
+                source.before = HashMap::new();
+            }
+        }
+    }
 }
 
 impl<'a> Preparing<'a> {
@@ -164,6 +185,7 @@ impl<'a> Preparing<'a> {
         kept: Option<&'a KeptBodies>,
         (models, origins): (&ModelBytes, &LocalOrigins),
     ) -> Self {
+        let mut records = BTreeMap::new();
         if let Some(kept) = kept {
             let sources: Vec<(&SourceId, &Vec<u8>)> = models.iter().collect();
             let digests = threads.map_ordered(&sources, |(_, bytes)| Sha256::digest(bytes).into());
@@ -171,17 +193,27 @@ impl<'a> Preparing<'a> {
             let mut before = std::mem::take(&mut *held);
             kept.0.reused.store(0, Ordering::Relaxed);
             for ((source, _), bytes) in sources.into_iter().zip(digests) {
+                records.insert(source.clone(), (bytes, OnceLock::new()));
                 let from = Basis {
                     bytes,
                     frame: origins.of(source).metres().map(f64::to_bits),
                     boundaries,
                 };
-                let made = before
-                    .remove(source)
-                    .filter(|was| was.from == from)
-                    .map(|was| was.made)
-                    .unwrap_or_default();
-                held.insert(source.clone(), OfSource { from, made });
+                let was = before.remove(source).filter(|was| {
+                    // The frame is taken out of the records themselves.
+                    (was.from.frame, was.from.boundaries) == (from.frame, from.boundaries)
+                });
+                let (made, before) = match was {
+                    Some(was) if was.from == from => (was.made, HashMap::new()),
+                    Some(was) => {
+                        let made = was.made.into_values();
+                        let before = made.map(|made| (made.from.shape, made)).collect();
+                        (BTreeMap::new(), before)
+                    }
+                    None => Default::default(),
+                };
+                let source = source.clone();
+                held.insert(source, OfSource { from, made, before });
             }
         }
         Self {
@@ -190,7 +222,16 @@ impl<'a> Preparing<'a> {
             boundaries,
             threads,
             kept,
+            records,
         }
+    }
+
+    /// What `wanted` of an object of `source` is prepared from.
+    fn content(&self, source: &SourceId, wanted: &Wanted) -> Option<Content> {
+        let model = &self.parsed.get(source)?.model;
+        let (file, records) = self.records.get(source)?;
+        let records = records.get_or_init(|| Records::new(model, *file));
+        Some(records.content(wanted))
     }
 
     /// What is `asked`, in that order. An object whose source is not read,
@@ -210,20 +251,44 @@ impl<'a> Preparing<'a> {
         };
         let asked: Vec<_> = asked.iter().zip(known).collect();
         let made = self.threads.map_ordered(&asked, |((id, wanted), known)| {
-            if let Some(known) = known
-                // Worded while nobody asked how, and somebody does now.
-                && (known.notes.is_some() || !wording::recording())
-            {
-                if let Some(notes) = &known.notes {
+            // Worded while nobody asked how, and somebody does now.
+            let worded = |made: &Made| made.notes.is_some() || !wording::recording();
+            let reused = |made: Arc<Made>| {
+                if let Some(notes) = &made.notes {
                     notes.renote();
                 }
                 kept.0.reused.fetch_add(1, Ordering::Relaxed);
-                return Some(known.clone());
+                Some(made)
+            };
+            if let Some(known) = known.as_ref().filter(|known| worded(known)) {
+                return reused(known.clone());
+            }
+            let from = self.content(&id.source, wanted)?;
+            let before = {
+                let held = kept.held();
+                let source = held.get(&id.source);
+                source.and_then(|source| source.before.get(&from.shape).cloned())
+            };
+            // A text naming a record holds where the numbers are the same.
+            let before = before.filter(|made| {
+                worded(made) && (made.from == from || !names_records(&made.prepared))
+            });
+            if let Some(made) = before {
+                return reused(if made.from == from {
+                    made
+                } else {
+                    Arc::new(Made {
+                        prepared: made.prepared.clone(),
+                        notes: made.notes.clone(),
+                        from,
+                    })
+                });
             }
             let (prepared, notes) = wording::collected(|| self.one(id, wanted));
             Some(Arc::new(Made {
                 prepared: prepared?,
                 notes,
+                from,
             }))
         });
         let mut held = kept.held();
@@ -315,6 +380,20 @@ impl<'a> Preparing<'a> {
                 enclosure: enclosure(backend, model, units, linear, entity, net),
             })),
         }
+    }
+}
+
+/// Whether `prepared` may name a record of the file: a reason does, and an
+/// opening taken as applied is named by its number.
+fn names_records(prepared: &Prepared) -> bool {
+    match prepared {
+        Prepared::Void(void) => void.is_err(),
+        Prepared::Body(body, _) => !body.applied.is_empty(),
+        Prepared::Bodiless(..) => false,
+        Prepared::Unmeasured(_) => true,
+        Prepared::Cut(cut) => cut.as_ref().as_ref().map_or(true, |body| {
+            body.as_ref().is_some_and(|body| !body.applied.is_empty())
+        }),
     }
 }
 

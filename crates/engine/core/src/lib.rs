@@ -1580,9 +1580,9 @@ pub use derivation::{
 pub use derived::{ClassOutcome, Classifications};
 pub use derived_relationships::{
     AdjacentSide, BOUNDING_REACH_METRES, DERIVATIONS, DERIVED_RELATIONSHIP_PREFIX, Derivation,
-    DerivationEntry, DerivationParameter, DerivedRelationshipService,
+    DerivationEntry, DerivationParameter, DerivedEdge, DerivedEdges, DerivedRelationshipService,
     DerivedRelationshipServiceHandle, LevelFacts, LevelMatch, across_face, across_side,
-    across_stated, adjacent_side,
+    across_stated, adjacent_side, kept_edges, kept_intersection,
 };
 pub use discipline_map::{
     DisciplineMap, DisciplineMapError, DisciplineOrigin, DisciplineRule, UnmappedReason,
@@ -1626,9 +1626,9 @@ pub use groupings::{
     DerivedGroups, GROUP_RELATIONSHIP_PREFIX, Group, Grouping, Membership, PropertyRead, group_id,
 };
 pub use guard::{
-    ClimbableCandidate, GuardCandidate, GuardEdge, GuardError, GuardEvidence, GuardPlace,
-    GuardPossible, GuardRefusal, GuardSearch, GuardService, GuardServiceHandle, GuardSide,
-    UnmeasuredBodies,
+    ClimbableCandidate, Climbables, GuardCandidate, GuardEdge, GuardError, GuardEvidence,
+    GuardPlace, GuardPossible, GuardRefusal, GuardSearch, GuardService, GuardServiceHandle,
+    GuardSide, Sifted, UnmeasuredBodies,
 };
 pub use integrity::{
     IntegrityError, IntegrityIssue, IntegritySeverity, SourceIntegrityService,
@@ -1737,7 +1737,7 @@ pub use resources::{
 };
 pub use revision::{
     Apart, Asked, Boxed, ContentDigest, ContentHasher, DEFAULT_KEPT, KeptMeasurements,
-    KeptStatistics, MeasuredContent,
+    KeptStatistics, MeasuredContent, Nameless, kept_computation,
 };
 pub use roles::{Mappings, ROLE_LOCATOR_PREFIX, Roles};
 pub use route_legs::{LegEntrance, RouteLeg, RouteLegs, RouteLegsRequest};
@@ -1758,8 +1758,8 @@ pub use side_distance::{
     RectangleSide, SideDistance, SideDistanceRequest, SideDistances, SidePresence,
 };
 pub use sight::{
-    SightError, SightEvidence, SightOutcome, SightRequest, SightService, SightServiceHandle,
-    SightSurvey, SightView, SightViews, SkyObstruction, SkyObstructionRequest,
+    SightError, SightEvidence, SightOutcome, SightRange, SightRequest, SightService,
+    SightServiceHandle, SightSurvey, SightView, SightViews, SkyObstruction, SkyObstructionRequest,
 };
 pub use sight_distance::{SightDistance, SightDistanceRequest, SightObstruction};
 pub use source_metadata::{SourceMetadata, SourceMetadataIndex, source_field_value};

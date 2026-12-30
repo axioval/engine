@@ -21,11 +21,12 @@ use axiolid_mesh::{TriMesh, audit_mesh};
 use axioval_engine::{
     AreaInterval, CirculationMap, CirculationRequest, ClearanceOutcome, ClearancePlacementEvidence,
     ClearanceRequest, ClearanceShape, CompleteClearanceEvidence, CompletePlacementEvidence,
-    CompleteSupportEvidence, ContainmentOutcome, ContainmentRequest, DerivationStore,
-    ElevationBand, FrameOffsetPlacement, FreeAreaEvidence, FreeAreaRequest, FreeFloorEvidence,
-    FreeSpaceError, FreeSpaceService, LargestDiscEstimate, MetricDirection, MetricFrame,
-    MetricPoint, ObstructionEvidence, PlacementDomain, PlacementOrientation, PlacementOutcome,
-    PlacementRequest, PlacementShape, SupportedPlacement, SweptDoor, UnmeasuredObstacles,
+    CompleteSupportEvidence, ContainmentOutcome, ContainmentRequest, ContentDigest,
+    DerivationStore, ElevationBand, FrameOffsetPlacement, FreeAreaEvidence, FreeAreaRequest,
+    FreeFloorEvidence, FreeSpaceError, FreeSpaceService, LargestDiscEstimate, MetricDirection,
+    MetricFrame, MetricPoint, ObstructionEvidence, PlacementDomain, PlacementOrientation,
+    PlacementOutcome, PlacementRequest, PlacementShape, SupportedPlacement, SweptDoor,
+    UnmeasuredObstacles,
 };
 use axioval_ir::{Evidence, ObjectId, SourceId};
 
@@ -304,6 +305,24 @@ fn ring(points: Vec<Point2>) -> Polygon {
         outer: Ring { points },
         holes: Vec::new(),
     }
+}
+
+/// What a placement search reads of a shape: its plan, and how it may turn.
+fn plan_of(shape: &PlacementShape) -> impl std::fmt::Debug {
+    let (circle, sides, turned) = match shape {
+        PlacementShape::Cylinder(circle) => (Some(circle.radius_metres()), None, None),
+        PlacementShape::Box { shape, orientation } => (
+            None,
+            Some([shape.width_metres(), shape.depth_metres()]),
+            match orientation {
+                PlacementOrientation::Any => None,
+                PlacementOrientation::Fixed(frame) => {
+                    Some([frame.right().components(), frame.up().components()])
+                }
+            },
+        ),
+    };
+    (circle, sides, turned)
 }
 
 pub(crate) fn shape_footprint(request: &ClearanceRequest) -> Result<Footprint, FreeSpaceError> {
@@ -1735,12 +1754,12 @@ impl FreeSpaceService for AxiolidFreeSpaceService {
             scene.reach = Some(self.reached(&scene, reach)?);
         }
 
-        let search = match request.shape() {
-            PlacementShape::Cylinder(c) => placement::circle(&scene, c.radius_metres())?,
+        let searching = || match request.shape() {
+            PlacementShape::Cylinder(c) => placement::circle(&scene, c.radius_metres()),
             PlacementShape::Box {
                 shape,
                 orientation: PlacementOrientation::Any,
-            } => placement::any_rectangle(&scene, shape.width_metres(), shape.depth_metres())?,
+            } => placement::any_rectangle(&scene, shape.width_metres(), shape.depth_metres()),
             PlacementShape::Box {
                 shape,
                 orientation: PlacementOrientation::Fixed(frame),
@@ -1757,8 +1776,17 @@ impl FreeSpaceService for AxiolidFreeSpaceService {
                     shape.width_metres(),
                     shape.depth_metres(),
                     Axis { x: rx, y: ry },
-                )?
+                )
             }
+        };
+        // The search reads the scene and the shape's plan alone, so another
+        // height that leaves the floor as it was asks for no other (#686).
+        let search = if scene.window.is_some() {
+            // Centres are held to offsets the request states of a frame.
+            searching()?
+        } else {
+            let input = || ContentDigest::of(&(scene.digest(), plan_of(request.shape())));
+            placement::kept("search", input, searching)?
         };
 
         // Placement is evidence about the scope, so it cites the scope's own

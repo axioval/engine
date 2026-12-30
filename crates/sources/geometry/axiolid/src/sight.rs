@@ -36,8 +36,8 @@ use axiolid_measure::{
 };
 use axiolid_mesh::TriMesh;
 use axioval_engine::{
-    SightError, SightEvidence, SightOutcome, SightRequest, SightService, SightSurvey, SightView,
-    SightViews, SkyObstruction, SkyObstructionRequest,
+    SightError, SightEvidence, SightOutcome, SightRange, SightRequest, SightService, SightSurvey,
+    SightView, SightViews, SkyObstruction, SkyObstructionRequest,
 };
 use axioval_ir::wording::Listed as _;
 use axioval_ir::{Evidence, ObjectId};
@@ -270,6 +270,19 @@ impl SightViews for Views<'_> {
         }
     }
 
+    fn range(&mut self, target: &ObjectId) -> SightRange {
+        let beyond = self.range.is_some_and(|range| {
+            self.lookout
+                .distance(target)
+                .is_ok_and(|(_, _, bounds)| bounds.0 > range)
+        });
+        if beyond {
+            SightRange::Beyond(Box::new(self.look_at(target)))
+        } else {
+            SightRange::Within
+        }
+    }
+
     fn budget(&self) -> u64 {
         self.lookout.budget
     }
@@ -357,11 +370,9 @@ impl<'g> Lookout<'g> {
         })
     }
 
-    fn look_at(
-        &mut self,
-        target: &ObjectId,
-        within: Option<f64>,
-    ) -> Result<SightEvidence, SightError> {
+    /// The mesh of `target`, how far it lies off the body, and bounds on its
+    /// distance from the eye.
+    fn distance(&self, target: &ObjectId) -> Result<(&'g TriMesh, f64, (f64, f64)), SightError> {
         let geometry = &self.service.geometry;
         if geometry.has_no_body(target) {
             return Err(SightError::Unavailable(message!(
@@ -386,7 +397,20 @@ impl<'g> Lookout<'g> {
             })?
             .deviation_metres();
         let slack = DISTANCE_SLACK * (1.0 + distance) + deviation + self.within;
-        let bounds = ((distance - slack).max(0.0), distance + slack);
+        Ok((
+            mesh,
+            deviation,
+            ((distance - slack).max(0.0), distance + slack),
+        ))
+    }
+
+    fn look_at(
+        &mut self,
+        target: &ObjectId,
+        within: Option<f64>,
+    ) -> Result<SightEvidence, SightError> {
+        let geometry = &self.service.geometry;
+        let (mesh, deviation, bounds) = self.distance(target)?;
         // The eye in model coordinates (#372).
         let [x, y, z] = geometry
             .local_origin(&target.source)

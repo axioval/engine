@@ -15,12 +15,15 @@ use std::sync::Arc;
 
 use axiolid_mesh::TriMesh;
 use axioval_engine::{
-    DerivationError, DerivationKind, DerivationVersion, FreeSpaceServiceHandle, Inputs, Precision,
+    ContentDigest, DerivationError, DerivationKind, DerivationVersion, FreeSpaceServiceHandle,
+    Inputs, Nameless, Precision,
 };
 use axioval_ir::ObjectId;
 
 use super::Measuring;
 use crate::derivations::{self, AXIOLID_CORE, AXIOLID_MESH, AXIOLID_OVERLAY, Over};
+use crate::geometry::mesh_extent;
+use crate::placement;
 use crate::walkable::{Plan, band_footprint, solid_column};
 
 /// Which mesh of an obstacle is measured: its own body, or the closed
@@ -30,6 +33,8 @@ pub(crate) enum Body {
     Mesh,
     Enclosure,
 }
+
+impl Nameless for Plan {}
 
 /// Everything an obstacle's footprint or column is built from (#439): the
 /// service state (its geometry, by identity), the obstacle, which of its
@@ -85,10 +90,29 @@ impl ObstacleKey {
         })
     }
 
-    /// [`band_footprint`] of the key's mesh in its open band.
+    /// [`band_footprint`] of the key's mesh in its open band, from a store of
+    /// kept measurements where it holds it: the footprint rests on the mesh
+    /// and on the limits that cut it, so a band that ends higher above a body
+    /// than before asks for the same one (#686).
     pub(crate) fn footprint(&self) -> Result<Plan, String> {
-        let [low, high] = self.limits();
-        band_footprint(&self.obstacle, self.mesh()?, low, high)
+        const CLEAR: f64 = 1.0e-6;
+        let mesh = self.mesh()?;
+        let [mut low, mut high] = self.limits();
+        if let Some((lowest, highest)) = mesh_extent(mesh) {
+            if lowest[2] > low + CLEAR {
+                low = lowest[2] - 1.0;
+            }
+            if highest[2] < high - CLEAR {
+                high = highest[2] + 1.0;
+            }
+        }
+        let input = || {
+            let body = self.over.0.geometry.digest_of(&self.obstacle);
+            ContentDigest::of(&(body, self.body, low, high))
+        };
+        placement::kept("band", input, || {
+            band_footprint(&self.obstacle, mesh, low, high)
+        })
     }
 
     /// [`solid_column`] of the key's mesh about its centre.

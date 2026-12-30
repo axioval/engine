@@ -449,7 +449,7 @@ fn the_rectangle_takes_the_same_options() {
     assert_eq!(
         evaluation.findings()[0].message,
         "NO_FREE_FLOOR_SPACE_FOR_RECTANGLE: the largest free rectangle of its proportions is \
-         between 0 m and 0.004 m by between 0 m and 0.003333 m; required 1.8 m by 1.5 m; the \
+         between 0 m and 0.003 m by between 0 m and 0.0025 m; required 1.8 m by 1.5 m; the \
          free floor is 4 m²"
     );
 }

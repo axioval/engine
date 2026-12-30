@@ -40,7 +40,7 @@ use std::f64::consts::PI;
 
 use axiolid_core::{Point2, Tolerance};
 use axiolid_overlay::{MorphologyMode, Polygon, Region, Ring, union_soup};
-use axioval_engine::FreeSpaceError;
+use axioval_engine::{ContentDigest, ContentHasher, FreeSpaceError, Nameless, kept_computation};
 
 use crate::geometry::Triangle;
 use crate::planar::budget::{
@@ -399,6 +399,47 @@ pub(crate) struct Scene {
     /// [`SEARCH_STEPS`](crate::planar::budget::SEARCH_STEPS) steps at those
     /// budgets. Never kept with a scene: every search starts afresh.
     pub(crate) work: Work,
+}
+
+/// What `compute` makes of `input` alone, from a store of kept measurements
+/// where it holds it ([`kept_computation`]). A refusal is never kept: one met
+/// in an earlier check is worded again.
+pub(crate) fn kept<T: Nameless, E>(
+    question: &'static str,
+    input: impl FnOnce() -> ContentDigest,
+    compute: impl Fn() -> Result<T, E>,
+) -> Result<T, E> {
+    let mut refused = None;
+    let version = env!("CARGO_PKG_VERSION");
+    let known = kept_computation(("free-space", question), version, input, || {
+        compute().map_err(|why| refused = Some(why)).ok()
+    });
+    match (known, refused) {
+        (Some(known), _) => Ok(known),
+        (None, Some(why)) => Err(why),
+        (None, None) => compute(),
+    }
+}
+
+impl Nameless for Search {}
+
+impl Scene {
+    /// The digest of everything a search of the scene reads, but the
+    /// [`Self::window`], which is the request's.
+    pub(crate) fn digest(&self) -> ContentDigest {
+        let mut hasher = ContentHasher::default();
+        hasher.shown(&(&self.scope, &self.room, &self.obstacles, &self.sure));
+        hasher.shown(&self.tolerance);
+        hasher.shown(
+            &self
+                .reach
+                .as_ref()
+                .map(|reach| (&reach.inner, &reach.outer)),
+        );
+        // What reaching the entrances took of the search's budget.
+        hasher.shown(&self.work.state());
+        hasher.finish()
+    }
 }
 
 /// Centres a scene's rectangle searches found ([`Scene::found`]): what

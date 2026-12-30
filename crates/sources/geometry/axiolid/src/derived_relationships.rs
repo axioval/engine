@@ -22,17 +22,17 @@ mod within;
 
 use axioval_ir::wording::Listed as _;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use axiolid_core::{Point2, Point3, Ray3, Tolerance, Vec2, Vec3};
 use axiolid_measure::{WindingMesh, closest_point_on_triangle};
 use axiolid_mesh::{TriMesh, TriangleMeshView, audit_mesh};
 use axiolid_ray_mesh::intersect_triangle;
 use axioval_engine::{
-    Bounds3, CompleteRelationshipSelection, Derivation, DerivationStore,
-    DerivedRelationshipService, ProximityError, ProximityRequest, ProximityService,
-    RelationshipQuery, RelationshipSelectionError, RelationshipSelectionRequest,
-    TraversalDirection,
+    Bounds3, CompleteRelationshipSelection, ContentDigest, Derivation, DerivationStore,
+    DerivedEdge as Edge, DerivedEdges as Derived, DerivedRelationshipService, ProximityError,
+    ProximityRequest, ProximityService, RelationshipQuery, RelationshipSelectionError,
+    RelationshipSelectionRequest, TraversalDirection,
 };
 use axioval_ir::{Evidence, ObjectId};
 
@@ -62,21 +62,6 @@ const TOUCHING_VOLUME: f64 = 1e-12;
 /// The largest faces of two bodies whose planes are tried as the one they
 /// touch along.
 const MOST_NORMALS: usize = 256;
-
-/// One derived edge from a subject to a space, and how it was found.
-#[derive(Clone, Debug)]
-pub(crate) struct Edge {
-    target: ObjectId,
-    note: String,
-}
-
-/// Everything derived for one subject: its edges and the notes that make
-/// the absence of an edge reviewable (an opening's outside side).
-#[derive(Debug, Default)]
-pub(crate) struct Derived {
-    edges: Vec<Edge>,
-    notes: Vec<String>,
-}
 
 type Cached = Result<Arc<Derived>, String>;
 
@@ -363,7 +348,7 @@ pub struct AxiolidDerivedRelationshipService {
 
 /// A declared level's height band, bottom and top (open above for the
 /// highest).
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 enum Level {
     /// A band no other level shares.
     Measured(f64, Option<f64>),
@@ -399,7 +384,25 @@ pub(crate) struct Declared {
     /// Walls and slabs, the subjects of `adjacent-across`.
     separators: BTreeSet<ObjectId>,
     voids: BTreeMap<ObjectId, Void>,
+    /// The digest of all but the geometry, taken once.
+    digest: OnceLock<ContentDigest>,
 }
+
+crate::content::measured_content!(
+    Declared,
+    |service| service.geometry,
+    service.geometry.state(
+        "derived-relationships",
+        None,
+        Some(*service.digest.get_or_init(|| ContentDigest::of(&(
+            &service.spaces,
+            &service.levels,
+            &service.openings,
+            &service.separators,
+            &service.voids,
+        ))))
+    )
+);
 
 impl AxiolidDerivedRelationshipService {
     /// Creates a service over the supplied geometry.
@@ -413,6 +416,7 @@ impl AxiolidDerivedRelationshipService {
                 openings: BTreeSet::new(),
                 separators: BTreeSet::new(),
                 voids: BTreeMap::new(),
+                digest: OnceLock::new(),
             }),
         }
     }
@@ -423,6 +427,7 @@ impl AxiolidDerivedRelationshipService {
         let mut declared =
             Arc::try_unwrap(self.declared).unwrap_or_else(|shared| (*shared).clone());
         declare(&mut declared);
+        declared.digest = OnceLock::new();
         Self {
             declared: Arc::new(declared),
         }
@@ -790,11 +795,11 @@ impl Declared {
         derivation: &Derivation,
         subject: &ObjectId,
         spaces: impl FnOnce() -> Result<Arc<KeptSpaces>, String>,
-    ) -> Cached {
+    ) -> Result<Derived, String> {
         if let (true, Derivation::SpansLevel { overlap_metres }) =
             (self.is_subject(derivation, subject), derivation)
         {
-            self.spans(subject, *overlap_metres).map(Arc::new)
+            self.spans(subject, *overlap_metres)
         } else if self.is_subject(derivation, subject) {
             let kept = spaces()?;
             let unknown = kept.unknown.as_slice();
@@ -830,9 +835,8 @@ impl Declared {
                     unreachable!("levels are derived above, intersections pair by pair")
                 }
             }
-            .map(Arc::new)
         } else {
-            Ok(Arc::new(Derived::default()))
+            Ok(Derived::default())
         }
     }
 

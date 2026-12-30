@@ -24,6 +24,10 @@ judge, search-only logic in a capability. The gate binds three sources:
   a kind the method's marker declares (a plain number, a count or a share,
   may be taken from any). `unregistered` entries name the issue registering
   them and stay within `UNREGISTERED_BUDGET`.
+
+It also binds the measuring methods to the kept measurements (#687): each is
+answered from the store of a host that keeps one, or ADR 0008 names it with the
+reason it is not.
 """
 
 from __future__ import annotations
@@ -436,6 +440,46 @@ def violations(
     return failures
 
 
+def kept_violations(trait_sources: list[tuple[str, str]], record: str) -> list[str]:
+    """Every measuring method answers from kept measurements or is left out by name.
+
+    A call through a handle (`self.0.method(` or `self.service.method(`) counts as
+    kept where a `kept…(` stands before it in the same function: that is where the
+    measurement is handed to the store. ADR 0008 (`record`) names the others as
+    `SomeService::method`, with the reason.
+    """
+    left_out = set(re.findall(r"`(\w+Service::\w+)`", record))
+    failures, measured, asked = [], set(), set()
+    for path, source in trait_sources:
+        methods, _ = service_methods(source)
+        names = {method["method"]: method["trait"] for method in methods if method["kinds"]}
+        if not names:
+            continue
+        scan = strip_noise(source).split("#[cfg(test)]\nmod ")[0]
+        spans = enclosing_functions(scan)
+        for match in re.finditer(r"\bself\s*\.\s*(?:0|service)\s*\.\s*(\w+)\s*\(", scan):
+            if match[1] not in names:
+                continue
+            question = f"{names[match[1]]}::{match[1]}"
+            asked.add(question)
+            start = max((low for low, high, _ in spans if low <= match.start() < high), default=0)
+            is_kept = re.search(r"\bkept\w*\s*\(", scan[start : match.start()])
+            if is_kept:
+                measured.add(question)
+            elif question not in left_out:
+                failures.append(
+                    f"{path}: `{question}` is measured again in every check; keep its answers "
+                    "(`revision::kept`) or name it in docs/src/adr-0008.md with the reason"
+                )
+    failures += [
+        f"docs/src/adr-0008.md leaves out `{question}`, which is "
+        + ("kept" if question in measured else "no question a handle asks")
+        for question in sorted(left_out)
+        if question in measured or question not in asked
+    ]
+    return failures
+
+
 def check(root: Path, core_roots: list[Path]) -> list[str]:
     rules = root / "crates" / "engine" / "rules"
     files = {
@@ -451,7 +495,10 @@ def check(root: Path, core_roots: list[Path]) -> list[str]:
     catalogue = json.loads(
         (rules / "tests" / "golden" / "catalogue.json").read_text(encoding="utf-8")
     )
-    return violations(trait_sources, files, ledger, catalogue)
+    record = (root / "docs" / "src" / "adr-0008.md").read_text(encoding="utf-8")
+    return violations(trait_sources, files, ledger, catalogue) + kept_violations(
+        trait_sources, record
+    )
 
 
 def self_test() -> None:
@@ -649,5 +696,26 @@ def self_test() -> None:
         "reason": "combines the two measured goings into the walking length"}}}
     assert gate(sources=inline, book=derived) == []
     assert gate(sources={**files, "stair.rs": files["stair.rs"] + "fn r(x: f64) { f64::sqrt(x); }"})
+    # (e) A measuring method is answered from kept measurements or left out
+    # by name (#687).
+    asked = trait + (
+        "impl Handle {\n"
+        "    fn new(service: X) -> Self { Self(service) }\n"
+        "    fn flight(&self) { crate::revision::kept((\"a\", \"b\"), c, r, || self.0.measure_tread_flight(r)) }\n"
+        "    fn width(&self) { crate::timing::host(\"a\", || self\n.0\n.clear_width(r)) }\n"
+        "}\n"
+    )
+    left = "| `WalkingSurfaceService::clear_width` | costs less than looking it up |"
+    assert kept_violations([("core/stair.rs", asked)], left) == []
+    assert kept_violations([("core/stair.rs", asked)], "") == [
+        "core/stair.rs: `WalkingSurfaceService::clear_width` is measured again in every check; "
+        "keep its answers (`revision::kept`) or name it in docs/src/adr-0008.md with the reason"
+    ]
+    assert kept_violations([("core/stair.rs", asked)], left + "`WalkingSurfaceService::measure_tread_flight`") == [
+        "docs/src/adr-0008.md leaves out `WalkingSurfaceService::measure_tread_flight`, which is kept"
+    ]
+    assert kept_violations([("core/stair.rs", asked)], left + "`WalkingSurfaceService::gone`") == [
+        "docs/src/adr-0008.md leaves out `WalkingSurfaceService::gone`, which is no question a handle asks"
+    ]
     # An inert gate is a failure, not a pass.
     assert violations([], files, ledger, catalogue)[0].startswith("no service method")

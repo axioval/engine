@@ -394,6 +394,8 @@ fn every_accessor_notes_what_it_reads() {
         // Read by `lies_apart`, which notes it, and by the digest.
         "occupied",
         "enclosing",
+        // Read by the ways, which note what they found with `lies_apart`.
+        "extent_unnoted",
         // Registering, as every `with_` method.
         "extent_bounds_tightened",
     ];

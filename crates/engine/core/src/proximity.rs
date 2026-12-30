@@ -1093,6 +1093,18 @@ pub struct BodySurface {
 }
 
 impl BodySurface {
+    /// The digest of the surface as it is measured against points: its mesh
+    /// and how far that may lie from the body, whatever object has it. Taken
+    /// anew for each call.
+    pub(crate) fn shape_digest(&self) -> crate::ContentDigest {
+        let mut hasher = crate::ContentHasher::default();
+        hasher.number(self.positions.len() as u64);
+        hasher.floats(self.positions.iter().flatten().copied());
+        hasher.indices(self.triangles.iter().flatten().copied());
+        hasher.shown(&(self.fidelity, self.exact_boundary.is_some()));
+        hasher.finish()
+    }
+
     /// The surface of `object`. Refuses a surface without triangles, a
     /// corner naming no position, a non-finite position, or an invalid
     /// chord deviation.

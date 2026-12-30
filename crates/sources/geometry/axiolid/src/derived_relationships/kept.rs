@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use axioval_engine::{
     Derivation, DerivationError, DerivationKind, DerivationVersion,
-    DerivedRelationshipServiceHandle, Inputs, Precision,
+    DerivedRelationshipServiceHandle, Inputs, Precision, kept_edges, kept_intersection,
 };
 use axioval_ir::ObjectId;
 
@@ -26,7 +26,7 @@ use crate::derivations::{
     self, AXIOLID_CORE, AXIOLID_INSPECT, AXIOLID_MEASURE, AXIOLID_MESH, AXIOLID_OVERLAY,
     AXIOLID_RAY_MESH, AXIOLID_SPATIAL, Over,
 };
-use crate::geometry::Triangle;
+use crate::geometry::{Triangle, extent_gap};
 
 /// Every kind here is read through the derived-relationship service alone.
 fn readers() -> Vec<TypeId> {
@@ -192,10 +192,14 @@ impl DerivationKind for DerivedEdges {
                 })
                 .map_err(|error| error.to_string())
         };
-        Ok(key
-            .declared
-            .0
-            .derive_edges(&key.derivation.0, &key.subject, spaces))
+        let declared = &*key.declared.0;
+        let (derivation, subject) = (&key.derivation.0, &key.subject);
+        // The spaces are read only where an earlier check of the model has
+        // no edges that still hold.
+        Ok(kept_edges(declared, derivation, subject, || {
+            declared.derive_edges(derivation, subject, spaces)
+        })
+        .map(Arc::new))
     }
 
     fn precision(key: &EdgesKey) -> Option<Precision> {
@@ -273,10 +277,15 @@ impl DerivationKind for IntersectingPairs {
     type Value = Pair;
 
     fn build(key: &PairKey, _: &Inputs<'_>) -> Result<Self::Value, DerivationError> {
-        Ok(key
-            .declared
-            .0
-            .measure_intersection(&key.pair.0, &key.pair.1))
+        let declared = &*key.declared.0;
+        let (a, b) = (&key.pair.0, &key.pair.1);
+        let measure = || declared.measure_intersection(a, b);
+        // Two bodies in boxes apart are told so sooner than looked up.
+        let boxes = [a, b].map(|object| declared.geometry.occupied(object));
+        Ok(match &boxes {
+            [Some(one), Some(other)] if extent_gap(one, other, false) > 0.0 => measure(),
+            _ => kept_intersection(declared, (a, b), measure),
+        })
     }
 
     fn precision(key: &PairKey) -> Option<Precision> {

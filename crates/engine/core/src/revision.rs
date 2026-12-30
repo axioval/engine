@@ -1461,6 +1461,63 @@ pub(crate) fn kept_past<T: Clone + Renamed + Send + Sync + 'static>(
     )
 }
 
+/// What a computation returns that names no object and holds no text a host
+/// is shown: numbers, plan regions, choices ([`kept_computation`]).
+pub trait Nameless: Clone + Send + Sync + 'static {}
+
+/// A [`Nameless`] value, which no other revision names otherwise.
+#[derive(Clone)]
+struct Computed<T>(T);
+
+impl<T> Renamed for Computed<T> {
+    fn rename(&mut self, _: &mut crate::renamed::Renaming<'_>) {}
+}
+
+/// A computation answers from its input alone.
+struct Computation(&'static str);
+
+impl MeasuredContent for Computation {
+    fn state(&self) -> ContentDigest {
+        ContentDigest::of(self.0)
+    }
+    fn object(&self, _: &ObjectId) -> ContentDigest {
+        self.state()
+    }
+    fn every(&self) -> ContentDigest {
+        self.state()
+    }
+    fn apart(&self, _: &Apart) -> bool {
+        false
+    }
+    fn ask_again(&self, _: Asked<'_>) {}
+}
+
+/// What `compute` makes of `input` alone: kept as measurements are, and
+/// reused wherever the input is the same to the bit, whatever object, model
+/// or rule it came from (#686). A search for a place on a free floor is one:
+/// a limit that leaves the floor as it was asks for no other search.
+///
+/// `input` has to state everything the computation reads, the kernel's and
+/// the crate's `version` aside, and `compute` must read nothing else: no
+/// geometry set, no request. It returns `None` for a refusal, which is not
+/// kept in words: the caller asks again to word it.
+///
+/// `question` is what it is counted under ([`KeptMeasurements::statistics`]).
+pub fn kept_computation<T: Nameless>(
+    question: (&'static str, &'static str),
+    version: &'static str,
+    input: impl FnOnce() -> ContentDigest,
+    compute: impl FnOnce() -> Option<T>,
+) -> Option<T> {
+    if !keeping() {
+        return compute();
+    }
+    kept(question, Some(&Computation(version)), &input(), || {
+        compute().map(Computed)
+    })
+    .map(|computed| computed.0)
+}
+
 fn reuse<T: Clone + Renamed + Send + Sync + 'static>(
     question: Question,
     content: Option<&dyn MeasuredContent>,

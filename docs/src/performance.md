@@ -1631,6 +1631,44 @@ in the first table: 0.05 to 0.1 s on these models.
 `cargo test -p axioval-cli --test revisions what_moving -- --ignored
 --nocapture` prints the table.
 
+### A changed limit
+
+The building stays and a rule's limit changes
+([#686](https://github.com/axioval/engine/issues/686)). Each row is one limit
+of a public ruleset on a house of 2.4 MB, checked with nine other values from
+-20 % to +25 %, one after the other in one process on one thread of a busy
+machine. Every report is that of a check without a store.
+
+| Limit | Without a store | With one | Of these before |
+|---|---:|---:|---:|
+| longest way to an exit (`er-travel`) | 41.0 s | 0.2 s | |
+| least distance by table (`sd-furniture`) | 52.8 s | 0.4 s | |
+| spacing of passing places (`lc-passing`) | 31.1 s | 0.3 s | 0.2 s of 26 s |
+| spacing of walls (`wall-spacing-walls`) | 9.6 s | 0.2 s | |
+| number of targets in view (`visibility-at-least`) | 53.9 s | 1.4 s | 1.5 s of 183 s |
+| range of view (`visibility-at-least`) | 53.0 s | 2.0 s | 132 s of 170 s |
+| turning circle, its diameter (`ff-circle-swings`) | 31.6 s | 6.6 s | 15 s of 21 s |
+| turning circle, its height (`ff-circle-large`) | 32.8 s | 13.4 s | |
+| way past furniture, its clear height (`lc-touch`) | 35.4 s | 10.1 s | 35 s of 35 s |
+| way past furniture, its width (`lc-entrances`) | 22.0 s | 12.4 s | 24 s of 24 s |
+| free rectangle, its width (`ff-rectangle-large`) | 170 s | 153 s | 137 s of 135 s |
+| accessible route, its width (`ar-passing`) | 8.6 s | 9.0 s | |
+
+The first five limits are only compared: nothing is measured again. The
+others are part of what is measured, and what is left is the search for the
+new shape. A rectangle with another width has other proportions, so the
+largest one that fits is searched for anew; a route's width shapes every map
+of the storey. "Before" is 0.13.0 where the same limit was measured then, on
+the same model.
+
+`crates/apps/cli/tests/limits.rs` lists every number of the public rulesets
+that could be a requirement's limit and measures them all:
+
+```sh
+AXIOVAL_LIMIT_MODELS=house.ifc AXIOVAL_LIMIT_CASES=floors cargo test \
+  --release -p axioval-cli --test limits what_a -- --ignored --nocapture
+```
+
 ## Preparing bodies
 
 The bridge meshes every object's body before a rule asks about any (#679).
@@ -1652,8 +1690,25 @@ busy with other work), `attach` alone:
 | eight threads, a model of small share changed | 42 to 47 s | 15 to 22 s |
 | eight threads, a model of large share changed | 73 to 81 s | 53 to 56 s |
 
-The bridge's whole report, every mesh included, is the same in each row for the
-same models. The process peaked at 7.9 GB in its first `attach` on eight threads,
+Since [#688](https://github.com/axioval/engine/issues/688) a model that
+changed keeps the bodies whose records are the same. One wall moved by 5 cm in
+public models, one thread:
+
+| Model | Bodies | Without a store | Again | Bodies kept |
+| --- | ---: | ---: | ---: | ---: |
+| house, 2.6 MB | 107 | 10.2 s | 0.42 s | 106 |
+| house, 2.4 MB | 290 | 1.5 s | 0.36 s | 289 |
+| office, 11 MB | 1,071 | 10.9 s | 1.9 s | 1,046 |
+| apartments, 49 MB, eight threads | 3,801 | 7.6 s | 6.5 s | 3,800 |
+
+What is left is reading the model and registering the services. Digesting the
+records adds no time to a first `attach` that the timings of a busy machine
+could tell. `AXIOVAL_BODY_MODELS=house.ifc cargo test --release -p axioval-cli
+--test revisions what_a_changed_model -- --ignored --nocapture` prints the
+table.
+
+The bridge's whole report, every mesh included, is the same in each row of the
+first table for the same models. The process peaked at 7.9 GB in its first `attach` on eight threads,
 the models read and the store included; a clean run on one thread was not
 measured for memory. With nothing to mesh, most of what is left of the meshing phase reads every record
 of each model for its GlobalIds, on one thread.

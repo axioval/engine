@@ -43,7 +43,7 @@ use axiolid_overlay::{Polygon, Region};
 use axiolid_route::{NodeKind, Skeleton, skeleton};
 use axioval_engine::{
     CirculationContact, CirculationMap, CirculationNode, CirculationNodeKind, CirculationRequest,
-    EntranceReach, FreeSpaceError, GeometryFidelity, LengthInterval,
+    ContentDigest, EntranceReach, FreeSpaceError, GeometryFidelity, LengthInterval, Nameless,
 };
 use axioval_ir::wording::{LocalId, append};
 use axioval_ir::{Evidence, ObjectId};
@@ -132,6 +132,59 @@ const SAMPLES_PER_WIDTH: f64 = 10.0;
 /// Most boundary samples one piece may take; a longer boundary is sampled
 /// more coarsely. The kernel's triangulation grows faster than linearly.
 const MOST_SAMPLES: f64 = 4_000.0;
+
+/// Both sides of a floor eroded by half a path's width.
+#[derive(Clone)]
+struct Eroded(Region, Region);
+
+impl Nameless for Eroded {}
+
+/// The skeleton of one piece.
+#[derive(Clone)]
+struct Drawn(Skeleton);
+
+impl Nameless for Drawn {}
+
+/// A subject's plan, or one grown.
+#[derive(Clone)]
+struct Traced(Region, Region, Option<f64>);
+
+impl Nameless for Traced {}
+
+/// [`eroded_free`] with a budget of its own, kept by the scene and the
+/// radius: another height that leaves the floor as it was erodes nothing
+/// again (#686).
+fn kept_erosion(scene: &Scene, radius: f64) -> Result<(Region, Region), FreeSpaceError> {
+    let input = || ContentDigest::of(&(scene.digest(), radius));
+    placement::kept("erosion", input, || {
+        eroded_free(scene, radius, &Work::default()).map(|(inner, outer)| Eroded(inner, outer))
+    })
+    .map(|Eroded(inner, outer)| (inner, outer))
+}
+
+/// [`piece_skeleton`], kept by the piece and the spacing.
+fn kept_skeleton(polygon: &Polygon, spacing: f64) -> Result<Skeleton, String> {
+    let input = || ContentDigest::of(&(polygon, spacing));
+    placement::kept("skeleton", input, || {
+        piece_skeleton(polygon, spacing).map(Drawn)
+    })
+    .map(|Drawn(shape)| shape)
+}
+
+/// A subject's plan grown by `reach`, from inside and around ([`grown`]), kept
+/// by the plan and the reach.
+fn kept_growth(
+    (inside, around): (&Region, &Region),
+    reach: f64,
+    t: Tolerance,
+) -> Result<(Region, Region), FreeSpaceError> {
+    let input = || ContentDigest::of(&(inside, around, reach, t));
+    placement::kept("growth", input, || {
+        let near = grown(inside, reach, true, t)?;
+        Ok(Traced(near, grown(around, reach, false, t)?, None))
+    })
+    .map(|Traced(near, far, _)| (near, far))
+}
 
 /// The skeleton of `polygon` at `spacing`, or why the kernel refused it.
 fn piece_skeleton(polygon: &Polygon, spacing: f64) -> Result<Skeleton, String> {
@@ -303,7 +356,7 @@ impl AxiolidFreeSpaceService {
         };
         let free = less(&scene.scope, &scene.obstacles)?;
         let roomy = less(&scene.room, &scene.sure)?;
-        let (inner, outer) = eroded_free(&scene, radius, &Work::default())?;
+        let (inner, outer) = kept_erosion(&scene, radius)?;
         let pieces: Vec<Region> = inner
             .polygons()
             .iter()
@@ -334,7 +387,7 @@ impl AxiolidFreeSpaceService {
         for (index, polygon) in inner.polygons().iter().enumerate() {
             let floor_spacing = perimeter(polygon) / MOST_SAMPLES;
             let first = (width / SAMPLES_PER_WIDTH).max(floor_spacing);
-            let mut shape = match piece_skeleton(polygon, first) {
+            let mut shape = match kept_skeleton(polygon, first) {
                 Ok(found) => found,
                 Err(why) => {
                     unmapped.push((index, message!("no skeleton: {why}", why)));
@@ -354,7 +407,7 @@ impl AxiolidFreeSpaceService {
             if components(&shape) > 1
                 && finer.is_finite()
                 && finer < 0.9 * used
-                && let Ok(joined) = piece_skeleton(polygon, finer)
+                && let Ok(joined) = kept_skeleton(polygon, finer)
                 && components(&joined) < components(&shape)
             {
                 shape = joined;
@@ -402,9 +455,8 @@ impl AxiolidFreeSpaceService {
             {
                 bracketed.push((subject.clone(), d));
             }
-            let near = grown(&inside, reach, true, t)?;
             let around = around?;
-            let far = grown(&around, reach, false, t)?;
+            let (near, far) = kept_growth((&inside, &around), reach, t)?;
             let mut reached = Vec::new();
             for (index, region) in pieces.iter().enumerate() {
                 if meets(region, &near, t)? {
@@ -489,8 +541,7 @@ impl AxiolidFreeSpaceService {
             if let Some(d) = deviation {
                 bracketed.push((entrance.clone(), d));
             }
-            let grown_in = grown(&inside, near, true, t)?;
-            let grown_out = grown(&around?, near, false, t)?;
+            let (grown_in, grown_out) = kept_growth((&inside, &around?), near, t)?;
             for polygon in inner.polygons() {
                 if !sure.contains(polygon) && meets(&piece(polygon, t)?, &grown_in, t)? {
                     sure.push(polygon.clone());
@@ -531,6 +582,36 @@ impl AxiolidFreeSpaceService {
     /// An opening is measured by its void (#383), bracketed alike when that
     /// is tessellated.
     fn subject_footprint(
+        &self,
+        subject: &ObjectId,
+        tolerance: Tolerance,
+    ) -> Result<SubjectFootprint, FreeSpaceError> {
+        // Asked of the geometry whether or not it is known already: whatever
+        // is being measured rests on the subject.
+        self.geometry().ask(subject);
+        let input = || ContentDigest::of(&(self.geometry().digest_of(subject), tolerance));
+        let traced = placement::kept("footprint", input, || {
+            match self.trace(subject, tolerance) {
+                Ok(SubjectFootprint {
+                    inside,
+                    around: Ok(around),
+                    deviation,
+                }) => Ok(Traced(inside, around, deviation)),
+                refused => Err(Box::new(refused)),
+            }
+        });
+        match traced {
+            Ok(Traced(inside, around, deviation)) => Ok(SubjectFootprint {
+                inside,
+                around: Ok(around),
+                deviation,
+            }),
+            Err(refused) => *refused,
+        }
+    }
+
+    /// [`Self::subject_footprint`], measured.
+    fn trace(
         &self,
         subject: &ObjectId,
         tolerance: Tolerance,

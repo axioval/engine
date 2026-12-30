@@ -9,7 +9,7 @@
 //! sampling in between; the body's is the upper envelope of its triangles'.
 
 use std::cmp::Ordering;
-use std::collections::BinaryHeap;
+use std::collections::{BTreeMap, BinaryHeap};
 
 use axiolid_core::{Point2, Vec2};
 
@@ -92,17 +92,48 @@ impl Local {
         [from.dot(self.along), from.dot(self.out)]
     }
 
+    /// The faces of `triangles` that may come within `reach` of the segment,
+    /// in this frame: one wholly beyond it to a side is nowhere within reach.
+    pub(super) fn near(&self, triangles: &[Triangle], reach: f64) -> Vec<[Local3; 3]> {
+        let reach = reach + 2.0 * ROUNDING;
+        let beyond = |values: [f64; 3], from: f64, to: f64| {
+            values.iter().all(|value| *value < from) || values.iter().all(|value| *value > to)
+        };
+        triangles
+            .iter()
+            .filter(|triangle| {
+                let [a, b, c] = triangle.map(|point| self.plan(Point2::new(point.x, point.y)));
+                !beyond([a[1], b[1], c[1]], -reach, reach)
+                    && !beyond([a[0], b[0], c[0]], -reach, self.length + reach)
+            })
+            .map(|triangle| self.face(triangle))
+            .collect()
+    }
+
     /// `triangles` in this frame.
     pub(super) fn faces(&self, triangles: &[Triangle]) -> Vec<[Local3; 3]> {
         triangles
             .iter()
-            .map(|triangle| {
-                triangle.map(|point| {
-                    let [x, y] = self.plan(Point2::new(point.x, point.y));
-                    [x, y, point.z - self.level - self.slope * x]
-                })
-            })
+            .map(|triangle| self.face(triangle))
             .collect()
+    }
+
+    fn face(&self, triangle: &Triangle) -> [Local3; 3] {
+        triangle.map(|point| {
+            let [x, y] = self.plan(Point2::new(point.x, point.y));
+            [x, y, point.z - self.level - self.slope * x]
+        })
+    }
+
+    /// Whether a box in plan, `(min_x, max_x, min_y, max_y)`, lies farther
+    /// than `reach` from the segment's own box.
+    pub(super) fn apart(&self, plan: &[f64; 4], reach: f64) -> bool {
+        let reach = reach + 2.0 * ROUNDING;
+        let end = self.origin + self.along * self.length;
+        self.origin.x.min(end.x) - reach > plan[1]
+            || self.origin.x.max(end.x) + reach < plan[0]
+            || self.origin.y.min(end.y) - reach > plan[3]
+            || self.origin.y.max(end.y) + reach < plan[2]
     }
 
     /// Where the surface goes on straight across, within `reach`: the
@@ -551,9 +582,11 @@ fn instead(spans: Vec<Span>, first: Vec<Span>) -> Vec<Span> {
 
 /// The highest of `parts` everywhere, equal neighbours joined.
 fn envelope(mut parts: Vec<Span>) -> Vec<Span> {
-    parts.sort_by(|a, b| a.from.total_cmp(&b.from));
+    // In the order of the triangles, whose parts run on from one another: a
+    // stable sort merges such runs instead of comparing everything.
     let mut cuts: Vec<f64> = parts.iter().flat_map(|part| [part.from, part.to]).collect();
     cuts.sort_by(f64::total_cmp);
+    parts.sort_by(|a, b| a.from.total_cmp(&b.from));
     cuts.dedup();
     let mut waiting = parts.into_iter().peekable();
     let mut standing: BinaryHeap<Standing> = BinaryHeap::new();
@@ -691,13 +724,14 @@ pub(super) fn closed(
     spacing: f64,
 ) -> Vec<Vec<(f64, f64, Closed)>> {
     let mut bands = bands(bodies, length, reach, spacing);
-    bands.sort_by(|a, b| a.from.total_cmp(&b.from));
     let mut cuts: Vec<f64> = bands.iter().flat_map(|band| [band.from, band.to]).collect();
     cuts.sort_by(f64::total_cmp);
+    bands.sort_by(|a, b| a.from.total_cmp(&b.from));
     cuts.dedup_by(|b, a| *b - *a <= ROUNDING);
     let mut found: Vec<Vec<(f64, f64, Closed)>> = vec![Vec::new(); bodies.len()];
     let mut waiting = bands.into_iter().peekable();
     let mut open: Vec<Band> = Vec::new();
+    let mut tops: BTreeMap<usize, [f64; 2]> = BTreeMap::new();
     for pair in cuts.windows(2) {
         let (from, to) = (pair[0], pair[1]);
         while let Some(band) = waiting.next_if(|band| band.from <= from + ROUNDING) {
@@ -717,18 +751,19 @@ pub(super) fn closed(
                 near
             })
             .count();
-        for (body, parts) in found.iter_mut().enumerate() {
-            let top = |bands: &[Band]| {
-                bands
-                    .iter()
-                    .filter(|band| band.body == body)
-                    .map(|band| band.high)
-                    .reduce(f64::max)
-            };
-            let Some(closed) = top(&open[..reached]) else {
+        // The top of each body here within reach and above it.
+        tops.clear();
+        for (index, band) in open.iter().enumerate() {
+            let [within, above] = tops.entry(band.body).or_insert([f64::NEG_INFINITY; 2]);
+            let top = if index < reached { within } else { above };
+            *top = top.max(band.high);
+        }
+        for (&body, &[closed, above]) in &tops {
+            if closed == f64::NEG_INFINITY {
                 continue;
-            };
-            let how = if top(&open[reached..]).is_none_or(|above| above <= closed) {
+            }
+            let parts = &mut found[body];
+            let how = if above <= closed {
                 Closed::Whole
             } else {
                 Closed::To(closed)

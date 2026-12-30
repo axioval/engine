@@ -553,8 +553,28 @@ pub trait SightViews {
     /// where no other target shares its budget.
     fn look_at(&mut self, target: &ObjectId) -> SightView;
 
+    /// How `target` lies to the survey's range, told without looking past
+    /// any blocker. A target that may lie within it is looked at, and what
+    /// is then seen rests on no range: it answers a survey of any other that
+    /// looks at the target too (#686). Unknown unless the service tells.
+    fn range(&mut self, target: &ObjectId) -> SightRange {
+        let _ = target;
+        SightRange::Unknown
+    }
+
     /// The most steps the survey's views may take together.
     fn budget(&self) -> u64;
+}
+
+/// How a target lies to a survey's range ([`SightViews::range`]).
+#[derive(Clone, Debug, PartialEq)]
+pub enum SightRange {
+    /// The service does not tell: its views may rest on the range.
+    Unknown,
+    /// Surely farther: the view, which looks at nothing.
+    Beyond(Box<SightView>),
+    /// It may lie within the range, or cannot be measured.
+    Within,
 }
 
 /// One view of a survey, and what it takes of the survey's budget.
@@ -686,19 +706,23 @@ impl SightServiceHandle {
         let mut read = BTreeSet::new();
         let mut answers = Vec::with_capacity(survey.targets().len());
         for target in survey.targets() {
+            let range = views.range(target);
             let asked = (
                 survey.eye,
                 target,
-                survey.within,
+                survey.within.filter(|_| range == SightRange::Unknown),
                 survey.eye_within,
                 views.budget(),
             );
-            let view = crate::revision::kept_past(
-                ("sight", "view"),
-                Some(content),
-                (&asked, survey.blockers()),
-                || views.look_at(target),
-            );
+            let view = match range {
+                SightRange::Beyond(view) => *view,
+                SightRange::Unknown | SightRange::Within => crate::revision::kept_past(
+                    ("sight", "view"),
+                    Some(content),
+                    (&asked, survey.blockers()),
+                    || views.look_at(target),
+                ),
+            };
             let mut steps = view.steps;
             for (blocker, taken) in view.read {
                 if read.insert(blocker) {

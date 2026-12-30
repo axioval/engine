@@ -237,6 +237,7 @@ mod model_data;
 mod outer_bound;
 mod prepared;
 mod proof;
+mod records;
 mod sliver;
 mod timings;
 mod warped;
@@ -1779,6 +1780,7 @@ pub fn attach(
         &voids,
     );
     cuts.subtract(&preparing, &mut bodies, &mut report);
+    drop(preparing);
     for (part, (reason, bound)) in std::mem::take(&mut cuts.unmeasured_parts) {
         let uncut = bodies.remove(&part);
         report.unmeasured.push((part.clone(), reason.clone()));
@@ -7078,6 +7080,109 @@ mod tests {
         // The bodies of `b.ifc` as it was are gone, never taken for these.
         assert_eq!(run([&plain, &rooms], 1, Some(&kept)), fresh);
         assert!(kept.reused() < all);
+    }
+
+    /// In a model that changed only what the change touches is prepared again
+    /// (#688), and the report is that of a fresh attach: a body with its own
+    /// opening moved, one with another profile, a file numbered anew, and one
+    /// whose units change for all.
+    #[test]
+    fn a_changed_model_keeps_the_bodies_whose_records_are_the_same() {
+        let plain = two_walls_with_an_opening();
+        let kept = super::KeptBodies::new();
+        let run = |text: &str, kept: Option<&super::KeptBodies>| {
+            let session = import_ifc_session("a.ifc", text.as_bytes()).unwrap();
+            let source = session.snapshots().next().unwrap().source().clone();
+            let models = super::ModelBytes::from([(source, text.as_bytes().to_vec())]);
+            let mut options = super::Options::meshes(true).with_exact_boundaries(true);
+            if let Some(kept) = kept {
+                options = options.with_kept_bodies(kept.clone());
+            }
+            format!("{:?}", attach(session, &models, options).unwrap().1)
+        };
+        run(&plain, Some(&kept));
+        let all = kept.len();
+        assert_eq!(all, 3, "two walls and an opening");
+        // What is edited, and how many of the three stay.
+        let numbered = {
+            let mut text = String::new();
+            let mut rest = plain.as_str();
+            while let Some(at) = rest.find('#') {
+                let (before, from) = rest.split_at(at + 1);
+                let digits = from.len() - from.trim_start_matches(char::is_numeric).len();
+                let number: u64 = from[..digits].parse().unwrap();
+                text.push_str(before);
+                text.push_str(&(number + 5000).to_string());
+                rest = &from[digits..];
+            }
+            text + rest
+        };
+        for (what, from, to, stay) in [
+            ("a name", "'Second'", "'Renamed'", 2),
+            ("the opening's place", "(1.,-0.1,1.)", "(1.2,-0.1,1.)", 1),
+            ("the second wall's profile", ",3.,0.2)", ",3.5,0.2)", 2),
+            ("the owner", "'Somebody'", "'Somebody else'", 3),
+            ("the unit", ".LENGTHUNIT.,$", ".LENGTHUNIT.,.DECI.", 0),
+        ] {
+            let edited = plain.replacen(from, to, 1);
+            assert_ne!(edited, plain, "{what}");
+            run(&plain, Some(&kept));
+            assert_eq!(run(&edited, Some(&kept)), run(&edited, None), "{what}");
+            assert_eq!(kept.reused(), stay, "{what}");
+        }
+        run(&plain, Some(&kept));
+        assert_eq!(run(&numbered, Some(&kept)), run(&numbered, None));
+        assert_eq!(kept.reused(), all, "numbered anew");
+        // What the file no longer has is let go.
+        assert_eq!(kept.len(), all);
+    }
+
+    /// Two walls, the first with a hole.
+    fn two_walls_with_an_opening() -> String {
+        let wall = |at: u32, name: &str, x: &str, sides: &str| {
+            format!(
+                "#{at}=IFCCARTESIANPOINT(({x}));\n#{}=IFCAXIS2PLACEMENT3D(#{at},$,$);\n\
+                 #{}=IFCLOCALPLACEMENT(#13,#{});\n\
+                 #{}=IFCRECTANGLEPROFILEDEF(.AREA.,$,#15,{sides});\n\
+                 #{}=IFCEXTRUDEDAREASOLID(#{},#12,#14,3.);\n\
+                 #{}=IFCSHAPEREPRESENTATION(#10,'Body','SweptSolid',(#{}));\n\
+                 #{}=IFCPRODUCTDEFINITIONSHAPE($,$,(#{}));\n\
+                 #{}=IFCWALL('{at:022}',#5,'{name}',$,$,#{},#{},$,$);\n",
+                at + 1,
+                at + 2,
+                at + 1,
+                at + 3,
+                at + 4,
+                at + 3,
+                at + 5,
+                at + 4,
+                at + 6,
+                at + 5,
+                at + 7,
+                at + 2,
+                at + 6,
+            )
+        };
+        let opening = wall(300, "Hole", "1.,-0.1,1.", "1.,1.")
+            .replace("IFCWALL", "IFCOPENINGELEMENT")
+            .replace(",3.);", ",1.);");
+        format!(
+            "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\n\
+             FILE_NAME('a','t',(''),(''),'','','');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n\
+             #1=IFCPERSON($,'Somebody',$,$,$,$,$,$);\n#2=IFCORGANIZATION($,'Office',$,$,$);\n\
+             #3=IFCPERSONANDORGANIZATION(#1,#2,$);\n#4=IFCAPPLICATION(#2,'1','Tool','tool');\n\
+             #5=IFCOWNERHISTORY(#3,#4,$,.NOCHANGE.,$,$,$,1);\n\
+             #6=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n#7=IFCUNITASSIGNMENT((#6));\n\
+             #8=IFCCARTESIANPOINT((0.,0.,0.));\n#12=IFCAXIS2PLACEMENT3D(#8,$,$);\n\
+             #10=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,#12,$);\n\
+             #13=IFCLOCALPLACEMENT($,#12);\n#14=IFCDIRECTION((0.,0.,1.));\n\
+             #16=IFCCARTESIANPOINT((0.,0.));\n#15=IFCAXIS2PLACEMENT2D(#16,$);\n\
+             #9=IFCPROJECT('0000000000000000000009',#5,'P',$,$,$,$,(#10),#7);\n\
+             {}{}{opening}#400=IFCRELVOIDSELEMENT('0000000000000000000400',#5,$,$,#107,#307);\n\
+             ENDSEC;\nEND-ISO-10303-21;\n",
+            wall(100, "First", "0.,0.,0.", "4.,0.2"),
+            wall(200, "Second", "0.,5.,0.", "3.,0.2"),
+        )
     }
 
     /// A section without fillets or rounded edges meshes to its exact

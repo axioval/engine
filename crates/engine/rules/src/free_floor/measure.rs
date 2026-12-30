@@ -124,6 +124,18 @@ fn request(
     Some(request)
 }
 
+/// What asks for the floor alone, whatever is to stand on it: a circle 1 m
+/// across, as high as the declared shape. What is measured of a floor rests
+/// on no limit of the rule then, and answers the next one too (#686).
+fn floor_shape(setting: &Setting<'_>) -> Option<PlacementShape> {
+    let height = match setting.shape {
+        PlacementShape::Cylinder(circle) => circle.height_metres(),
+        PlacementShape::Box { shape, .. } => shape.height_metres(),
+    };
+    let circle = CylinderClearance::try_new(0.5, height).ok()?;
+    Some(PlacementShape::Cylinder(circle))
+}
+
 /// Every obstacle and swing the selections may hold.
 fn wide(setting: &Setting<'_>) -> (Vec<ObjectId>, Vec<SweptDoor>) {
     let mut candidates = setting.sure.to_vec();
@@ -145,7 +157,10 @@ fn decided(setting: &Setting<'_>) -> bool {
 fn floor(setting: &Setting<'_>) -> Measured {
     let mut measured = Measured::default();
     let (candidates, swept) = wide(setting);
-    let Some(wide) = request(setting, setting.shape.clone(), &candidates, swept)
+    let Some(shape) = floor_shape(setting) else {
+        return measured;
+    };
+    let Some(wide) = request(setting, shape.clone(), &candidates, swept)
         .and_then(|request| setting.service.measure_free_floor(&request).ok())
     else {
         return measured;
@@ -169,13 +184,8 @@ fn floor(setting: &Setting<'_>) -> Measured {
     let narrow = if decided(setting) {
         Some(wide.clone())
     } else {
-        request(
-            setting,
-            setting.shape.clone(),
-            setting.sure,
-            setting.swings.sure.clone(),
-        )
-        .and_then(|request| setting.service.measure_free_floor(&request).ok())
+        request(setting, shape, setting.sure, setting.swings.sure.clone())
+            .and_then(|request| setting.service.measure_free_floor(&request).ok())
     };
     if let Some(narrow) = narrow {
         // A door whose leaves are unknown may sweep any of the floor.
@@ -253,24 +263,15 @@ fn hints(
     decided: bool,
     full: f64,
 ) -> Vec<(bool, f64)> {
-    let estimate = |request: Option<PlacementRequest>| {
-        request.and_then(|request| setting.service.estimate_largest_disc(&request).ok())
+    let estimate = |obstacles: &[ObjectId], swept: Vec<SweptDoor>| {
+        let request = request(setting, floor_shape(setting)?, obstacles, swept)?;
+        setting.service.estimate_largest_disc(&request).ok()
     };
-    let wide = estimate(request(
-        setting,
-        setting.shape.clone(),
-        candidates,
-        swept.to_vec(),
-    ));
+    let wide = estimate(candidates, swept.to_vec());
     let narrow = if decided {
         wide
     } else {
-        estimate(request(
-            setting,
-            setting.shape.clone(),
-            setting.sure,
-            setting.swings.sure.clone(),
-        ))
+        estimate(setting.sure, setting.swings.sure.clone())
     };
     // The radii of the discs around and within the shape, per metre of its
     // larger side.
@@ -298,6 +299,27 @@ fn hints(
         }
     }
     sizes
+}
+
+/// The size between two lengths to try next: 3 mm more than the multiple of
+/// the largest power of two millimetres that puts it there. Halving by these
+/// asks the same sizes whatever length it begins at, so a rule with another
+/// limit asks few new ones (#686). The next of either half lies about its
+/// middle, so it closes in about as fast. A room a whole number of
+/// centimetres wide is not asked for the shape that fits it by contact, which
+/// is undecided.
+fn between(low: f64, high: f64) -> Option<f64> {
+    const OFF: f64 = 3.0;
+    let mut step = 4096.0_f64;
+    while step >= 1.0 {
+        let next = (((low * 1000.0 - OFF) / step).floor() + 1.0) * step + OFF;
+        let next = next / 1000.0;
+        if next > low && next < high {
+            return Some(next);
+        }
+        step /= 2.0;
+    }
+    None
 }
 
 /// The largest shape of the declared proportions, by two bisections of
@@ -331,8 +353,9 @@ fn largest(
     let stands = setting.swings.unknown.is_empty();
     let decided = decided(setting);
     let midpoint = |(low, high): (f64, f64)| {
-        let mid = (f64::midpoint(low, high) * 1000.0).round() / 1000.0;
-        (high - low > PRECISION_METRES && mid > low && mid < high).then_some(mid)
+        (high - low > PRECISION_METRES)
+            .then(|| between(low, high))
+            .flatten()
     };
     // The service's estimate, where it gives one, is searched first: a
     // size expected to be placed and one expected to be proven absent.
@@ -490,4 +513,43 @@ pub(crate) fn words(shape: &PlacementShape, measured: &Measured, unreached: bool
 #[cfg(feature = "parity-reference")]
 fn area(value: f64) -> String {
     axioval_ir::wording::number_text((value * 1e4).round() / 1e4)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::between;
+
+    /// Halving asks the same sizes whatever length it begins at, but for the
+    /// first few, and never a round one (#686).
+    #[test]
+    fn halving_from_another_length_asks_the_same_sizes() {
+        let asked = |full: f64, fits: f64| {
+            let (mut low, mut high, mut asked) = (0.0, full, Vec::new());
+            while high - low > 0.005 {
+                let Some(next) = between(low, high) else {
+                    break;
+                };
+                asked.push(next);
+                if next <= fits {
+                    low = next;
+                } else {
+                    high = next;
+                }
+            }
+            assert!(asked.len() <= 12, "{asked:?}");
+            assert!(low <= fits && fits < high, "{low} {high}");
+            asked
+        };
+        for fits in [0.9, 1.0, 1.137] {
+            let given = asked(1.5, fits);
+            for other in [1.2, 1.35, 1.65, 1.8, 1.875] {
+                let again = asked(other, fits);
+                let new = again.iter().filter(|size| !given.contains(size)).count();
+                assert!(new <= 1, "{other}: {again:?} after {given:?}");
+            }
+            for size in given {
+                assert!((size * 100.0).fract() != 0.0, "{size}");
+            }
+        }
+    }
 }

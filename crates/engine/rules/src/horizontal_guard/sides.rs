@@ -8,6 +8,8 @@
 //! floor it leads to, at the last nosing of a turning one. A side that has no
 //! length, as at the newel of a spiral, is none.
 
+use std::cell::RefCell;
+
 use axioval_engine::{
     ElevationInterval, GuardServiceHandle, GuardSide, MeasuredMember, MeasuredProvider,
     Measurement, MemberValue, MetricDirection, NotEvaluatedReason, PropertyResolutionError,
@@ -331,7 +333,7 @@ fn sides(
         .enumerate()
         .map(|(index, (line, edge))| {
             let at = |field: &str| format!("{SIDES}:{object}#{}/{total}:{field}", index + 1);
-            let edge = edge_member(exact, call, edge, &at);
+            let edge = edge_member(exact, call, edge, &RefCell::default(), &at);
             let stated = edge
                 .fields
                 .into_iter()

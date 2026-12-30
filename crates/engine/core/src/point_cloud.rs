@@ -121,6 +121,17 @@ impl ScanSideRequest {
     pub fn spacing_metres(&self) -> f64 {
         self.spacing_metres
     }
+
+    /// The request as a question kept between runs shows it: the body by
+    /// what its surface is and not by which object has it.
+    fn shown(&self) -> impl std::fmt::Debug + use<> {
+        (
+            self.surface.shape_digest(),
+            self.direction,
+            self.reach_metres,
+            self.spacing_metres,
+        )
+    }
 }
 
 /// The shape of what was scanned on one side of a body, whatever the side as
@@ -238,6 +249,15 @@ impl ScanDistanceRequest {
     pub fn spacing_metres(&self) -> Option<f64> {
         self.spacing_metres
     }
+
+    /// As [`ScanSideRequest::shown`].
+    fn shown(&self) -> impl std::fmt::Debug + use<> {
+        (
+            self.surface.shape_digest(),
+            self.reach_metres,
+            self.spacing_metres,
+        )
+    }
 }
 
 /// Bounds on the distance between a body and the scanned surface.
@@ -288,6 +308,16 @@ impl ScanDistanceEvidence {
 
 /// Trusted seam measuring bodies against point clouds.
 pub trait PointCloudService: Send + Sync + 'static {
+    /// What the service measures from beside its requests, for a run that
+    /// keeps measurements for the next revision of its model
+    /// ([`crate::KeptMeasurements`], #687): the points it holds, since a
+    /// request states the body. None unless the service states it: it is
+    /// then asked again in every run.
+    // gate: reads
+    fn content(&self) -> Option<&dyn crate::MeasuredContent> {
+        None
+    }
+
     /// How one side of a body lies to the scanned surface. A place without
     /// points near is unsampled, never far from anything.
     // gate: measures length, number
@@ -337,7 +367,10 @@ impl PointCloudServiceHandle {
         &self,
         request: &ScanSideRequest,
     ) -> Result<ScanSideEvidence, PointCloudError> {
-        crate::timing::host("point-cloud", || self.0.measure_scanned_side(request))
+        let content = self.0.content();
+        crate::revision::kept(("point-cloud", "side"), content, &request.shown(), || {
+            self.0.measure_scanned_side(request)
+        })
     }
 
     /// The shape of what was scanned on a side. An answer that is no
@@ -355,9 +388,11 @@ impl PointCloudServiceHandle {
         if !positive(edge_metres) {
             return Err(PointCloudError::InvalidMeasurement);
         }
-        let found = crate::timing::host("point-cloud", || {
-            self.0.measure_scanned_shape(request, edge_metres)
-        })?;
+        let asked = (request.shown(), edge_metres);
+        let found =
+            crate::revision::kept(("point-cloud", "shape"), self.0.content(), &asked, || {
+                self.0.measure_scanned_shape(request, edge_metres)
+            })?;
         let sound = |bounds: Option<(f64, f64)>, least: f64| {
             bounds.is_none_or(|(low, high)| {
                 low.is_finite() && high.is_finite() && least <= low && low <= high
@@ -379,13 +414,25 @@ impl PointCloudServiceHandle {
         &self,
         request: &ScanDistanceRequest,
     ) -> Result<ScanDistanceEvidence, PointCloudError> {
-        let answer =
-            crate::timing::host("point-cloud", || self.0.measure_scanned_distance(request))?;
+        let content = self.0.content();
+        let answer = crate::revision::kept(
+            ("point-cloud", "distance"),
+            content,
+            &request.shown(),
+            || self.0.measure_scanned_distance(request),
+        )?;
         if request.spacing_metres().is_none() && answer.lower_metres() > 0.0 {
             return Err(PointCloudError::InvalidMeasurement);
         }
         Ok(answer)
     }
+}
+
+crate::renamed::named! {
+    struct ScanSideEvidence { share, deviation, locator }
+    struct ScanShapeEvidence { gap, lean, locator }
+    struct ScanDistanceEvidence { lower_metres, upper_metres, locator }
+    enum PointCloudError { NoPoints { reach_metres }, Sparse(value), Unavailable(value), InvalidMeasurement }
 }
 
 fn positive(length: f64) -> bool {

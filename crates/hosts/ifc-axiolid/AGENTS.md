@@ -31,8 +31,13 @@ benchmark) is its first consumer.
   order; `attach` merges in the objects' order. A question that reads another
   object's body or another source never goes there. A source's kept bodies are
   reused only under the same `Basis` (its bytes' digest, its local origin,
-  whether boundaries are built): anything else a body comes to depend on has
-  to join it. `bodies_prepared_on_threads_or_kept_are_those_of_a_fresh_serial_attach`
+  whether boundaries are built), or, in a file that changed, where the
+  digest of their records is the same (`src/records.rs`, #688): anything else a
+  body comes to depend on has to join both. `Records` covers the references a
+  product's lowering follows and the few records found the other way round
+  (`IfcRelVoidsElement`, `IfcRelAggregates`, texture maps, contexts, units);
+  when `ifc-geometry` starts to search the model for another, add it there, or
+  its type to `SEARCHED`, which falls back to the digest of the file. `bodies_prepared_on_threads_or_kept_are_those_of_a_fresh_serial_attach`
   pins that the report stays the same.
 - `Options::timings` prints `timing: <seconds> s geometry: <phase>` on
   stderr (`src/timings.rs`), the CLI's `--timings` format; it never changes

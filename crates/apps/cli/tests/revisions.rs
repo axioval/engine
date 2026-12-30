@@ -21,6 +21,8 @@
 //! differ, `AXIOVAL_REVISION_LEAVE_OUT` rules to leave out, by comma.
 #![allow(missing_docs)]
 
+mod generated;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::num::NonZeroUsize;
@@ -34,6 +36,9 @@ use axioval::engine::{
 };
 use axioval::ifc_geometry as geometry;
 use axioval::ir::wording::{Locale, Recording};
+use serde_json::{Value, json};
+
+use generated::building;
 
 const FIXTURES: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../fixtures/parity");
 
@@ -580,6 +585,91 @@ fn plans(cases: &[String], left_out: &[&str]) -> Vec<(String, ExecutionPlan)> {
         .collect()
 }
 
+/// Rules on what no parity case asks (#687): how narrow the way through a
+/// room is, whether a cart gets from the first room into the others, how far
+/// the farthest place of a room lies from its furniture. `limit` is part of
+/// what is asked, as the width of whoever uses the way is.
+fn ways(limit: f64) -> (String, ExecutionPlan) {
+    let text = |value: &str| json!({"default": value, "translations": {}});
+    let space = json!({"id": "axioval:ways.space", "name": text("IfcSpace"), "citations": [],
+        "externalNames": [{"typeSystem": axioval::ifc::IFC4_TYPE_SYSTEM, "name": "IfcSpace"}]});
+    let measured = |name: String| json!({"kind": "property", "propertySet": "axioval:measured", "property": name});
+    let member =
+        |name: &str| json!({"kind": "property", "propertySet": "axioval:member", "property": name});
+    let metres = |value: f64| json!({"kind": "literal", "value": {"type": "quantity", "value": value, "unit": "m"}});
+    let at_least = |left: Value, right: Value| json!({"kind": "compare", "operator": "greaterThanOrEquals", "left": left, "right": right});
+    let over = |name: String, value: Value| {
+        json!({"kind": "aggregate", "function": "all",
+               "over": {"kind": "measured", "name": name}, "value": value})
+    };
+    let standing = "IfcFurniture,IfcWall";
+    let rules = [
+        (
+            "narrowest",
+            at_least(
+                measured(format!(
+                    "narrowest_width;band_to=2;on=floor;user_width={limit};obstacles={standing}"
+                )),
+                metres(0.9),
+            ),
+        ),
+        (
+            "narrow-places",
+            over(
+                format!("narrow_places;below={limit};band_to=2;on=floor;obstacles={standing}"),
+                at_least(member("width"), metres(0.6)),
+            ),
+        ),
+        (
+            "driven",
+            over(
+                format!(
+                    "drivable_targets;to=IfcSpace;over=IfcSlab;obstacles={standing};length=1.2;\
+                 width={limit};wheelbase=0.8;front_overhang=0.2;turning_radius=1.5;height=1.5"
+                ),
+                member("reached"),
+            ),
+        ),
+        (
+            "farthest",
+            at_least(
+                metres(3.0),
+                measured("farthest_distance;from=IfcFurniture;blockers=IfcWall".to_owned()),
+            ),
+        ),
+    ];
+    let rules: Vec<Value> = rules
+        .into_iter()
+        .map(|(id, requirement)| {
+            json!({"id": id, "definitionId": "axioval:ways.expression", "name": text(id),
+                   "severity": "error", "citations": [], "tags": [],
+                   "applicability": {"kind": "entityType", "objectType": "axioval:ways.space",
+                                     "includeSubtypes": true},
+                   "parameters": {"requirement": {"type": "expression", "value": requirement}}})
+        })
+        .collect();
+    let package = |id: &str| json!({"id": id, "name": text(id), "version": "1.0.0", "authors": []});
+    let definitions = json!({
+        "schemaVersion": "0.3.0", "package": package("axioval:ways.definitions"),
+        "objectTypes": {"axioval:ways.space": space},
+        "definitions": {"axioval:ways.expression": {
+            "id": "axioval:ways.expression", "name": text("expression"), "citations": [], "tags": [],
+            "capability": "axioval:capability.expression",
+            "parameters": {"requirement": {"id": "requirement", "name": text("requirement"),
+                                           "kind": "expression", "required": true}}}}
+    });
+    let ruleset = json!({
+        "schemaVersion": "0.3.0", "package": package("axioval:ways"),
+        "definitionPackages": ["axioval:ways.definitions"],
+        "root": {"id": "ways", "name": text("ways"), "rules": rules}
+    });
+    let registry = axioval::default_registry().unwrap();
+    let definitions = serde_json::from_value(definitions).unwrap();
+    let ruleset = serde_json::from_value(ruleset).unwrap();
+    let plan = axioval::engine::compile(&registry, &[definitions], &ruleset).unwrap();
+    ("ways".to_owned(), plan)
+}
+
 /// Every parity case, by name.
 fn cases() -> Vec<String> {
     let mut cases: Vec<String> = std::fs::read_dir(Path::new(FIXTURES).join("cases"))
@@ -688,6 +778,7 @@ fn totals(statistics: &[KeptStatistics]) -> (u64, u64, u64) {
 /// Edits `model` `edits` times from `seed`, checking every revision in full
 /// and again. Every difference, by revision; and how many measurements the
 /// revisions reused.
+#[allow(clippy::too_many_lines)] // One revision after the other, step by step.
 fn sweep(
     name: &str,
     model: &str,
@@ -700,6 +791,7 @@ fn sweep(
         held.wrapping_mul(0x0100_0000_01B3) ^ u64::from(byte)
     }));
     let kept = KeptMeasurements::new();
+    let bodies = geometry::KeptBodies::new();
     let mut model = Model::read(model);
     let mut earlier = vec![model.clone()];
     let (mut differences, mut all_reused) = (Vec::new(), 0);
@@ -721,12 +813,23 @@ fn sweep(
             }
         }
         let text = model.text();
-        let (Some(first), Some(second)) = (session(&text), session(&text)) else {
+        // The bodies an earlier revision had are kept as well (#688).
+        let mut options = geometry::Options::meshes(true);
+        let fresh = meshed(&text, options.clone());
+        options = options.with_kept_bodies(bodies.clone());
+        let (Some((first, prepared)), Some((second, kept_bodies))) =
+            (fresh, meshed(&text, options))
+        else {
             // Refused as in any run: nothing to compare, so it is undone.
             model = earlier.last().unwrap().clone();
             continue;
         };
         earlier.push(model.clone());
+        assert!(
+            format!("{prepared:?}") == format!("{kept_bodies:?}"),
+            "{name} seed {seed} revision {revision} ({}): other bodies where some are kept",
+            done.join("; ")
+        );
         let dump = std::env::var_os("AXIOVAL_REVISION_DUMP").map(PathBuf::from);
         if let Some(directory) = &dump {
             // What a run that does not end was checking.
@@ -752,7 +855,10 @@ fn sweep(
         // wordings before it or not.
         let wordings = random.below(3) == 0;
         let (mut took_full, mut took, mut size) = (Duration::ZERO, Duration::ZERO, 0);
-        for (case, plan) in plans {
+        // A rule's own limit changes from time to time as well (#686).
+        let limit = [0.9, 0.6, 0.9, 1.1][random.below(4)];
+        let ways = ways(limit);
+        for (case, plan) in plans.iter().chain([&ways]) {
             let (full, time) = if wordings {
                 worded(&in_full, &text, plan.clone())
             } else {
@@ -790,10 +896,13 @@ fn sweep(
             all_reused += reused;
         }
         println!(
-            "{name} seed {seed} revision {revision} ({}): {} bytes, {reused} reused, {taken} \
+            "{name} seed {seed} revision {revision} ({}): {} of {} bodies kept, {} bytes, \
+             {reused} reused, {taken} \
              measured, {unkept} not kept, in full {took_full:.2?} on 6 threads, again {took:.2?} \
              on {threads}{}",
             done.join("; "),
+            bodies.reused(),
+            bodies.len(),
             size,
             if wordings { ", worded" } else { "" },
         );
@@ -982,6 +1091,40 @@ fn moving_one_wall_measures_only_what_involves_it() {
     }
     assert!(first.values().sum::<u64>() > 4 * again.values().sum::<u64>());
     println!("first {first:?}\nin full {in_full:?}\nagain {again:?}");
+}
+
+/// A way, a drive and a farthest place are answered from what was measured
+/// before where nothing near them changed (#687), and noticed where a wall
+/// comes into the room.
+#[test]
+fn a_way_is_measured_again_only_where_something_near_it_changed() {
+    let _alone = alone();
+    let plans = [ways(0.9)];
+    let given = Model::read(&building(3));
+    let kept = KeptMeasurements::new();
+    let (first, _) = measured(&given, &plans, &kept);
+    let ways = "driving/narrow-ways";
+    assert!(first[ways] >= 9, "{first:?}");
+    // Away from every room.
+    let mut away = given.clone();
+    away.shift(WALL, 1, -0.05).unwrap();
+    let (again, _) = measured(&away, &plans, &kept);
+    assert_eq!(again[ways], 0, "{again:?}");
+    // By a hand's breadth into the first row's rooms, and through them.
+    let mut moved = given.clone();
+    moved.shift(WALL, 1, 0.05).unwrap();
+    let mut into = given.clone();
+    into.shift(WALL, 1, 1.0).unwrap();
+    for (what, revised) in [("moved", moved), ("into the rooms", into)] {
+        let (again, reports) = measured(&revised, &plans, &kept);
+        let (in_full, full) = measured(&revised, &plans, &KeptMeasurements::new());
+        assert_eq!(reports, full, "{what}");
+        assert!(
+            0 < again[ways] && 2 * again[ways] <= in_full[ways],
+            "{what}: {again:?} of {in_full:?}"
+        );
+        println!("{what}: {again:?} of {in_full:?}");
+    }
 }
 
 /// A body that stood apart from a room and comes into it, moved there or
@@ -1340,6 +1483,57 @@ fn what_one_edit_leaves_to_do() {
     }
 }
 
+/// What preparing the bodies of a model again costs after one wall moved
+/// (#688, `docs/src/performance.md`): run alone over the files
+/// `AXIOVAL_BODY_MODELS` names, by comma, on `AXIOVAL_THREADS` threads or one.
+#[test]
+#[ignore = "a measurement over the models AXIOVAL_BODY_MODELS names"]
+fn what_a_changed_model_prepares() {
+    let _alone = alone();
+    let threads = std::env::var("AXIOVAL_THREADS").map_or(1, |threads| threads.parse().unwrap());
+    let options = geometry::Options::meshes(true)
+        .with_exact_boundaries(true)
+        .with_parallelism(Parallelism::new(NonZeroUsize::new(threads).unwrap()));
+    let named = std::env::var("AXIOVAL_BODY_MODELS").unwrap_or_default();
+    for path in named.split(',').filter(|path| !path.is_empty()) {
+        let given = Model::read(&std::fs::read_to_string(path).unwrap());
+        let mut moved = given.clone();
+        let wall = given.at(|class, _| class.starts_with("IFCWALL"));
+        let wall = wall
+            .iter()
+            .map(|at| given.records[*at].0)
+            .find(|wall| moved.shift(*wall, 0, 0.05).is_some())
+            .expect("a wall to move");
+        let (given, moved) = (given.text(), moved.text());
+        let bodies = geometry::KeptBodies::new();
+        let attached = |text: &str, kept: bool| {
+            let mut options = options.clone();
+            if kept {
+                options = options.with_kept_bodies(bodies.clone());
+            }
+            let session = axioval::ifc::import_ifc_session("model.ifc", text.as_bytes()).unwrap();
+            let source = session.snapshots().next().unwrap().source().clone();
+            let bytes = geometry::ModelBytes::from([(source, text.as_bytes().to_vec())]);
+            let started = Instant::now();
+            let (_, report) = geometry::attach(session, &bytes, options).unwrap();
+            (started.elapsed(), format!("{report:?}"))
+        };
+        let (fresh, _) = attached(&given, false);
+        let (first, _) = attached(&given, true);
+        let (same, _) = attached(&given, true);
+        let (again, kept) = attached(&moved, true);
+        let reused = bodies.reused();
+        let (full, report) = attached(&moved, false);
+        assert!(kept == report, "{path}: other bodies where some are kept");
+        println!(
+            "{path}, #{wall} moved, {threads} thread(s): without a store {fresh:.2?}, a first \
+             attach {first:.2?}, the same model {same:.2?}, the moved wall {again:.2?} ({reused} \
+             of {} bodies kept) against {full:.2?}",
+            bodies.len(),
+        );
+    }
+}
+
 /// What one moved object saves, and what recording costs a first run, on
 /// each public model (`docs/src/performance.md`): run alone, it prints a
 /// row a model. One thread, the least of `AXIOVAL_REVISION_RUNS` runs, over
@@ -1447,154 +1641,4 @@ fn what_moving_one_object_saves() {
             100.0 * (first.as_secs_f64() / given_in_full.as_secs_f64() - 1.0),
         );
     }
-}
-
-/// A box `[length, width, depth]` centred at `(x, y)`, its bottom at `z`,
-/// as instances `#first` to `#first + 9`; `PL`, `REP` and `GID` in
-/// `product` become its placement, shape and identity.
-fn placed_box(
-    first: u32,
-    [x, y, z]: [f64; 3],
-    [length, width, depth]: [f64; 3],
-    product: &str,
-) -> String {
-    let [
-        origin,
-        frame,
-        placement,
-        p,
-        pos,
-        profile,
-        solid,
-        shape,
-        definition,
-        object,
-    ] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(|offset| first + offset);
-    format!(
-        "#{origin}=IFCCARTESIANPOINT((0.,0.,{z:.2}));\n\
-         #{frame}=IFCAXIS2PLACEMENT3D(#{origin},$,$);\n\
-         #{placement}=IFCLOCALPLACEMENT($,#{frame});\n\
-         #{p}=IFCCARTESIANPOINT(({x:.2},{y:.2}));\n\
-         #{pos}=IFCAXIS2PLACEMENT2D(#{p},$);\n\
-         #{profile}=IFCRECTANGLEPROFILEDEF(.AREA.,$,#{pos},{length:.2},{width:.2});\n\
-         #{solid}=IFCEXTRUDEDAREASOLID(#{profile},#2,#4,{depth:.2});\n\
-         #{shape}=IFCSHAPEREPRESENTATION(#5,'Body','SweptSolid',(#{solid}));\n\
-         #{definition}=IFCPRODUCTDEFINITIONSHAPE($,$,(#{shape}));\n\
-         #{object}={};\n",
-        product
-            .replace("GID", &format!("{object:022}"))
-            .replace("PL", &format!("#{placement}"))
-            .replace("REP", &format!("#{definition}")),
-    )
-}
-
-/// A storey of `rows` rows of three rooms, each 4 x 3 m and 2.5 m high,
-/// between walls 0.2 m thick on a slab: every room holds a table, every
-/// other one a wardrobe along its north wall, and every third a cabinet
-/// in its south-west corner, so the free-floor circle and rectangle rules
-/// search each room's floor (a shape fits some rooms and not others). The
-/// walls, slab and furniture are contained in the storey, its rooms
-/// aggregated into it, so relationship walks reach them.
-fn building(rows: u32) -> String {
-    let space = "IFCSPACE('GID',$,'Room',$,$,PL,REP,$,.ELEMENT.,$,$)";
-    let wall = "IFCWALL('GID',$,'Wall',$,$,PL,REP,$,.STANDARD.)";
-    let slab = "IFCSLAB('GID',$,'Floor',$,$,PL,REP,$,.FLOOR.)";
-    let furniture = "IFCFURNITURE('GID',$,'Furniture',$,$,PL,REP,$,$)";
-    let (columns, length, width) = (3_u32, 4.2, 3.2);
-    let (span_x, span_y) = (f64::from(columns) * length, f64::from(rows) * width);
-    let mut data = placed_box(
-        100,
-        [span_x / 2.0, span_y / 2.0, -0.2],
-        [span_x + 0.2, span_y + 0.2, 0.2],
-        slab,
-    );
-    let mut spaces = Vec::new();
-    let mut contained = vec![109];
-    let mut next = 200;
-    let mut add = |data: &mut String, centre: [f64; 3], size: [f64; 3], product: &str| {
-        data.push_str(&placed_box(next, centre, size, product));
-        next += 10;
-        next - 1
-    };
-    // Walls along x (south of each row, and north of the last) and along y.
-    for row in 0..=rows {
-        let y = f64::from(row) * width;
-        contained.push(add(
-            &mut data,
-            [span_x / 2.0, y, 0.0],
-            [span_x + 0.2, 0.2, 2.7],
-            wall,
-        ));
-    }
-    for column in 0..=columns {
-        let x = f64::from(column) * length;
-        contained.push(add(
-            &mut data,
-            [x, span_y / 2.0, 0.0],
-            [0.2, span_y - 0.2, 2.7],
-            wall,
-        ));
-    }
-    let mut room = 0;
-    for row in 0..rows {
-        for column in 0..columns {
-            room += 1;
-            let (x, y) = (f64::from(column) * length, f64::from(row) * width);
-            spaces.push(add(
-                &mut data,
-                [x + length / 2.0, y + width / 2.0, 0.0],
-                [length - 0.2, width - 0.2, 2.5],
-                space,
-            ));
-            contained.push(add(
-                &mut data,
-                [x + 2.6, y + 1.4, 0.0],
-                [1.2, 0.8, 0.75],
-                furniture,
-            ));
-            if room % 2 == 0 {
-                contained.push(add(
-                    &mut data,
-                    [x + 2.1, y + width - 0.45, 0.0],
-                    [2.0, 0.6, 2.0],
-                    furniture,
-                ));
-            }
-            if room % 3 == 0 {
-                contained.push(add(
-                    &mut data,
-                    [x + 0.5, y + 0.5, 0.0],
-                    [0.6, 0.6, 0.9],
-                    furniture,
-                ));
-            }
-        }
-    }
-    let list = |ids: &[u32]| {
-        ids.iter()
-            .map(|id| format!("#{id}"))
-            .collect::<Vec<_>>()
-            .join(",")
-    };
-    format!(
-        "ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION((''),'2;1');\nFILE_NAME('n','t',(''),(''),'p','o','a');\nFILE_SCHEMA(('IFC4'));\nENDSEC;\nDATA;\n\
-         #1=IFCCARTESIANPOINT((0.,0.,0.));\n\
-         #2=IFCAXIS2PLACEMENT3D(#1,$,$);\n\
-         #3=IFCLOCALPLACEMENT($,#2);\n\
-         #4=IFCDIRECTION((0.,0.,1.));\n\
-         #5=IFCGEOMETRICREPRESENTATIONCONTEXT($,'Model',3,1.E-05,#2,$);\n\
-         #6=IFCSIUNIT(*,.LENGTHUNIT.,$,.METRE.);\n\
-         #7=IFCSIUNIT(*,.AREAUNIT.,$,.SQUARE_METRE.);\n\
-         #8=IFCUNITASSIGNMENT((#6,#7));\n\
-         #9=IFCPROJECT('0000000000000000000009',$,'P',$,$,$,$,(#5),#8);\n\
-         #10=IFCBUILDING('0000000000000000000010',$,'B',$,$,#3,$,$,.ELEMENT.,$,$,$);\n\
-         #11=IFCBUILDINGSTOREY('0000000000000000000011',$,'0',$,$,#3,$,$,.ELEMENT.,0.);\n\
-         #12=IFCRELAGGREGATES('0000000000000000000012',$,$,$,#9,(#10));\n\
-         #13=IFCRELAGGREGATES('0000000000000000000013',$,$,$,#10,(#11));\n\
-         #14=IFCRELAGGREGATES('0000000000000000000014',$,$,$,#11,({}));\n\
-         #15=IFCRELCONTAINEDINSPATIALSTRUCTURE('0000000000000000000015',$,$,$,({}),#11);\n\
-         {data}ENDSEC;\nEND-ISO-10303-21;\n",
-        list(&spaces),
-        list(&contained),
-    )
 }

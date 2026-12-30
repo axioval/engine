@@ -953,7 +953,7 @@
         },
         {
           "exact": true,
-          "locator": "axioval:free-floor:ifc-step:bs-ifc4-building-architecture.ifc/#135:area=[6.08,6.080000076000109]",
+          "locator": "axioval:free-floor:ifc-step:bs-ifc4-building-architecture.ifc/#135:area=[6.08,6.0800003800001114]",
           "source": {
             "document": "bs-ifc4-building-architecture.ifc",
             "system": "ifc-step"
@@ -961,7 +961,7 @@
         },
         {
           "exact": true,
-          "locator": "axioval:free-floor:ifc-step:bs-ifc4-building-architecture.ifc/#135:largest=[1.598,1.602]:centre=[5.100000151377532,3.9999999999999565,0]",
+          "locator": "axioval:free-floor:ifc-step:bs-ifc4-building-architecture.ifc/#135:largest=[1.598,1.603]:centre=[5.100000151377532,3.9999999999999565,0]",
           "source": {
             "document": "bs-ifc4-building-architecture.ifc",
             "system": "ifc-step"
@@ -976,8 +976,8 @@
           }
         }
       ],
-      "id": "68831687-2192-5fde-b6c9-b0daf6ddb876",
-      "message": "NO_FREE_FLOOR_SPACE_FOR_CIRCLE: the largest free circle is between 1.598 m and 1.602 m across, centred at (5.1 m, 4 m, 0 m); required 12 m; the free floor is 6.08 m²",
+      "id": "af7b4706-6bd0-5210-ad92-72ed7e84e394",
+      "message": "NO_FREE_FLOOR_SPACE_FOR_CIRCLE: the largest free circle is between 1.598 m and 1.603 m across, centred at (5.1 m, 4 m, 0 m); required 12 m; the free floor is 6.08 m²",
       "object_id": {
         "local_id": "#135",
         "source": {
@@ -1008,7 +1008,7 @@
         },
         {
           "exact": true,
-          "locator": "axioval:free-floor:ifc-step:bs-ifc4-building-architecture.ifc/#85:area=[17.53500000000008,17.53500011500018]",
+          "locator": "axioval:free-floor:ifc-step:bs-ifc4-building-architecture.ifc/#85:area=[17.53500000000008,17.53500057500018]",
           "source": {
             "document": "bs-ifc4-building-architecture.ifc",
             "system": "ifc-step"
@@ -1016,7 +1016,7 @@
         },
         {
           "exact": true,
-          "locator": "axioval:free-floor:ifc-step:bs-ifc4-building-architecture.ifc/#85:largest=[3.795,3.801]:centre=[5.100000151377506,6.899999999999924,0]",
+          "locator": "axioval:free-floor:ifc-step:bs-ifc4-building-architecture.ifc/#85:largest=[3.795,3.803]:centre=[5.100000151377506,6.899999999999924,0]",
           "source": {
             "document": "bs-ifc4-building-architecture.ifc",
             "system": "ifc-step"
@@ -1031,8 +1031,8 @@
           }
         }
       ],
-      "id": "6b78143b-4bab-54dd-a82f-681a8a51ad5c",
-      "message": "NO_FREE_FLOOR_SPACE_FOR_CIRCLE: the largest free circle is between 3.795 m and 3.801 m across, centred at (5.1 m, 6.9 m, 0 m); required 12 m; the free floor is 17.535 m²",
+      "id": "fa2811de-1543-52c4-bcd8-a9a549580575",
+      "message": "NO_FREE_FLOOR_SPACE_FOR_CIRCLE: the largest free circle is between 3.795 m and 3.803 m across, centred at (5.1 m, 6.9 m, 0 m); required 12 m; the free floor is 17.535 m²",
       "object_id": {
         "local_id": "#85",
         "source": {
@@ -1072,7 +1072,7 @@
         },
         {
           "exact": true,
-          "locator": "axioval:free-floor:ifc-step:bs-ifc4-building-architecture.ifc/#135:area=[6.08,6.080000076000109]",
+          "locator": "axioval:free-floor:ifc-step:bs-ifc4-building-architecture.ifc/#135:area=[6.08,6.0800003800001114]",
           "source": {
             "document": "bs-ifc4-building-architecture.ifc",
             "system": "ifc-step"
@@ -1080,7 +1080,7 @@
         },
         {
           "exact": true,
-          "locator": "axioval:free-floor:ifc-step:bs-ifc4-building-architecture.ifc/#135:largest=[3.848,3.9049999999999994]x[0.38480000000000003,0.39049999999999996]:centre=[5.100000151377533,3.9999999999999565,0]",
+          "locator": "axioval:free-floor:ifc-step:bs-ifc4-building-architecture.ifc/#135:largest=[3.8750000000000004,3.907]x[0.38750000000000007,0.39070000000000005]:centre=[5.100000151377533,3.999999999999956,0]",
           "source": {
             "document": "bs-ifc4-building-architecture.ifc",
             "system": "ifc-step"
@@ -1095,8 +1095,8 @@
           }
         }
       ],
-      "id": "78ae58f0-bf0a-5603-8f59-78b84ffec281",
-      "message": "NO_FREE_FLOOR_SPACE_FOR_RECTANGLE: the largest free rectangle of its proportions is between 3.848 m and 3.905 m by between 0.3848 m and 0.3905 m, centred at (5.1 m, 4 m, 0 m); required 30 m by 3 m; the free floor is 6.08 m²",
+      "id": "33da2cca-4b6b-5228-8129-8186a91a52ca",
+      "message": "NO_FREE_FLOOR_SPACE_FOR_RECTANGLE: the largest free rectangle of its proportions is between 3.875 m and 3.907 m by between 0.3875 m and 0.3907 m, centred at (5.1 m, 4 m, 0 m); required 30 m by 3 m; the free floor is 6.08 m²",
       "object_id": {
         "local_id": "#135",
         "source": {
@@ -1127,7 +1127,7 @@
         },
         {
           "exact": true,
-          "locator": "axioval:free-floor:ifc-step:bs-ifc4-building-architecture.ifc/#85:area=[17.53500000000008,17.53500011500018]",
+          "locator": "axioval:free-floor:ifc-step:bs-ifc4-building-architecture.ifc/#85:area=[17.53500000000008,17.53500057500018]",
           "source": {
             "document": "bs-ifc4-building-architecture.ifc",
             "system": "ifc-step"
@@ -1135,7 +1135,7 @@
         },
         {
           "exact": true,
-          "locator": "axioval:free-floor:ifc-step:bs-ifc4-building-architecture.ifc/#85:largest=[5.422,5.474]x[0.5422,0.5474]:centre=[5.496479678294501,6.905186355100149,0]",
+          "locator": "axioval:free-floor:ifc-step:bs-ifc4-building-architecture.ifc/#85:largest=[5.411,5.443]x[0.5410999999999999,0.5442999999999999]:centre=[5.495291636348637,6.906287277505362,0]",
           "source": {
             "document": "bs-ifc4-building-architecture.ifc",
             "system": "ifc-step"
@@ -1150,8 +1150,8 @@
           }
         }
       ],
-      "id": "b322e48c-bea8-5207-9ef4-a7d73ffaf188",
-      "message": "NO_FREE_FLOOR_SPACE_FOR_RECTANGLE: the largest free rectangle of its proportions is between 5.422 m and 5.474 m by between 0.5422 m and 0.5474 m, centred at (5.49648 m, 6.905186 m, 0 m); required 30 m by 3 m; the free floor is 17.535 m²",
+      "id": "61c7030a-0bd4-5c45-93d0-0165a4629fb0",
+      "message": "NO_FREE_FLOOR_SPACE_FOR_RECTANGLE: the largest free rectangle of its proportions is between 5.411 m and 5.443 m by between 0.5411 m and 0.5443 m, centred at (5.495292 m, 6.906287 m, 0 m); required 30 m by 3 m; the free floor is 17.535 m²",
       "object_id": {
         "local_id": "#85",
         "source": {

@@ -7,7 +7,9 @@
 //! listed. A type without an object or a text is `Copy` and is listed by
 //! `nameless!`, which compiles for no other.
 
+use std::any::Any;
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 
 use axioval_ir::renumbering::Renumbering;
 use axioval_ir::{Evidence, ObjectId};
@@ -21,6 +23,9 @@ pub(crate) struct Renaming<'a> {
     pub(crate) objects: Vec<(ObjectId, ObjectId)>,
     /// The texts met, where they are looked for.
     held: Vec<String>,
+    /// The shared lists written again, by where they were, each held so that
+    /// no other can take its place, with what it reads now.
+    shared: HashMap<*const (), (Shared, Shared)>,
     /// Something could not be told.
     pub(crate) failed: bool,
 }
@@ -31,10 +36,13 @@ impl<'a> Renaming<'a> {
             by: Some((to, texts)),
             objects: Vec::new(),
             held: Vec::new(),
+            shared: HashMap::new(),
             failed: false,
         }
     }
 }
+
+type Shared = Arc<dyn Any + Send + Sync>;
 
 /// Every text `answer` holds.
 pub(crate) fn texts_of(answer: &(impl Renamed + Clone)) -> Vec<String> {
@@ -42,6 +50,7 @@ pub(crate) fn texts_of(answer: &(impl Renamed + Clone)) -> Vec<String> {
         by: None,
         objects: Vec::new(),
         held: Vec::new(),
+        shared: HashMap::new(),
         failed: false,
     };
     answer.clone().rename(&mut names);
@@ -102,6 +111,46 @@ impl<T: Renamed> Renamed for Vec<T> {
         for item in self {
             item.rename(names);
         }
+    }
+}
+
+/// A list many parts of an answer share is written again once, and shared as
+/// before.
+impl<T: Renamed + Clone + Send + Sync + 'static> Renamed for Arc<[T]> {
+    fn rename(&mut self, names: &mut Renaming<'_>) {
+        let at = Arc::as_ptr(self).cast::<()>();
+        if let Some((_, new)) = names.shared.get(&at) {
+            if let Some(new) = new.downcast_ref::<Self>() {
+                *self = Arc::clone(new);
+            }
+            return;
+        }
+        let mut list = self.to_vec();
+        list.rename(names);
+        let new: Self = list.into();
+        let old = std::mem::replace(self, Arc::clone(&new));
+        names.shared.insert(at, (Arc::new(old), Arc::new(new)));
+    }
+}
+
+/// An object many parts of an answer share is named again once.
+impl Renamed for Arc<ObjectId> {
+    fn rename(&mut self, names: &mut Renaming<'_>) {
+        if names.by.is_none() {
+            return;
+        }
+        let at = Arc::as_ptr(self).cast::<()>();
+        if let Some((_, new)) = names.shared.get(&at) {
+            if let Some(new) = new.downcast_ref::<Self>() {
+                *self = Arc::clone(new);
+            }
+            return;
+        }
+        let mut object = (**self).clone();
+        object.rename(names);
+        let new = Arc::new(object);
+        let old = std::mem::replace(self, Arc::clone(&new));
+        names.shared.insert(at, (Arc::new(old), Arc::new(new)));
     }
 }
 

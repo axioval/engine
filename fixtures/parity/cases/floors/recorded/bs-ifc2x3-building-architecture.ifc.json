@@ -1080,7 +1080,7 @@
         },
         {
           "exact": true,
-          "locator": "axioval:free-floor:ifc-step:bs-ifc2x3-building-architecture.ifc/#183:area=[17.535000000000082,17.535000115000177]",
+          "locator": "axioval:free-floor:ifc-step:bs-ifc2x3-building-architecture.ifc/#183:area=[17.535000000000082,17.535000575000176]",
           "source": {
             "document": "bs-ifc2x3-building-architecture.ifc",
             "system": "ifc-step"
@@ -1088,7 +1088,7 @@
         },
         {
           "exact": true,
-          "locator": "axioval:free-floor:ifc-step:bs-ifc2x3-building-architecture.ifc/#183:largest=[3.795,3.801]:centre=[5.100000199179117,6.900000178397965,0]",
+          "locator": "axioval:free-floor:ifc-step:bs-ifc2x3-building-architecture.ifc/#183:largest=[3.795,3.803]:centre=[5.100000199179117,6.900000178397965,0]",
           "source": {
             "document": "bs-ifc2x3-building-architecture.ifc",
             "system": "ifc-step"
@@ -1103,8 +1103,8 @@
           }
         }
       ],
-      "id": "6b78143b-4bab-54dd-a82f-681a8a51ad5c",
-      "message": "NO_FREE_FLOOR_SPACE_FOR_CIRCLE: the largest free circle is between 3.795 m and 3.801 m across, centred at (5.1 m, 6.9 m, 0 m); required 12 m; the free floor is 17.535 m²",
+      "id": "fa2811de-1543-52c4-bcd8-a9a549580575",
+      "message": "NO_FREE_FLOOR_SPACE_FOR_CIRCLE: the largest free circle is between 3.795 m and 3.803 m across, centred at (5.1 m, 6.9 m, 0 m); required 12 m; the free floor is 17.535 m²",
       "object_id": {
         "local_id": "#183",
         "source": {
@@ -1144,7 +1144,7 @@
         },
         {
           "exact": true,
-          "locator": "axioval:free-floor:ifc-step:bs-ifc2x3-building-architecture.ifc/#296:area=[6.08,6.080000076000107]",
+          "locator": "axioval:free-floor:ifc-step:bs-ifc2x3-building-architecture.ifc/#296:area=[6.08,6.08000038000011]",
           "source": {
             "document": "bs-ifc2x3-building-architecture.ifc",
             "system": "ifc-step"
@@ -1152,7 +1152,7 @@
         },
         {
           "exact": true,
-          "locator": "axioval:free-floor:ifc-step:bs-ifc2x3-building-architecture.ifc/#296:largest=[1.598,1.602]:centre=[5.100000199179144,4.000000178397997,0]",
+          "locator": "axioval:free-floor:ifc-step:bs-ifc2x3-building-architecture.ifc/#296:largest=[1.598,1.603]:centre=[5.100000199179144,4.000000178397997,0]",
           "source": {
             "document": "bs-ifc2x3-building-architecture.ifc",
             "system": "ifc-step"
@@ -1167,8 +1167,8 @@
           }
         }
       ],
-      "id": "68831687-2192-5fde-b6c9-b0daf6ddb876",
-      "message": "NO_FREE_FLOOR_SPACE_FOR_CIRCLE: the largest free circle is between 1.598 m and 1.602 m across, centred at (5.1 m, 4 m, 0 m); required 12 m; the free floor is 6.08 m²",
+      "id": "af7b4706-6bd0-5210-ad92-72ed7e84e394",
+      "message": "NO_FREE_FLOOR_SPACE_FOR_CIRCLE: the largest free circle is between 1.598 m and 1.603 m across, centred at (5.1 m, 4 m, 0 m); required 12 m; the free floor is 6.08 m²",
       "object_id": {
         "local_id": "#296",
         "source": {

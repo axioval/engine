@@ -1471,7 +1471,7 @@ mod generated {
                         oid(&id),
                         barriers.iter().copied().map(barrier).collect(),
                         landings.iter().copied().map(landing).collect(),
-                        climbables.iter().copied().map(climbable).collect(),
+                        climbables.iter().copied().map(climbable).collect::<Vec<_>>(),
                     ));
                 }
             }

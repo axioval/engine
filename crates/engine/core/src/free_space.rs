@@ -1699,13 +1699,13 @@ crate::renamed::named! {
     struct UnmeasuredObstacles { obstacles }
 }
 
-crate::renamed::nameless!(
-    AreaInterval,
-    BoxClearance,
-    ClearanceShape,
-    CylinderClearance,
-    ElevationBand,
-    LargestDiscEstimate,
-    MetricDirection,
-    SignedDistanceInterval
-);
+crate::renamed::nameless! {
+    struct AreaInterval { lower_square_metres, upper_square_metres }
+    struct BoxClearance { width, depth, height }
+    enum ClearanceShape { Box(value), Cylinder(value) }
+    struct CylinderClearance { radius, height }
+    struct ElevationBand { from_metres, to_metres }
+    struct LargestDiscEstimate { fits_radius_metres, exceeds_radius_metres }
+    struct MetricDirection(inner)
+    struct SignedDistanceInterval { lower_metres, upper_metres }
+}

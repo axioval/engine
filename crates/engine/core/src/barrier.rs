@@ -203,10 +203,10 @@ crate::renamed::named! {
     enum BarrierFindings { Openings(found), Footholds(found), Underside(found) }
     enum BarrierError { Unavailable(why), ResponseRequestMismatch }
 }
-crate::renamed::nameless!(
-    BarrierQuestion,
-    BarrierRun,
-    BarrierOpening,
-    Foothold,
-    BarrierUnderside
-);
+crate::renamed::nameless! {
+    enum BarrierQuestion { Openings, Footholds { room, depth, steepest }, Underside { supports, bridged } }
+    struct BarrierRun { ends, length, within }
+    struct BarrierOpening { sphere, width, height, run, at }
+    struct Foothold { depth, length, lowest, highest, slope, certain, at, ends }
+    struct BarrierUnderside { run, least, greatest, length, band_length, least_at, greatest_at }
+}

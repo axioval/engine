@@ -373,7 +373,10 @@ crate::renamed::named! {
     struct SideDistances { request, rectangle, distances, evidence }
 }
 
-crate::renamed::nameless!(RectangleSide, SidePresence);
+crate::renamed::nameless! {
+    enum RectangleSide { AlongFirst, AlongSecond, AgainstFirst, AgainstSecond }
+    enum SidePresence { Sure, Possible }
+}
 
 #[cfg(test)]
 mod tests {

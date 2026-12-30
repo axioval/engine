@@ -1009,7 +1009,10 @@ crate::renamed::named! {
     enum PlanSpanError { UnknownObject(value), Unavailable(value), InvalidMeasurement, InexactEvidence }
 }
 
-crate::renamed::nameless!(CentrePlacement, RectangleOrientation);
+crate::renamed::nameless! {
+    enum CentrePlacement { Inside, Outside, Undecided }
+    enum RectangleOrientation { Unique, Tied, Unproven }
+}
 
 #[cfg(test)]
 mod tests {

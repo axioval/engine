@@ -2804,19 +2804,20 @@ crate::renamed::named! {
     enum WalkingSurfaceError { UnknownObject(value), Unavailable(value), Unsupported(value), InexactGeometry(value), InvalidMeasurement, InexactEvidence }
 }
 
-crate::renamed::nameless!(
-    LandingExtent,
-    MeasuredInterval,
-    NarrowestPlace,
-    RailMeasurement,
-    RiserClosure,
-    SlopedRun,
-    StretchPart,
-    Tread,
-    WalkingEnd,
-    WalkingLinePlacement,
-    WalkingStretch
-);
+crate::renamed::nameless! {
+    struct PlanSegment { from, to, radius }
+    struct LandingExtent { far, left, right }
+    struct MeasuredInterval { lower, upper }
+    struct NarrowestPlace { at, within }
+    struct RailMeasurement { part, start, end, left, right, lowest, highest, bottom_rise, top_rise }
+    enum RiserClosure { Closed, Open, NotMeasured }
+    struct SlopedRun { direction, bottom, top, start, end, sides }
+    struct StretchPart { direction, sides }
+    struct Tread { elevation, front, back, sides, nosing, riser_below }
+    enum WalkingEnd { FlightBottom, FlightTop, RunBottom(value), RunTop(value) }
+    enum WalkingLinePlacement { Centre, FromInnerSide(value) }
+    enum WalkingStretch { Flight, Run(value) }
+}
 
 #[cfg(test)]
 mod tests {

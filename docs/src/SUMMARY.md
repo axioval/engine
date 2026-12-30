@@ -69,6 +69,7 @@
 - [Command line](./cli.md)
 - [Parity harness](./parity.md)
 - [Template performance](./performance.md)
+- [Kept measurements](./kept-measurements.md)
 - [Memory budget](./memory.md)
 - [Capability migration](./migration.md)
 - [Not-evaluated inventory](./not-evaluated-inventory.md)

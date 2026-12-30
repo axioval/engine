@@ -200,4 +200,6 @@ crate::renamed::named! {
     struct NarrowPlace { width, length, bypassed, certain, middle, within, height }
 }
 
-crate::renamed::nameless!(DrivenSide);
+crate::renamed::nameless! {
+    enum DrivenSide { Top, Floor }
+}

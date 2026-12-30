@@ -1101,7 +1101,11 @@ impl VerticalExtentServiceHandle {
     }
 }
 
-crate::renamed::nameless!(ElevationInterval, FaceNormal, PointBox);
+crate::renamed::nameless! {
+    struct ElevationInterval { lower, upper }
+    struct FaceNormal { lower, upper, turn }
+    struct PointBox { lower, upper }
+}
 
 #[cfg(test)]
 mod tests {

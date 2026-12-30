@@ -369,7 +369,9 @@ crate::renamed::named! {
     struct ContactTolerance { maximum_gap_metres, maximum_intersection_metres, minimum_polygon_area_square_metres }
 }
 
-crate::renamed::nameless!(ContactSide);
+crate::renamed::nameless! {
+    enum ContactSide { Above, Below }
+}
 
 #[cfg(test)]
 mod tests {

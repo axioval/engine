@@ -331,7 +331,12 @@ crate::renamed::named! {
     struct LinearQuantityRequest { scope, kind, doors }
 }
 
-crate::renamed::nameless!(LinearInterval, LinearQuantityError, LinearQuantityKind);
+crate::renamed::nameless! {
+    struct ShelfGeometry { depth_metres, horizontal_spacing_metres, vertical_spacing_metres, bottom_elevation_metres, top_elevation_metres, door_clearance_metres }
+    struct LinearInterval { lower_metres, upper_metres }
+    enum LinearQuantityError { InvalidInterval, InexactEvidence, Unavailable, InvalidGeometry, OverBudget }
+    enum LinearQuantityKind { ShelfRunningLength(value) }
+}
 
 #[cfg(test)]
 mod tests {

@@ -985,7 +985,9 @@ crate::renamed::named! {
     struct SweptDoor { door, sectors }
 }
 
-crate::renamed::nameless!(SwingSector);
+crate::renamed::nameless! {
+    struct SwingSector { hinge, radius, closed, open, double_acting }
+}
 
 #[cfg(test)]
 mod tests {

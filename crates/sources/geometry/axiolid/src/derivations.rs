@@ -47,6 +47,19 @@ pub(crate) const AXIOLID_SPATIAL: Kernel = Kernel {
     version: "0.3.9",
 };
 
+/// All of them: what a measurement kept for another process rests on beside
+/// this crate's version (#689).
+pub(crate) const KERNELS: [Kernel; 8] = [
+    AXIOLID_CORE,
+    AXIOLID_INSPECT,
+    AXIOLID_MEASURE,
+    AXIOLID_MESH,
+    AXIOLID_OVERLAY,
+    AXIOLID_RAY_MESH,
+    AXIOLID_ROUTE,
+    AXIOLID_SPATIAL,
+];
+
 /// A value's state, compared and hashed by its address: two keys over one
 /// service's state are equal in this field, keys over two services never,
 /// whatever those hold. The key holds the state, so its address is not

@@ -1100,7 +1100,12 @@ crate::renamed::named! {
     struct UnmeasuredObjects { aspect, objects }
 }
 
-crate::renamed::nameless!(Containment, PlanDepth, SpaceAspect);
+crate::renamed::nameless! {
+    enum Cap { Top, Bottom }
+    enum Containment { Partial, SubjectInsideOther, OtherInsideSubject }
+    struct PlanDepth { width_metres, deeper }
+    enum SpaceAspect { Duplicates, ClearHeight, BoundaryGaps, Overlaps, CapCoverage(value), UnallocatedRegions, FloorAreaByHeight }
+}
 
 #[cfg(test)]
 mod tests {

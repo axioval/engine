@@ -296,4 +296,6 @@ crate::renamed::named! {
     struct RailEnd { doubt, position, within, direction, lower, ahead, nearest, targets, piece, exact }
     struct RailEndsEvidence { request, ends, evidence }
 }
-crate::renamed::nameless!(RailTarget);
+crate::renamed::nameless! {
+    enum RailTarget { Wall, Floor, Post }
+}

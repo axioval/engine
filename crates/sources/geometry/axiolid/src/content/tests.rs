@@ -268,6 +268,34 @@ fn a_changed_clone_never_keeps_an_earlier_digest() {
     assert_eq!(set.digest_of(&id("a")), one);
 }
 
+/// A whole's digest is over its parts' names, whether the first to ask shows
+/// objects by name or by number: another process asks in another order.
+#[test]
+fn a_wholes_digest_does_not_depend_on_who_asks_first() {
+    let set = |ids: [&str; 3]| {
+        let set = AxiolidGeometry::new()
+            .with_mesh(id(ids[0]), unit())
+            .with_mesh(id(ids[1]), cuboid([2.0; 3], [3.0; 3]));
+        let body = set.compose(&[id(ids[0]), id(ids[1])]).unwrap();
+        let names = ["one", "two", "whole"].map(|name| Some(name.to_owned()));
+        let identities = Arc::new(Identities::new(ids.map(id).into_iter().zip(names)));
+        let set = set
+            .with_composed_body(id(ids[2]), body)
+            .with_identities(Arc::clone(&identities));
+        (set, identities)
+    };
+    let (plain, _) = set(["#1", "#2", "#3"]);
+    let digests = (plain.digest_of(&id("#3")), plain.digest_of_every());
+    let (asked_by_name, identities) = set(["#1", "#2", "#3"]);
+    {
+        let _named = naming(identities);
+        assert_eq!(asked_by_name.digest_of(&id("#3")), digests.0);
+        assert_eq!(asked_by_name.digest_of_every(), digests.1);
+    }
+    let (renumbered, _) = set(["#4", "#5", "#6"]);
+    assert_eq!(renumbered.digest_of(&id("#6")), digests.0);
+}
+
 /// A service's state is its kind, its declarations and its frames.
 #[test]
 fn a_services_state_is_all_it_answers_from_beside_its_bodies() {

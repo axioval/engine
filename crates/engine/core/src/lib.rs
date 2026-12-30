@@ -1518,6 +1518,7 @@ pub mod vehicle_path;
 mod vertical_extent;
 mod walkability;
 mod walking_surface;
+mod written;
 pub mod xsd_pattern;
 mod zone_area;
 pub use alignment::{
@@ -1736,8 +1737,9 @@ pub use resources::{
     ResourceServiceHandle,
 };
 pub use revision::{
-    Apart, Asked, Boxed, ContentDigest, ContentHasher, DEFAULT_KEPT, KeptMeasurements,
-    KeptStatistics, MeasuredContent, Nameless, kept_computation,
+    Apart, Asked, Boxed, ContentDigest, ContentHasher, DEFAULT_KEPT, KeptAnswer, KeptExport,
+    KeptMark, KeptMeasurements, KeptQuantity, KeptStatistics, KeptUnit, MeasuredContent, Nameless,
+    kept_computation,
 };
 pub use roles::{Mappings, ROLE_LOCATOR_PREFIX, Roles};
 pub use route_legs::{LegEntrance, RouteLeg, RouteLegs, RouteLegsRequest};

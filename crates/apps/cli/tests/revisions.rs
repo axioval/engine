@@ -790,7 +790,12 @@ fn sweep(
     let mut random = Random(name.bytes().fold(seed, |held, byte| {
         held.wrapping_mul(0x0100_0000_01B3) ^ u64::from(byte)
     }));
-    let kept = KeptMeasurements::new();
+    // Half the revisions begin as another process would, from the file the
+    // others wrote (#689).
+    let shelf = std::env::temp_dir().join(format!("axioval-{}-{name}-{seed}", std::process::id()));
+    let _ = std::fs::remove_file(&shelf);
+    let open = || KeptMeasurements::in_file(&shelf, 1 << 32).unwrap();
+    let mut kept = open();
     let bodies = geometry::KeptBodies::new();
     let mut model = Model::read(model);
     let mut earlier = vec![model.clone()];
@@ -841,6 +846,13 @@ fn sweep(
             RuleOrder::Reversed,
             RuleOrder::Shuffled(seed),
         ][random.below(3)];
+        let numbers: BTreeSet<u32> = model.records.iter().map(|record| record.0).collect();
+        let reopened = random.below(2) == 0;
+        if reopened {
+            kept.save().unwrap();
+            drop(kept);
+            kept = open();
+        }
         let in_full = runtime(6);
         let mut once_more = runtime(threads).with_kept_measurements(kept.clone());
         // What is built within a run is kept, released at once or never
@@ -858,6 +870,7 @@ fn sweep(
         // A rule's own limit changes from time to time as well (#686).
         let limit = [0.9, 0.6, 0.9, 1.1][random.below(4)];
         let ways = ways(limit);
+        let mark = kept.mark();
         for (case, plan) in plans.iter().chain([&ways]) {
             let (full, time) = if wordings {
                 worded(&in_full, &text, plan.clone())
@@ -891,6 +904,16 @@ fn sweep(
                 std::fs::write(path.with_extension("again.json"), &again).unwrap();
             }
         }
+        // What a host reads of it is of this revision, by its ids (#690).
+        for answer in kept.answers_since(mark) {
+            for object in answer.asked().chain(answer.read()).chain(answer.among()) {
+                let id = object.local_id.trim_start_matches('#').parse().unwrap();
+                assert!(numbers.contains(&id), "{answer:?} names {object}");
+            }
+            for number in answer.quantities() {
+                assert!(number.lower <= number.upper, "{answer:?}");
+            }
+        }
         let (reused, taken, unkept) = totals(&kept.take_statistics());
         if revision > 0 {
             all_reused += reused;
@@ -904,9 +927,16 @@ fn sweep(
             bodies.reused(),
             bodies.len(),
             size,
-            if wordings { ", worded" } else { "" },
+            match (wordings, reopened) {
+                (true, true) => ", worded, from the file",
+                (true, false) => ", worded",
+                (false, true) => ", from the file",
+                (false, false) => "",
+            },
         );
     }
+    drop(kept);
+    let _ = std::fs::remove_file(&shelf);
     (differences, all_reused)
 }
 

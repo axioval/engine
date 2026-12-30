@@ -548,12 +548,12 @@ crate::renamed::named! {
     struct MeasuredBoundary { boundary, element, placement }
 }
 
-crate::renamed::nameless!(
-    BoundaryPlacement,
-    CoverageAreas,
-    ShareInterval,
-    SurfaceAreaInterval
-);
+crate::renamed::nameless! {
+    enum BoundaryPlacement { OnSurface { area }, OffSurface }
+    struct CoverageAreas { surface, covered, uncovered, overlap }
+    struct ShareInterval { lower, upper }
+    struct SurfaceAreaInterval { lower, upper }
+}
 
 #[cfg(test)]
 mod tests {

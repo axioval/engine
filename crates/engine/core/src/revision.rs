@@ -6,8 +6,10 @@
 //! request looks there first (`kept`) and reuses an answer only where
 //! everything it was measured from is unchanged:
 //!
-//! - its request, the service's own state ([`MeasuredContent::state`]) and
-//!   the memory budget's size, which are the entry's key;
+//! - its request and the service's own state ([`MeasuredContent::state`]),
+//!   which are the entry's key;
+//! - that the memory budget admits the largest step it took, or is the one
+//!   that refused one;
 //! - what it read of the host's geometry, recorded while it was measured
 //!   and checked against the geometry at hand. A geometry set notes each
 //!   question it is asked: one object ([`note_object`]), every object
@@ -35,15 +37,25 @@ use std::any::Any;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::{self, Debug, Write as _};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::io;
+use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 
 use axioval_ir::ObjectId;
-use axioval_ir::renumbering::{Identities, Named, Renumbering, naming};
+use axioval_ir::renumbering::{Identities, Named, Renumbering, naming, placing};
 use axioval_ir::wording::{self, Collected, Collecting, Noted};
 use sha2::{Digest as _, Sha256};
 
 use crate::renamed::{Renamed, Renaming, texts_of};
+use crate::written::{Reader, Writer, Written};
 use crate::{memory, timing};
+
+mod file;
+mod view;
+
+use file::{Bytes, KeptFile};
+pub use view::{KeptAnswer, KeptExport, KeptMark, KeptQuantity, KeptUnit};
 
 /// A SHA-256 over some content: what two revisions of an object, or two
 /// requests, are compared by.
@@ -317,6 +329,15 @@ pub trait MeasuredContent: Send + Sync {
     fn ask_again(&self, asked: Asked<'_>);
 }
 
+/// What the memory budget said of the steps of a measurement.
+#[derive(Clone, Copy, Debug, Default)]
+struct Steps {
+    /// The largest step it admitted, in bytes ([`note_admitted`]).
+    admitted: u64,
+    /// It refused one ([`note_refused`]).
+    refused: bool,
+}
+
 /// What was read of a geometry set while something was measured or built.
 #[derive(Debug, Default)]
 pub(crate) struct Reads {
@@ -337,6 +358,7 @@ pub(crate) struct Reads {
     registered: bool,
     /// Something was read that nobody recorded.
     unknown: bool,
+    steps: Steps,
     /// How the messages worded meanwhile are composed, `None` where no
     /// [`axioval_ir::wording::Recording`] was held.
     notes: Option<Noted>,
@@ -368,6 +390,8 @@ impl Reads {
             flat.every |= reads.every;
             flat.registered |= reads.registered;
             flat.unknown |= reads.unknown;
+            flat.steps.admitted = flat.steps.admitted.max(reads.steps.admitted);
+            flat.steps.refused |= reads.steps.refused;
             match (&mut flat.notes, &reads.notes) {
                 (Some(all), Some(notes)) => all.extend(notes),
                 (all, _) => *all = None,
@@ -397,6 +421,7 @@ struct Flat {
     every: bool,
     registered: bool,
     unknown: bool,
+    steps: Steps,
     notes: Option<Noted>,
 }
 
@@ -542,6 +567,19 @@ pub fn note_registered() {
     note(|reads| reads.registered = true);
 }
 
+/// Notes that the memory budget admitted a step estimated at `bytes`: any
+/// budget at least as large admits it too, and what is built within it does
+/// not depend on the budget.
+pub(crate) fn note_admitted(bytes: u64) {
+    note(|reads| reads.steps.admitted = reads.steps.admitted.max(bytes));
+}
+
+/// Notes that the memory budget refused a step: what is measured holds under
+/// that budget alone.
+pub(crate) fn note_refused() {
+    note(|reads| reads.steps.refused = true);
+}
+
 /// Notes that something was read that is not recorded: what is being
 /// measured is not kept.
 pub(crate) fn note_unknown() {
@@ -642,6 +680,8 @@ const REVISIONS: usize = 16;
 pub struct KeptMeasurements(Arc<Store>);
 
 struct Store {
+    /// Where the answers are written, for the next process.
+    file: Option<Mutex<KeptFile>>,
     limit: usize,
     /// For a source whose ids last.
     unnamed: Arc<Identities>,
@@ -659,6 +699,9 @@ struct State {
     /// The lists their requests named, each held once: many a request asks
     /// about another target past the same objects.
     lists: HashSet<Arc<[Arc<ObjectId>]>, foldhash::fast::FixedState>,
+    /// The requests in words, each held once: many differ by their objects
+    /// alone.
+    texts: HashSet<Arc<str>, foldhash::fast::FixedState>,
     /// What `entries` hold, by [`Entry::facts`], and `lists`.
     facts: usize,
     /// Counts reads, so the answer read least recently is known.
@@ -666,9 +709,76 @@ struct State {
     statistics: BTreeMap<(&'static str, &'static str), KeptStatistics>,
 }
 
+impl Drop for Store {
+    fn drop(&mut self) {
+        // A host that asks how it went calls `KeptMeasurements::save`.
+        if let Some(file) = &self.file {
+            let _ = lock(file).close();
+        }
+    }
+}
+
+/// An answer: the value itself, or as it was written, made a value when it is
+/// first asked for.
+struct Answer {
+    made: OnceLock<Option<Box<dyn Any + Send + Sync>>>,
+    written: Option<Bytes>,
+}
+
+impl Answer {
+    fn of(answer: Box<dyn Any + Send + Sync>) -> Self {
+        Self {
+            made: OnceLock::from(Some(answer)),
+            written: None,
+        }
+    }
+
+    fn written_as(written: Bytes) -> Self {
+        Self {
+            made: OnceLock::new(),
+            written: Some(written),
+        }
+    }
+
+    /// The value, `None` where it is none of the kind asked for.
+    fn get<T: Written + Send + Sync + 'static>(&self) -> Option<&T> {
+        let made = self.made.get_or_init(|| {
+            let written = self.written.as_ref()?;
+            let mut from = Reader::new(&written.answer, &written.objects);
+            let answer = T::read(&mut from)?;
+            from.is_done().then(|| Box::new(answer) as _)
+        });
+        made.as_ref()?.downcast_ref()
+    }
+
+    /// It as it was read from a file.
+    fn written(&self) -> Option<Bytes> {
+        self.written.clone()
+    }
+}
+
+/// `answer` as bytes; `None` where it holds something without a written form.
+fn written(answer: &impl Written) -> Option<Bytes> {
+    let mut to = Writer::default();
+    answer.write(&mut to);
+    (!to.unwritable).then(|| Bytes {
+        answer: to.bytes.into(),
+        objects: to.objects.into_iter().map(Arc::new).collect(),
+    })
+}
+
+/// Under which budget a step of a measurement was refused: `None` where none
+/// was, else the budget, or that there was none.
+type Refusal = Option<Option<u64>>;
+
 /// One kept answer and what it was measured from.
 struct Entry {
-    answer: Box<dyn Any + Send + Sync>,
+    /// The service asked and what it was asked.
+    question: (&'static str, &'static str),
+    /// The request in the engine's words, each object as its place in `asked`;
+    /// empty for a computation, which nobody asked for by itself.
+    request: Arc<str>,
+    answer: Answer,
     /// The list of the request it answered, sorted.
     list: Arc<[Arc<ObjectId>]>,
     /// The regions that list was read through; none where it was read in
@@ -690,10 +800,15 @@ struct Entry {
     notes: Option<Noted>,
     /// By which names its objects are known in another revision.
     identities: Arc<Identities>,
-    /// The objects its request names but the list, sorted.
+    /// The objects its request names but the list, in the order it does.
     asked: Vec<Arc<ObjectId>>,
+    /// The largest step the memory budget admitted while it was measured.
+    admitted: u64,
+    refused: Refusal,
     /// When it was last read, by the store's clock.
     read: Mutex<u64>,
+    /// When it last answered a request, none before it did.
+    answered: AtomicU64,
 }
 
 /// A box by its bits, and whether only the plan counts.
@@ -712,6 +827,22 @@ impl Entry {
                 .iter()
                 .map(|(_, objects)| objects.len())
                 .sum::<usize>()
+    }
+
+    /// Whether it answers for the same content, list and names as `other`, an
+    /// answer to the same question.
+    fn rests_on_the_same(&self, other: &Self) -> bool {
+        self.objects == other.objects
+            && self.list == other.list
+            && self.listed == other.listed
+            && self.searched == other.searched
+            && self.apart == other.apart
+            && self.within == other.within
+            && self.aspects == other.aspects
+            && self.every == other.every
+            && self.asked == other.asked
+            && self.identities == other.identities
+            && (self.admitted, self.refused) == (other.admitted, other.refused)
     }
 
     /// Whether the list of the request it answered names `object`.
@@ -742,18 +873,14 @@ impl Entry {
     /// order of their ids, which can decide a tie or the last digit of a
     /// sum: where it changed among the objects asked about, read or named,
     /// the answer is not this one, unless the question is `order_free`.
-    fn renumbered<T: Clone + Renamed + Send + Sync + 'static>(
-        &self,
-        content: &Content<'_>,
-        order_free: bool,
-    ) -> Option<(Self, bool)> {
+    fn renumbered<T: Kept>(&self, content: &Content<'_>, order_free: bool) -> Option<(Self, bool)> {
         let to = Renumbering::new(
             Arc::clone(&self.identities),
             Arc::clone(&content.identities),
         );
         let (notes, texts) = self.notes.as_ref()?.renumbered(&to);
         let mut names = Renaming::new(&to, &texts);
-        let mut answer = self.answer.downcast_ref::<T>()?.clone();
+        let mut answer = self.answer.get::<T>()?.clone();
         answer.rename(&mut names);
         if names.failed {
             return None;
@@ -764,12 +891,11 @@ impl Entry {
             involved.push((object.clone(), new.clone()));
             Some(new)
         };
-        let mut asked: Vec<Arc<ObjectId>> = self
+        let asked: Vec<Arc<ObjectId>> = self
             .asked
             .iter()
             .map(|object| renamed(object).map(Arc::new))
             .collect::<Option<_>>()?;
-        asked.sort();
         let mut objects: Vec<(Arc<ObjectId>, ContentDigest)> = self
             .objects
             .iter()
@@ -803,7 +929,9 @@ impl Entry {
             apart.push((*region, there));
         }
         let entry = Self {
-            answer: Box::new(answer),
+            question: self.question,
+            request: Arc::clone(&self.request),
+            answer: Answer::of(Box::new(answer)),
             list: list.into(),
             listed: self.listed.clone(),
             searched: self.searched.clone(),
@@ -816,9 +944,23 @@ impl Entry {
             notes: Some(notes),
             identities: Arc::clone(&content.identities),
             asked,
+            admitted: self.admitted,
+            refused: self.refused,
             read: Mutex::new(0),
+            answered: AtomicU64::new(0),
         };
         Some((entry, reordered))
+    }
+
+    /// Whether the memory budget at hand admits and refuses what the one it was
+    /// measured under did. What is built under a budget does not depend on it,
+    /// so any that admits the largest step gives the same answer.
+    fn is_admitted(&self) -> bool {
+        let limit = memory::current().map(|budget| budget.limit());
+        match self.refused {
+            Some(under) => under == limit,
+            None => limit.is_none_or(|limit| self.admitted <= limit),
+        }
     }
 
     /// Whether everything the answer was measured from is so in `content`,
@@ -863,6 +1005,7 @@ impl Entry {
             return false;
         }
         (self.notes.is_some() || !wording::held())
+            && self.is_admitted()
             && self.every.is_none_or(|every| content.every() == every)
             && self
                 .aspects
@@ -991,16 +1134,83 @@ impl KeptMeasurements {
     #[must_use]
     pub fn holding(facts: usize) -> Self {
         Self(Arc::new(Store {
+            file: None,
             limit: facts,
             unnamed: Arc::default(),
             state: Mutex::default(),
         }))
     }
 
-    /// How many answers are held.
+    /// A store that writes each answer to the file at `path` when it is
+    /// measured and reads those there when they are asked for, so that the next
+    /// process reuses what this one measured (#689). The file is made where
+    /// there is none. Past `limit` bytes it is written anew when the store is
+    /// dropped or [saved](Self::save), without the answers read longest ago.
+    ///
+    /// Several processes may use one file at once: each reads what was there
+    /// when it opened it. A file another version of the engine wrote is begun
+    /// anew. Whatever of a file is damaged is not there.
+    ///
+    /// **The file holds shapes, distances and ids of the models measured. It is
+    /// as confidential as they are.**
+    ///
+    /// # Errors
+    ///
+    /// The file cannot be read, written or locked, or holds something else.
+    pub fn in_file(path: &Path, limit: u64) -> io::Result<Self> {
+        let file = KeptFile::open(path, limit)?;
+        let mut state = State::default();
+        // Known again by the names the file's revisions have.
+        for names in file.names().take(REVISIONS) {
+            state
+                .identities
+                .push((Arc::clone(names), Arc::clone(names)));
+        }
+        Ok(Self(Arc::new(Store {
+            file: Some(Mutex::new(file)),
+            limit: DEFAULT_KEPT,
+            unnamed: Arc::default(),
+            state: Mutex::new(state),
+        })))
+    }
+
+    /// Writes what is not written yet and tells how it went. Dropping the last
+    /// clone does the same and tells nobody.
+    ///
+    /// # Errors
+    ///
+    /// Something could not be written, now or before; what was measured since
+    /// is in this store alone.
+    pub fn save(&self) -> io::Result<()> {
+        self.0
+            .file
+            .as_ref()
+            .map_or(Ok(()), |file| lock(file).close())
+    }
+
+    /// Adds what the file at `path` holds, such as one another machine wrote,
+    /// to this store's file, and tells how many answers that were. One the file
+    /// has already is not taken twice.
+    ///
+    /// # Errors
+    ///
+    /// This store has no file, or `path` names none of this version.
+    pub fn absorb(&self, path: &Path) -> io::Result<usize> {
+        let Some(file) = &self.0.file else {
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "this store keeps nothing in a file",
+            ));
+        };
+        lock(file).absorb(path)
+    }
+
+    /// How many answers are held, those of its file included.
     #[must_use]
     pub fn len(&self) -> usize {
-        lock(&self.0.state).entries.values().map(Vec::len).sum()
+        let waiting = self.0.file.as_ref().map_or(0, |file| lock(file).waiting());
+        let held: usize = lock(&self.0.state).entries.values().map(Vec::len).sum();
+        held + waiting
     }
 
     /// Whether none is.
@@ -1064,6 +1274,7 @@ impl KeptMeasurements {
             service,
             asked: question,
             order_free,
+            computed: _,
         }: Question,
         change: impl FnOnce(&mut KeptStatistics),
     ) {
@@ -1082,6 +1293,15 @@ impl KeptMeasurements {
 
     /// The answers kept under `key`, the one read last first.
     fn answers(&self, key: ContentDigest) -> Vec<Arc<Entry>> {
+        if let Some(file) = &self.0.file {
+            let found = lock(file).take(key, &self.0.unnamed);
+            // The one written last is to be asked first.
+            for found in found.into_iter().rev() {
+                let mut state = lock(&self.0.state);
+                *lock(&found.entry.read) = state.tick();
+                self.insert(&mut state, key, Arc::new(found.entry), LISTED_ANSWERS);
+            }
+        }
         lock(&self.0.state)
             .entries
             .get(&key)
@@ -1092,7 +1312,9 @@ impl KeptMeasurements {
     /// Puts `entry` first among the answers under `key` and counts it read.
     fn read(&self, key: ContentDigest, entry: &Arc<Entry>) {
         let mut state = lock(&self.0.state);
-        *lock(&entry.read) = state.tick();
+        let now = state.tick();
+        *lock(&entry.read) = now;
+        entry.answered.store(now, Ordering::Relaxed);
         if let Some(answers) = state.entries.get_mut(&key)
             && let Some(at) = answers.iter().position(|held| Arc::ptr_eq(held, entry))
         {
@@ -1102,10 +1324,11 @@ impl KeptMeasurements {
 
     /// Keeps `answer`, measured from `reads` of `content`; false where
     /// something it read was not recorded, or it alone is past the bound.
+    #[allow(clippy::too_many_lines)] // One entry, field by field.
     fn keep(
         &self,
-        (key, asked, list): (ContentDigest, &[ObjectId], Option<&[ObjectId]>),
-        answer: Box<dyn Any + Send + Sync>,
+        (key, question, request, list): (ContentDigest, Question, &dyn Debug, Option<&[ObjectId]>),
+        answer: impl Kept,
         reads: Flat,
         content: &Content<'_>,
     ) -> bool {
@@ -1169,9 +1392,23 @@ impl KeptMeasurements {
             }
         }
         apart.retain(|_, objects| !objects.is_empty());
+        let refused = reads
+            .steps
+            .refused
+            .then(|| memory::current().map(|budget| budget.limit()));
+        let written = self.0.file.as_ref().and_then(|_| written(&answer));
+        let (request, asked) = if question.computed {
+            (String::new(), Vec::new())
+        } else {
+            let placed = placing();
+            (format!("{request:?}"), placed.shown())
+        };
         let mut state = lock(&self.0.state);
+        let now = state.tick();
         let entry = Arc::new(Entry {
-            answer,
+            question: (question.service, question.asked),
+            request: state.text(&request),
+            answer: Answer::of(Box::new(answer)),
             list: state.list(list),
             listed,
             searched: searched
@@ -1201,17 +1438,37 @@ impl KeptMeasurements {
             notes: reads.notes,
             identities: Arc::clone(&content.identities),
             asked: asked
-                .iter()
-                .map(|object| state.object(object.clone()))
+                .into_iter()
+                .map(|object| state.object(object))
                 .collect(),
-            read: Mutex::new(state.tick()),
+            admitted: reads.steps.admitted,
+            refused,
+            read: Mutex::new(now),
+            answered: AtomicU64::new(now),
         });
-        self.insert(&mut state, key, entry, most)
+        let is_kept = self.insert(&mut state, key, Arc::clone(&entry), most);
+        drop(state);
+        self.write(key, &entry, written);
+        is_kept
     }
 
-    /// Keeps `entry`, written again for the revision at hand.
-    fn carry(&self, key: ContentDigest, entry: Entry, listed: bool) {
+    /// Writes `entry` to the store's file, `written` its answer.
+    fn write(&self, key: ContentDigest, entry: &Entry, written: Option<Bytes>) {
+        if let (Some(file), Some(written)) = (&self.0.file, written) {
+            lock(file).append(key, entry, &written);
+        }
+    }
+
+    /// Keeps `entry`, whose answer is a `T` written again for the revision at
+    /// hand.
+    fn carry<T: Kept>(&self, key: ContentDigest, entry: Entry, listed: bool) {
+        let written = self
+            .0
+            .file
+            .as_ref()
+            .and_then(|_| written(entry.answer.get::<T>()?));
         let mut state = lock(&self.0.state);
+        let now = state.tick();
         let Entry {
             list,
             objects,
@@ -1240,11 +1497,15 @@ impl KeptMeasurements {
                 .iter()
                 .map(|object| state.object((**object).clone()))
                 .collect(),
-            read: Mutex::new(state.tick()),
+            read: Mutex::new(now),
+            answered: AtomicU64::new(now),
             ..entry
         };
         let most = if listed { LISTED_ANSWERS } else { ANSWERS };
-        self.insert(&mut state, key, Arc::new(entry), most);
+        let entry = Arc::new(entry);
+        self.insert(&mut state, key, Arc::clone(&entry), most);
+        drop(state);
+        self.write(key, &entry, written);
     }
 
     /// Puts `entry` first among the answers under `key`, of which `most` are
@@ -1304,6 +1565,16 @@ impl State {
         list
     }
 
+    /// `text`, held once.
+    fn text(&mut self, text: &str) -> Arc<str> {
+        if let Some(held) = self.texts.get(text) {
+            return Arc::clone(held);
+        }
+        let held: Arc<str> = text.into();
+        self.texts.insert(Arc::clone(&held));
+        held
+    }
+
     /// Drops the answers read least recently until at most `facts` are
     /// left, but the one read last.
     fn drop_oldest(&mut self, facts: usize) {
@@ -1335,8 +1606,15 @@ impl State {
             named
         });
         self.objects.retain(|object| Arc::strong_count(object) > 1);
+        self.texts.retain(|text| Arc::strong_count(text) > 1);
     }
 }
+
+/// What an answer is made of: it can be named again for another revision, and
+/// written and read back.
+pub(crate) trait Kept: Clone + Renamed + Written + Send + Sync + 'static {}
+
+impl<T: Clone + Renamed + Written + Send + Sync + 'static> Kept for T {}
 
 /// A kind of question a service handle asks, by the service's name and its
 /// own.
@@ -1347,6 +1625,8 @@ pub(crate) struct Question {
     /// Why the answer holds however the ids of the objects it names, was
     /// asked about or read are ordered; `None` where that is not shown.
     order_free: Option<&'static str>,
+    /// Whether it is a step of a measurement and none of its own.
+    computed: bool,
 }
 
 impl From<(&'static str, &'static str)> for Question {
@@ -1355,6 +1635,7 @@ impl From<(&'static str, &'static str)> for Question {
             service,
             asked,
             order_free: None,
+            computed: false,
         }
     }
 }
@@ -1372,6 +1653,7 @@ pub(crate) fn order_free(
         service,
         asked,
         order_free: Some(because),
+        computed: false,
     }
 }
 
@@ -1391,7 +1673,7 @@ pub(crate) fn kept<T, Q>(
     measure: impl FnOnce() -> T,
 ) -> T
 where
-    T: Clone + Renamed + Send + Sync + 'static,
+    T: Kept,
     Q: Debug + ?Sized,
 {
     reuse(
@@ -1426,7 +1708,7 @@ pub(crate) fn kept_listed<T, Q>(
     answering: impl Fn(T, &Q) -> T,
 ) -> T
 where
-    T: Clone + Renamed + Send + Sync + 'static,
+    T: Kept,
     Q: Listing,
 {
     let unlisted = request.unlisted();
@@ -1446,7 +1728,7 @@ where
 
 /// [`kept`] for one of many questions asked past the same `list`: `request`
 /// shows all of the question but that.
-pub(crate) fn kept_past<T: Clone + Renamed + Send + Sync + 'static>(
+pub(crate) fn kept_past<T: Kept>(
     question: impl Into<Question>,
     content: Option<&dyn MeasuredContent>,
     (request, list): (&dyn Debug, &[ObjectId]),
@@ -1463,7 +1745,20 @@ pub(crate) fn kept_past<T: Clone + Renamed + Send + Sync + 'static>(
 
 /// What a computation returns that names no object and holds no text a host
 /// is shown: numbers, plan regions, choices ([`kept_computation`]).
-pub trait Nameless: Clone + Send + Sync + 'static {}
+///
+/// A small answer that is asked for again may have a written form, so that a
+/// store in a file keeps it for the next process.
+pub trait Nameless: Clone + Send + Sync + 'static {
+    /// The answer as bytes; `None` where it has no written form.
+    fn to_bytes(&self) -> Option<Vec<u8>> {
+        None
+    }
+    /// The answer [`Self::to_bytes`] wrote; `None` where `bytes` are none.
+    fn from_bytes(bytes: &[u8]) -> Option<Self> {
+        let _ = bytes;
+        None
+    }
+}
 
 /// A [`Nameless`] value, which no other revision names otherwise.
 #[derive(Clone)]
@@ -1471,6 +1766,22 @@ struct Computed<T>(T);
 
 impl<T> Renamed for Computed<T> {
     fn rename(&mut self, _: &mut crate::renamed::Renaming<'_>) {}
+}
+
+impl<T: Nameless> Written for Computed<T> {
+    fn write(&self, to: &mut Writer) {
+        match self.0.to_bytes() {
+            Some(bytes) => {
+                to.number(bytes.len() as u64);
+                to.raw(&bytes);
+            }
+            None => to.unwritable = true,
+        }
+    }
+    fn read(from: &mut Reader<'_>) -> Option<Self> {
+        let count = from.count()?;
+        T::from_bytes(from.raw(count)?).map(Self)
+    }
 }
 
 /// A computation answers from its input alone.
@@ -1512,13 +1823,17 @@ pub fn kept_computation<T: Nameless>(
     if !keeping() {
         return compute();
     }
+    let question = Question {
+        computed: true,
+        ..question.into()
+    };
     kept(question, Some(&Computation(version)), &input(), || {
         compute().map(Computed)
     })
     .map(|computed| computed.0)
 }
 
-fn reuse<T: Clone + Renamed + Send + Sync + 'static>(
+fn reuse<T: Kept>(
     question: Question,
     content: Option<&dyn MeasuredContent>,
     (request, list): (&dyn Debug, Option<&[ObjectId]>),
@@ -1535,24 +1850,21 @@ fn reuse<T: Clone + Renamed + Send + Sync + 'static>(
         return measure();
     };
     let content = Content::new(content, &store);
-    let (key, asked) = {
+    let key = {
         let mut hasher = ContentHasher::default();
         hasher.shown(&(question.service, question.asked));
         hasher.digest(content.state());
-        hasher.shown(&memory::current().map(|budget| budget.limit()));
         let named = content.named();
         hasher.shown(request);
-        let mut asked = named.shown();
-        asked.sort();
-        asked.dedup();
-        (hasher.finish(), asked)
+        drop(named);
+        hasher.finish()
     };
     let named = list.unwrap_or_default();
     let answers = store.answers(key);
     let (own, others): (Vec<_>, Vec<_>) =
         answers.into_iter().partition(|entry| entry.is_of(&content));
     for entry in own {
-        if let Some(answer) = entry.answer.downcast_ref::<T>()
+        if let Some(answer) = entry.answer.get::<T>()
             && entry.holds(&content, named)
         {
             entry.ask_again(content.of, named);
@@ -1565,11 +1877,11 @@ fn reuse<T: Clone + Renamed + Send + Sync + 'static>(
         if let Some((entry, reordered)) =
             entry.renumbered::<T>(&content, question.order_free.is_some())
             && entry.holds(&content, named)
-            && let Some(answer) = entry.answer.downcast_ref::<T>()
+            && let Some(answer) = entry.answer.get::<T>()
         {
             entry.ask_again(content.of, named);
             let answer = answering(answer);
-            store.carry(key, entry, list.is_some());
+            store.carry::<T>(key, entry, list.is_some());
             store.count(question, |counts| {
                 counts.reused += 1;
                 counts.carried += 1;
@@ -1581,14 +1893,14 @@ fn reuse<T: Clone + Renamed + Send + Sync + 'static>(
     let (answer, reads) = recorded(measure);
     note_value(reads.as_ref());
     let is_kept = reads.is_some_and(|reads| {
-        let answer = Box::new(keeping(&answer));
+        let answer = keeping(&answer);
         let mut reads = reads.flat();
         // What was worded on the way and is no part of the answer is not
         // kept: a scene of many obstacles words something about each.
         reads.notes = reads
             .notes
-            .map(|notes| notes.of(texts_of(&*answer).iter().map(String::as_str)));
-        store.keep((key, &asked, list), answer, reads, &content)
+            .map(|notes| notes.of(texts_of(&answer).iter().map(String::as_str)));
+        store.keep((key, question, request, list), answer, reads, &content)
     });
     store.count(question, |counts| {
         counts.measured += 1;

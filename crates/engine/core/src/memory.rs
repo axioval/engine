@@ -275,11 +275,13 @@ impl MemoryBudget {
     /// [`OverBudget`] where `estimate` is more than the budget.
     pub fn check(&self, estimate: u64) -> Result<(), OverBudget> {
         if estimate > self.limit {
+            crate::revision::note_refused();
             return Err(OverBudget {
                 estimate,
                 limit: self.limit,
             });
         }
+        crate::revision::note_admitted(estimate);
         Ok(())
     }
 
@@ -400,6 +402,20 @@ pub fn admit(estimate: u64) -> Result<Option<Admission>, OverBudget> {
 /// [`OverBudget`] where `estimate` is more than the budget.
 pub fn check(estimate: u64) -> Result<(), OverBudget> {
     current().map_or(Ok(()), |budget| budget.check(estimate))
+}
+
+/// Tells whatever is being measured for a later check that a step was refused
+/// by a bound taken from the budget, though the budget itself was not asked:
+/// the answer holds under this budget alone. Call it where a computation is
+/// handed [`MemoryBudget::limit`] and refuses past it.
+pub fn refused() {
+    crate::revision::note_refused();
+}
+
+/// Tells that whether a step is refused is the same under any budget of at
+/// least `bytes`: where a bound of the program itself is the smaller.
+pub fn rests_on(bytes: u64) {
+    crate::revision::note_admitted(bytes);
 }
 
 /// The calling thread's budget while held ([`MemoryBudget::enter`]); the

@@ -784,6 +784,7 @@ name = "axioval-engine"
 version = "0.13.0"
 dependencies = [
  "axioval-ir",
+ "flate2",
  "foldhash",
  "indexmap",
  "quick-xml",

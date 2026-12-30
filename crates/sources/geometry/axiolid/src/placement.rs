@@ -42,6 +42,7 @@ use axiolid_core::{Point2, Tolerance};
 use axiolid_overlay::{MorphologyMode, Polygon, Region, Ring, union_soup};
 use axioval_engine::{ContentDigest, ContentHasher, FreeSpaceError, Nameless, kept_computation};
 
+use crate::derivations::KERNELS;
 use crate::geometry::Triangle;
 use crate::planar::budget::{
     Cost, Refusal, Step, Work, WorkState, fast_disc_cost, minkowski_cost, overlay_cost,
@@ -411,6 +412,7 @@ pub(crate) fn kept<T: Nameless, E>(
 ) -> Result<T, E> {
     let mut refused = None;
     let version = env!("CARGO_PKG_VERSION");
+    let input = || ContentDigest::of(&(input(), KERNELS));
     let known = kept_computation(("free-space", question), version, input, || {
         compute().map_err(|why| refused = Some(why)).ok()
     });
@@ -421,7 +423,41 @@ pub(crate) fn kept<T: Nameless, E>(
     }
 }
 
-impl Nameless for Search {}
+/// What is found and that nothing is has a written form: a place and the
+/// direction of the shape there.
+impl Nameless for Search {
+    fn to_bytes(&self) -> Option<Vec<u8>> {
+        match self {
+            Self::Nowhere => Some(Vec::new()),
+            Self::Found { centre, right } => Some(
+                [centre.x, centre.y, right.x, right.y]
+                    .iter()
+                    .flat_map(|number| number.to_le_bytes())
+                    .collect(),
+            ),
+            Self::Undecided(_) => None,
+        }
+    }
+    fn from_bytes(bytes: &[u8]) -> Option<Self> {
+        if bytes.is_empty() {
+            return Some(Self::Nowhere);
+        }
+        let (numbers, []) = bytes.as_chunks::<8>() else {
+            return None;
+        };
+        let numbers: Vec<f64> = numbers.iter().map(|one| f64::from_le_bytes(*one)).collect();
+        let [x, y, right_x, right_y] = numbers[..] else {
+            return None;
+        };
+        Some(Self::Found {
+            centre: Point2::new(x, y),
+            right: Axis {
+                x: right_x,
+                y: right_y,
+            },
+        })
+    }
+}
 
 impl Scene {
     /// The digest of everything a search of the scene reads, but the

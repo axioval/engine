@@ -990,7 +990,9 @@ crate::renamed::named! {
     struct GuardEvidence { edges, evaluated_surfaces, evidence, refused }
 }
 
-crate::renamed::nameless!(GuardPlace);
+crate::renamed::nameless! {
+    struct GuardPlace { ends, within_metres, level, length }
+}
 
 #[cfg(test)]
 mod tests {

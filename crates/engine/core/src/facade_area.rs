@@ -479,7 +479,9 @@ crate::renamed::named! {
     struct FacadeFaces { object, faces, evidence }
 }
 
-crate::renamed::nameless!(FacadeFaceSide);
+crate::renamed::nameless! {
+    enum FacadeFaceSide { Outside, Partly }
+}
 
 #[cfg(test)]
 mod tests {

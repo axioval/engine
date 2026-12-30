@@ -1193,4 +1193,7 @@ crate::renamed::named! {
     struct WalkableStretch { surface, limit, at, obstacles, headroom }
 }
 
-crate::renamed::nameless!(StretchLimit, VerticalConnectorKind);
+crate::renamed::nameless! {
+    enum StretchLimit { Narrow, Obstructed, Low }
+    enum VerticalConnectorKind { Lift, Ramp, Stair }
+}

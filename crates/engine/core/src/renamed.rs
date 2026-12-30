@@ -211,8 +211,17 @@ macro_rules! tuples {
 }
 tuples!((A, B)(A, B, C)(A, B, C, D));
 
-/// Implements [`Renamed`] for types stated by all their fields, or variants.
+/// Implements [`Renamed`] and [`Written`](crate::written::Written) for types
+/// stated by all their fields, or variants.
 macro_rules! named {
+    ($($all:tt)*) => {
+        $crate::renamed::renamed!($($all)*);
+        $crate::written::written!($($all)*);
+    };
+}
+pub(crate) use named;
+
+macro_rules! renamed {
     () => {};
     (struct $name:ident { $($field:ident),* $(,)? } $($rest:tt)*) => {
         impl $crate::renamed::Renamed for $name {
@@ -221,7 +230,7 @@ macro_rules! named {
                 $($crate::renamed::Renamed::rename($field, names);)*
             }
         }
-        $crate::renamed::named!($($rest)*);
+        $crate::renamed::renamed!($($rest)*);
     };
     (struct $name:ident ( $($field:ident),* ) $($rest:tt)*) => {
         impl $crate::renamed::Renamed for $name {
@@ -230,7 +239,7 @@ macro_rules! named {
                 $($crate::renamed::Renamed::rename($field, names);)*
             }
         }
-        $crate::renamed::named!($($rest)*);
+        $crate::renamed::renamed!($($rest)*);
     };
     (enum $name:ident {
         $($variant:ident $(($($item:ident),*))? $({ $($field:ident),* $(,)? })?),* $(,)?
@@ -246,23 +255,34 @@ macro_rules! named {
                 }
             }
         }
-        $crate::renamed::named!($($rest)*);
+        $crate::renamed::renamed!($($rest)*);
     };
 }
-pub(crate) use named;
+pub(crate) use renamed;
 
-/// Implements [`Renamed`] for types that name nothing: a `Copy` type holds
-/// neither an object nor a text of its own.
+/// Implements [`Renamed`] and [`Written`](crate::written::Written) for types
+/// that name nothing, stated as for [`named!`]: a `Copy` type holds neither an
+/// object nor a text of its own.
 macro_rules! nameless {
-    ($($name:ty),* $(,)?) => {$(
-        impl $crate::renamed::Renamed for $name
-        where
-            $name: Copy,
-        {
-            fn rename(&mut self, _: &mut $crate::renamed::Renaming<'_>) {}
-        }
-    )*};
+    ($($kind:ident $name:ident $fields:tt)*) => {
+        $(
+            impl $crate::renamed::Renamed for $name
+            where
+                $name: Copy,
+            {
+                fn rename(&mut self, _: &mut $crate::renamed::Renaming<'_>) {}
+            }
+        )*
+        $($crate::written::written! { $kind $name $fields })*
+    };
 }
 pub(crate) use nameless;
 
-nameless!((), bool, u8, u32, u64, usize, f64, &'static str);
+macro_rules! plain {
+    ($($name:ty),*) => {$(
+        impl Renamed for $name {
+            fn rename(&mut self, _: &mut Renaming<'_>) {}
+        }
+    )*};
+}
+plain!((), bool, u8, u32, u64, usize, f64, &'static str);

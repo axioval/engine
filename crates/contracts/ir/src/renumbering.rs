@@ -20,7 +20,7 @@ use std::sync::Arc;
 use crate::{ObjectId, SourceId};
 
 /// The lasting names of the objects of one revision.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default)]
 pub struct Identities {
     /// Every object told of, `None` for one known by its id alone.
     names: HashMap<ObjectId, Option<Arc<str>>>,
@@ -31,6 +31,15 @@ pub struct Identities {
     /// and digits.
     uncut: Vec<String>,
 }
+
+/// The same objects by the same names: the rest is made of them.
+impl PartialEq for Identities {
+    fn eq(&self, other: &Self) -> bool {
+        self.names == other.names
+    }
+}
+
+impl Eq for Identities {}
 
 impl Identities {
     /// The names of `objects`: every object of a revision, each with its
@@ -91,6 +100,25 @@ impl Identities {
     #[must_use]
     pub fn name(&self, object: &ObjectId) -> Option<&str> {
         self.names.get(object)?.as_deref()
+    }
+
+    /// Whether no object was told of.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.names.is_empty()
+    }
+
+    /// Every object told of with its name, in the order of their ids: what
+    /// [`Self::new`] takes to know them alike again.
+    #[must_use]
+    pub fn told(&self) -> Vec<(&ObjectId, Option<&str>)> {
+        let mut told: Vec<_> = self
+            .names
+            .iter()
+            .map(|(object, name)| (object, name.as_deref()))
+            .collect();
+        told.sort_unstable();
+        told
     }
 
     /// The object of `source` bearing `name`.
@@ -175,6 +203,8 @@ struct Naming {
     identities: Arc<Identities>,
     /// The objects shown so far.
     shown: Vec<ObjectId>,
+    /// Where each stands there, for a thread showing them by their place.
+    places: Option<HashMap<ObjectId, usize>>,
 }
 
 thread_local! {
@@ -191,14 +221,29 @@ pub struct Named(Option<Naming>);
 /// for a digest of what a value shows of itself, not for a text a reader
 /// sees.
 pub fn naming(identities: Arc<Identities>) -> Named {
-    let naming = Naming {
+    Named::begin(Naming {
         identities,
         shown: Vec::new(),
-    };
-    Named(NAMING.with(|current| current.borrow_mut().replace(naming)))
+        places: None,
+    })
+}
+
+/// Shows each object as `{n}`, the `n`-th first shown, until the guard is
+/// dropped: a text that stays right when the objects bear other ids.
+/// [`Named::shown`] tells them in that order.
+pub fn placing() -> Named {
+    Named::begin(Naming {
+        identities: Arc::default(),
+        shown: Vec::new(),
+        places: Some(HashMap::new()),
+    })
 }
 
 impl Named {
+    fn begin(naming: Naming) -> Self {
+        Self(NAMING.with(|current| current.borrow_mut().replace(naming)))
+    }
+
     /// The objects shown while this was held, in the order shown.
     #[must_use]
     pub fn shown(self) -> Vec<ObjectId> {
@@ -224,9 +269,23 @@ impl fmt::Debug for ObjectId {
         let name = NAMING.with(|current| {
             let mut current = current.borrow_mut();
             let naming = current.as_mut()?;
+            if let Some(places) = &mut naming.places {
+                if let Some(place) = places.get(self) {
+                    return Some(Err(*place));
+                }
+                let place = naming.shown.len();
+                places.insert(self.clone(), place);
+                naming.shown.push(self.clone());
+                return Some(Err(place));
+            }
             naming.shown.push(self.clone());
-            naming.identities.name(self).map(str::to_owned)
+            naming.identities.name(self).map(|name| Ok(name.to_owned()))
         });
+        let name = match name {
+            Some(Err(place)) => return write!(f, "{{{place}}}"),
+            Some(Ok(name)) => Some(name),
+            None => None,
+        };
         let mut shown = f.debug_struct("ObjectId");
         shown.field("source", &self.source);
         match name {

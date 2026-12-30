@@ -34,6 +34,7 @@ mod draft;
 mod export;
 mod icdd;
 mod ids;
+mod kept;
 mod mappings;
 mod measurements;
 mod package_tests;
@@ -482,6 +483,8 @@ struct CheckArgs {
     /// result is the same, only slower.
     #[arg(long, hide = true)]
     no_reuse: bool,
+    #[command(flatten)]
+    keep: kept::KeepArgs,
     /// Keep at most this much of what the run's derivation store builds,
     /// all kinds together, such as `1` or `64M`: past it, the values read
     /// least recently are released and built again when read again. A
@@ -1580,7 +1583,11 @@ fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
     let demand = demand(&args, &plan, &registry, &session);
     let budget = memory_budget(args.memory_budget.as_deref())?;
     let terrain = supplied.terrain.take();
-    let runtime = check_runtime(registry, &args, &clock, (terrain, budget.as_ref()))?;
+    let kept = args.keep.open()?;
+    let mut runtime = check_runtime(registry, &args, &clock, (terrain, budget.as_ref()))?;
+    if let Some(kept) = &kept {
+        runtime = runtime.with_kept_measurements(kept.clone());
+    }
     let ((session, mut meshed, mut result), demand) = checked(
         &args,
         (&runtime, &mut clock),
@@ -1589,6 +1596,7 @@ fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
         demand,
     )?;
     clock.memory(budget.as_deref());
+    args.keep.close(kept.as_ref(), args.timings);
     // The zones are placed against every body of the session as checked.
     let placements = zones::check_placements(&session, &plan, &mut supplied.zone_files);
     supplied.unsupplied.extend(placements);

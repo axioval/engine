@@ -3079,20 +3079,23 @@ crate::renamed::named! {
     struct RegionDistanceRequest { region, counterpart }
 }
 
-crate::renamed::nameless!(
-    BodyContainment,
-    DrainagePath,
-    Enclosure,
-    FaceClass,
-    GeometryFidelity,
-    HeightAbove,
-    IntersectionVolume,
-    LineProjection,
-    OverlapExtents,
-    ProximityProjection,
-    SubjectSurface,
-    VolumeInterval
-);
+crate::renamed::nameless! {
+    enum CounterpartSurface { Top, Bottom, Nearest }
+    enum VerticalDirection { Either, Above, Below }
+    enum VerticalSurfaces { Extents, Between { subject, counterpart } }
+    enum BodyContainment { SubjectInsideCounterpart, CounterpartInsideSubject, SubjectPartInsideCounterpart, CounterpartPartInsideSubject }
+    enum DrainagePath { Bounded { lower_metres, upper_metres }, NoOutlet, Unbounded }
+    enum Enclosure { Outside, Inside(value), Undecided(value) }
+    enum FaceClass { Top, Side, Bottom, Any }
+    enum GeometryFidelity { Exact, Tessellated { chord_deviation_metres } }
+    enum HeightAbove { Beneath { lower_metres, upper_metres }, Uncovered { uncovered_square_metres, edge_square_metres } }
+    struct IntersectionVolume { shared, subject, counterpart, subject_outside, counterpart_outside }
+    enum LineProjection { Space, Plan }
+    struct OverlapExtents { axes }
+    enum ProximityProjection { Minimum3d, Horizontal, Vertical { footprint_offset_metres, direction, surfaces }, PlanOverlap }
+    enum SubjectSurface { Top, Bottom }
+    struct VolumeInterval { lower_cubic_metres, upper_cubic_metres }
+}
 
 #[cfg(test)]
 mod tests {

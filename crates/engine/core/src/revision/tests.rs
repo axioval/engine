@@ -112,7 +112,7 @@ impl MeasuredContent for Heights {
 
 /// `measure` of `heights` for `request`, kept in `store`, and whether it
 /// was taken.
-fn asked<T: Clone + Send + Sync + 'static + Renamed>(
+fn asked<T: Kept>(
     store: &KeptMeasurements,
     heights: &Heights,
     request: &impl Debug,
@@ -165,7 +165,7 @@ fn an_answer_is_reused_until_an_object_it_read_changes() {
 }
 
 #[test]
-fn an_answer_is_its_requests_its_services_and_its_budgets() {
+fn an_answer_is_its_requests_and_its_services() {
     let _alone = alone();
     let store = KeptMeasurements::new();
     let mut heights = Heights::of(&[("a", 0.0, 2.5)]);
@@ -178,10 +178,9 @@ fn an_answer_is_its_requests_its_services_and_its_budgets() {
     assert!(ask(&heights, -0.0));
     assert!(ask(&heights, 0.1 + 0.2));
     assert!(ask(&heights, 0.3));
-    let budget = Arc::new(crate::MemoryBudget::new(1 << 20));
     {
-        let _budget = budget.enter();
-        assert!(ask(&heights, 0.0));
+        // It took no step a budget admits.
+        let _budget = Arc::new(crate::MemoryBudget::new(1 << 20)).enter();
         assert!(!ask(&heights, 0.0));
     }
     heights.state = 1;
@@ -1001,4 +1000,398 @@ fn a_list_lying_apart_costs_an_answer_its_region() {
     let state = lock(&store.0.state);
     let entry = state.entries.values().flatten().next().unwrap();
     assert!(entry.facts() < 6, "{}", entry.facts());
+}
+
+/// A file of kept measurements of its own, gone with the test.
+struct Shelf(std::path::PathBuf);
+
+impl Shelf {
+    fn new(name: &str) -> Self {
+        let path = std::env::temp_dir().join(format!("axioval-kept-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        Self(path)
+    }
+    fn open(&self) -> KeptMeasurements {
+        KeptMeasurements::in_file(&self.0, 1 << 30).unwrap()
+    }
+    fn bytes(&self) -> Vec<u8> {
+        std::fs::read(&self.0).unwrap()
+    }
+    fn set(&self, bytes: &[u8]) {
+        std::fs::write(&self.0, bytes).unwrap();
+    }
+}
+
+impl Drop for Shelf {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// Asks `store` for the height of every object, and tells which were measured.
+fn all_heights(store: &KeptMeasurements, heights: &Heights, of: &[&str]) -> Vec<bool> {
+    of.iter()
+        .map(|object| {
+            let (answer, taken) = asked(store, heights, object, || heights.height(&id(object)));
+            assert_eq!(answer, heights.height(&id(object)), "{object}");
+            taken
+        })
+        .collect()
+}
+
+/// The next process reuses what was measured and nothing whose object changed
+/// (#689).
+#[test]
+fn a_file_answers_in_the_next_process_what_still_holds() {
+    let _alone = alone();
+    let shelf = Shelf::new("next");
+    let first = Heights::of(&[("a", 0.0, 2.5), ("b", 1.0, 3.0), ("c", 5.0, 1.0)]);
+    let store = shelf.open();
+    assert_eq!(all_heights(&store, &first, &["a", "b"]), [true, true]);
+    store.save().unwrap();
+    drop(store);
+    let changed = Heights::of(&[("a", 0.0, 2.5), ("b", 1.0, 4.0), ("c", 5.0, 1.0)]);
+    let store = shelf.open();
+    assert_eq!(store.len(), 2);
+    assert_eq!(
+        all_heights(&store, &changed, &["a", "b", "c"]),
+        [false, true, true]
+    );
+    drop(store);
+    // Both answers for `b` are there, for the model as it was and as it is.
+    let store = shelf.open();
+    let of = ["a", "b", "c"];
+    assert_eq!(all_heights(&store, &changed, &of), [false; 3]);
+    assert_eq!(all_heights(&store, &first, &["b"]), [false]);
+}
+
+/// Wherever a file is cut or a byte of it changed, what is read of it is what
+/// was written or nothing, and it goes on being written.
+#[test]
+fn a_damaged_file_is_measured_again_and_never_wrong() {
+    let _alone = alone();
+    let shelf = Shelf::new("damaged");
+    let heights = Heights::of(&[("a", 0.0, 2.5), ("b", 1.0, 3.0), ("c", 5.0, 1.0)]);
+    let of = ["a", "b", "c"];
+    all_heights(&shelf.open(), &heights, &of);
+    let sound = shelf.bytes();
+    let begun = sound.len() - 1;
+    let mut reused = 0;
+    for at in (24..sound.len()).step_by(7) {
+        for cut in [true, false] {
+            let mut damaged = sound.clone();
+            if cut {
+                damaged.truncate(at);
+            } else {
+                damaged[at] ^= 0x41;
+            }
+            shelf.set(&damaged);
+            let taken = all_heights(&shelf.open(), &heights, &of);
+            reused += taken.iter().filter(|taken| !**taken).count();
+            // What was measured again was written after what was sound.
+            let store = shelf.open();
+            assert_eq!(all_heights(&store, &heights, &of), [false; 3], "{at} {cut}");
+        }
+    }
+    assert!(reused > 0, "damage near the end of {begun} bytes loses all");
+}
+
+/// A file that is no store is left as it is; one of another version of the
+/// engine is begun anew.
+#[test]
+fn a_foreign_file_is_refused_and_an_older_one_begun_anew() {
+    let _alone = alone();
+    let shelf = Shelf::new("foreign");
+    let model = b"ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\nENDSEC;\nEND-ISO-10303-21;\n";
+    shelf.set(model);
+    let refused = KeptMeasurements::in_file(&shelf.0, 1 << 30).unwrap_err();
+    assert_eq!(refused.kind(), std::io::ErrorKind::InvalidData);
+    assert_eq!(shelf.bytes(), model);
+
+    let heights = Heights::of(&[("a", 0.0, 2.5)]);
+    shelf.set(b"");
+    all_heights(&shelf.open(), &heights, &["a"]);
+    let mut older = shelf.bytes();
+    // The version stands after the magic and its length.
+    older[17] = b'9';
+    shelf.set(&older);
+    let store = shelf.open();
+    assert!(store.is_empty());
+    assert_eq!(all_heights(&store, &heights, &["a"]), [true]);
+}
+
+/// Two processes write one file, each in numbers of its own, and a file is
+/// taken over into another.
+#[test]
+fn several_writers_and_several_files_come_to_one() {
+    let _alone = alone();
+    let (shelf, other) = (Shelf::new("one"), Shelf::new("other"));
+    let heights = Heights::of(&[("a", 0.0, 2.5), ("b", 1.0, 3.0), ("c", 5.0, 1.0)]);
+    let (first, second) = (shelf.open(), shelf.open());
+    all_heights(&first, &heights, &["a", "b"]);
+    all_heights(&second, &heights, &["c", "b"]);
+    first.save().unwrap();
+    second.save().unwrap();
+    drop((first, second));
+    let of = ["a", "b", "c"];
+    assert_eq!(all_heights(&shelf.open(), &heights, &of), [false; 3]);
+
+    let store = other.open();
+    assert_eq!(all_heights(&store, &heights, &["a"]), [true]);
+    assert_eq!(store.absorb(&shelf.0).unwrap(), 2, "`b` and `c`");
+    assert_eq!(store.absorb(&shelf.0).unwrap(), 0, "all there already");
+    drop(store);
+    assert_eq!(all_heights(&other.open(), &heights, &of), [false; 3]);
+}
+
+/// Past its limit a file keeps what was read or written last.
+#[test]
+fn a_file_past_its_limit_forgets_what_was_read_longest_ago() {
+    let _alone = alone();
+    let shelf = Shelf::new("limit");
+    let names: Vec<String> = (0..60).map(|number| format!("object {number}")).collect();
+    let all: Vec<(&str, f64, f64)> = names.iter().map(|name| (&**name, 0.0, 2.0)).collect();
+    let heights = Heights::of(&all);
+    let of: Vec<&str> = names.iter().map(String::as_str).collect();
+    all_heights(&shelf.open(), &heights, &of);
+    let whole = shelf.bytes().len() as u64;
+    // The first ten are read again, then the file is held to half its size.
+    let store = KeptMeasurements::in_file(&shelf.0, whole / 2).unwrap();
+    all_heights(&store, &heights, &of[..10]);
+    store.save().unwrap();
+    drop(store);
+    assert!((shelf.bytes().len() as u64) < whole / 2);
+    let store = shelf.open();
+    let taken = all_heights(&store, &heights, &of);
+    assert_eq!(taken[..10], [false; 10], "read last");
+    assert!(taken[10..20].iter().all(|taken| *taken), "read longest ago");
+    assert!(!taken[59], "written last");
+}
+
+/// An answer holds under every budget that admits its largest step, and a
+/// refusal under the budget that refused.
+#[test]
+fn an_answer_holds_under_any_budget_that_admits_its_steps() {
+    let _alone = alone();
+    let store = KeptMeasurements::new();
+    let heights = Heights::of(&[("a", 0.0, 2.5)]);
+    let ask = |request: &str, bytes: u64, budget: Option<u64>| {
+        let budget = budget.map(|limit| Arc::new(crate::MemoryBudget::new(limit)));
+        let _budget = crate::memory::enter(budget);
+        let measure = || match crate::memory::admit(bytes) {
+            Ok(_) => format!("{:?}", heights.height(&id("a"))),
+            Err(over) => over.to_string(),
+        };
+        asked(&store, &heights, &request, measure)
+    };
+    assert!(ask("tall", 500, Some(1000)).1);
+    for (budget, taken) in [(Some(500), false), (Some(9000), false), (None, false)] {
+        assert_eq!(ask("tall", 500, budget).1, taken, "{budget:?}");
+    }
+    let (refused, taken) = ask("tall", 500, Some(499));
+    assert!(taken && refused.contains("499"), "{refused}");
+    assert_eq!(ask("tall", 500, Some(499)), (refused, false));
+    assert!(ask("tall", 500, Some(498)).1);
+    assert!(!ask("tall", 500, Some(1000)).1);
+}
+
+/// Every form an answer takes comes back to the bit, and a list two parts
+/// share is one again.
+#[test]
+fn what_is_written_is_read_the_same() {
+    #[derive(Clone, Debug, PartialEq)]
+    enum Shape {
+        None,
+        Round { radius: f64 },
+        Listed(Arc<[ObjectId]>, Arc<[ObjectId]>),
+    }
+    crate::renamed::named! { enum Shape { None, Round { radius }, Listed(one, other) } }
+    fn back<T: Kept>(value: &T) -> T {
+        let written = written(value).unwrap();
+        Answer::written_as(written).get::<T>().unwrap().clone()
+    }
+    for number in [0.0, -0.0, 0.1 + 0.2, f64::MIN_POSITIVE, f64::INFINITY] {
+        let Shape::Round { radius } = back(&Shape::Round { radius: number }) else {
+            panic!("another shape");
+        };
+        assert_eq!(radius.to_bits(), number.to_bits());
+    }
+    assert_eq!(back(&Shape::None), Shape::None);
+    let list: Arc<[ObjectId]> = vec![id("a"), id("b"), id("a")].into();
+    let Shape::Listed(one, other) = back(&Shape::Listed(list.clone(), list.clone())) else {
+        panic!("another shape");
+    };
+    assert_eq!(one, list);
+    assert!(Arc::ptr_eq(&one, &other));
+    let value: Result<Vec<Option<(String, u64)>>, String> =
+        Ok(vec![None, Some(("größer".into(), u64::MAX))]);
+    assert_eq!(back(&value), value);
+    // Of another type it is none.
+    let bytes = written(&"text".to_owned()).unwrap();
+    assert!(Answer::written_as(bytes).get::<Shape>().is_none());
+}
+
+/// Names are known again whoever wrote them: an answer of a source naming
+/// its objects is reused as it is and written once, by however many processes
+/// it is asked for (#689).
+#[test]
+fn an_answer_of_named_objects_is_written_once() {
+    let _alone = alone();
+    let shelf = Shelf::new("names");
+    let names = |numbers: [&str; 2]| {
+        let named = ["wall/7", "door/3"].map(str::to_owned).map(Some);
+        Some(Arc::new(Identities::new(
+            numbers.map(id).into_iter().zip(named),
+        )))
+    };
+    let revision = || {
+        let mut heights = Heights::of(&[("#1", 0.0, 2.5), ("#2", 1.0, 3.0)]);
+        heights.identities = names(["#1", "#2"]);
+        heights
+    };
+    let ask = |object: &str| {
+        let (store, heights) = (shelf.open(), revision());
+        let (_, taken) = asked(&store, &heights, &id(object), || {
+            heights.height(&id(object))
+        });
+        let carried: u64 = store.statistics().iter().map(|one| one.carried).sum();
+        assert_eq!(carried, 0, "{object}");
+        taken
+    };
+    assert!(ask("#1"));
+    let first = shelf.bytes().len();
+    assert!(!ask("#1"));
+    assert_eq!(shelf.bytes().len(), first);
+    // Another process writes its answer, and the names by their digest.
+    assert!(ask("#2"));
+    assert!(!ask("#1") && !ask("#2"));
+    // Numbered anew, both are known by name.
+    let mut renumbered = Heights::of(&[("#7", 0.0, 2.5), ("#8", 1.0, 3.0)]);
+    renumbered.identities = names(["#7", "#8"]);
+    let store = shelf.open();
+    for object in ["#7", "#8"] {
+        let (height, taken) = asked(&store, &renumbered, &id(object), || {
+            renumbered.height(&id(object))
+        });
+        assert_eq!((height, taken), (renumbered.height(&id(object)), false));
+    }
+}
+
+/// A host reads what a check asked, with its numbers or why there is none,
+/// and nothing of earlier checks (#690).
+#[test]
+fn a_host_reads_what_was_asked_since_a_mark() {
+    use crate::{PlanLength, PlanSpanError};
+    let _alone = alone();
+    let store = KeptMeasurements::new();
+    let heights = Heights::of(&[("a", 0.0, 2.5), ("b", 1.0, 3.0)]);
+    let ask = |object: &str, reach: f64| {
+        asked(&store, &heights, &(reach, id(object), id(object)), || {
+            let height = heights
+                .height(&id(object))
+                .ok_or_else(|| PlanSpanError::UnknownObject(id(object)))?;
+            let evidence = axioval_ir::Evidence {
+                source: id(object).source,
+                locator: "test".into(),
+                exact: false,
+                witness: None,
+            };
+            PlanLength::try_new(height - 0.1, height, evidence)
+        })
+    };
+    ask("a", 1.0).0.unwrap();
+    let mark = store.mark();
+    assert!(store.answers_since(mark).is_empty());
+    assert!(ask("b", 1.0).1 && !ask("a", 1.0).1 && ask("c", 1.0).1);
+    let answers = store.answers_since(mark);
+    assert_eq!(answers.len(), 3);
+    let [a, b, c] = &answers[..] else {
+        panic!("sorted by what was asked");
+    };
+    assert_eq!((a.service(), a.question()), ("test", "height"));
+    assert_eq!(a.request(), "(1.0, {0}, {0})");
+    assert_eq!(a.asked().collect::<Vec<_>>(), [&id("a")]);
+    assert_eq!(a.read().collect::<Vec<_>>(), [&id("a")]);
+    assert!(!a.read_everything() && a.evidence().len() == 1);
+    let [length] = b.quantities() else {
+        panic!("one number");
+    };
+    assert_eq!((length.name, length.unit), ("length", KeptUnit::Metre));
+    assert_eq!((length.lower, length.upper), (2.9, 3.0));
+    let typed = b.answer::<Result<PlanLength, PlanSpanError>>().unwrap();
+    assert_eq!(
+        typed.as_ref().unwrap().upper_metres().to_bits(),
+        3_f64.to_bits()
+    );
+    assert!(b.answer::<PlanLength>().is_none());
+    assert!(c.quantities().is_empty());
+    assert!(c.refusal().unwrap().contains("no geometry"));
+
+    // Another check reads them as supplied results.
+    let export = |answers: &[KeptAnswer]| {
+        KeptExport {
+            measurement: "axioval:test.height",
+            arguments: &BTreeMap::new(),
+            computed_by: &crate::ComputedBy {
+                name: "test".into(),
+                version: "1".into(),
+                sha256: None,
+            },
+            date: "2026-12-30",
+            models: &[format!("sha256:{}", "0".repeat(64))],
+            quantity: "length",
+        }
+        .write(answers, |object| object.local_id.clone())
+    };
+    let file = export(&answers).unwrap();
+    let read = crate::MeasurementResults::read(file.as_bytes(), "heights.json").unwrap();
+    assert_eq!(
+        (read.entries(), read.measurement()),
+        (3, "axioval:test.height")
+    );
+    assert!(
+        file.contains("\"unit\": \"m\"") && file.contains("notMeasured"),
+        "{file}"
+    );
+    // One object with two answers has none to export.
+    let _ = asked(&store, &heights, &(2.0, id("a")), || {
+        let mut one = a
+            .answer::<Result<PlanLength, PlanSpanError>>()
+            .unwrap()
+            .clone();
+        if let Ok(length) = &mut one {
+            *length = PlanLength::try_new(1.0, 2.0, length.evidence().clone()).unwrap();
+        }
+        one
+    });
+    assert!(
+        export(&store.answers_since(mark))
+            .unwrap_err()
+            .contains("several")
+    );
+}
+
+/// A large answer is packed, and read back the same or not at all.
+#[test]
+fn a_large_answer_is_packed() {
+    let _alone = alone();
+    let shelf = Shelf::new("large");
+    let heights = Heights::of(&[("a", 0.0, 2.5)]);
+    let large: Vec<(String, f64)> = (0..5000)
+        .map(|number| (format!("place {number}"), f64::from(number) / 7.0))
+        .collect();
+    let ask = || {
+        asked(&shelf.open(), &heights, &"a", || {
+            heights.height(&id("a"));
+            large.clone()
+        })
+    };
+    assert_eq!(ask(), (large.clone(), true));
+    let sound = shelf.bytes();
+    assert!(sound.len() < 80_000, "{} bytes", sound.len());
+    assert_eq!(ask(), (large.clone(), false));
+    let mut damaged = sound.clone();
+    damaged[sound.len() / 2] ^= 1;
+    shelf.set(&damaged);
+    assert_eq!(ask(), (large.clone(), true));
 }

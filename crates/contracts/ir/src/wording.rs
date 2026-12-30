@@ -308,7 +308,7 @@ impl Shown for LocalId<'_> {
 /// A value of [`message!`](crate::message) as it is noted. An implementation
 /// detail of the macro.
 #[doc(hidden)]
-#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
 pub enum Raw {
     /// Known for what it is.
     Known(Argument),
@@ -837,7 +837,7 @@ fn pattern_argument(arguments: &[(&str, Raw)]) -> String {
 // ---------------------------------------------------------------------------
 
 /// How a text is composed.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 enum Note {
     Value(Raw),
     Pattern(String, Vec<(String, Raw)>),
@@ -955,7 +955,10 @@ fn hold(notes: &mut HashMap<String, Note>, text: String, new: Note) {
 /// How the messages worded during one step are composed: what a store keeps
 /// beside an answer reused in a later check, whose [`Recording`] never saw
 /// them worded.
-#[derive(Clone, Debug, Default)]
+///
+/// Its serialized form is for a store of the same version of the engine to
+/// read back, no contract.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Noted(HashMap<String, Note>);
 
 impl Noted {

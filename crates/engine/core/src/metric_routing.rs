@@ -1733,4 +1733,9 @@ crate::renamed::named! {
     struct UnreachableTargetsEvidence { request, completeness }
 }
 
-crate::renamed::nameless!(ClimbLength, LengthInterval, MobilityProfile);
+crate::renamed::nameless! {
+    enum StairLength { Slope, HorizontalPlusVertical }
+    struct ClimbLength { measure, vertical_factor }
+    struct LengthInterval { lower_metres, upper_metres }
+    struct MobilityProfile { radius_metres, height_metres, maximum_step_metres, maximum_slope }
+}

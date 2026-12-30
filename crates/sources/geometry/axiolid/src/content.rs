@@ -13,8 +13,10 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 use axiolid_brep::ExactBRep;
 use axiolid_mesh::TriMesh;
 use axioval_engine::{Apart, Asked, Boxed, ContentDigest, ContentHasher};
+use axioval_ir::renumbering::{Named, naming};
 use axioval_ir::{ObjectId, SourceId};
 
+use crate::derivations::KERNELS;
 use crate::exact_boundary::ExactBody;
 use crate::geometry::{AxiolidGeometry, Composition, Enclosure, Extent, GeometryData, extent_gap};
 
@@ -270,6 +272,11 @@ fn every_object(data: &GeometryData) -> Vec<&ObjectId> {
 }
 
 impl AxiolidGeometry {
+    /// Shows the objects by their lasting names until it is dropped.
+    fn named(&self) -> Named {
+        naming(self.identities().cloned().unwrap_or_default())
+    }
+
     fn known(&self, object: &ObjectId) -> Known {
         let contents = self.contents();
         let lock = || {
@@ -281,6 +288,9 @@ impl AxiolidGeometry {
         if let Some(known) = lock().get(object) {
             return *known;
         }
+        // By the objects' names whoever asks first, since the digest is held:
+        // a whole's is over the parts it names.
+        let _named = self.named();
         // Digested unlocked: two threads may digest one object at once, to
         // the same digest.
         let known = Known {
@@ -299,6 +309,7 @@ impl AxiolidGeometry {
     /// The digest of everything the set holds.
     pub(crate) fn digest_of_every(&self) -> ContentDigest {
         *self.contents().every.get_or_init(|| {
+            let _named = self.named();
             let mut hasher = ContentHasher::default();
             for object in every_object(self.facts()) {
                 hasher.shown(object);
@@ -378,7 +389,7 @@ impl AxiolidGeometry {
     ) -> ContentDigest {
         ContentDigest::of(&(
             kind,
-            env!("CARGO_PKG_VERSION"),
+            (env!("CARGO_PKG_VERSION"), KERNELS),
             source,
             self.origins(),
             self.plan_bodies().map(Self::origins),

@@ -156,7 +156,7 @@ axioval check --model building.ifc[:DISCIPLINE] [--model other.ifc[:DISCIPLINE] 
   [--geometry [--no-exact-boundaries] [--mesh-all]] [--locate storeys|containers|geometry] \
   [--point-cloud ACCURACY=FILE ... --point-cloud-in model|map [--point-cloud-reach METRES]] \
   [--rule-status] [--rule-timings] [--timings] [--stats] [--threads N] [--serial-rules] \
-  [--memory-budget SIZE] \
+  [--memory-budget SIZE] [--keep FILE [--keep-limit SIZE]] \
   [--report result.json] \
   [--decisions decisions.json | --decisions-from reviewed.bcfzip] \
   [--summary [--top N]] [--bcf issues.bcfzip] [--xlsx report.xlsx] [--cited N] \
@@ -1056,6 +1056,12 @@ scene or footprint). The result is the same either way, byte for byte. A
 third, `--evaluation-budget NODES`, sets the expression evaluation budget
 (`Runtime::with_evaluation_budget`, 100 000 000 nodes per rule unless
 given) so that the gate can run it out (#447).
+
+`--keep FILE` keeps what the check measures in a file and reuses what an earlier
+check kept there and still holds, of the same model or of one that changed since,
+with these rules or others: the result is the same, only sooner. The file is as
+confidential as the models. `--keep-limit SIZE` bounds it, `1G` unless given. See
+[Kept measurements](./kept-measurements.md).
 
 `--memory-budget SIZE` states how much memory the check's heavy geometry
 steps (an overlay, a morphology of a free-floor search) may take at once

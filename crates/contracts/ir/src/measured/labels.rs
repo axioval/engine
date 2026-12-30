@@ -721,7 +721,7 @@ const PARAMETERS: &[Label] = &[
         &en_de("Path to the outlines", "Weg zu den Umrissen"),
     ),
     ("over", &en_de("Over", "Über")),
-    ("overall", &en_de("Overall height", "Gesamthöhe")),
+    ("overall", &en_de("Overall size", "Gesamtmaß")),
     ("overall_height", &en_de("Overall height", "Gesamthöhe")),
     ("overall_width", &en_de("Overall width", "Gesamtbreite")),
     ("overhang", &en_de("Overhang", "Überstand")),

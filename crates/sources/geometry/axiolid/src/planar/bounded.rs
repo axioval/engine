@@ -63,6 +63,11 @@ pub(crate) fn within<T>(
             Err(OverlayRefusal::BudgetExceeded { needed, .. }) => {
                 let charged = u64::try_from(needed).unwrap_or(u64::MAX);
                 if attempt >= cap || charged > cap {
+                    if cap < OVERLAY_MEMORY {
+                        memory::refused();
+                    } else {
+                        memory::rests_on(OVERLAY_MEMORY);
+                    }
                     return Err(PlanarRefusal::Subdivision(OverlayRefusal::BudgetExceeded {
                         needed,
                         budget: usize::try_from(cap).unwrap_or(usize::MAX),

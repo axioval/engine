@@ -4,6 +4,18 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-30
+
+A finding says as data what was measured, which limit it missed and which edges or
+other members decided it, the longest first. Much more can be measured: ways and
+their narrow places, sides of flights, railings, ladders, water, earthworks, views,
+sight distances and results another program supplies. Packages may use format 0.3.0 of
+the Model Checking Specification, and the bodies of a model are prepared on several
+threads.
+
+**Breaking for hosts**: see the entries marked so below. Packages of 0.1.0 and 0.2.0
+are read as before.
+
 ### Selectors that do not pass over what is missing
 
 - A `certain` selector leaves an object undecided where a statement its source
@@ -32,7 +44,8 @@ All notable changes are documented here. This project follows Semantic Versionin
   `GuardService::measure_guard_sides`, which refuses by default (#678).
 - The explanation of a finding names the members of a measured list that decided it,
   such as the edges without a guard, the longest first and what goes on in a straight line
-  as one: where each lies, how long it is, its lasting key and the comparison it failed. HTML and BCF reports show them (#676, #682).
+  as one: where each lies, how long it is, its lasting key and the comparison it failed.
+  HTML and BCF reports show them (#676, #682).
 - A finding carries the value it compared and the limit as data (`Finding::comparison`):
   what was measured, its interval and unit, the limits and the parameters they come
   from. `RuleCapability::states_comparison` tells which checks do (#677, #680). **Breaking**

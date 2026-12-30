@@ -28,11 +28,13 @@ use serde::ser::SerializeStruct;
 
 mod alternatives;
 mod domain;
+mod labels;
 mod members;
 mod registry;
 
 pub use alternatives::ParameterNeed;
 pub use domain::{ANY_BODY, ANY_OBJECT, DomainWith, MeasuredDomain, OBJECT_KINDS, ObjectKind};
+pub use labels::{option_label, parameter_label};
 pub use members::{
     MEASURED_MEMBERS, MemberDescriptor, MemberField, MemberFieldKind, MemberKey, is_member_field,
     member_descriptor, members_of, parse_members,
@@ -199,7 +201,14 @@ pub struct MeasuredParameter {
 impl Serialize for MeasuredParameter {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let reference = self.kind.reference();
-        let fields = 4 + usize::from(self.default.is_some()) + usize::from(reference.is_some());
+        let options = OptionLabels {
+            key: self.key,
+            options: self.kind.options(),
+        };
+        let fields = 5
+            + usize::from(self.default.is_some())
+            + usize::from(reference.is_some())
+            + usize::from(!options.options.is_empty());
         let mut state = serializer.serialize_struct("MeasuredParameter", fields)?;
         state.serialize_field("key", self.key)?;
         state.serialize_field("kind", &self.kind)?;
@@ -207,11 +216,44 @@ impl Serialize for MeasuredParameter {
         if let Some(default) = self.default {
             state.serialize_field("default", default)?;
         }
+        state.serialize_field("label", self.label())?;
         state.serialize_field("help", self.help)?;
+        if !options.options.is_empty() {
+            state.serialize_field("optionLabels", &options)?;
+        }
         if let Some(reference) = reference {
             state.serialize_field("references", &reference)?;
         }
         state.end()
+    }
+}
+
+impl MeasuredParameter {
+    /// What it is called in English and German.
+    #[must_use]
+    pub fn label(&self) -> &'static [LocalizedText] {
+        labels::parameter_label(self.key, self.kind)
+    }
+}
+
+/// What the options of the choice `key` are called, each with its keyword, in
+/// the order of the options.
+pub(crate) struct OptionLabels {
+    pub(crate) key: &'static str,
+    pub(crate) options: &'static [&'static str],
+}
+
+impl Serialize for OptionLabels {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        #[derive(Serialize)]
+        struct OptionLabel {
+            option: &'static str,
+            label: &'static [LocalizedText],
+        }
+        serializer.collect_seq(self.options.iter().map(|option| OptionLabel {
+            option,
+            label: labels::option_label(self.key, option),
+        }))
     }
 }
 
@@ -298,6 +340,15 @@ pub enum MeasuredParameterKind {
 }
 
 impl MeasuredParameterKind {
+    /// The options it chooses among; none for any other kind.
+    #[must_use]
+    pub const fn options(self) -> &'static [&'static str] {
+        match self {
+            Self::Choice { options } | Self::Choices { options } => options,
+            _ => &[],
+        }
+    }
+
     /// The rule parameter `@name` may name in place of a value of this
     /// kind; `None` where a value must be written.
     #[must_use]

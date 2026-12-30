@@ -63,7 +63,7 @@ const PATTERNS_ONLY: [&str; 2] = ["packages/ids", "apps/cli"];
 
 /// Sources without a message: the retired implementations parity compares
 /// with, the authoring catalogue (translated in place) and test helpers.
-const NO_MESSAGES: [&str; 13] = [
+const NO_MESSAGES: [&str; 14] = [
     "/tests/",
     "/tests.rs",
     "/reference.rs",
@@ -74,6 +74,7 @@ const NO_MESSAGES: [&str; 13] = [
     "/blocks.rs",
     "/schema.rs",
     "/wording.rs",
+    "/measured/labels.rs",
     "/measured/registry.rs",
     "/measured/members",
     "ir/src/measured/domain.rs",

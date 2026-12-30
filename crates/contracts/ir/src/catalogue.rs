@@ -9,8 +9,9 @@
 //! a test fails when a kind of the contract is missing from it.
 
 use serde::Serialize;
+use serde::ser::SerializeStruct;
 
-use crate::measured::{LocalizedText, en_de};
+use crate::measured::{LocalizedText, OptionLabels, en_de};
 
 /// The version of the catalogue's JSON form, `major.minor.patch`.
 ///
@@ -195,14 +196,42 @@ pub enum Refers {
     Unit,
 }
 
-/// One field of a node.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
+/// One field of a node, listed with what the options of its choice are called.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Field {
     /// The field's name in the JSON form.
     pub name: &'static str,
     pub kind: FieldKind,
     pub required: bool,
+}
+
+impl FieldKind {
+    /// The options it chooses among; none for any other kind.
+    #[must_use]
+    pub const fn options(self) -> &'static [&'static str] {
+        match self {
+            Self::Choice { options } | Self::ChoiceMap { options } => options,
+            _ => &[],
+        }
+    }
+}
+
+impl Serialize for Field {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let options = OptionLabels {
+            key: self.name,
+            options: self.kind.options(),
+        };
+        let labelled = !options.options.is_empty();
+        let mut state = serializer.serialize_struct("Field", 3 + usize::from(labelled))?;
+        state.serialize_field("name", self.name)?;
+        state.serialize_field("kind", &self.kind)?;
+        state.serialize_field("required", &self.required)?;
+        if labelled {
+            state.serialize_field("optionLabels", &options)?;
+        }
+        state.end()
+    }
 }
 
 /// How a node's result type follows from its fields.

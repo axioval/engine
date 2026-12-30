@@ -118,6 +118,7 @@
   "is-no-set-name-property": "`{value}` ist keine Eigenschaft der Form `set/name`",
   "is-no-simple-polygon": "`{value}` ist kein einfaches Polygon: {problem}",
   "is-no-table-a-table-is-named-only": "`{value}` ist keine Tabelle; eine Tabelle wird nur als Regelparameter genannt, `@name`",
+  "is-no-volume-of-at-least-m": "`{value}` ist kein Volumen von mindestens {minimum} m³",
   "is-no-x-y-z-direction": "`{value}` ist keine Richtung der Form `x,y,z`",
   "is-none-of": "`{value}` ist nicht zulässig; möglich: {options}",
   "is-not": "{literal} ist nicht zulässig, erwartet wird {expected}: {reason}",

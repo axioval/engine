@@ -228,6 +228,28 @@ pub(crate) fn stated_numbers_rule(call: &MeasuredCall) -> axioval_engine::Compil
     crate::light_area::synthesised(stated)
 }
 
+/// The rule the arguments of `call` state, as [`stated_rule`] reads them, of
+/// a capability declaring the lengths it names by their unit (`width_metres`)
+/// as numbers and the others (`width_deduction`) as quantities.
+pub(crate) fn stated_metres_rule(call: &MeasuredCall) -> axioval_engine::CompiledRule {
+    use axioval_ir::contract::ParameterValue;
+    let stated = call
+        .descriptor
+        .parameters
+        .iter()
+        .filter_map(|declared| {
+            let value = match call.argument(declared.key)? {
+                MeasuredArgument::Length(value) if declared.key.ends_with("_metres") => {
+                    ParameterValue::Number { value: *value }
+                }
+                argument => rule_parameter(argument)?,
+            };
+            Some((declared.key.to_owned(), value))
+        })
+        .collect();
+    crate::light_area::synthesised(stated)
+}
+
 /// The rule the arguments of `call` state, each by its key: a capability's
 /// own parameters, read back from the measured list a template names them
 /// in. `areas` are the keys of areas, bound as plain numbers of square

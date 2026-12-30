@@ -224,7 +224,7 @@ fn measure_stacks(
 
 fn length(call: &MeasuredCall, key: &str) -> Option<f64> {
     match call.argument(key) {
-        Some(MeasuredArgument::Length(value)) => Some(*value),
+        Some(MeasuredArgument::Length(value) | MeasuredArgument::Number(value)) => Some(*value),
         _ => None,
     }
 }

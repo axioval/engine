@@ -118,6 +118,7 @@
   "is-no-set-name-property": "`{value}` is no `set/name` property",
   "is-no-simple-polygon": "`{value}` is no simple polygon: {problem}",
   "is-no-table-a-table-is-named-only": "`{value}` is no table; a table is named only as a rule parameter, `@name`",
+  "is-no-volume-of-at-least-m": "`{value}` is no volume of at least {minimum} m³",
   "is-no-x-y-z-direction": "`{value}` is no `x,y,z` direction",
   "is-none-of": "`{value}` is none of {options}",
   "is-not": "{literal} is not {expected}: {reason}",

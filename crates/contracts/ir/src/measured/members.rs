@@ -1716,7 +1716,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
                 },
                 MeasuredParameter {
                     key: "depth",
-                    kind: MeasuredParameterKind::Number { minimum: 0.0 },
+                    kind: MeasuredParameterKind::Length { minimum: 0.0 },
                     required: false,
                     default: None,
                     help: &en_de(
@@ -1728,7 +1728,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
                 },
                 MeasuredParameter {
                     key: "facing",
-                    kind: MeasuredParameterKind::Number { minimum: 0.0 },
+                    kind: MeasuredParameterKind::Length { minimum: 0.0 },
                     required: false,
                     default: None,
                     help: &en_de(

@@ -2245,7 +2245,7 @@ const CIRCULATION_VERDICTS_PARAMETERS: [MeasuredParameter; 33] = [
     },
     MeasuredParameter {
         key: "width_metres",
-        kind: MeasuredParameterKind::Number {
+        kind: MeasuredParameterKind::Length {
             minimum: f64::NEG_INFINITY,
         },
         required: false,
@@ -2257,7 +2257,7 @@ const CIRCULATION_VERDICTS_PARAMETERS: [MeasuredParameter; 33] = [
     },
     MeasuredParameter {
         key: "clear_height_metres",
-        kind: MeasuredParameterKind::Number {
+        kind: MeasuredParameterKind::Length {
             minimum: f64::NEG_INFINITY,
         },
         required: false,
@@ -2269,7 +2269,7 @@ const CIRCULATION_VERDICTS_PARAMETERS: [MeasuredParameter; 33] = [
     },
     MeasuredParameter {
         key: "tolerance_metres",
-        kind: MeasuredParameterKind::Number {
+        kind: MeasuredParameterKind::Length {
             minimum: f64::NEG_INFINITY,
         },
         required: false,
@@ -2291,7 +2291,7 @@ const CIRCULATION_VERDICTS_PARAMETERS: [MeasuredParameter; 33] = [
     },
     MeasuredParameter {
         key: "end_width_metres",
-        kind: MeasuredParameterKind::Number {
+        kind: MeasuredParameterKind::Length {
             minimum: f64::NEG_INFINITY,
         },
         required: false,
@@ -2303,7 +2303,7 @@ const CIRCULATION_VERDICTS_PARAMETERS: [MeasuredParameter; 33] = [
     },
     MeasuredParameter {
         key: "end_length_metres",
-        kind: MeasuredParameterKind::Number {
+        kind: MeasuredParameterKind::Length {
             minimum: f64::NEG_INFINITY,
         },
         required: false,
@@ -2315,7 +2315,7 @@ const CIRCULATION_VERDICTS_PARAMETERS: [MeasuredParameter; 33] = [
     },
     MeasuredParameter {
         key: "end_reach_metres",
-        kind: MeasuredParameterKind::Number {
+        kind: MeasuredParameterKind::Length {
             minimum: f64::NEG_INFINITY,
         },
         required: false,
@@ -2327,7 +2327,7 @@ const CIRCULATION_VERDICTS_PARAMETERS: [MeasuredParameter; 33] = [
     },
     MeasuredParameter {
         key: "short_end_metres",
-        kind: MeasuredParameterKind::Number {
+        kind: MeasuredParameterKind::Length {
             minimum: f64::NEG_INFINITY,
         },
         required: false,
@@ -2339,7 +2339,7 @@ const CIRCULATION_VERDICTS_PARAMETERS: [MeasuredParameter; 33] = [
     },
     MeasuredParameter {
         key: "narrow_end_metres",
-        kind: MeasuredParameterKind::Number {
+        kind: MeasuredParameterKind::Length {
             minimum: f64::NEG_INFINITY,
         },
         required: false,
@@ -2361,7 +2361,7 @@ const CIRCULATION_VERDICTS_PARAMETERS: [MeasuredParameter; 33] = [
     },
     MeasuredParameter {
         key: "band_from_metres",
-        kind: MeasuredParameterKind::Number {
+        kind: MeasuredParameterKind::Length {
             minimum: f64::NEG_INFINITY,
         },
         required: false,
@@ -2383,7 +2383,7 @@ const CIRCULATION_VERDICTS_PARAMETERS: [MeasuredParameter; 33] = [
     },
     MeasuredParameter {
         key: "end_exempt_reach_metres",
-        kind: MeasuredParameterKind::Number {
+        kind: MeasuredParameterKind::Length {
             minimum: f64::NEG_INFINITY,
         },
         required: false,
@@ -2467,7 +2467,7 @@ const CIRCULATION_VERDICTS_PARAMETERS: [MeasuredParameter; 33] = [
     },
     MeasuredParameter {
         key: "passing_width_metres",
-        kind: MeasuredParameterKind::Number {
+        kind: MeasuredParameterKind::Length {
             minimum: f64::NEG_INFINITY,
         },
         required: false,
@@ -2479,7 +2479,7 @@ const CIRCULATION_VERDICTS_PARAMETERS: [MeasuredParameter; 33] = [
     },
     MeasuredParameter {
         key: "passing_length_metres",
-        kind: MeasuredParameterKind::Number {
+        kind: MeasuredParameterKind::Length {
             minimum: f64::NEG_INFINITY,
         },
         required: false,
@@ -2491,7 +2491,7 @@ const CIRCULATION_VERDICTS_PARAMETERS: [MeasuredParameter; 33] = [
     },
     MeasuredParameter {
         key: "passing_spacing_metres",
-        kind: MeasuredParameterKind::Number {
+        kind: MeasuredParameterKind::Length {
             minimum: f64::NEG_INFINITY,
         },
         required: false,
@@ -2503,7 +2503,7 @@ const CIRCULATION_VERDICTS_PARAMETERS: [MeasuredParameter; 33] = [
     },
     MeasuredParameter {
         key: "passing_reach_metres",
-        kind: MeasuredParameterKind::Number {
+        kind: MeasuredParameterKind::Length {
             minimum: f64::NEG_INFINITY,
         },
         required: false,

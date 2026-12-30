@@ -60,7 +60,7 @@ impl Selection {
             Some(FACING) => {
                 let (
                     Some(MeasuredArgument::Vector(direction)),
-                    Some(MeasuredArgument::Length(degrees)),
+                    Some(MeasuredArgument::Number(degrees)),
                 ) = (call.argument("direction"), call.argument("tolerance"))
                 else {
                     return Err("`face=facing` needs `direction` and `tolerance`".into());

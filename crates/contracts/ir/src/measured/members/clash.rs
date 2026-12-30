@@ -698,7 +698,7 @@ const CLASH_PARAMETERS: &[MeasuredParameter] = &parameters::<24, 9>([
     ),
     parameter(
         "volume_tolerance_cubic_metres",
-        MeasuredParameterKind::Number { minimum: 0.0 },
+        MeasuredParameterKind::Volume { minimum: 0.0 },
         false,
         &en_de(
             "The shared volume an intersection must exceed, in cubic metres; zero without \

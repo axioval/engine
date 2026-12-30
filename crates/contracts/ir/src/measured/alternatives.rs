@@ -513,7 +513,8 @@ mod tests {
             MeasuredParameterKind::Length { .. }
             | MeasuredParameterKind::Number { .. }
             | MeasuredParameterKind::Angle { .. }
-            | MeasuredParameterKind::Area { .. } => "1".to_owned(),
+            | MeasuredParameterKind::Area { .. }
+            | MeasuredParameterKind::Volume { .. } => "1".to_owned(),
             _ => "Thing".to_owned(),
         }
     }

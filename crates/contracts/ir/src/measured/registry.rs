@@ -85,7 +85,7 @@ pub(super) const FACING: [MeasuredParameter; 2] = [
     },
     MeasuredParameter {
         key: "tolerance",
-        kind: MeasuredParameterKind::Length { minimum: 0.0 },
+        kind: MeasuredParameterKind::Angle { below: 360.0 },
         required: false,
         default: None,
         help: &en_de(
@@ -1118,7 +1118,7 @@ const CONTACT: [MeasuredParameter; 5] = [
     ),
     MeasuredParameter {
         key: "polygon",
-        kind: MeasuredParameterKind::Length { minimum: 0.0 },
+        kind: MeasuredParameterKind::Area { minimum: 0.0 },
         required: false,
         default: Some("0"),
         help: &en_de(
@@ -1278,7 +1278,7 @@ pub(super) const MEMBER_PATH: MeasuredParameter = MeasuredParameter {
 /// An angle in degrees, written as a plain number.
 pub(super) const ANGLE_TOLERANCE: MeasuredParameter = MeasuredParameter {
     key: "angle_tolerance",
-    kind: MeasuredParameterKind::Length { minimum: 0.0 },
+    kind: MeasuredParameterKind::Angle { below: 45.0 },
     required: true,
     default: None,
     help: &en_de(
@@ -1799,7 +1799,7 @@ pub(super) const COORDINATE_DIFFERENCES: [MeasuredParameter; 5] = [
     },
     MeasuredParameter {
         key: "angle",
-        kind: MeasuredParameterKind::Number { minimum: 0.0 },
+        kind: MeasuredParameterKind::Angle { below: 360.0 },
         required: false,
         default: Some("0.01"),
         help: &en_de(
@@ -8085,7 +8085,7 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
             ),
             MeasuredParameter {
                 key: "ratio",
-                kind: MeasuredParameterKind::Length { minimum: 0.0 },
+                kind: MeasuredParameterKind::Number { minimum: 0.0 },
                 required: true,
                 default: None,
                 help: &en_de(
@@ -8140,7 +8140,7 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
             ),
             MeasuredParameter {
                 key: "ratio",
-                kind: MeasuredParameterKind::Length { minimum: 0.0 },
+                kind: MeasuredParameterKind::Number { minimum: 0.0 },
                 required: true,
                 default: None,
                 help: &en_de(

@@ -88,6 +88,8 @@ def _parameter(parameter: dict[str, Any]) -> dict[str, Any]:
         "kind": parameter["kind"],
         "required": parameter["required"],
     }
+    if "unit" in parameter:
+        stated["unit"] = parameter["unit"]
     stated.update({key: True for key in ("perObject", "expressionText") if parameter.get(key)})
     for key in ("expressionType", "default", "references", "columns"):
         if key in parameter:

@@ -87,7 +87,7 @@ fn verdicts(
     call: &MeasuredCall,
     context: &RuleContext<'_>,
 ) -> Result<Vec<(ObjectId, MeasuredMember)>, Unavailable> {
-    let rule = crate::measured_kinds::stated_rule(call, &[]);
+    let rule = crate::measured_kinds::stated_metres_rule(call);
     let mut declared = declaration(&rule)?;
     // The selections are the ones bound into the list.
     if let Some(components) = selection(call, "component_selector") {

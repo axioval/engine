@@ -261,7 +261,7 @@ pub(crate) fn contact_unavailable(error: &ContactError) -> Unavailable {
 
 fn length(call: &MeasuredCall, key: &str) -> f64 {
     match call.argument(key) {
-        Some(MeasuredArgument::Length(value)) => *value,
+        Some(MeasuredArgument::Length(value) | MeasuredArgument::Number(value)) => *value,
         _ => 0.0,
     }
 }

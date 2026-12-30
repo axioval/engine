@@ -71292,6 +71292,7 @@
             "type": "length",
             "minimum": -1000000.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -71321,6 +71322,7 @@
             "type": "length",
             "minimum": 0.001
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -71350,6 +71352,7 @@
             "type": "length",
             "minimum": -1000.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -71380,6 +71383,7 @@
             "type": "length",
             "minimum": 0.001
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -71409,6 +71413,7 @@
             "type": "length",
             "minimum": -1000.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -71439,6 +71444,7 @@
             "type": "length",
             "minimum": 0.001
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -71468,6 +71474,7 @@
             "type": "length",
             "minimum": 0.001
           },
+          "unit": "m",
           "required": false,
           "default": "10",
           "label": [
@@ -71498,6 +71505,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -71727,9 +71735,10 @@
         {
           "key": "angle_tolerance",
           "kind": {
-            "type": "length",
-            "minimum": 0.0
+            "type": "angle",
+            "below": 45.0
           },
+          "unit": "deg",
           "required": true,
           "label": [
             {
@@ -71751,7 +71760,7 @@
               "text": "Wie weit zwei Längsachsen von parallel abweichen dürfen, um ein Paar zu bilden, in Grad, unter 45."
             }
           ],
-          "references": "length"
+          "references": "angle"
         },
         {
           "key": "maximum",
@@ -71759,6 +71768,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -72648,6 +72658,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -72719,6 +72730,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -72788,6 +72800,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -72858,6 +72871,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -72927,6 +72941,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -72997,6 +73012,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -73067,6 +73083,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -73162,6 +73179,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -73291,6 +73309,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -73358,6 +73377,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -73426,6 +73446,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -74093,6 +74114,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -74122,6 +74144,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -74433,6 +74456,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -74463,6 +74487,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -74823,6 +74848,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -74853,6 +74879,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -74880,9 +74907,10 @@
         {
           "key": "polygon",
           "kind": {
-            "type": "length",
+            "type": "area",
             "minimum": 0.0
           },
+          "unit": "m2",
           "required": false,
           "default": "0",
           "label": [
@@ -74905,7 +74933,7 @@
               "text": "Das kleinste gezählte Kontaktpolygon, in Quadratmetern."
             }
           ],
-          "references": "length"
+          "references": "area"
         }
       ],
       "dimension": "area",
@@ -75041,6 +75069,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -75071,6 +75100,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -75098,9 +75128,10 @@
         {
           "key": "polygon",
           "kind": {
-            "type": "length",
+            "type": "area",
             "minimum": 0.0
           },
+          "unit": "m2",
           "required": false,
           "default": "0",
           "label": [
@@ -75123,7 +75154,7 @@
               "text": "Das kleinste gezählte Kontaktpolygon, in Quadratmetern."
             }
           ],
-          "references": "length"
+          "references": "area"
         }
       ],
       "dimension": "length",
@@ -75260,6 +75291,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -75290,6 +75322,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -75317,9 +75350,10 @@
         {
           "key": "polygon",
           "kind": {
-            "type": "length",
+            "type": "area",
             "minimum": 0.0
           },
+          "unit": "m2",
           "required": false,
           "default": "0",
           "label": [
@@ -75342,7 +75376,7 @@
               "text": "Das kleinste gezählte Kontaktpolygon, in Quadratmetern."
             }
           ],
-          "references": "length"
+          "references": "area"
         }
       ],
       "services": [
@@ -75782,6 +75816,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -75811,6 +75846,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -76200,6 +76236,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -76230,6 +76267,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -76260,6 +76298,7 @@
             "type": "angle",
             "below": 45.0
           },
+          "unit": "deg",
           "required": false,
           "label": [
             {
@@ -76436,6 +76475,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.001",
           "label": [
@@ -76655,6 +76695,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -76685,6 +76726,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -76715,6 +76757,7 @@
             "type": "angle",
             "below": 45.0
           },
+          "unit": "deg",
           "required": false,
           "label": [
             {
@@ -76891,6 +76934,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.001",
           "label": [
@@ -77110,6 +77154,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -77140,6 +77185,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -77170,6 +77216,7 @@
             "type": "angle",
             "below": 45.0
           },
+          "unit": "deg",
           "required": false,
           "label": [
             {
@@ -77346,6 +77393,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.001",
           "label": [
@@ -77565,6 +77613,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -77595,6 +77644,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -77625,6 +77675,7 @@
             "type": "angle",
             "below": 45.0
           },
+          "unit": "deg",
           "required": false,
           "label": [
             {
@@ -77801,6 +77852,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.001",
           "label": [
@@ -78020,6 +78072,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -78050,6 +78103,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -78080,6 +78134,7 @@
             "type": "angle",
             "below": 45.0
           },
+          "unit": "deg",
           "required": false,
           "label": [
             {
@@ -78256,6 +78311,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.001",
           "label": [
@@ -78691,9 +78747,10 @@
         {
           "key": "tolerance",
           "kind": {
-            "type": "length",
-            "minimum": 0.0
+            "type": "angle",
+            "below": 360.0
           },
+          "unit": "deg",
           "required": false,
           "label": [
             {
@@ -78715,7 +78772,7 @@
               "text": "Mit `face=facing`: wie weit die äußere Normale eines Teils von `direction` abweichen darf, in Grad, höchstens 180."
             }
           ],
-          "references": "length"
+          "references": "angle"
         }
       ],
       "dimension": "plane_angle",
@@ -79334,6 +79391,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "1000",
           "label": [
@@ -79620,6 +79678,7 @@
             "type": "angle",
             "below": 45.0
           },
+          "unit": "deg",
           "required": false,
           "default": "2",
           "label": [
@@ -79974,6 +80033,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -80445,6 +80505,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -80645,6 +80706,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -80872,6 +80934,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -80929,6 +80992,7 @@
             "type": "angle",
             "below": 360.0
           },
+          "unit": "deg",
           "required": false,
           "label": [
             {
@@ -81130,6 +81194,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -81159,6 +81224,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -81639,6 +81705,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -81696,6 +81763,7 @@
             "type": "angle",
             "below": 360.0
           },
+          "unit": "deg",
           "required": false,
           "label": [
             {
@@ -81897,6 +81965,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -81926,6 +81995,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -82420,6 +82490,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -82477,6 +82548,7 @@
             "type": "angle",
             "below": 360.0
           },
+          "unit": "deg",
           "required": false,
           "label": [
             {
@@ -82678,6 +82750,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -82707,6 +82780,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -83187,6 +83261,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -83244,6 +83319,7 @@
             "type": "angle",
             "below": 360.0
           },
+          "unit": "deg",
           "required": false,
           "label": [
             {
@@ -83445,6 +83521,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -83474,6 +83551,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -83953,6 +84031,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -84010,6 +84089,7 @@
             "type": "angle",
             "below": 360.0
           },
+          "unit": "deg",
           "required": false,
           "label": [
             {
@@ -84211,6 +84291,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -84240,6 +84321,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -84719,6 +84801,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -84776,6 +84859,7 @@
             "type": "angle",
             "below": 360.0
           },
+          "unit": "deg",
           "required": false,
           "label": [
             {
@@ -84977,6 +85061,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -85006,6 +85091,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -85902,6 +85988,7 @@
             "type": "length",
             "minimum": -1000000.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -85931,6 +86018,7 @@
             "type": "length",
             "minimum": -1000000.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -85960,6 +86048,7 @@
             "type": "length",
             "minimum": 0.001
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -87064,6 +87153,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -87175,6 +87265,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -87204,6 +87295,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -87373,9 +87465,10 @@
         {
           "key": "tolerance",
           "kind": {
-            "type": "length",
-            "minimum": 0.0
+            "type": "angle",
+            "below": 360.0
           },
+          "unit": "deg",
           "required": false,
           "label": [
             {
@@ -87397,7 +87490,7 @@
               "text": "Mit `face=facing`: wie weit die äußere Normale eines Teils von `direction` abweichen darf, in Grad, höchstens 180."
             }
           ],
-          "references": "length"
+          "references": "angle"
         }
       ],
       "dimension": "plane_angle",
@@ -87640,6 +87733,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -87669,6 +87763,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -87698,6 +87793,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -87727,6 +87823,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -87756,6 +87853,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -87785,6 +87883,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -88015,6 +88114,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -88044,6 +88144,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "1.5",
           "label": [
@@ -88148,6 +88249,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -88177,6 +88279,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -88379,6 +88482,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -88408,6 +88512,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -88677,6 +88782,7 @@
             "type": "length",
             "minimum": -1000000.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -89156,6 +89262,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.005",
           "label": [
@@ -89339,6 +89446,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -89368,6 +89476,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -89881,6 +89990,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -90744,6 +90854,7 @@
             "type": "length",
             "minimum": -1000000.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -91506,6 +91617,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -91535,6 +91647,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -91866,6 +91979,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -91895,6 +92009,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -92209,6 +92324,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -92238,6 +92354,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -92872,6 +92989,7 @@
             "type": "length",
             "minimum": -1000000.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -92901,6 +93019,7 @@
             "type": "length",
             "minimum": -1000000.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -92930,6 +93049,7 @@
             "type": "length",
             "minimum": 0.001
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -93083,6 +93203,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -93112,6 +93233,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -93366,6 +93488,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -93395,6 +93518,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -93424,6 +93548,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -93825,6 +93950,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -93854,6 +93980,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -94108,6 +94235,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -94137,6 +94265,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -94166,6 +94295,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -94647,6 +94777,7 @@
             "type": "length",
             "minimum": -1000000.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -94676,6 +94807,7 @@
             "type": "length",
             "minimum": -1000000.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -94705,6 +94837,7 @@
             "type": "length",
             "minimum": 0.001
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -94858,6 +94991,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -94887,6 +95021,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -95141,6 +95276,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -95170,6 +95306,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -95199,6 +95336,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -95403,6 +95541,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -95432,6 +95571,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -95649,6 +95789,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -95678,6 +95819,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -95853,6 +95995,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -95882,6 +96025,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.6",
           "label": [
@@ -97004,6 +97148,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -97033,6 +97178,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -97062,6 +97208,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -97225,6 +97372,7 @@
             "type": "angle",
             "below": 180.0
           },
+          "unit": "deg",
           "required": false,
           "default": "0",
           "label": [
@@ -97328,6 +97476,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -97431,6 +97580,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -98021,6 +98171,7 @@
             "type": "area",
             "minimum": 0.0
           },
+          "unit": "m2",
           "required": false,
           "label": [
             {
@@ -98357,6 +98508,7 @@
             "type": "area",
             "minimum": 0.0
           },
+          "unit": "m2",
           "required": false,
           "label": [
             {
@@ -99482,6 +99634,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -99842,6 +99995,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.001",
           "label": [
@@ -100402,6 +100556,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -100431,6 +100586,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -100694,6 +100850,7 @@
             "type": "length",
             "minimum": -1000000.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -100723,6 +100880,7 @@
             "type": "length",
             "minimum": 0.001
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -101351,6 +101509,7 @@
             "type": "length",
             "minimum": 1e-6
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -101380,6 +101539,7 @@
             "type": "length",
             "minimum": 0.0001
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -101683,6 +101843,7 @@
             "type": "length",
             "minimum": 1e-6
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -101712,6 +101873,7 @@
             "type": "length",
             "minimum": 0.0001
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -101815,6 +101977,7 @@
             "type": "length",
             "minimum": 1e-6
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -101844,6 +102007,7 @@
             "type": "length",
             "minimum": 0.0001
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -102146,6 +102310,7 @@
             "type": "length",
             "minimum": 1e-6
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -102175,6 +102340,7 @@
             "type": "length",
             "minimum": 0.0001
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -102204,6 +102370,7 @@
             "type": "length",
             "minimum": 0.01
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -102539,6 +102706,7 @@
             "type": "length",
             "minimum": 1e-6
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -102568,6 +102736,7 @@
             "type": "length",
             "minimum": 0.0001
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -102899,6 +103068,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -103134,6 +103304,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -103365,6 +103536,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -103668,6 +103840,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -103843,6 +104016,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -103872,6 +104046,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -103901,6 +104076,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -103930,6 +104106,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -103959,6 +104136,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -103988,6 +104166,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -104183,6 +104362,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -104212,6 +104392,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -104241,6 +104422,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -104270,6 +104452,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -104299,6 +104482,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -104328,6 +104512,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -104775,6 +104960,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.85",
           "label": [
@@ -104945,9 +105131,10 @@
         {
           "key": "tolerance",
           "kind": {
-            "type": "length",
-            "minimum": 0.0
+            "type": "angle",
+            "below": 360.0
           },
+          "unit": "deg",
           "required": false,
           "label": [
             {
@@ -104969,7 +105156,7 @@
               "text": "Mit `face=facing`: wie weit die äußere Normale eines Teils von `direction` abweichen darf, in Grad, höchstens 180."
             }
           ],
-          "references": "length"
+          "references": "angle"
         }
       ],
       "dimension": "plane_angle",
@@ -105492,6 +105679,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -105709,6 +105897,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -105904,7 +106093,7 @@
         {
           "key": "ratio",
           "kind": {
-            "type": "length",
+            "type": "number",
             "minimum": 0.0
           },
           "required": true,
@@ -105928,7 +106117,7 @@
               "text": "Der kleinste Anteil des kleineren Grundrisses, um den sich zwei Platten überlappen, um übereinander zu liegen, über 0 und höchstens 1."
             }
           ],
-          "references": "length"
+          "references": "number"
         }
       ],
       "dimension": "length",
@@ -106077,7 +106266,7 @@
         {
           "key": "ratio",
           "kind": {
-            "type": "length",
+            "type": "number",
             "minimum": 0.0
           },
           "required": true,
@@ -106101,7 +106290,7 @@
               "text": "Der kleinste Anteil des kleineren Grundrisses, um den sich zwei Platten überlappen, um übereinander zu liegen."
             }
           ],
-          "references": "length"
+          "references": "number"
         },
         {
           "key": "tolerance",
@@ -106109,6 +106298,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.001",
           "label": [
@@ -106499,6 +106689,7 @@
             "type": "length",
             "minimum": -1000000.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -106626,6 +106817,7 @@
             "type": "length",
             "minimum": -1000000.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -107089,6 +107281,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -107118,6 +107311,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -107372,6 +107566,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -107401,6 +107596,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -107430,6 +107626,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -108213,6 +108410,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -108546,6 +108744,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -108575,6 +108774,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -108755,6 +108955,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -109109,6 +109310,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "1.2",
           "label": [
@@ -109167,6 +109369,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.5",
           "label": [
@@ -109480,6 +109683,7 @@
             "type": "length",
             "minimum": -100000.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -109509,6 +109713,7 @@
             "type": "length",
             "minimum": -100000.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -111329,6 +111534,7 @@
             "type": "length",
             "minimum": -1000000.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -111358,6 +111564,7 @@
             "type": "length",
             "minimum": -1000000.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -112323,6 +112530,7 @@
             "type": "length",
             "minimum": -1000000.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -112352,6 +112560,7 @@
             "type": "length",
             "minimum": -1000000.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -112381,6 +112590,7 @@
             "type": "length",
             "minimum": 0.001
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -113060,6 +113270,7 @@
             "type": "length",
             "minimum": -1000000.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -113089,6 +113300,7 @@
             "type": "length",
             "minimum": -1000000.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -114591,6 +114803,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -114745,6 +114958,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -114775,6 +114989,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -114804,6 +115019,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.3",
           "label": [
@@ -114834,6 +115050,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.3",
           "label": [
@@ -115987,6 +116204,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -116016,6 +116234,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -116441,9 +116660,10 @@
         {
           "key": "width_metres",
           "kind": {
-            "type": "number",
+            "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -116465,14 +116685,15 @@
               "text": "Der Parameter `width_metres` der Regel, wie `local-circulation` ihn liest."
             }
           ],
-          "references": "number"
+          "references": "length"
         },
         {
           "key": "clear_height_metres",
           "kind": {
-            "type": "number",
+            "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -116494,14 +116715,15 @@
               "text": "Der Parameter `clear_height_metres` der Regel, wie `local-circulation` ihn liest."
             }
           ],
-          "references": "number"
+          "references": "length"
         },
         {
           "key": "tolerance_metres",
           "kind": {
-            "type": "number",
+            "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -116523,7 +116745,7 @@
               "text": "Der Parameter `tolerance_metres` der Regel, wie `local-circulation` ihn liest."
             }
           ],
-          "references": "number"
+          "references": "length"
         },
         {
           "key": "component_mode",
@@ -116556,9 +116778,10 @@
         {
           "key": "end_width_metres",
           "kind": {
-            "type": "number",
+            "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -116580,14 +116803,15 @@
               "text": "Der Parameter `end_width_metres` der Regel, wie `local-circulation` ihn liest."
             }
           ],
-          "references": "number"
+          "references": "length"
         },
         {
           "key": "end_length_metres",
           "kind": {
-            "type": "number",
+            "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -116609,14 +116833,15 @@
               "text": "Der Parameter `end_length_metres` der Regel, wie `local-circulation` ihn liest."
             }
           ],
-          "references": "number"
+          "references": "length"
         },
         {
           "key": "end_reach_metres",
           "kind": {
-            "type": "number",
+            "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -116638,14 +116863,15 @@
               "text": "Der Parameter `end_reach_metres` der Regel, wie `local-circulation` ihn liest."
             }
           ],
-          "references": "number"
+          "references": "length"
         },
         {
           "key": "short_end_metres",
           "kind": {
-            "type": "number",
+            "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -116667,14 +116893,15 @@
               "text": "Der Parameter `short_end_metres` der Regel, wie `local-circulation` ihn liest."
             }
           ],
-          "references": "number"
+          "references": "length"
         },
         {
           "key": "narrow_end_metres",
           "kind": {
-            "type": "number",
+            "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -116696,7 +116923,7 @@
               "text": "Der Parameter `narrow_end_metres` der Regel, wie `local-circulation` ihn liest."
             }
           ],
-          "references": "number"
+          "references": "length"
         },
         {
           "key": "merge_path",
@@ -116729,9 +116956,10 @@
         {
           "key": "band_from_metres",
           "kind": {
-            "type": "number",
+            "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -116753,7 +116981,7 @@
               "text": "Der Parameter `band_from_metres` der Regel, wie `local-circulation` ihn liest."
             }
           ],
-          "references": "number"
+          "references": "length"
         },
         {
           "key": "end_exempt_selector",
@@ -116786,9 +117014,10 @@
         {
           "key": "end_exempt_reach_metres",
           "kind": {
-            "type": "number",
+            "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -116810,7 +117039,7 @@
               "text": "Der Parameter `end_exempt_reach_metres` der Regel, wie `local-circulation` ihn liest."
             }
           ],
-          "references": "number"
+          "references": "length"
         },
         {
           "key": "partner_selector",
@@ -116986,6 +117215,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -117012,9 +117242,10 @@
         {
           "key": "passing_width_metres",
           "kind": {
-            "type": "number",
+            "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -117036,14 +117267,15 @@
               "text": "Der Parameter `passing_width_metres` der Regel, wie `local-circulation` ihn liest."
             }
           ],
-          "references": "number"
+          "references": "length"
         },
         {
           "key": "passing_length_metres",
           "kind": {
-            "type": "number",
+            "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -117065,14 +117297,15 @@
               "text": "Der Parameter `passing_length_metres` der Regel, wie `local-circulation` ihn liest."
             }
           ],
-          "references": "number"
+          "references": "length"
         },
         {
           "key": "passing_spacing_metres",
           "kind": {
-            "type": "number",
+            "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -117094,14 +117327,15 @@
               "text": "Der Parameter `passing_spacing_metres` der Regel, wie `local-circulation` ihn liest."
             }
           ],
-          "references": "number"
+          "references": "length"
         },
         {
           "key": "passing_reach_metres",
           "kind": {
-            "type": "number",
+            "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -117123,7 +117357,7 @@
               "text": "Der Parameter `passing_reach_metres` der Regel, wie `local-circulation` ihn liest."
             }
           ],
-          "references": "number"
+          "references": "length"
         },
         {
           "key": "selection",
@@ -117884,6 +118118,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -119240,6 +119475,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -119269,6 +119505,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -119298,6 +119535,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -119327,6 +119565,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -119356,6 +119595,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -119382,9 +119622,10 @@
         {
           "key": "volume_tolerance_cubic_metres",
           "kind": {
-            "type": "number",
+            "type": "volume",
             "minimum": 0.0
           },
+          "unit": "m3",
           "required": false,
           "label": [
             {
@@ -119406,7 +119647,7 @@
               "text": "Das gemeinsame Volumen, das eine Durchdringung überschreiten muss, in Kubikmetern; ohne Angabe null."
             }
           ],
-          "references": "number"
+          "references": "volume"
         },
         {
           "key": "report_duplicates",
@@ -119740,6 +119981,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -120970,6 +121212,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -121027,6 +121270,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -121056,6 +121300,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -121757,6 +122002,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -121814,6 +122060,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -121843,6 +122090,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -121872,6 +122120,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -121929,6 +122178,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -121958,6 +122208,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -122015,6 +122266,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -122044,6 +122296,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -122101,6 +122354,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -122130,6 +122384,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -122187,6 +122442,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -122216,6 +122472,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -122245,6 +122502,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -122302,6 +122560,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -122331,6 +122590,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -122360,6 +122620,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -122389,6 +122650,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -122446,6 +122708,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -122503,6 +122766,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -122588,6 +122852,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -122701,6 +122966,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -122730,6 +122996,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -122787,6 +123054,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -122900,6 +123168,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -126050,6 +126319,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.001",
           "label": [
@@ -126077,9 +126347,10 @@
         {
           "key": "angle",
           "kind": {
-            "type": "number",
-            "minimum": 0.0
+            "type": "angle",
+            "below": 360.0
           },
+          "unit": "deg",
           "required": false,
           "default": "0.01",
           "label": [
@@ -126102,7 +126373,7 @@
               "text": "Wie weit Achsen, geografisch Nord und die Kartendrehung abweichen dürfen, in Grad."
             }
           ],
-          "references": "number"
+          "references": "angle"
         },
         {
           "key": "scale",
@@ -126340,9 +126611,10 @@
         {
           "key": "depth",
           "kind": {
-            "type": "number",
+            "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -126364,14 +126636,15 @@
               "text": "Wie weit hinter der Ansicht einer Endwand eine Öffnung liegen darf, in Metern; ohne Angabe ein halber Meter."
             }
           ],
-          "references": "number"
+          "references": "length"
         },
         {
           "key": "facing",
           "kind": {
-            "type": "number",
+            "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -126393,7 +126666,7 @@
               "text": "Wie viel einer Endwand eine Öffnung zugewandt sein muss, mehr als so viele Meter; ohne Angabe ein Zehntelmeter."
             }
           ],
-          "references": "number"
+          "references": "length"
         }
       ],
       "services": [
@@ -126626,6 +126899,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -126655,6 +126929,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -126769,6 +127044,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -127022,6 +127298,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -127735,6 +128012,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -127764,6 +128042,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -127878,6 +128157,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -128131,6 +128411,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -128672,6 +128953,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -128701,6 +128983,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -128730,6 +129013,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -129671,6 +129955,7 @@
             "type": "length",
             "minimum": 0.1
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -129700,6 +129985,7 @@
             "type": "length",
             "minimum": 0.1
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -129729,6 +130015,7 @@
             "type": "length",
             "minimum": 0.1
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -129758,6 +130045,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -129787,6 +130075,7 @@
             "type": "length",
             "minimum": 0.1
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -129816,6 +130105,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -129845,6 +130135,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.03",
           "label": [
@@ -130085,6 +130376,7 @@
             "type": "length",
             "minimum": 0.01
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -130114,6 +130406,7 @@
             "type": "angle",
             "below": 180.0
           },
+          "unit": "deg",
           "required": false,
           "default": "45",
           "label": [
@@ -130594,6 +130887,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -130651,6 +130945,7 @@
             "type": "angle",
             "below": 360.0
           },
+          "unit": "deg",
           "required": false,
           "label": [
             {
@@ -130852,6 +131147,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -130881,6 +131177,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -131987,6 +132284,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -132044,6 +132342,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -132073,6 +132372,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -132102,6 +132402,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -134795,9 +135096,10 @@
         {
           "key": "tolerance",
           "kind": {
-            "type": "length",
-            "minimum": 0.0
+            "type": "angle",
+            "below": 360.0
           },
+          "unit": "deg",
           "required": false,
           "label": [
             {
@@ -134819,7 +135121,7 @@
               "text": "Mit `face=facing`: wie weit die äußere Normale eines Teils von `direction` abweichen darf, in Grad, höchstens 180."
             }
           ],
-          "references": "length"
+          "references": "angle"
         }
       ],
       "services": [
@@ -134977,6 +135279,7 @@
             "type": "length",
             "minimum": 0.0001
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -135006,6 +135309,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -135471,6 +135775,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -135727,6 +136032,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -135757,6 +136063,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -135786,6 +136093,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.01",
           "label": [
@@ -135816,6 +136124,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.05",
           "label": [
@@ -135846,6 +136155,7 @@
             "type": "angle",
             "below": 90.0
           },
+          "unit": "deg",
           "required": false,
           "default": "45",
           "label": [
@@ -135876,6 +136186,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.3",
           "label": [
@@ -135906,6 +136217,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.3",
           "label": [
@@ -136482,6 +136794,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -136511,6 +136824,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -136540,6 +136854,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -136569,6 +136884,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -136654,6 +136970,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -136683,6 +137000,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -136768,6 +137086,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -136797,6 +137116,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -137368,6 +137688,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -137397,6 +137718,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -137426,6 +137748,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -137455,6 +137778,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -137512,6 +137836,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -137541,6 +137866,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -137626,6 +137952,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -138367,6 +138694,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -138396,6 +138724,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -138425,6 +138754,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -138454,6 +138784,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -138483,6 +138814,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -138512,6 +138844,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -138742,6 +139075,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -138771,6 +139105,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "1.5",
           "label": [
@@ -138801,6 +139136,7 @@
             "type": "angle",
             "below": 180.0
           },
+          "unit": "deg",
           "required": false,
           "label": [
             {
@@ -139558,6 +139894,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.08",
           "label": [
@@ -139588,6 +139925,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.02",
           "label": [
@@ -139618,6 +139956,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "1",
           "label": [
@@ -140264,6 +140603,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -140321,6 +140661,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -140350,6 +140691,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -140379,6 +140721,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -140749,6 +141092,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -140778,6 +141122,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -140807,6 +141152,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -142087,6 +142433,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -142172,6 +142519,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -142411,6 +142759,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -142496,6 +142845,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -142736,6 +143086,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -143264,6 +143615,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.001",
           "label": [
@@ -143294,6 +143646,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.02",
           "label": [
@@ -145065,6 +145418,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -145266,6 +145620,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -146081,6 +146436,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -146637,6 +146993,7 @@
             "type": "length",
             "minimum": 0.001
           },
+          "unit": "m",
           "required": false,
           "default": "0.5",
           "label": [
@@ -147580,6 +147937,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -147609,6 +147967,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -147784,6 +148143,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -147813,6 +148173,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.6",
           "label": [
@@ -147843,6 +148204,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -149529,6 +149891,7 @@
             "type": "area",
             "minimum": 0.0
           },
+          "unit": "m2",
           "required": false,
           "label": [
             {
@@ -150233,9 +150596,10 @@
         {
           "key": "angle_tolerance",
           "kind": {
-            "type": "length",
-            "minimum": 0.0
+            "type": "angle",
+            "below": 45.0
           },
+          "unit": "deg",
           "required": true,
           "label": [
             {
@@ -150257,7 +150621,7 @@
               "text": "Wie weit zwei Längsachsen von parallel abweichen dürfen, um ein Paar zu bilden, in Grad, unter 45."
             }
           ],
-          "references": "length"
+          "references": "angle"
         },
         {
           "key": "reach",
@@ -150265,6 +150629,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -150393,6 +150758,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -150422,6 +150788,7 @@
             "type": "angle",
             "below": 90.0
           },
+          "unit": "deg",
           "required": false,
           "default": "1",
           "label": [
@@ -150679,6 +151046,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -150708,6 +151076,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -150737,6 +151106,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -150766,6 +151136,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -150795,6 +151166,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -150824,6 +151196,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -150881,6 +151254,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -150938,6 +151312,7 @@
             "type": "angle",
             "below": 45.0
           },
+          "unit": "deg",
           "required": false,
           "label": [
             {
@@ -150995,6 +151370,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -151192,6 +151568,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -151221,6 +151598,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -152046,6 +152424,7 @@
             "type": "angle",
             "below": 180.0
           },
+          "unit": "deg",
           "required": false,
           "label": [
             {
@@ -152075,6 +152454,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -152104,6 +152484,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -152395,6 +152776,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -152424,6 +152806,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -152453,6 +152836,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -152482,6 +152866,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -152511,6 +152896,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -152748,6 +153134,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -152805,6 +153192,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -152834,6 +153222,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -152863,6 +153252,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -153425,6 +153815,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -153482,6 +153873,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -153511,6 +153903,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -153540,6 +153933,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -153999,6 +154393,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -154056,6 +154451,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -154085,6 +154481,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -154114,6 +154511,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -154520,6 +154918,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -154577,6 +154976,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -154606,6 +155006,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -155809,6 +156210,7 @@
             "type": "angle",
             "below": 45.0
           },
+          "unit": "deg",
           "required": false,
           "default": "2",
           "label": [
@@ -156245,6 +156647,7 @@
             "type": "angle",
             "below": 180.0
           },
+          "unit": "deg",
           "required": false,
           "label": [
             {
@@ -156274,6 +156677,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -156303,6 +156707,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -157187,6 +157592,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -157216,6 +157622,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -157245,6 +157652,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -157274,6 +157682,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -157303,6 +157712,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -157388,6 +157798,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -157417,6 +157828,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -157446,6 +157858,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -157475,6 +157888,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -157504,6 +157918,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -157533,6 +157948,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -157562,6 +157978,7 @@
             "type": "length",
             "minimum": null
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -158397,6 +158814,7 @@
             "type": "length",
             "minimum": -1000000.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -158426,6 +158844,7 @@
             "type": "length",
             "minimum": -1000000.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -158455,6 +158874,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.01",
           "label": [
@@ -159040,6 +159460,7 @@
             "type": "length",
             "minimum": -1000000.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -159069,6 +159490,7 @@
             "type": "length",
             "minimum": -1000000.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -159098,6 +159520,7 @@
             "type": "length",
             "minimum": 0.1
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -159155,6 +159578,7 @@
             "type": "length",
             "minimum": 0.001
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -159184,6 +159608,7 @@
             "type": "length",
             "minimum": -1000.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -159214,6 +159639,7 @@
             "type": "length",
             "minimum": 0.001
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -159243,6 +159669,7 @@
             "type": "length",
             "minimum": -1000.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -159273,6 +159700,7 @@
             "type": "length",
             "minimum": 0.001
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -159302,6 +159730,7 @@
             "type": "length",
             "minimum": 0.001
           },
+          "unit": "m",
           "required": false,
           "default": "10",
           "label": [
@@ -159591,6 +160020,7 @@
             "type": "length",
             "minimum": 0.001
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -159620,6 +160050,7 @@
             "type": "length",
             "minimum": 0.001
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -159649,6 +160080,7 @@
             "type": "length",
             "minimum": -100.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -159678,6 +160110,7 @@
             "type": "length",
             "minimum": -100.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -159938,6 +160371,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -159967,6 +160401,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -160673,6 +161108,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -160899,6 +161335,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -161012,6 +161449,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -161041,6 +161479,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -161245,6 +161684,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -161358,6 +161798,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -161387,6 +161828,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -161416,6 +161858,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -161445,6 +161888,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -161530,6 +161974,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -161707,6 +162152,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -161991,6 +162437,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -162584,6 +163031,7 @@
             "type": "length",
             "minimum": 0.001
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -162613,6 +163061,7 @@
             "type": "angle",
             "below": 90.0
           },
+          "unit": "deg",
           "required": false,
           "label": [
             {
@@ -162642,6 +163091,7 @@
             "type": "length",
             "minimum": -100000.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -162970,6 +163420,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -163000,6 +163451,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -163706,6 +164158,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -163763,6 +164216,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -163792,6 +164246,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": true,
           "label": [
             {
@@ -164811,6 +165266,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -164841,6 +165297,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -164870,6 +165327,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -164900,6 +165358,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0",
           "label": [
@@ -164930,6 +165389,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.3",
           "label": [
@@ -164960,6 +165420,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.3",
           "label": [
@@ -165520,6 +165981,7 @@
             "type": "angle",
             "below": 45.0
           },
+          "unit": "deg",
           "required": true,
           "label": [
             {
@@ -165549,6 +166011,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -165578,6 +166041,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -165663,6 +166127,7 @@
             "type": "area",
             "minimum": 0.0
           },
+          "unit": "m2",
           "required": false,
           "label": [
             {
@@ -166052,6 +166517,7 @@
             "type": "length",
             "minimum": -100000.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -166081,6 +166547,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "0.001",
           "label": [
@@ -166882,6 +167349,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "default": "1.2",
           "label": [
@@ -167237,6 +167705,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -167266,6 +167735,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -167295,6 +167765,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -167458,6 +167929,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -167515,6 +167987,7 @@
             "type": "area",
             "minimum": 0.0
           },
+          "unit": "m2",
           "required": false,
           "label": [
             {
@@ -167628,6 +168101,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -167657,6 +168131,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {
@@ -167775,6 +168250,7 @@
             "type": "length",
             "minimum": 0.0
           },
+          "unit": "m",
           "required": false,
           "label": [
             {

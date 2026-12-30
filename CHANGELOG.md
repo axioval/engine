@@ -23,6 +23,10 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Added
 
+- The catalogue states the `unit` a measured value's parameter is in: `m`, `m2`,
+  `m3` or `deg`. Angles, areas, volumes and shares were listed as lengths
+  or plain numbers; they have their own kind now, and `references` follows it. An
+  angle parameter takes a rule's plain number as degrees, beside a quantity (#671).
 - A definition package declares measurements the engine does not make
   (`measurements`), and `check --measurements FILE` supplies the results another
   program computed: per object a value, an interval or why there is none. Rules read

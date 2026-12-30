@@ -180,7 +180,7 @@ pub(crate) fn catalogue_types(
 /// always bound. With every parameter it names stated, the name must state
 /// one alternative of its one-of group and what its parameters need.
 fn references(name: &str, parameters: &BTreeMap<String, ParameterValue>) -> Result<(), String> {
-    use axioval_ir::measured::{MeasuredArgument, ParameterReference};
+    use axioval_ir::measured::MeasuredArgument;
     let call = axioval_ir::measured::parse(name).map_err(|error| error.to_string())?;
     call.check_parameters().map_err(|error| error.to_string())?;
     for (key, argument) in call.references() {
@@ -204,69 +204,7 @@ fn references(name: &str, parameters: &BTreeMap<String, ParameterValue>) -> Resu
         let value = parameters.get(parameter).ok_or_else(|| {
             message!("{stated}, which the rule does not state", stated = stated())
         })?;
-        let length = Unit::of(Some(QuantityDimension::Length));
-        let (fits, what) = match reference {
-            ParameterReference::Length => (
-                match value {
-                    ParameterValue::Number { .. } | ParameterValue::Integer { .. } => true,
-                    ParameterValue::Quantity { unit, .. } => {
-                        parse_unit(unit).is_ok_and(|(_, unit)| unit == length)
-                    }
-                    _ => false,
-                },
-                "a number of metres or a length",
-            ),
-            ParameterReference::StringList => (
-                matches!(value, ParameterValue::StringList { .. }),
-                "a string list",
-            ),
-            ParameterReference::String => {
-                (matches!(value, ParameterValue::String { .. }), "a string")
-            }
-            // A string holds source kinds, as the argument itself may.
-            ParameterReference::Selector => (
-                matches!(
-                    value,
-                    ParameterValue::Selector { .. } | ParameterValue::String { .. }
-                ),
-                "a selector",
-            ),
-            ParameterReference::Property => (
-                matches!(value, ParameterValue::PropertyReference { .. }),
-                "a property reference",
-            ),
-            ParameterReference::Table => (matches!(value, ParameterValue::Table { .. }), "a table"),
-            ParameterReference::Number => (
-                matches!(
-                    value,
-                    ParameterValue::Number { .. } | ParameterValue::Integer { .. }
-                ),
-                "a number",
-            ),
-            ParameterReference::Angle => (
-                match value {
-                    ParameterValue::Quantity { unit, .. } => {
-                        parse_unit(unit).is_ok_and(|(_, unit)| {
-                            unit == Unit::of(Some(QuantityDimension::PlaneAngle))
-                        })
-                    }
-                    _ => false,
-                },
-                "a plane angle",
-            ),
-            ParameterReference::Boolean => {
-                (matches!(value, ParameterValue::Boolean { .. }), "a boolean")
-            }
-            ParameterReference::Area => (
-                match value {
-                    ParameterValue::Number { .. } | ParameterValue::Integer { .. } => true,
-                    ParameterValue::Quantity { unit, .. } => parse_unit(unit)
-                        .is_ok_and(|(_, unit)| unit == Unit::of(Some(QuantityDimension::Area))),
-                    _ => false,
-                },
-                "a number of square metres or an area",
-            ),
-        };
+        let (fits, what) = bindable(reference, value);
         if !fits {
             return Err(message!(
                 "{stated}, which is not {what}",
@@ -276,6 +214,83 @@ fn references(name: &str, parameters: &BTreeMap<String, ParameterValue>) -> Resu
         }
     }
     Ok(())
+}
+
+/// Whether `value` is what a measured parameter naming it as `reference`
+/// takes, and what that is.
+fn bindable(
+    reference: axioval_ir::measured::ParameterReference,
+    value: &ParameterValue,
+) -> (bool, &'static str) {
+    use axioval_ir::measured::ParameterReference;
+    let length = Unit::of(Some(QuantityDimension::Length));
+    match reference {
+        ParameterReference::Length => (
+            match value {
+                ParameterValue::Number { .. } | ParameterValue::Integer { .. } => true,
+                ParameterValue::Quantity { unit, .. } => {
+                    parse_unit(unit).is_ok_and(|(_, unit)| unit == length)
+                }
+                _ => false,
+            },
+            "a number of metres or a length",
+        ),
+        ParameterReference::StringList => (
+            matches!(value, ParameterValue::StringList { .. }),
+            "a string list",
+        ),
+        ParameterReference::String => (matches!(value, ParameterValue::String { .. }), "a string"),
+        // A string holds source kinds, as the argument itself may.
+        ParameterReference::Selector => (
+            matches!(
+                value,
+                ParameterValue::Selector { .. } | ParameterValue::String { .. }
+            ),
+            "a selector",
+        ),
+        ParameterReference::Property => (
+            matches!(value, ParameterValue::PropertyReference { .. }),
+            "a property reference",
+        ),
+        ParameterReference::Table => (matches!(value, ParameterValue::Table { .. }), "a table"),
+        ParameterReference::Number => (
+            matches!(
+                value,
+                ParameterValue::Number { .. } | ParameterValue::Integer { .. }
+            ),
+            "a number",
+        ),
+        ParameterReference::Angle => (
+            match value {
+                ParameterValue::Number { .. } | ParameterValue::Integer { .. } => true,
+                ParameterValue::Quantity { unit, .. } => parse_unit(unit)
+                    .is_ok_and(|(_, unit)| unit == Unit::of(Some(QuantityDimension::PlaneAngle))),
+                _ => false,
+            },
+            "a number of degrees or a plane angle",
+        ),
+        ParameterReference::Boolean => {
+            (matches!(value, ParameterValue::Boolean { .. }), "a boolean")
+        }
+        ParameterReference::Area => (
+            match value {
+                ParameterValue::Number { .. } | ParameterValue::Integer { .. } => true,
+                ParameterValue::Quantity { unit, .. } => parse_unit(unit)
+                    .is_ok_and(|(_, unit)| unit == Unit::of(Some(QuantityDimension::Area))),
+                _ => false,
+            },
+            "a number of square metres or an area",
+        ),
+        ParameterReference::Volume => (
+            match value {
+                ParameterValue::Number { .. } | ParameterValue::Integer { .. } => true,
+                ParameterValue::Quantity { unit, .. } => parse_unit(unit)
+                    .is_ok_and(|(_, unit)| unit == Unit::of(Some(QuantityDimension::Volume))),
+                _ => false,
+            },
+            "a number of cubic metres or a volume",
+        ),
+    }
 }
 
 /// The unit a declared `unitDimension` names (`length`, `area`, `volume`,

@@ -35,7 +35,7 @@ impl CorridorEndSearch {
             .map_err(|error| (NotEvaluatedReason::IncompleteEvidence, error.to_string()))?
             .ok_or_else(|| invalid("`openings` is required"))?;
         let number = |key: &str, default: f64| match call.argument(key) {
-            Some(MeasuredArgument::Number(value)) => *value,
+            Some(MeasuredArgument::Length(value)) => *value,
             _ => default,
         };
         let margins = Margins {

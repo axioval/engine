@@ -671,6 +671,12 @@ fn bound(
             (QuantityDimension::Area, minimum),
             ("a number of square metres or an area", "an area", "m²"),
         )?),
+        (MeasuredParameterKind::Volume { minimum }, value) => MeasuredArgument::Number(measure(
+            &reference,
+            value,
+            (QuantityDimension::Volume, minimum),
+            ("a number of cubic metres or a volume", "a volume", "m³"),
+        )?),
         (MeasuredParameterKind::Number { minimum }, value) => {
             #[allow(clippy::cast_precision_loss)]
             let number = match value {
@@ -693,12 +699,15 @@ fn bound(
         }
         (MeasuredParameterKind::Truth, _) => return Err(not("a boolean")),
         (MeasuredParameterKind::Angle { below }, value) => {
-            let ParameterValue::Quantity { value, unit } = value else {
-                return Err(not("a plane angle"));
-            };
-            let degrees = match si_quantity(*value, unit) {
-                Ok((radians, QuantityDimension::PlaneAngle)) => radians.to_degrees(),
-                _ => return Err(not("a plane angle")),
+            #[allow(clippy::cast_precision_loss)]
+            let degrees = match value {
+                ParameterValue::Number { value } => *value,
+                ParameterValue::Integer { value } => *value as f64,
+                ParameterValue::Quantity { value, unit } => match si_quantity(*value, unit) {
+                    Ok((radians, QuantityDimension::PlaneAngle)) => radians.to_degrees(),
+                    _ => return Err(not("a plane angle")),
+                },
+                _ => return Err(not("a number of degrees or a plane angle")),
             };
             if !(0.0..below).contains(&degrees) {
                 return Err(invalid(message!(

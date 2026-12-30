@@ -186,7 +186,7 @@ pub struct LocalizedText {
 /// One parameter of a measured value.
 ///
 /// Serialized with `references`, the kind of rule parameter `@name` may
-/// name in its place.
+/// name in its place, and with `unit`, the unit its number is in.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MeasuredParameter {
     pub key: &'static str,
@@ -205,11 +205,16 @@ impl Serialize for MeasuredParameter {
             key: self.key,
             options: self.kind.options(),
         };
-        let fields =
-            6 + usize::from(self.default.is_some()) + usize::from(!options.options.is_empty());
+        let fields = 6
+            + usize::from(self.kind.unit().is_some())
+            + usize::from(self.default.is_some())
+            + usize::from(!options.options.is_empty());
         let mut state = serializer.serialize_struct("MeasuredParameter", fields)?;
         state.serialize_field("key", self.key)?;
         state.serialize_field("kind", &self.kind)?;
+        if let Some(unit) = self.kind.unit() {
+            state.serialize_field("unit", unit)?;
+        }
         state.serialize_field("required", &self.required)?;
         if let Some(default) = self.default {
             state.serialize_field("default", default)?;
@@ -274,10 +279,13 @@ pub enum ParameterReference {
     Number,
     /// A `boolean`, bound to its truth.
     Boolean,
-    /// A `quantity` of plane angle, bound in degrees.
+    /// A `quantity` of plane angle, bound in degrees, or a `number` or
+    /// `integer` of degrees.
     Angle,
     /// A `number` or `integer` of square metres, or a `quantity` of area.
     Area,
+    /// A `number` or `integer` of cubic metres, or a `quantity` of volume.
+    Volume,
 }
 
 /// What a measured parameter's value is.
@@ -333,6 +341,9 @@ pub enum MeasuredParameterKind {
     /// An area in square metres, at least `minimum`, bound as a plain
     /// number.
     Area { minimum: f64 },
+    /// A volume in cubic metres, at least `minimum`, bound as a plain
+    /// number.
+    Volume { minimum: f64 },
 }
 
 impl MeasuredParameterKind {
@@ -365,6 +376,21 @@ impl MeasuredParameterKind {
             Self::Truth => ParameterReference::Boolean,
             Self::Angle { .. } => ParameterReference::Angle,
             Self::Area { .. } => ParameterReference::Area,
+            Self::Volume { .. } => ParameterReference::Volume,
+        }
+    }
+
+    /// The unit its number is in, both where a name writes it and where a
+    /// rule parameter states a plain number: `m`, `m2`, `m3` or `deg`. None
+    /// for a number without one, such as a share, and for any other kind.
+    #[must_use]
+    pub const fn unit(self) -> Option<&'static str> {
+        match self {
+            Self::Length { .. } => Some("m"),
+            Self::Area { .. } => Some("m2"),
+            Self::Volume { .. } => Some("m3"),
+            Self::Angle { .. } => Some("deg"),
+            _ => None,
         }
     }
 }
@@ -535,7 +561,8 @@ impl MeasuredCall {
                 | (
                     MeasuredParameterKind::Number { .. }
                         | MeasuredParameterKind::Angle { .. }
-                        | MeasuredParameterKind::Area { .. },
+                        | MeasuredParameterKind::Area { .. }
+                        | MeasuredParameterKind::Volume { .. },
                     MeasuredArgument::Number(_)
                 )
                 | (MeasuredParameterKind::Truth, MeasuredArgument::Truth(_))
@@ -861,7 +888,7 @@ fn facing(
             _ => {}
         }
     }
-    if let Some(MeasuredArgument::Length(degrees)) = arguments.get("tolerance")
+    if let Some(MeasuredArgument::Number(degrees)) = arguments.get("tolerance")
         && *degrees > 180.0
     {
         return Err(MeasuredError::Invalid {
@@ -1063,6 +1090,19 @@ fn plain(kind: MeasuredParameterKind, value: &str) -> Result<MeasuredArgument, S
                     )
                 })?,
         )),
+        MeasuredParameterKind::Volume { minimum } => Ok(MeasuredArgument::Number(
+            value
+                .parse::<f64>()
+                .ok()
+                .filter(|volume| volume.is_finite() && *volume >= minimum)
+                .ok_or_else(|| {
+                    message!(
+                        "`{value}` is no volume of at least {minimum} m³",
+                        value,
+                        minimum
+                    )
+                })?,
+        )),
         _ => match value.to_ascii_lowercase().as_str() {
             "true" => Ok(MeasuredArgument::Truth(true)),
             "false" => Ok(MeasuredArgument::Truth(false)),
@@ -1188,6 +1228,7 @@ pub fn argument(kind: MeasuredParameterKind, value: &str) -> Result<MeasuredArgu
         MeasuredParameterKind::Number { .. }
         | MeasuredParameterKind::Angle { .. }
         | MeasuredParameterKind::Area { .. }
+        | MeasuredParameterKind::Volume { .. }
         | MeasuredParameterKind::Truth => {
             return plain(kind, value);
         }
@@ -1563,6 +1604,79 @@ mod tests {
         let direction = parse("slope;face=facing;direction=1,0,0;tolerance=10").unwrap();
         let direction = serde_json::to_value(direction.parameter("direction").unwrap()).unwrap();
         assert_eq!(direction["references"], "string");
+    }
+
+    /// The help of a parameter and its key name the unit its kind has, and
+    /// a share has none.
+    #[test]
+    fn a_parameter_s_words_name_the_unit_of_its_kind() {
+        let units = [
+            ("in degrees", "_degrees", "deg"),
+            ("in cubic metres", "_cubic_metres", "m3"),
+            ("in square metres", "_square_metres", "m2"),
+            ("in metres", "_metres", "m"),
+        ];
+        let lists = MEASURED_MEMBERS.iter().map(|members| &members.list);
+        for descriptor in MEASURED_VALUES.iter().chain(lists) {
+            for parameter in descriptor.parameters {
+                let help = parameter.help[0].text;
+                let named = units
+                    .iter()
+                    .find(|(words, suffix, _)| {
+                        help.contains(words) || parameter.key.ends_with(suffix)
+                    })
+                    .map(|(_, _, unit)| *unit);
+                let unit = parameter.kind.unit();
+                let number = matches!(parameter.kind, MeasuredParameterKind::Number { .. });
+                if unit.is_some() || number {
+                    let share = help.starts_with("The least share");
+                    assert!(
+                        named.is_none_or(|named| unit == Some(named)) && !(share && unit.is_some()),
+                        "{}.{}: {unit:?}, but its words say otherwise: {help}",
+                        descriptor.name,
+                        parameter.key
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn an_angle_an_area_and_a_share_are_no_lengths() {
+        let json = |name: &str, key: &str| {
+            let call = parse(name).or_else(|_| parse_members(name)).unwrap();
+            serde_json::to_value(call.parameter(key).unwrap()).unwrap()
+        };
+        let facing = "slope;face=facing;direction=1,0,0;tolerance=10";
+        for (name, key, unit, reference) in [
+            (facing, "tolerance", Some("deg"), "angle"),
+            (
+                "contact_area;with=IfcSlab;polygon=0.5",
+                "polygon",
+                Some("m2"),
+                "area",
+            ),
+            (
+                "contact_area;with=IfcSlab;gap=0.1",
+                "gap",
+                Some("m"),
+                "length",
+            ),
+            (
+                "stack_distance;measure=top_to_top;slabs=IfcSlab;ratio=0.5",
+                "ratio",
+                None,
+                "number",
+            ),
+        ] {
+            let stated = json(name, key);
+            assert_eq!(
+                stated.get("unit").and_then(|unit| unit.as_str()),
+                unit,
+                "{key}"
+            );
+            assert_eq!(stated["references"], reference, "{key}");
+        }
     }
 
     #[test]

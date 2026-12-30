@@ -408,9 +408,10 @@ struct Beside {
 
 impl Beside {
     fn iter(&self) -> impl Iterator<Item = &ClimbableCandidate> {
-        self.all
-            .iter()
-            .filter(|aid| aid.top_offset_metres >= self.from && aid.top_offset_metres < self.below)
+        self.all.iter().filter(|aid| self.holds(aid))
+    }
+    fn holds(&self, aid: &ClimbableCandidate) -> bool {
+        aid.top_offset_metres >= self.from && aid.top_offset_metres < self.below
     }
 }
 
@@ -441,13 +442,31 @@ impl Climbables {
     pub fn is_empty(&self) -> bool {
         self.iter().next().is_none()
     }
-    /// Those `admits` admits. Handed the same `sifted` for several edges, it
-    /// looks at a list they share once: the test has to be the same for all.
-    #[must_use]
-    pub fn sift(&self, sifted: &mut Sifted, admits: &impl Fn(&ClimbableCandidate) -> bool) -> Self {
-        let mut found = self.clone();
-        found.retain(admits, &mut sifted.0);
-        found
+    /// Hands `each` those `admits` admits, in their order. Handed the same
+    /// `sifted` for several edges, it tests a list they share once: the test
+    /// has to be the same for all.
+    pub fn sift(
+        &self,
+        sifted: &mut Sifted,
+        admits: impl Fn(&ClimbableCandidate) -> bool,
+        mut each: impl FnMut(&ClimbableCandidate),
+    ) {
+        for part in &self.parts {
+            let (_, admitted) = sifted
+                .0
+                .entry(Arc::as_ptr(&part.all).cast::<ClimbableCandidate>())
+                .or_insert_with(|| {
+                    (
+                        Arc::clone(&part.all),
+                        part.all.iter().map(&admits).collect(),
+                    )
+                });
+            for (aid, admitted) in part.all.iter().zip(admitted.iter()) {
+                if *admitted && part.holds(aid) {
+                    each(aid);
+                }
+            }
+        }
     }
     /// Keeps those `admits` admits, looking at a shared list once for all the
     /// edges `seen` is handed along.
@@ -469,9 +488,14 @@ impl Climbables {
     }
 }
 
-/// The lists [`Climbables::sift`] looked at with one test.
+/// The lists [`Climbables::sift`] looked at with one test, by where they are,
+/// each held so that no other can take its place, with whether it admits each
+/// of the objects: a copy of those would be as large as the lists.
 #[derive(Default)]
-pub struct Sifted(Seen);
+pub struct Sifted(
+    #[allow(clippy::type_complexity)]
+    HashMap<*const ClimbableCandidate, (Arc<[ClimbableCandidate]>, Box<[bool]>)>,
+);
 
 /// The lists already looked at, by where they are, each held so that no other
 /// can take its place, with what was kept of it.

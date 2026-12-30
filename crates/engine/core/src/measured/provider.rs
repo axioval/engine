@@ -400,7 +400,8 @@ pub trait MeasuredProvider: Send + Sync + 'static {
 
     /// [`Self::members_cited`] for a reader that never reads the fields
     /// `unread`: a list of many members may leave them out, and states every
-    /// other as ever.
+    /// other as ever. A reader naming any judges numbers and cites the list as
+    /// a whole, so where each number came from may be left empty as well.
     ///
     /// # Errors
     ///

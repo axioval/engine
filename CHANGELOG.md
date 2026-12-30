@@ -71,8 +71,8 @@ supplied with the models how one is stated. See
 - `axioval_engine::kept_computation` keeps what an adapter computes of an input alone, in
   a file only where the type of the answer has a written form (`Nameless`).
 - **Breaking** for hosts that build guard evidence: `GuardEdge::climbables` returns
-  `Climbables`, which edges share, `GuardEvidence::retain` replaces
-  `GuardEdge::retain`, candidates take their objects shared or not, and `GuardEvidence::into_edges` is gone.
+  `Climbables`, which edges share and `Climbables::sift` tells one by one,
+  `GuardEvidence::retain` replaces `GuardEdge::retain`, candidates take their objects shared or not, and `GuardEvidence::into_edges` is gone.
 
 ### What was compared
 

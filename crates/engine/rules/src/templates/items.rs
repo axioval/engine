@@ -652,8 +652,11 @@ fn worse(one: Option<Deviation>, other: Option<Deviation>) -> Option<Deviation> 
 /// The evidence an item's outcome cites: the form's, the list's, and the
 /// item's own exactness.
 fn cited(scope: &Scope<'_, '_, '_>, listed: &[Evidence], object: &Object) -> Vec<Evidence> {
-    let mut evidence = scope.read.evidence.clone();
-    evidence.extend(listed.iter().cloned());
+    let own = scope.member.map_or(0, |member| member.evidence.len() + 1);
+    // No spare room: a slab's failing edges each hold one until they are
+    // told in one finding.
+    let mut evidence = Vec::with_capacity(scope.read.evidence.len() + listed.len() + own);
+    evidence.extend(scope.read.evidence.iter().chain(listed).cloned());
     if let Some(member) = scope.member {
         evidence.extend(member.evidence.iter().cloned());
         evidence.push(Evidence {

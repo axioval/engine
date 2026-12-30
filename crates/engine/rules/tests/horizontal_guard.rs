@@ -753,7 +753,9 @@ fn a_role_selector_of_the_wrong_type_is_refused() {
 /// listed, and an exact one lists exact members.
 #[test]
 fn approximate_guard_edges_are_never_measured() {
-    use axioval_engine::{CapabilityRegistry, measured_members, measured_members_without};
+    use axioval_engine::{
+        CapabilityRegistry, Measurement, MemberValue, measured_members, measured_members_without,
+    };
     let tall = || edge(vec![barrier(0.0, 1.2, [0.0, 1.0], None)], vec![], vec![]);
     let approximate = Evidence {
         source: source(),
@@ -779,14 +781,21 @@ fn approximate_guard_edges_are_never_measured() {
     assert_eq!(edges.len(), 1);
     assert!(edges[0].exact);
     // A reader of few fields may be spared those saying where an edge lies,
-    // and reads every other as ever.
+    // and every other number is as ever, without where it came from.
     let call = axioval_ir::measured::parse_members(list).unwrap();
     let unread = ["start_x", "key", "guarded_height"];
     let (fewer, _) = measured_members_without(&services, &oid("slab-1"), &call, &unread).unwrap();
     assert!(!fewer[0].fields.contains_key("start_x") && !fewer[0].fields.contains_key("key"));
     assert_eq!(fewer[0].fields.len() + 2, edges[0].fields.len());
     for (name, value) in fewer[0].fields.iter() {
-        assert_eq!(Some(value), edges[0].fields.get(name), "{name}");
+        let mut whole = edges[0].fields.get(name).unwrap().clone();
+        if let MemberValue::Measured(
+            Measurement::Value { locator, .. } | Measurement::Absent { locator },
+        ) = &mut whole
+        {
+            locator.clear();
+        }
+        assert_eq!(*value, whole, "{name}");
     }
 }
 

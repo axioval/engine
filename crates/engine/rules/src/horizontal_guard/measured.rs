@@ -436,22 +436,21 @@ fn edge_fields(
         .collect();
     let nearest = nearest_landing(edge);
     // Edges share the lists of what stands beside a barrier, and one test.
-    let climbing = edge
-        .climbables()
-        .sift(&mut sifted.borrow_mut(), &|climbable| {
-            may_climb(climbable, climb_distance, climb_side)
-        });
-    let climbable = climbing
-        .iter()
-        .map(axioval_engine::ClimbableCandidate::top_offset_metres)
-        .reduce(f64::min);
+    let mut climbable: Option<f64> = None;
     // The first no taller than `climb_height`, as the capability names it.
-    let defeating = climb_height(call).and_then(|most| {
-        climbing
-            .iter()
-            .find(|climbable| at_most(climbable.top_offset_metres(), most))
-            .map(|climbable| climbable.element().clone())
-    });
+    let mut defeating = None;
+    let most = climb_height(call);
+    edge.climbables().sift(
+        &mut sifted.borrow_mut(),
+        |climbable| may_climb(climbable, climb_distance, climb_side),
+        |found| {
+            let height = found.top_offset_metres();
+            climbable = Some(climbable.map_or(height, |least| least.min(height)));
+            if defeating.is_none() && most.is_some_and(|most| at_most(height, most)) {
+                defeating = Some(found.element().clone());
+            }
+        },
+    );
     let guarded = covering(edge.barriers(), gap, height, true);
     let fall = covering(
         &wide,
@@ -523,7 +522,9 @@ fn edge_fields(
 }
 
 /// The edges of `object` the search measured, without the fields `unread`
-/// saying where one lies.
+/// saying where one lies. With any of these no number says where it came from:
+/// written out for ten numbers of each of a thousand edges, that is a third of
+/// what the list takes.
 fn edges(
     unread: &[&'static str],
     context: &RuleContext<'_>,
@@ -555,6 +556,9 @@ fn edges(
         .map(|(index, edge)| {
             let edge = &measured.evidence.edges()[*edge];
             let at = |field: &str| {
+                if !unread.is_empty() {
+                    return String::new();
+                }
                 // Kept for every field of every edge: without spare room.
                 let mut locator = format!("{name}:{object}#{}/{total}:{field}", index + 1);
                 locator.shrink_to_fit();

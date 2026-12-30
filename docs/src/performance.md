@@ -1630,3 +1630,30 @@ in the first table: 0.05 to 0.1 s on these models.
 
 `cargo test -p axioval-cli --test revisions what_moving -- --ignored
 --nocapture` prints the table.
+
+## Preparing bodies
+
+The bridge meshes every object's body before a rule asks about any (#679).
+What an object's own model says of its body reads nothing of the others, so
+`Options::with_parallelism` prepares bodies on several threads and merges them
+in the objects' order; `check` passes its `--threads`. `Options::with_kept_bodies`
+keeps them for a host that checks again, for each source whose bytes are the
+same.
+
+Measured on four federated IFC models of a housing project (386 MB, 13,876
+measured bodies, exact boundaries and meshes kept, release build, a machine
+busy with other work), `attach` alone:
+
+| `attach` | Time | Of that, meshing |
+| --- | ---: | ---: |
+| one thread | 282 s | 261 s |
+| eight threads | 98 to 154 s | 75 to 103 s |
+| eight threads, no model changed | 36 to 52 s | 16 to 23 s |
+| eight threads, a model of small share changed | 42 to 47 s | 15 to 22 s |
+| eight threads, a model of large share changed | 73 to 81 s | 53 to 56 s |
+
+The bridge's whole report, every mesh included, is the same in each row for the
+same models. The process peaked at 7.9 GB in its first `attach` on eight threads,
+the models read and the store included; a clean run on one thread was not
+measured for memory. With nothing to mesh, most of what is left of the meshing phase reads every record
+of each model for its GlobalIds, on one thread.

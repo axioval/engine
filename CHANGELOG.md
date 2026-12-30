@@ -34,6 +34,11 @@ All notable changes are documented here. This project follows Semantic Versionin
   what was measured, its interval and unit, the limits and the parameters they come
   from. `RuleCapability::states_comparison` tells which checks do (#677). **Breaking**
   for Rust hosts that build a `Finding` or an `ExplanationEntry` field by field.
+- The IFC geometry bridge prepares bodies on several threads
+  (`Options::with_parallelism`; `check` passes its `--threads`) and keeps them for
+  a host that checks again (`Options::with_kept_bodies`, `KeptBodies`): of several
+  models, only those whose bytes changed are meshed again. The report stays the
+  same (#679).
 - An expression node's `label` takes a text with translations as well as one text.
   Findings and explanations use the name in the language asked for, else the one
   there is. **Breaking** for Rust hosts: a label is a `contract::Label`, and

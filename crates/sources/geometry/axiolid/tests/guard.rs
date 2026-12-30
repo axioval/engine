@@ -3,7 +3,9 @@
 use axiolid_core::Point3;
 use axiolid_mesh::TriMesh;
 use axioval_axiolid::{AxiolidGeometry, AxiolidGuardService};
-use axioval_engine::{GuardCandidate, GuardEdge, GuardEvidence, GuardSearch, GuardService};
+use axioval_engine::{
+    GuardCandidate, GuardEdge, GuardEvidence, GuardSearch, GuardService, GuardSide,
+};
 use axioval_ir::{ObjectId, SourceId};
 
 fn source() -> SourceId {
@@ -1189,4 +1191,129 @@ mod places {
             assert!(place.length().0 <= round && round <= place.length().1);
         }
     }
+}
+
+/// `mesh`, every point raised by `slope` for each metre along x.
+fn rising(mut mesh: TriMesh, slope: f64) -> TriMesh {
+    for point in &mut mesh.positions {
+        point.z += slope * point.x;
+    }
+    mesh
+}
+
+/// `mesh` turned by `turn` about the origin and moved to `at`, and points
+/// alike.
+fn carried(point: [f64; 3], (turn, at): (f64, [f64; 3])) -> [f64; 3] {
+    let (sin, cos) = turn.sin_cos();
+    let [x, y, z] = point;
+    [
+        x * cos - y * sin + at[0],
+        x * sin + y * cos + at[1],
+        z + at[2],
+    ]
+}
+
+/// #678: along a side rising 0.6 m a metre, a rail parallel to it, a level
+/// parapet and a level floor are each measured straight beside it, wherever
+/// the flight stands and whatever way it runs.
+#[test]
+fn a_sloping_side_measures_heights_above_its_own_line() {
+    for place in [
+        (0.0, [0.0; 3]),
+        (0.7, [820.0, -310.0, 12.0]),
+        (3.9, [-55.0, 7.5, -3.0]),
+    ] {
+        let there = |mut mesh: TriMesh| {
+            for point in &mut mesh.positions {
+                let [x, y, z] = carried([point.x, point.y, point.z], place);
+                *point = Point3::new(x, y, z);
+            }
+            mesh
+        };
+        let geometry = AxiolidGeometry::new()
+            .with_mesh(
+                id("flight"),
+                there(rising(body(0.0, 3.0, 0.0, 1.2, 0.0, 0.2), 0.6)),
+            )
+            // Along the first two thirds, its top 0.9 m above the line.
+            .with_mesh(
+                id("rail"),
+                there(rising(body(0.0, 2.0, -0.05, 0.0, 1.0, 1.1), 0.6)),
+            )
+            // Along the last third, level at 3 m.
+            .with_mesh(id("parapet"), there(body(2.0, 3.0, -0.05, 0.0, 0.0, 3.0)))
+            .with_mesh(id("floor"), there(body(-1.0, 4.0, -3.0, 0.0, -0.2, 0.0)));
+        let service = AxiolidGuardService::new(geometry, source());
+        let side = |y: f64| {
+            let points = [[0.0, y, 0.2], [1.5, y, 1.1], [3.0, y, 2.0]];
+            GuardSide::try_new(
+                id("flight"),
+                points.map(|point| carried(point, place)).to_vec(),
+                0.0,
+            )
+            .unwrap()
+        };
+        let search = GuardSearch::try_new(0.3, 0.1)
+            .unwrap()
+            .with_reaches(vec![0.1, 0.3])
+            .with_barrier_candidates(vec![id("rail"), id("parapet")])
+            .with_landing_candidates(vec![id("floor")]);
+        let evidence = service
+            .measure_guard_sides(&search, &[side(0.0), side(1.2)])
+            .unwrap();
+        let [open, far] = [&evidence.edges()[0], &evidence.edges()[1]];
+        assert!(far.barriers().is_empty() && far.landings().is_empty());
+        assert!((GuardEdge::covered_fraction(open.barriers(), 0.1) - 1.0).abs() < 1e-6);
+        let of = |name: &str, all: &[GuardCandidate]| -> Vec<GuardCandidate> {
+            all.iter()
+                .filter(|found| found.element() == &id(name))
+                .cloned()
+                .collect()
+        };
+        let least = |all: &[GuardCandidate]| {
+            all.iter()
+                .map(GuardCandidate::top_offset_metres)
+                .fold(f64::INFINITY, f64::min)
+        };
+        let rail = of("rail", open.barriers());
+        assert!((least(&rail) - 0.9).abs() < 1e-6, "{rail:?}");
+        let covered = GuardEdge::covered_fraction(&rail, 0.1);
+        // It reaches a gap beyond its end.
+        assert!(covered > 0.66 && covered < 0.71, "{covered}");
+        // The parapet is lowest where the line is highest.
+        let parapet = of("parapet", open.barriers());
+        assert!((least(&parapet) - 1.0).abs() < 1e-6, "{parapet:?}");
+        // The floor lies deepest below the top of the flight.
+        let fall = -least(&of("floor", open.landings()));
+        assert!((fall - 2.0).abs() < 1e-6, "{fall}");
+    }
+}
+
+/// A side its flight states only within a bound leaves heights between what
+/// surely stands there and what may.
+#[test]
+fn a_side_known_within_a_bound_leaves_its_rail_an_interval() {
+    let geometry = AxiolidGeometry::new()
+        .with_mesh(id("flight"), body(0.0, 3.0, 0.0, 1.2, 0.0, 0.2))
+        .with_mesh(
+            id("rail"),
+            rising(body(0.0, 3.0, -0.05, 0.0, 1.0, 1.1), 0.6),
+        );
+    let side = GuardSide::try_new(id("flight"), vec![[0.0, 0.0, 0.2], [3.0, 0.0, 2.0]], 0.01);
+    let search = GuardSearch::try_new(0.3, 0.1)
+        .unwrap()
+        .with_reaches(vec![0.1]);
+    let evidence = AxiolidGuardService::new(geometry, source())
+        .measure_guard_sides(&search, &[side.unwrap()])
+        .unwrap();
+    let edge = &evidence.edges()[0];
+    let height = |edge: &GuardEdge| {
+        edge.barriers()
+            .iter()
+            .map(GuardCandidate::top_offset_metres)
+            .fold(f64::NEG_INFINITY, f64::max)
+    };
+    let most = edge.at_most().expect("open");
+    assert!(height(edge) < 0.9 && height(&most) > 0.9, "{edge:?}");
+    assert_eq!(edge.because(), [id("flight")]);
 }

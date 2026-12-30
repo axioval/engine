@@ -35,9 +35,11 @@ use crate::plan_area::{Verdict, judge_length};
 mod measured;
 #[cfg(feature = "parity-reference")]
 pub(crate) mod reference;
+mod sides;
 mod template;
 
 pub(crate) use measured::GuardMeasures;
+pub(crate) use sides::SideMeasures;
 
 /// The capability's own tolerance for comparing measured lengths, in metres.
 /// It widens each bound beyond the rounding every measured length is judged

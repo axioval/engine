@@ -771,3 +771,118 @@ fn a_finding_names_the_edges_that_are_not_guarded() {
         }
     }
 }
+
+/// #678: a flight between walls, one with a railing before the drop, one open
+/// there and one whose railing has a gap, wherever it stands: the finding
+/// names the one side, how high it is guarded and how far it is down.
+#[test]
+#[allow(clippy::too_many_lines)] // One model for each of four cases.
+fn the_open_side_of_a_flight_is_told_from_a_guarded_one() {
+    // Seven risers of 0.17 m, goings of 0.28 m, climbing along x.
+    let mut profile = vec![[0.0, 0.0], [1.96, 0.0]];
+    for step in (1..=7).rev() {
+        let (x, z) = (0.28 * f64::from(step), 0.17 * f64::from(step));
+        profile.push([x, z]);
+        profile.push([x - 0.28, z]);
+    }
+    let pitch = |x: f64| 0.17 + x * 0.17 / 0.28;
+    let rail = |from: f64, to: f64| {
+        [
+            [from, pitch(from) + 0.1],
+            [to, pitch(to) + 0.1],
+            [to, pitch(to) + 0.9],
+            [from, pitch(from) + 0.9],
+        ]
+    };
+    let (whole, lower, upper) = (rail(0.0, 1.68), rail(0.0, 0.6), rail(1.1, 1.68));
+    let wall: &[[f64; 2]] = &[[-0.5, 0.0], [2.5, 0.0], [2.5, 4.0], [-0.5, 4.0]];
+    let floor: &[[f64; 2]] = &[[-1.0, -0.2], [3.0, -0.2], [3.0, 0.0], [-1.0, 0.0]];
+    let sides = "flight_sides;barriers=IfcWall,IfcRailing;landings=IfcSlab;barrier_gap=0.12;\
+                 platform_gap=0.1;landing_gap=0.3;landing_width=0.3";
+    let metres = |value: f64| json!({"kind": "literal", "value": {"type": "quantity", "value": value, "unit": "m"}});
+    let compare = |name: &str, none: f64, operator: &str, bound: f64| {
+        json!({"kind": "compare", "operator": operator, "right": metres(bound),
+               "left": {"kind": "coalesce", "operands": [field(name), metres(none)]}})
+    };
+    let guarded = json!({"kind": "aggregate", "function": "all",
+        "over": {"kind": "measured", "name": sides},
+        "value": {"kind": "or", "operands": [
+            compare("landing_fall", 100.0, "lessThanOrEquals", 0.5),
+            compare("guarded_height", 0.0, "greaterThanOrEquals", 0.9)]}});
+    let share = |least: f64, most: f64| {
+        json!({"kind": "aggregate", "function": "any",
+            "over": {"kind": "measured", "name": sides},
+            "value": {"kind": "and", "operands": [
+                {"kind": "not", "operand": field("left")},
+                {"kind": "between", "operand": field("barrier_share"),
+                 "low": {"kind": "literal", "value": {"type": "number", "value": least}},
+                 "high": {"kind": "literal", "value": {"type": "number", "value": most}},
+                 "lowInclusive": true, "highInclusive": true}]}})
+    };
+    let left = ("IFCWALL", wall, [1.2, 1.4]);
+    let right = |profile| ("IFCRAILING", profile, [-0.05, 0.0]);
+    let cases = [
+        (
+            "walls",
+            vec![left, ("IFCWALL", wall, [-0.2, 0.0])],
+            true,
+            1.0,
+        ),
+        ("railed", vec![left, right(&whole[..])], true, 1.0),
+        ("open", vec![left], false, 0.0),
+        (
+            "gap",
+            vec![left, right(&lower[..]), right(&upper[..])],
+            false,
+            0.86,
+        ),
+    ];
+    for (name, beside, holds, along) in cases {
+        for place in PLACES {
+            let mut bodies: Vec<Drawn<'_>> = vec![
+                ("IFCSTAIRFLIGHT", &profile, [0.0, 1.2]),
+                ("IFCSLAB", floor, [-2.0, 3.4]),
+            ];
+            bodies.extend(beside.iter().copied());
+            let model = from_the_side(&bodies, place);
+            let kind = "IfcStairFlight";
+            let test = format!("flight-sides-{name}");
+            assert_eq!(
+                of_kind(kind, &test, &model, &share(along - 0.06, along)),
+                (0, 0),
+                "{name} at {place:?}"
+            );
+            let report = report(kind, &test, &model, &guarded);
+            assert!(
+                report["not_evaluated"].as_array().is_none_or(Vec::is_empty),
+                "{name}: {report:#}"
+            );
+            let findings = report["findings"].as_array().unwrap();
+            assert_eq!(
+                findings.is_empty(),
+                holds,
+                "{name} at {place:?}: {report:#}"
+            );
+            let Some(finding) = findings.first() else {
+                continue;
+            };
+            let members = finding["explanation"]["entries"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find_map(|entry| entry.get("members"))
+                .unwrap();
+            let named = members["members"].as_array().unwrap();
+            assert_eq!((named.len(), &members["of"]), (1, &json!(2)), "{members:#}");
+            // The right side, from the first nosing to the last.
+            for (end, x) in [("start", 0.0), ("end", 1.68)] {
+                let [east, north] = moved([x, 0.0], place);
+                let at = &named[0]["place"][end];
+                let off = [(0, east), (1, north), (2, pitch(x))]
+                    .map(|(axis, wanted)| (at[axis].as_f64().unwrap() - wanted).abs());
+                assert!(off.iter().all(|off| *off < 1e-4), "{name}: {members:#}");
+            }
+            assert!(named[0]["key"].is_string(), "{members:#}");
+        }
+    }
+}

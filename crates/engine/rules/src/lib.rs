@@ -410,6 +410,7 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
         .and_then(|registry| registry.register_measured(stair_geometry::StairMeasures))
         .and_then(|registry| registry.register_measured(stair_geometry::StairItems))
         .and_then(|registry| registry.register_measured(horizontal_guard::GuardMeasures))
+        .and_then(|registry| registry.register_measured(horizontal_guard::SideMeasures))
         .and_then(|registry| registry.register_measured(measured_plan::PlanMeasures))
         .and_then(|registry| registry.register_measured(component_visibility::ViewMeasures))
         .and_then(|registry| registry.register_measured(exit_separation::ExitMeasures))

@@ -23,6 +23,10 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ### Added
 
+- `flight_sides` lists the sides of a stair flight, or of each run of a ramp, straight or
+  winding: how high barriers guard each above the pitch line, the share they run along,
+  the fall beside it and where it lies. A guard service measures them with
+  `GuardService::measure_guard_sides`, which refuses by default (#678).
 - The explanation of a finding names the members of a measured list that decided it,
   such as the edges without a guard: where each lies, how long it is, its lasting key
   and the comparison it failed. HTML and BCF reports show them (#676).

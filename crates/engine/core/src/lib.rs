@@ -1519,7 +1519,7 @@ pub use groupings::{
 };
 pub use guard::{
     ClimbableCandidate, GuardCandidate, GuardEdge, GuardError, GuardEvidence, GuardPlace,
-    GuardPossible, GuardRefusal, GuardSearch, GuardService, GuardServiceHandle,
+    GuardPossible, GuardRefusal, GuardSearch, GuardService, GuardServiceHandle, GuardSide,
 };
 pub use integrity::{
     IntegrityError, IntegrityIssue, IntegritySeverity, SourceIntegrityService,

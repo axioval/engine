@@ -706,6 +706,7 @@ const DOMAINS: &[(MeasuredDomain, &[&str])] = &[
             "clear_width",
             "clear_widths",
             "end_spaces",
+            "flight_sides",
             "handrail_breaks",
             "handrail_stretches",
             "handrails",

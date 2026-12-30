@@ -381,6 +381,55 @@ impl GuardPlace {
     }
 }
 
+/// One side of a stair flight or of a ramp's run: the line its walking
+/// surface is stepped off across, rising with it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuardSide {
+    surface: ObjectId,
+    points: Vec<[f64; 3]>,
+    within_metres: f64,
+}
+
+impl GuardSide {
+    /// The side of `surface` through `points`, straight from each to the next
+    /// and rising with the pitch line, each known within `within_metres` in
+    /// plan and in height. It takes two points at least, no two in a row
+    /// above one another.
+    pub fn try_new(
+        surface: ObjectId,
+        points: Vec<[f64; 3]>,
+        within_metres: f64,
+    ) -> Result<Self, GuardError> {
+        #[allow(clippy::float_cmp)]
+        let apart = points.windows(2).all(|pair| pair[0][..2] != pair[1][..2]);
+        if points.len() < 2
+            || !apart
+            || !points.iter().flatten().all(|at| at.is_finite())
+            || !within_metres.is_finite()
+            || within_metres < 0.0
+        {
+            return Err(GuardError::InvalidQuantity);
+        }
+        Ok(Self {
+            surface,
+            points,
+            within_metres,
+        })
+    }
+    /// The flight or ramp.
+    pub fn surface(&self) -> &ObjectId {
+        &self.surface
+    }
+    /// The points of the line.
+    pub fn points(&self) -> &[[f64; 3]] {
+        &self.points
+    }
+    /// How far the true points may lie from those stated.
+    pub fn within_metres(&self) -> f64 {
+        self.within_metres
+    }
+}
+
 /// One exposed edge of a walking surface, or a stretch of one, and what
 /// sits near it.
 ///
@@ -521,9 +570,12 @@ impl GuardEdge {
     /// Union rather than sum: two barriers covering the same half of an edge
     /// guard half of it, not all of it. Summing would let overlapping rails
     /// hide an unguarded run.
-    pub fn covered_fraction(candidates: &[GuardCandidate], maximum_gap_metres: f64) -> f64 {
+    pub fn covered_fraction<'a>(
+        candidates: impl IntoIterator<Item = &'a GuardCandidate>,
+        maximum_gap_metres: f64,
+    ) -> f64 {
         let mut intervals: Vec<[f64; 2]> = candidates
-            .iter()
+            .into_iter()
             .filter(|candidate| candidate.horizontal_gap_metres() <= maximum_gap_metres)
             .map(GuardCandidate::edge_interval)
             .collect();
@@ -634,6 +686,20 @@ pub trait GuardService: Send + Sync + 'static {
     }
     // gate: measures length
     fn measure_guard_edges(&self, search: GuardSearch) -> Result<GuardEvidence, GuardError>;
+    /// What stands along each of `sides`, one edge for each in their order:
+    /// its barriers and landings with the parts of the side they stand along,
+    /// their heights above the line of the side. `search` states the gaps and
+    /// the candidates; it names no surfaces. A service that measures level
+    /// edges only refuses by default.
+    // gate: measures length
+    fn measure_guard_sides(
+        &self,
+        search: &GuardSearch,
+        sides: &[GuardSide],
+    ) -> Result<GuardEvidence, GuardError> {
+        let _ = (search, sides);
+        Err(GuardError::Unavailable)
+    }
     /// What a barrier leaves open along its length: its openings, its
     /// footholds or the gap beneath it. A service that does not look at one
     /// barrier by itself refuses by default.
@@ -659,6 +725,27 @@ impl GuardServiceHandle {
         crate::revision::kept(("guard", "edges"), self.0.content(), &asked, move || {
             self.0.measure_guard_edges(search)
         })
+    }
+    /// What stands along each of `sides`; an answer for others is refused.
+    pub fn measure_guard_sides(
+        &self,
+        search: &GuardSearch,
+        sides: &[GuardSide],
+    ) -> Result<GuardEvidence, GuardError> {
+        let asked = (search, sides);
+        let found = crate::revision::kept(("guard", "sides"), self.0.content(), &asked, || {
+            self.0.measure_guard_sides(search, sides)
+        })?;
+        let answered = found.edges().len() == sides.len()
+            && found
+                .edges()
+                .iter()
+                .zip(sides)
+                .all(|(edge, side)| edge.surface() == side.surface());
+        if !answered {
+            return Err(GuardError::InvalidQuantity);
+        }
+        Ok(found)
     }
     /// What the barrier of `request` leaves open; an answer to another
     /// request, or with bounds that are none, is refused.

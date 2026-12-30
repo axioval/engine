@@ -281,20 +281,17 @@ fn covering(
         let order = key(a).total_cmp(&key(b));
         if descending { order.reverse() } else { order }
     });
-    let mut taken: Vec<GuardCandidate> = Vec::new();
-    let mut index = 0;
-    while index < sorted.len() {
-        let level = key(sorted[index]);
-        // Every candidate at this level is taken together.
-        while index < sorted.len() && key(sorted[index]).total_cmp(&level).is_eq() {
-            taken.push(sorted[index].clone());
-            index += 1;
-        }
-        if GuardEdge::covered_fraction(&taken, gap) >= REQUIRED_COVERAGE {
-            return Some(level);
-        }
-    }
-    None
+    // Where each level ends: every candidate at one is taken together.
+    let ends: Vec<usize> = (1..=sorted.len())
+        .filter(|&end| {
+            end == sorted.len() || key(sorted[end]).total_cmp(&key(sorted[end - 1])).is_ne()
+        })
+        .collect();
+    let covers = |end: usize| {
+        GuardEdge::covered_fraction(sorted[..end].iter().copied(), gap) >= REQUIRED_COVERAGE
+    };
+    let first = ends.partition_point(|&end| !covers(end));
+    ends.get(first).map(|&end| key(sorted[end - 1]))
 }
 
 fn number(
@@ -324,7 +321,7 @@ const LENGTH: Option<QuantityDimension> = Some(QuantityDimension::Length);
 /// What guards one edge: what surely stands there, and, where bodies are
 /// not known exactly, every field an interval up to what may stand there
 /// too, or undecided where that alone gives it a value.
-fn edge_member(
+pub(super) fn edge_member(
     exact: bool,
     call: &MeasuredCall,
     edge: &GuardEdge,

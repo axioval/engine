@@ -15627,6 +15627,195 @@
       "x-since": "0.3.0"
     },
     {
+      "name": "flight_sides",
+      "label": {"en": "Sides of a flight", "de": "Seiten eines Laufs"},
+      "help": {"en": "The two sides of a stair flight, or of each run of a ramp, each with what guards it: the height above the pitch line its barriers reach along all of it, the share they reach along at all, and the fall beside it. A side runs through the ends of the nosings, from the first to the floor a straight flight leads to, or to the last nosing of a turning one; one without a length, at a newel, is left out.", "de": "Die beiden Seiten eines Treppenlaufs oder jedes Laufs einer Rampe, jede mit dem, was sie sichert: die Höhe über der Steigungslinie, die ihre Absturzsicherungen entlang der ganzen Seite erreichen, der Anteil, den sie überhaupt erreichen, und die Fallhöhe daneben. Eine Seite verläuft durch die Enden der Stufenvorderkanten, von der ersten bis zum Boden, auf den ein gerader Lauf führt, oder bis zur letzten eines gewendelten; eine ohne Länge, an einer Spindel, fehlt."},
+      "fields": [
+        {
+          "name": "run",
+          "kind": {"type": "number"},
+          "label": {"en": "Run", "de": "Lauf"},
+          "help": {"en": "The run of a ramp the side belongs to, counted from 1; 1 on a flight.", "de": "Der Lauf einer Rampe, zu dem die Seite gehört, ab 1 gezählt; 1 bei einer Treppe."}
+        },
+        {
+          "name": "left",
+          "kind": {"type": "truth"},
+          "label": {"en": "Left side", "de": "Linke Seite"},
+          "help": {"en": "Whether it is the left side, seen climbing; the right one otherwise.", "de": "Ob es die linke Seite ist, steigend gesehen; sonst die rechte."}
+        },
+        {
+          "name": "guarded_height",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Guarded height", "de": "Gesicherte Höhe"},
+          "help": {"en": "The greatest height above the pitch line such that barriers at least that tall run along the whole side; `null` when barriers never do.", "de": "Die größte Höhe über der Steigungslinie, bei der mindestens so hohe Absturzsicherungen entlang der ganzen Seite verlaufen; `null`, wenn sie es nie tun."}
+        },
+        {
+          "name": "barrier_share",
+          "kind": {"type": "number"},
+          "label": {"en": "Barrier share", "de": "Anteil mit Absturzsicherung"},
+          "help": {"en": "The share of the side barriers run along, whatever their height.", "de": "Der Anteil der Seite, an dem Absturzsicherungen verlaufen, gleich welcher Höhe."}
+        },
+        {
+          "name": "tallest_barrier",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Tallest barrier", "de": "Höchste Absturzsicherung"},
+          "help": {"en": "The height above the pitch line of the tallest barrier beside it; `null` with none.", "de": "Die Höhe der höchsten Absturzsicherung daneben über der Steigungslinie; `null` ohne."}
+        },
+        {
+          "name": "tallest",
+          "kind": {"type": "objects"},
+          "label": {"en": "Tallest barrier object", "de": "Objekt der höchsten Absturzsicherung"},
+          "help": {"en": "The tallest barrier beside it; none without one.", "de": "Die höchste Absturzsicherung daneben; keine ohne eine."}
+        },
+        {
+          "name": "partial_height",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Height along a part", "de": "Höhe entlang eines Teils"},
+          "help": {"en": "The height of the tallest barrier along part of the side at all; `null` with none.", "de": "Die Höhe der höchsten Absturzsicherung, die an einem Teil der Seite verläuft; `null` ohne."}
+        },
+        {
+          "name": "landing_fall",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Fall beside it", "de": "Fallhöhe daneben"},
+          "help": {"en": "The greatest fall from the pitch line onto the floors below, wide enough and near enough; `null` where they do not lie along the whole side.", "de": "Die größte Fallhöhe von der Steigungslinie auf die Böden darunter, die breit und nah genug sind; `null`, wo sie nicht entlang der ganzen Seite liegen."}
+        },
+        {
+          "name": "start_x",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Start, x", "de": "Anfang, x"},
+          "help": {"en": "The x coordinate of its start in the model.", "de": "Die x-Koordinate des Anfangs im Modell."}
+        },
+        {
+          "name": "start_y",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Start, y", "de": "Anfang, y"},
+          "help": {"en": "The y coordinate of its start in the model.", "de": "Die y-Koordinate des Anfangs im Modell."}
+        },
+        {
+          "name": "start_z",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Start, z", "de": "Anfang, z"},
+          "help": {"en": "The height of its start in the model.", "de": "Die Höhe des Anfangs im Modell."}
+        },
+        {
+          "name": "end_x",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "End, x", "de": "Ende, x"},
+          "help": {"en": "The x coordinate of its end in the model.", "de": "Die x-Koordinate des Endes im Modell."}
+        },
+        {
+          "name": "end_y",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "End, y", "de": "Ende, y"},
+          "help": {"en": "The y coordinate of its end in the model.", "de": "Die y-Koordinate des Endes im Modell."}
+        },
+        {
+          "name": "end_z",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "End, z", "de": "Ende, z"},
+          "help": {"en": "The height of its end in the model.", "de": "Die Höhe des Endes im Modell."}
+        },
+        {
+          "name": "length",
+          "kind": {"type": "number", "dimension": "length"},
+          "label": {"en": "Length", "de": "Länge"},
+          "help": {"en": "How long it is, along itself.", "de": "Wie lang es ist, an ihm entlang gemessen."}
+        },
+        {
+          "name": "key",
+          "kind": {"type": "text"},
+          "label": {"en": "Lasting key", "de": "Bleibender Schlüssel"},
+          "help": {"en": "A key it keeps when the model is delivered again, unique among the members of the object; not evaluated where a coordinate lies too close to a rounding step to tell.", "de": "Ein Schlüssel, den es bei einer erneuten Lieferung des Modells behält, eindeutig unter den Elementen des Objekts; nicht auswertbar, wo eine Koordinate zu nah an einer Rundungsgrenze liegt."}
+        }
+      ],
+      "parameters": [
+        {
+          "name": "barriers",
+          "kind": {"type": "objects"},
+          "required": true,
+          "references": "selector",
+          "label": {"en": "Barriers", "de": "Umwehrungen"},
+          "help": {"en": "The objects that may be barriers, such as railings and walls: their source kinds, `,`-separated, or `@` a selector parameter of the rule, whose undecided objects leave the search refused.", "de": "Die Objekte, die Absturzsicherungen sein können, etwa Geländer und Wände: ihre Quellarten, durch `,` getrennt, oder mit `@` ein Selektorparameter der Regel, dessen unentschiedene Objekte die Suche ablehnen lassen."}
+        },
+        {
+          "name": "landings",
+          "kind": {"type": "objects"},
+          "required": false,
+          "references": "selector",
+          "label": {"en": "Landings", "de": "Podeste"},
+          "help": {"en": "The objects that may be floors below, as `barriers` names them; any without it.", "de": "Die Objekte, die Böden darunter sein können, benannt wie bei `barriers`; ohne Angabe jede."}
+        },
+        {
+          "name": "barrier_gap",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": true,
+          "unit": "m",
+          "references": "length",
+          "label": {"en": "Gap between barriers", "de": "Lücke zwischen Umwehrungen"},
+          "help": {"en": "The widest gap between barriers that still guards the side.", "de": "Die größte Lücke zwischen Absturzsicherungen, die die Seite noch sichert."}
+        },
+        {
+          "name": "platform_gap",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": true,
+          "unit": "m",
+          "references": "length",
+          "label": {"en": "Gap at the platform", "de": "Lücke an der Standfläche"},
+          "help": {"en": "How far beside the side a barrier may stand.", "de": "Wie weit neben der Seite eine Absturzsicherung stehen darf."}
+        },
+        {
+          "name": "landing_gap",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": true,
+          "unit": "m",
+          "references": "length",
+          "label": {"en": "Gap to a landing", "de": "Lücke zum Podest"},
+          "help": {"en": "How far beside the side a floor below may begin.", "de": "Wie weit neben der Seite ein Boden darunter beginnen darf."}
+        },
+        {
+          "name": "landing_width",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": true,
+          "unit": "m",
+          "references": "length",
+          "label": {"en": "Width of a landing", "de": "Podestbreite"},
+          "help": {"en": "How wide a floor below must be to stand on.", "de": "Wie breit ein Boden darunter sein muss, um darauf zu stehen."}
+        },
+        {
+          "name": "barrier_opening",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "unit": "m",
+          "default": "1.5",
+          "references": "length",
+          "label": {"en": "Opening in a barrier", "de": "Öffnung in einer Umwehrung"},
+          "help": {"en": "The widest opening below or within a barrier, upwards from the pitch line: what stands above a wider one is none, such as the flight above.", "de": "Die größte Öffnung unter oder in einer Absturzsicherung, von der Steigungslinie aufwärts: was über einer größeren steht, ist keine, etwa der Lauf darüber."}
+        },
+        {
+          "name": "of",
+          "kind": {
+            "type": "choice",
+            "options": ["flight", "ramp"]
+          },
+          "required": false,
+          "default": "flight",
+          "references": "string",
+          "label": {"en": "Of", "de": "Wovon"},
+          "help": {"en": "Whether the object is a stair flight or a ramp, measured in its runs.", "de": "Ob das Objekt ein Treppenlauf oder eine Rampe ist, in ihren Läufen gemessen."}
+        },
+        {
+          "name": "walking_line_offset",
+          "kind": {"type": "length", "minimum": 0.0},
+          "required": false,
+          "unit": "m",
+          "references": "length",
+          "label": {"en": "Offset of the walking line", "de": "Abstand der Lauflinie"},
+          "help": {"en": "Where a turning flight is walked: this far from the side it turns towards; without it, midway across its treads.", "de": "Wo ein gewendelter Lauf begangen wird: so weit von der Seite, zu der er sich wendet; ohne Angabe mittig über die Stufen."}
+        }
+      ],
+      "x-since": "0.3.0"
+    },
+    {
       "name": "flights",
       "label": {"en": "The flight", "de": "Der Lauf"},
       "help": {"en": "A stair flight as one item: its rise and width, as `stair-geometry` judges them.", "de": "Ein Treppenlauf als ein Element: seine Höhe und Breite, wie `stair-geometry` sie prüft."},

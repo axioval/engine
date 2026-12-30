@@ -34,12 +34,16 @@ const WIDTHS: f64 = 32.0;
 
 type Local3 = [f64; 3];
 
-/// The frame of one segment.
+/// The frame of one segment, sheared upright where its ends differ in
+/// height: `z` is the height above the segment's own line, extended level
+/// across it.
 pub(super) struct Local {
     origin: Point2,
     along: Vec2,
     out: Vec2,
     level: f64,
+    /// How much the line rises over a metre along it.
+    slope: f64,
     pub(super) length: f64,
 }
 
@@ -55,8 +59,9 @@ pub(super) struct Span {
 }
 
 impl Local {
-    /// The frame of the segment from `a` to `b`, the surface to its left.
-    pub(super) fn along(a: Point2, b: Point2, level: f64) -> Option<Self> {
+    /// The frame of the segment from `a` to `b`, the surface to its left,
+    /// at the first of `levels` where it starts and the second where it ends.
+    pub(super) fn along(a: Point2, b: Point2, levels: [f64; 2]) -> Option<Self> {
         let length = (b - a).length();
         if length <= ROUNDING {
             return None;
@@ -66,9 +71,20 @@ impl Local {
             origin: a,
             along,
             out: Vec2::new(along.y, -along.x),
-            level,
+            level: levels[0],
+            slope: (levels[1] - levels[0]) / length,
             length,
         })
+    }
+
+    /// Whether its line rises or falls.
+    pub(super) fn slopes(&self) -> bool {
+        self.slope.abs() > ROUNDING
+    }
+
+    /// The greatest height of the segment's line.
+    pub(super) fn highest(&self) -> f64 {
+        self.level + (self.slope * self.length).max(0.0)
     }
 
     fn plan(&self, point: Point2) -> [f64; 2] {
@@ -83,7 +99,7 @@ impl Local {
             .map(|triangle| {
                 triangle.map(|point| {
                     let [x, y] = self.plan(Point2::new(point.x, point.y));
-                    [x, y, point.z - self.level]
+                    [x, y, point.z - self.level - self.slope * x]
                 })
             })
             .collect()
@@ -290,13 +306,114 @@ impl Ord for Standing {
     }
 }
 
+/// Where on the segment's line the triangle has a point straight beside it,
+/// no farther than `reach`.
+fn beside(face: &[Local3; 3], reach: f64) -> Option<(f64, f64)> {
+    let mut ends: Option<(f64, f64)> = None;
+    let mut add = |x: f64| {
+        ends = Some(ends.map_or((x, x), |(low, high): (f64, f64)| (low.min(x), high.max(x))));
+    };
+    for index in 0..3 {
+        let (p, q) = (face[index], face[(index + 1) % 3]);
+        if p[1].abs() <= reach {
+            add(p[0]);
+        }
+        for side in [-reach, reach] {
+            if (p[1] - side) * (q[1] - side) < 0.0 {
+                let t = (side - p[1]) / (q[1] - p[1]);
+                add(p[0] + t * (q[0] - p[0]));
+            }
+        }
+    }
+    ends
+}
+
+/// The triangle's highest point straight beside `(x, 0)`, no farther than
+/// `reach`.
+fn highest_beside(face: &[Local3; 3], x: f64, reach: f64) -> Option<f64> {
+    // The section across: between its ends the triangle's top is straight.
+    let mut ends: Option<([f64; 2], [f64; 2])> = None;
+    let mut add = |at: [f64; 2]| {
+        ends = Some(ends.map_or((at, at), |(low, high)| {
+            // Two points above one another are an upright face's: the higher.
+            let first = at[0] < low[0] || (at[0] <= low[0] && at[1] > low[1]);
+            let last = at[0] > high[0] || (at[0] >= high[0] && at[1] > high[1]);
+            (if first { at } else { low }, if last { at } else { high })
+        }));
+    };
+    for index in 0..3 {
+        let (p, q) = (face[index], face[(index + 1) % 3]);
+        if (p[0] - x).abs() <= ROUNDING {
+            add([p[1], p[2]]);
+        }
+        if (p[0] - x) * (q[0] - x) < 0.0 {
+            let t = (x - p[0]) / (q[0] - p[0]);
+            add([p[1] + t * (q[1] - p[1]), p[2] + t * (q[2] - p[2])]);
+        }
+    }
+    let ([y0, z0], [y1, z1]) = ends?;
+    let (from, to) = (y0.max(-reach), y1.min(reach));
+    if from > to + ROUNDING {
+        return None;
+    }
+    let at = |y: f64| {
+        if y1 - y0 <= ROUNDING {
+            z0.max(z1)
+        } else {
+            z0 + (z1 - z0) * ((y - y0) / (y1 - y0)).clamp(0.0, 1.0)
+        }
+    };
+    Some(at(from).max(at(to)))
+}
+
+/// How a triangle is found at a segment: where it is within reach, and its
+/// highest point there. Both are of what is within reach of a place, which
+/// is convex, so the height is concave along the segment.
+struct Look {
+    within: Within,
+    highest: Highest,
+}
+
+type Within = fn(&[Local3; 3], f64) -> Option<(f64, f64)>;
+type Highest = fn(&[Local3; 3], f64, f64) -> Option<f64>;
+
+/// A triangle whose height changes along the segment.
+struct Sloping<'f> {
+    face: &'f [Local3; 3],
+    from: f64,
+    to: f64,
+    /// Its lowest and highest points anywhere.
+    low: f64,
+    high: f64,
+    /// By how much its height may change from `from` to `to`.
+    varies: f64,
+}
+
+/// Whatever is within reach of a place, whichever way.
+const AROUND: Look = Look { within, highest };
+/// What is straight beside a place.
+const BESIDE: Look = Look {
+    within: beside,
+    highest: highest_beside,
+};
+
 /// The parts of a segment `length` long along which the body of `faces` is
 /// within `reach`, each with the height it keeps there.
-pub(super) fn spans(faces: &[[Local3; 3]], length: f64, reach: f64) -> Vec<Span> {
+#[cfg(test)]
+fn spans(faces: &[[Local3; 3]], length: f64, reach: f64) -> Vec<Span> {
+    spans_by(&AROUND, faces, length, reach, false)
+}
+
+/// [`spans`] as `look` finds the triangles. With `near`, a triangle is split
+/// by how much its height changes along the segment and not by how high it
+/// is: along the short pieces of a flight's side a storey-high wall varies by
+/// a riser.
+fn spans_by(look: &Look, faces: &[[Local3; 3]], length: f64, reach: f64, near: bool) -> Vec<Span> {
+    let Look { within, highest } = look;
     // A body exactly at the reach is within it.
     let widened = reach + ROUNDING;
     let mut parts: Vec<Span> = Vec::new();
-    let mut sloping: Vec<(&[Local3; 3], f64, f64, f64, f64)> = Vec::new();
+    let mut sloping: Vec<Sloping<'_>> = Vec::new();
     for face in faces {
         let Some((from, to)) = within(face, widened) else {
             continue;
@@ -318,11 +435,34 @@ pub(super) fn spans(faces: &[[Local3; 3]], length: f64, reach: f64) -> Vec<Span>
                 top: heights[0].min(heights[1]).min(heights[2]),
             });
         } else {
-            sloping.push((face, from, to, low, high));
+            let varies = if near {
+                // Concave, so it rises above its middle by no more than the
+                // middle above the lower end.
+                let least = heights[0].min(heights[2]);
+                (2.0 * (heights[1].max(heights[0]).max(heights[2]) - least)).min(high - low)
+            } else {
+                high - low
+            };
+            sloping.push(Sloping {
+                face,
+                from,
+                to,
+                low,
+                high,
+                varies,
+            });
         }
     }
     let level = parts.len();
-    for (face, from, to, low, high) in sloping {
+    for Sloping {
+        face,
+        from,
+        to,
+        low,
+        high,
+        varies,
+    } in sloping
+    {
         // Nowhere above a part that spans it anyway.
         if parts[..level]
             .iter()
@@ -330,7 +470,7 @@ pub(super) fn spans(faces: &[[Local3; 3]], length: f64, reach: f64) -> Vec<Span>
         {
             continue;
         }
-        let count = ((high - low) / SLOPE).ceil().clamp(1.0, PARTS);
+        let count = (varies / SLOPE).ceil().clamp(1.0, PARTS);
         let at = |index: f64| from + (to - from) * index / count;
         let mut start = (from, highest(face, from, widened).unwrap_or(low));
         let mut index = 1.0;
@@ -354,21 +494,58 @@ pub(super) fn spans(faces: &[[Local3; 3]], length: f64, reach: f64) -> Vec<Span>
 
 /// [`spans`] of a body that may differ from its triangles by `grown`, each
 /// gap and height as that leaves it.
+///
+/// Beside a sloping line (`sloping`) the height is that straight beside each
+/// place, since the highest point within reach would be one uphill or
+/// downhill; past the end of a body, where nothing is straight beside, it is
+/// that of the point within reach.
 pub(super) fn spans_grown(
     faces: &[[Local3; 3]],
     length: f64,
     reach: f64,
     grown: Grown,
+    sloping: bool,
 ) -> Vec<Span> {
     let within = reach + grown.plan;
     if within < 0.0 {
         return Vec::new();
     }
-    let mut found = spans(faces, length, within);
+    let mut found = spans_by(&AROUND, faces, length, within, sloping);
+    if sloping {
+        found = instead(found, spans_by(&BESIDE, faces, length, within, true));
+    }
     for span in &mut found {
         span.gap = (span.gap - grown.plan).clamp(0.0, reach);
         span.top += grown.up;
     }
+    found
+}
+
+/// `spans` where there are none of `first`, and those; each list in order
+/// and none of a list overlapping another of it.
+fn instead(spans: Vec<Span>, first: Vec<Span>) -> Vec<Span> {
+    let mut found = first;
+    let known: Vec<(f64, f64)> = found.iter().map(|span| (span.from, span.to)).collect();
+    for span in spans {
+        let mut from = span.from;
+        for &(start, end) in known
+            .iter()
+            .filter(|(start, end)| *end > span.from && *start < span.to)
+        {
+            if start - from > ROUNDING {
+                found.push(Span {
+                    from,
+                    to: start,
+                    ..span
+                });
+            }
+            from = from.max(end);
+        }
+        if span.to - from > ROUNDING {
+            found.push(Span { from, ..span });
+        }
+    }
+    found.sort_by(|a, b| a.from.total_cmp(&b.from));
     found
 }
 

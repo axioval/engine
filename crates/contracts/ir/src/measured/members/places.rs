@@ -66,6 +66,19 @@ const KEYS: &[(&str, MemberKey)] = &[
         },
     ),
     (
+        "flight_sides",
+        MemberKey {
+            field: "key",
+            with: None,
+            derived_from: &en_de(
+                "Where the side starts and ends, each coordinate of the model to the \
+                 millimetre; neither what stands there nor how the model numbers it.",
+                "Anfang und Ende der Seite, jede Koordinate im Modell auf den Millimeter; weder \
+                 was dort steht noch wie das Modell es nummeriert.",
+            ),
+        },
+    ),
+    (
         "guard_edges",
         MemberKey {
             field: "key",

@@ -15,7 +15,7 @@ mod clear_width;
 mod continuity;
 mod defects;
 mod handrails;
-mod items;
+pub(crate) mod items;
 mod measured;
 mod obstruction;
 mod rail_ends;
@@ -353,7 +353,7 @@ fn slack(scale: f64) -> f64 {
     8.0 * f64::EPSILON * scale.abs().max(1.0)
 }
 
-fn service_error(error: &WalkingSurfaceError) -> Unavailable {
+pub(crate) fn service_error(error: &WalkingSurfaceError) -> Unavailable {
     let reason = match error {
         WalkingSurfaceError::UnknownObject(_) | WalkingSurfaceError::Unavailable(_) => {
             NotEvaluatedReason::BackendUnavailable

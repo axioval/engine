@@ -149,6 +149,13 @@ const COVERED: &[(&str, &str, &str)] = &[
         "tests/stair_geometry.rs",
         "a_tessellated_ramps_items_measure_inexactly",
     ),
+    // A side its flight states within a bound leaves what guards it an
+    // interval.
+    (
+        "flight_sides",
+        "../../sources/geometry/axiolid/tests/guard.rs",
+        "a_side_known_within_a_bound_leaves_its_rail_an_interval",
+    ),
     (
         "guard_edges",
         "tests/horizontal_guard.rs",

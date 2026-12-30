@@ -1764,6 +1764,7 @@ sites that cite a value exact:
 | `profile_dimension`, `profile_slope`, `section_area`, `section_modulus` | every dimension the formula reads is stated | rounding, π included; an unset radius widens the value and makes it inexact |
 | `flight_*`, `landing_*`, `stair_rise`, `end_width`, `walking_line_turns` | the flight's, run's or landing's evidence is exact | rounding of derived positions |
 | `steps`, `runs`, `handrails` (members) | the flight's, runs' and landings' evidence is (handrails never are) | rounding |
+| `flight_sides` (members) | the flight or ramp, and every body that may stand along the side, is known exactly | what may stand there beside what surely does; undecided where only that gives a value |
 | `guard_edges` (members) | every body that may stand at the stretch, and the surface, is known exactly | what may stand there beside what surely does; undecided where only that gives a value |
 | `barrier_openings`, `footholds`, `underside_gaps`, `surface_distances` (members) | the bodies of the object and of every surface are known exactly | the bodies' deviations; for openings also what bars set off from one another leave open |
 | `plan_diameter`, `well_*`, `centre_line_distance`, `edge_curves`, `recesses`, `end_walls`, `exit_pairs` | the plan-span, section or extent evidence (and for the centre line its rectangle and side distances) is exact | differences rounded outward; the centre line's walls that may lie nearer |
@@ -1968,6 +1969,7 @@ and declare their parameters and typed fields:
 | --- | --- | --- |
 | `steps` (`walking_line_offset`) | one per riser of a flight, bottom to top | `riser`, `going`, `step_length` (`2r + g`), `nosing`, `winder_angle`, `winder_rounding`, `open_riser`; `start_x` … `end_z`, `length` of its nosing, `key` |
 | `runs` (`landing`) | a ramp's sloped runs, lowest first | `run`, `slope`, `length`, `rise`, `width`, and with `landing` `bottom_landing`, `top_landing` and their `_depth` and `_width`; `start_x` … `end_z` of its middle |
+| `flight_sides` (`barriers`, `landings`, `barrier_gap`, `platform_gap`, `landing_gap`, `landing_width`, `barrier_opening`, `of`, `walking_line_offset`) | each side of a flight, or of each run of a ramp ([Sides of a flight](#sides-of-a-flight)) | `run`, `left`, `guarded_height`, `barrier_share`, `tallest_barrier`, `tallest`, `partial_height`, `landing_fall`, and where it lies: `start_x` to `end_z`, `length`, `key` |
 | `handrails` (`rails`, `reach_across`, `reach_above`, `level_over`, `from`, `of`) | each rail along a flight or each run of a ramp | `run`, `left`, `right`, `height_lowest`, `height_highest`, `extension_bottom`, `extension_top`, `bottom_rise`, `top_rise`, `first_on_side`, `last_on_side`, `gap_after` |
 | `face_pieces` (`face`, `direction`, `tolerance`) | the planar or smooth pieces of a face of the body, as the vertical-extent service lists them; with `face=facing`, a piece whose facing is undecided is a possible member | `slope`, `area`, `gradient_direction` |
 | `edge_curves` (`chord`, `corner`) | the edges of a footprint that curve, each with its tightest curve to either side (below) | `side` (`inner` for the inside of a bend, `outer`), `radius`, `length` of the whole edge, `place`; `start_x`, `start_y`, `end_x`, `end_y`, `key` |
@@ -2102,6 +2104,32 @@ the keys of that side and of the two it meets:
 An edge ends where a body comes within the gaps the list states, not where the
 body itself ends: beside a railing 2 m long it is up to twice the greatest gap
 longer.
+
+#### Sides of a flight
+
+`flight_sides` says of each side of a stair flight, or of each run of a ramp (`of=ramp`), what stands along it and how far it is down beside it. It is `guard_edges` for a slope: `barriers` names what guards, heights count from the pitch line straight below them, and `guarded_height` is the greatest height the barriers reach along the whole side.
+
+A side runs straight through the ends of the nosings. It begins at the first nosing and ends where a straight flight meets the floor it leads to, or at the last nosing of a turning flight. A side without a length, as at a newel, is left out. A flight or run that fills no rectangle, such as one with a slanting side, is not evaluated.
+
+A barrier counts up to `platform_gap` or `barrier_gap` beyond its end, the greater of both, as along a level edge. A side is open where its fall is too great and no barrier is high enough:
+
+```json
+{"kind": "aggregate", "function": "all",
+ "over": {"kind": "measured", "name": "flight_sides;barriers=IfcWall,IfcRailing;landings=IfcSlab;barrier_gap=0.12;platform_gap=0.1;landing_gap=0.3;landing_width=0.3"},
+ "value": {"kind": "or", "operands": [
+   {"kind": "compare", "operator": "lessThanOrEquals",
+    "left": {"kind": "coalesce", "operands": [
+      {"kind": "property", "propertySet": "axioval:member", "property": "landing_fall"},
+      {"kind": "literal", "value": {"type": "quantity", "value": 100.0, "unit": "m"}}]},
+    "right": {"kind": "literal", "value": {"type": "quantity", "value": 1.0, "unit": "m"}}},
+   {"kind": "compare", "operator": "greaterThanOrEquals",
+    "left": {"kind": "coalesce", "operands": [
+      {"kind": "property", "propertySet": "axioval:member", "property": "guarded_height"},
+      {"kind": "literal", "value": {"type": "quantity", "value": 0.0, "unit": "m"}}]},
+    "right": {"kind": "literal", "value": {"type": "quantity", "value": 0.9, "unit": "m"}}}]}}
+```
+
+A fall that is `null` is not a small one: no floor was found below, so the example takes it for 100 m.
 
 #### Ends of a handrail
 

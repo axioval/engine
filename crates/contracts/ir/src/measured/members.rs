@@ -47,6 +47,7 @@ mod reached;
 mod runs;
 pub(super) mod scans;
 mod searches;
+mod sides;
 mod stretches;
 mod strikes;
 mod tracks;
@@ -3085,6 +3086,7 @@ pub static MEASURED_MEMBERS: &[MemberDescriptor] = &[
     },
     facings::FACING_GAPS,
     depths::FARTHEST_PLACE,
+    sides::FLIGHT_SIDES,
     walking::FLIGHTS_ITEM,
     barriers::FOOTHOLDS,
     searches::FREE_FLOOR_FIT,

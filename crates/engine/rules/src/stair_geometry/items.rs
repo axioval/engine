@@ -232,7 +232,7 @@ struct FlightKey(ObjectId, Option<u64>);
 
 /// The flight `object`, walked where `offset` places its line, measured
 /// once per run.
-pub(super) fn flight(
+pub(crate) fn flight(
     context: &RuleContext<'_>,
     object: &ObjectId,
     offset: Option<f64>,

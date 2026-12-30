@@ -4398,6 +4398,66 @@
       ],
       "valid": false,
       "refusedBy": "structure"
+    },
+    {
+      "id": "measured-158",
+      "title": "What guards the sides of a flight",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {
+              "kind": "measured",
+              "name": "flight_sides;barriers=IfcRailing;barrier_gap=0.12;platform_gap=0.1;landing_gap=0.3;landing_width=0.3"
+            },
+            "value": {
+              "kind": "compare",
+              "operator": "greaterThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "guarded_height"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 0.9, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:3b3ab81fb2049185e6e09bda6d9b68353dc06f4a628717c6705ad36dd86da93b",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-159",
+      "title": "Sides of a flight without what may guard them",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {
+              "kind": "measured",
+              "name": "flight_sides;barrier_gap=0.12;platform_gap=0.1;landing_gap=0.3;landing_width=0.3"
+            },
+            "value": {
+              "kind": "compare",
+              "operator": "greaterThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:member", "property": "guarded_height"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 0.9, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
     }
   ]
 }

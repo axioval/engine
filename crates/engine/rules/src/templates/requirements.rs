@@ -975,39 +975,49 @@ fn report(
             .shown
             .clone()
             .unwrap_or_else(|| display(failure.value.as_ref()));
-        match groups.as_deref_mut() {
-            Some(groups) => {
-                let key = failure.value.as_ref().map_or_else(
-                    || "absent".to_owned(),
-                    |value| value_key(value, false, true),
-                );
-                let group = groups
-                    .entry((
-                        index,
-                        category.clone(),
-                        failure.result,
-                        property.clone(),
-                        key,
-                    ))
-                    .or_insert_with(|| Group {
-                        property,
-                        shown,
-                        detail: failure.detail,
-                        objects: Vec::new(),
-                        evidence: Vec::new(),
-                    });
-                group.objects.push(subject.id.clone());
-                group.evidence.extend(evidence);
-            }
-            None => evaluation.push_finding(finding(
+        if let Some(groups) = groups.as_deref_mut() {
+            let key = failure.value.as_ref().map_or_else(
+                || "absent".to_owned(),
+                |value| value_key(value, false, true),
+            );
+            let group = groups
+                .entry((
+                    index,
+                    category.clone(),
+                    failure.result,
+                    property.clone(),
+                    key,
+                ))
+                .or_insert_with(|| Group {
+                    property,
+                    shown,
+                    detail: failure.detail,
+                    objects: Vec::new(),
+                    evidence: Vec::new(),
+                });
+            group.objects.push(subject.id.clone());
+            group.evidence.extend(evidence);
+        } else {
+            let mut found = finding(
                 rule,
                 &subject.id,
-                message!("{category}{result}: {property} is {shown}{message}{detail} (requirement row {index})", category, result = failure.result, property, shown, message = failure
+                message!(
+                    "{category}{result}: {property} is {shown}{message}{detail} (requirement row {index})",
+                    category,
+                    result = failure.result,
+                    property,
+                    shown,
+                    message = failure
                         .quotient
-                        .map_or_else(String::new, |q| message!(" ({q})", q)), detail = failure.detail, index),
+                        .map_or_else(String::new, |q| message!(" ({q})", q)),
+                    detail = failure.detail,
+                    index
+                ),
                 evidence,
                 Vec::new(),
-            )),
+            );
+            found.comparison = failure.comparison;
+            evaluation.push_finding(found);
         }
     }
 }
@@ -1025,6 +1035,8 @@ struct Failure {
     /// What follows the value, such as `; required one of …`.
     detail: String,
     evidence: Vec<Evidence>,
+    /// The range the value lies outside of, where that is what failed.
+    comparison: Option<Box<axioval_ir::Comparison>>,
 }
 
 const MISSING_PROPERTY: &str = "missing property";
@@ -1053,6 +1065,7 @@ fn check_row(
             quotient: None,
             detail,
             evidence,
+            comparison: None,
         })
     };
     let empty = value.is_some() && undefined(value);
@@ -1112,6 +1125,7 @@ fn check_row(
             value: value.cloned(),
             quotient,
             detail: message!("; required {describe}", describe = condition.describe()),
+            comparison: out_of_range(condition, found, property),
             evidence,
         })),
         Holds::Yes if !include => Ok(fail(
@@ -1122,6 +1136,37 @@ fn check_row(
         Holds::Undecided(why) => Err((NotEvaluatedReason::IncompleteEvidence, why)),
         Holds::Yes | Holds::No(_) => Ok(None),
     }
+}
+
+/// The range a row holds `value` to, as data, where that is all it asks for:
+/// in SI units, the table's row stating it and no parameter.
+fn out_of_range(
+    condition: &Condition,
+    value: &PropertyValue,
+    property: PropertyRef<'_>,
+) -> Option<Box<axioval_ir::Comparison>> {
+    let range = condition.range.as_ref()?;
+    let alone = condition.contains.is_none()
+        && condition.like.is_none()
+        && condition.one_of.is_empty()
+        && condition.one_of_like.is_empty()
+        && condition.dates.is_none();
+    if !alone || range.per.is_some() || range.decimals.is_some() {
+        return None;
+    }
+    let bound = |bound: Option<f64>, exclusive| {
+        let bound = bound? * range.scale;
+        Some(((bound, bound), exclusive, None))
+    };
+    crate::support::held_to(
+        axioval_ir::Compared::Property {
+            property_set: property.set.map(Into::into),
+            property: property.name.into(),
+        },
+        value,
+        bound(range.minimum, range.minimum_exclusive),
+        bound(range.maximum, range.maximum_exclusive),
+    )
 }
 
 /// Whether one value meets a condition.
@@ -1598,6 +1643,7 @@ impl Matches<'_> {
                 |found| format!("{}.{}", found.property_set, found.name),
             ),
             Failure {
+                comparison: None,
                 shown: None,
                 result,
                 value: found.map(|found| found.value.clone()),

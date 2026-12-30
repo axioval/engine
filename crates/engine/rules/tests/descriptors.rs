@@ -80,10 +80,9 @@ fn every_capability_keeps_its_outside_contract() {
 
 /// Capabilities whose findings compare nothing with a bound: a text, a kind,
 /// or whether something is there.
-const COMPARE_NOTHING: [&str; 13] = [
+const COMPARE_NOTHING: [&str; 12] = [
     "classification",
     "door-swing",
-    "empty-host",
     "manual-issue",
     "property-data-type",
     "property-exists",
@@ -96,20 +95,29 @@ const COMPARE_NOTHING: [&str; 13] = [
     "unique-value",
 ];
 
-/// Capabilities that hold a value to a bound and say so in the message
-/// alone.
-const SAY_IT_IN_WORDS: [&str; 11] = [
-    "allowed-profile",
-    "consistent-value",
-    "coordinate-consistency",
-    "corridor-end-openings",
-    "model-comparison",
-    "opening-area",
-    "property-comparison",
-    "property-requirements",
-    "property-value",
-    "quantity-takeoff",
-    "relative-count",
+/// Capabilities that measure and yet have no one comparison to state, each
+/// with why.
+const NONE_ALONE: [(&str, &str); 5] = [
+    (
+        "allowed-profile",
+        "a profile fails every row of a table, each in one dimension or more",
+    ),
+    (
+        "coordinate-consistency",
+        "a source's finding joins every statement in which it differs",
+    ),
+    (
+        "corridor-end-openings",
+        "an opening is found by how far behind the wall it lies and how much it faces, together",
+    ),
+    (
+        "model-comparison",
+        "it says what changed from one model to the other; a tolerance only tells noise",
+    ),
+    (
+        "quantity-takeoff",
+        "it fills a table and reports no finding",
+    ),
 ];
 
 /// Every other capability states what it compared as data (#677): one that is
@@ -123,7 +131,8 @@ fn every_capability_that_compares_a_value_states_it_but_these() {
         .filter(|id| !registry.get(id).unwrap().states_comparison())
         .map(|id| id.strip_prefix("axioval:capability.").unwrap())
         .collect();
-    let mut known: Vec<&str> = [&COMPARE_NOTHING[..], &SAY_IT_IN_WORDS[..]].concat();
+    let alone = NONE_ALONE.iter().map(|(id, _)| *id);
+    let mut known: Vec<&str> = COMPARE_NOTHING.into_iter().chain(alone).collect();
     known.sort_unstable();
     assert_eq!(silent, known);
 }

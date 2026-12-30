@@ -5,6 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use axioval_engine::comparison::Order;
 use axioval_engine::template::{ProportionGroups, ProportionParameters};
 use axioval_engine::{CapabilityEvaluation, CompiledRule, RuleContext};
 use axioval_ir::contract::{ParameterValue, ScalarValue};
@@ -40,6 +41,17 @@ impl Operator {
         })
     }
 
+    fn order(self) -> Order {
+        match self {
+            Self::Equal => Order::Equal,
+            Self::NotEqual => Order::NotEqual,
+            Self::Greater => Order::Greater,
+            Self::AtLeast => Order::GreaterOrEqual,
+            Self::Less => Order::Less,
+            Self::AtMost => Order::LessOrEqual,
+        }
+    }
+
     fn holds(self, left: i128, right: i128) -> bool {
         match self {
             Self::Equal => left == right,
@@ -73,6 +85,56 @@ pub(super) enum Mode {
 }
 
 impl Mode {
+    /// The count provided held to what the required one asks for, as data; for
+    /// a ratio a share of a count may be asked for.
+    #[allow(clippy::cast_precision_loss)] // Counts of objects.
+    fn compared(&self, provided: u64, required: u64) -> Option<Box<axioval_ir::Comparison>> {
+        let (order, bound) = match self {
+            Self::Ratio {
+                operator,
+                small: Some((below, at_least)),
+                ..
+            } if (1..*below).contains(&required) => (operator.order(), *at_least as f64),
+            Self::Ratio {
+                provided_unit,
+                required_unit,
+                operator,
+                ..
+            } => (
+                operator.order(),
+                required as f64 * *provided_unit as f64 / *required_unit as f64,
+            ),
+            Self::Table { .. } => (Order::GreaterOrEqual, self.minimum(required)? as f64),
+        };
+        crate::support::ordered_to(
+            axioval_ir::Compared::Count,
+            &axioval_ir::PropertyValue::Decimal(provided as f64),
+            order,
+            ((bound, bound), None),
+        )
+    }
+
+    /// The least a table asks for `required`; `None` below its first row, and
+    /// for a ratio.
+    fn minimum(&self, required: u64) -> Option<u64> {
+        let Self::Table { rows, increment } = self else {
+            return None;
+        };
+        if rows.first().is_some_and(|(first, _)| required < *first) {
+            return None;
+        }
+        let row = rows.iter().rev().find(|(from, _)| required >= *from);
+        Some(match (row, increment) {
+            (Some((from, at_least)), Some((step, extra))) if row == rows.last() => {
+                at_least.saturating_add(((required - from) / step).saturating_mul(*extra))
+            }
+            (Some((_, at_least)), _) => *at_least,
+            (None, increment) => {
+                increment.map_or(0, |(step, extra)| (required / step).saturating_mul(extra))
+            }
+        })
+    }
+
     /// Whether the counts pass, and the requirement as a reviewer reads it;
     /// `None` where the mode sets no requirement for this required count.
     pub(super) fn judge(&self, provided: u64, required: u64) -> Option<(bool, String)> {
@@ -112,20 +174,8 @@ impl Mode {
                     required_unit
                 ),
             )),
-            Self::Table { rows, increment } => {
-                if rows.first().is_some_and(|(first, _)| required < *first) {
-                    return None;
-                }
-                let row = rows.iter().rev().find(|(from, _)| required >= *from);
-                let minimum = match (row, increment) {
-                    (Some((from, at_least)), Some((step, extra))) if row == rows.last() => {
-                        at_least.saturating_add(((required - from) / step).saturating_mul(*extra))
-                    }
-                    (Some((_, at_least)), _) => *at_least,
-                    (None, increment) => {
-                        increment.map_or(0, |(step, extra)| (required / step).saturating_mul(extra))
-                    }
-                };
+            Self::Table { .. } => {
+                let minimum = self.minimum(required)?;
                 Some((
                     provided >= minimum,
                     message!(
@@ -273,7 +323,7 @@ pub(super) fn judged(
         Some((false, requirement)) => {
             read.named.insert("requirement", requirement);
             Outcome::Finding {
-                comparison: None,
+                comparison: mode.compared(provided, required),
                 severity: None,
                 message: render(plan, &read, plan.form.fail),
                 evidence: read.evidence,
@@ -540,13 +590,17 @@ pub(super) fn groups(
             read.named.insert("requirement", requirement);
             render(plan, &read, groups.fail)
         };
-        evaluation.push_finding(finding(
+        let mut found = finding(
             rule,
             &representative,
             message,
             group.evidence,
             group.provided.into_iter().chain(group.required).collect(),
-        ));
+        );
+        if n_provided > 0 {
+            found.comparison = mode.compared(n_provided as u64, n_required as u64);
+        }
+        evaluation.push_finding(found);
     }
     evaluation
 }

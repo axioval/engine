@@ -1857,6 +1857,20 @@ fn stating(terms: Option<&[Term]>) -> Option<&'static str> {
     }
 }
 
+/// The comparison that made the truth `name` false, where one alone did. The
+/// truth is composed anew to tell, which is not charged to the rule.
+fn truth_compared(
+    plan: &Plan<'_>,
+    name: &str,
+    leaves: &mut ObjectLeaves<'_>,
+) -> Option<Box<Comparison>> {
+    let (_, expression) = plan.values().find(|(step, _)| step.name == name)?;
+    let (evaluation, _) = axioval_engine::expression::budget::built(|| {
+        axioval_engine::expression::evaluate(expression, name, leaves)
+    });
+    crate::deciding::decided(expression, name, &evaluation).map(Box::new)
+}
+
 /// What the plan's value `name` reads, as a finding states it.
 fn compared_by(plan: &Plan<'_>, name: &str) -> Compared {
     plan.values()
@@ -3862,7 +3876,7 @@ fn judge_object(
         let outcome = match read.values.get(value) {
             Some(Value::Boolean(true)) => Outcome::Passed,
             Some(Value::Boolean(false)) => Outcome::Finding {
-                comparison: None,
+                comparison: truth_compared(plan, value, &mut leaves),
                 message: render(plan, &read, plan.form.fail),
                 evidence: read.evidence,
                 related,
@@ -3905,7 +3919,7 @@ fn judge_object(
                 let mut found =
                     Outcome::finding(render(plan, &read, plan.form.fail), read.evidence);
                 if let Outcome::Finding { comparison, .. } = &mut found {
-                    *comparison = made.map(Box::new);
+                    *comparison = made;
                 }
                 found
             }

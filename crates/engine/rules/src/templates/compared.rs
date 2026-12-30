@@ -228,6 +228,8 @@ impl Target<'_> {
 }
 
 struct Config<'a> {
+    /// The parameters stating it.
+    names: &'a ComparedParameters,
     selector: &'a Selector,
     compared: Option<PropertyRef<'a>>,
     target: Target<'a>,
@@ -269,7 +271,7 @@ impl<'a> Config<'a> {
     }
 
     #[allow(clippy::too_many_lines)]
-    fn parse(rule: &'a CompiledRule, names: &ComparedParameters) -> Result<Self, Unavailable> {
+    fn parse(rule: &'a CompiledRule, names: &'a ComparedParameters) -> Result<Self, Unavailable> {
         let parameters = Parameters(rule);
         let selector = parameters.required_selector(names.compared_selector)?;
         let compared = parameters.property(names.compared_property)?;
@@ -461,6 +463,7 @@ impl<'a> Config<'a> {
             Vec::new()
         };
         Ok(Self {
+            names,
             selector,
             compared,
             target,
@@ -602,6 +605,13 @@ struct Outcome {
 impl Outcome {
     fn finding(&mut self, rule: &CompiledRule, object: &Object, message: String, e: Vec<Evidence>) {
         self.findings.push(make_finding(rule, object, message, e));
+    }
+
+    /// States what the finding last pushed compared.
+    fn comparing(&mut self, comparison: Option<Box<axioval_ir::Comparison>>) {
+        if let Some(found) = self.findings.last_mut() {
+            found.comparison = comparison;
+        }
     }
 
     /// Reports the outcome, each finding prefixed with the checked object's
@@ -852,7 +862,16 @@ fn each(
         };
         match verdict {
             Ok(true) => any_match = true,
-            Ok(false) => mismatches.push((candidate, evidence)),
+            Ok(false) => {
+                let made = resolved.value().and_then(|value| {
+                    let property = axioval_ir::Compared::Property {
+                        property_set: compared.set.map(Into::into),
+                        property: compared.name.into(),
+                    };
+                    held(property, value, &target, config)
+                });
+                mismatches.push((candidate, evidence, made));
+            }
             Err((reason, message)) => uncertainties.push((reason, message)),
         }
     }
@@ -867,7 +886,7 @@ fn each(
     }
     match config.quantifier {
         Quantifier::Each => {
-            for (candidate, evidence) in mismatches {
+            for (candidate, evidence, made) in mismatches {
                 outcome.finding(
                     rule,
                     object,
@@ -878,6 +897,7 @@ fn each(
                     ),
                     evidence,
                 );
+                outcome.comparing(made);
             }
             outcome.unevaluated.extend(uncertainties);
         }
@@ -887,7 +907,7 @@ fn each(
         Quantifier::AtLeastOne => {
             if uncertainties.is_empty() {
                 let mut evidence = combined(relation_evidence, target.evidence(), &[]);
-                for (_, mismatch_evidence) in &mismatches {
+                for (_, mismatch_evidence, _) in &mismatches {
                     evidence = combined(&evidence, mismatch_evidence, &[]);
                 }
                 outcome.finding(
@@ -899,6 +919,10 @@ fn each(
                     ),
                     evidence,
                 );
+                // Of several candidates none alone decided it.
+                if let [(.., made)] = &mut mismatches[..] {
+                    outcome.comparing(made.take());
+                }
             } else {
                 outcome.unevaluated.extend(uncertainties);
             }
@@ -996,6 +1020,62 @@ fn target_side<'a>(
                 .unwrap_or_else(|_| unreachable!("a range has two bounds"));
             Ok((Some(Side::Range(lower, upper, evidence)), Vec::new()))
         }
+    }
+}
+
+/// `actual` held to the target as data, `factor` times it; `None` for a
+/// comparison of anything but numbers, or one that asks for no bound.
+fn held(
+    compared: axioval_ir::Compared,
+    actual: &PropertyValue,
+    side: &Side<'_>,
+    config: &Config<'_>,
+) -> Option<Box<axioval_ir::Comparison>> {
+    let bound = |value: &PropertyValue| {
+        let (lower, upper, _) = crate::support::number_bounds(value)?;
+        let (one, other) = (lower * config.factor, upper * config.factor);
+        Some((one.min(other), one.max(other)))
+    };
+    // The parameter `side_number` or `side_quantity`; a property of the
+    // object states its bound, and no parameter does.
+    let stated = |bound: Option<&Bound<'_>>, side: &str| match bound {
+        Some(Bound::Value(PropertyValue::Quantity { .. })) => Some(format!("{side}_quantity")),
+        Some(Bound::Value(_)) => Some(format!("{side}_number")),
+        _ => None,
+    };
+    match side {
+        Side::Value(value, _) => crate::support::ordered_to(
+            compared,
+            actual,
+            config.operator.order()?,
+            (
+                bound(value)?,
+                match &config.target {
+                    Target::Value(PropertyValue::Quantity { .. }) => {
+                        Some(config.names.target_quantity)
+                    }
+                    Target::Value(_) => Some(config.names.target_number),
+                    _ => None,
+                },
+            ),
+        ),
+        Side::Range(lower, upper, _) => {
+            let (low, high) = match &config.target {
+                Target::Range(low, high) => (Some(low), Some(high)),
+                _ => (None, None),
+            };
+            let (low, high) = (
+                stated(low, config.names.minimum),
+                stated(high, config.names.maximum),
+            );
+            crate::support::held_to(
+                compared,
+                actual,
+                Some((bound(lower)?, false, low.as_deref())),
+                Some((bound(upper)?, false, high.as_deref())),
+            )
+        }
+        Side::None | Side::Texts(_) => None,
     }
 }
 
@@ -1253,6 +1333,14 @@ fn aggregate(
                 ),
                 combined(&evidence, target.evidence(), &[]),
             );
+            let summed = if let Quantifier::Count = config.quantifier {
+                axioval_ir::Compared::Count
+            } else {
+                axioval_ir::Compared::Aggregate {
+                    function: axioval_ir::contract::AggregateFunction::Sum,
+                }
+            };
+            outcome.comparing(held(summed, &left, &target, config));
         }
         Err(message) => outcome.unevaluated.push((
             crate::support::undecided_reason(&target.beside(&left)),

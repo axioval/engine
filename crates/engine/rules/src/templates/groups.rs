@@ -577,6 +577,7 @@ pub(super) fn consistent(
                     key: shown_key.as_ref(),
                     members: &members,
                     spread,
+                    compared: super::compared_by(plan, value),
                     unit: &unit,
                 };
                 group.judge(&mut evaluation);
@@ -673,6 +674,8 @@ struct Spreading<'w, 'p, 't, 'a> {
     key: Option<&'w PropertyValue>,
     members: &'w [Member<'a>],
     spread: Spread,
+    /// What the members state.
+    compared: axioval_ir::Compared,
     /// The domain's unit as shown, with a leading space, or empty.
     unit: &'w str,
 }
@@ -750,7 +753,10 @@ impl Spreading<'_, '_, '_, '_> {
                 undecided.push(index);
             }
         }
-        let message = if outliers.is_empty() && undecided.is_empty() {
+        let from_median = !(outliers.is_empty() && undecided.is_empty());
+        let message = if from_median {
+            messages.beyond
+        } else {
             // Every value lies within the tolerance of the median, yet the
             // range exceeds it: the members at its ends span it.
             outliers = spans
@@ -763,8 +769,6 @@ impl Spreading<'_, '_, '_, '_> {
                 .map(|(index, _)| index)
                 .collect();
             messages.at_end
-        } else {
-            messages.beyond
         };
         let range = message!(
             "{least_lower} to {greatest_upper}{unit}",
@@ -795,13 +799,32 @@ impl Spreading<'_, '_, '_, '_> {
             let mut read = self.words.read(self.key, member);
             read.named.insert("median", median.clone());
             read.named.insert("range", range.clone());
-            evaluation.push_finding(finding(
+            let mut found = finding(
                 self.rule,
                 &member.object.id,
                 render(plan, &read, message),
                 evidence,
                 others.iter().map(|other| other.object.id.clone()).collect(),
-            ));
+            );
+            // Each lies too far from the median, or two of them from one
+            // another, which no one bound says.
+            if from_median && let Some(stated) = &member.stated {
+                found.comparison = crate::support::held_to(
+                    self.compared.clone(),
+                    stated,
+                    Some((
+                        (median_lower - tolerance, median_upper - tolerance),
+                        false,
+                        None,
+                    )),
+                    Some((
+                        (median_lower + tolerance, median_upper + tolerance),
+                        false,
+                        None,
+                    )),
+                );
+            }
+            evaluation.push_finding(found);
         }
         for index in undecided {
             let member = &self.members[index];

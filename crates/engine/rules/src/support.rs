@@ -1853,6 +1853,67 @@ pub(crate) fn number_bounds(
     }
 }
 
+/// A bound as a finding states it: its number, or the interval it lies in,
+/// whether it fails itself, and the parameter stating it.
+pub(crate) type StatedBound<'a> = ((f64, f64), bool, Option<&'a str>);
+
+/// A number `actual` held to a least and a greatest bound, as data; `None`
+/// where it is no number, and without a bound.
+pub(crate) fn held_to(
+    compared: axioval_ir::Compared,
+    actual: &PropertyValue,
+    least: Option<StatedBound<'_>>,
+    most: Option<StatedBound<'_>>,
+) -> Option<Box<axioval_ir::Comparison>> {
+    if least.is_none() && most.is_none() {
+        return None;
+    }
+    let (lower, upper, dimension) = number_bounds(actual)?;
+    let unit: Option<std::sync::Arc<str>> = dimension.map(|dimension| {
+        axioval_engine::expression::Unit::of(Some(dimension))
+            .to_string()
+            .into()
+    });
+    let limit = |bound: Option<StatedBound<'_>>| match bound {
+        None => Some(None),
+        Some(((lower, upper), exclusive, parameter)) => {
+            let amount = axioval_ir::Amount::new(lower, upper, unit.clone())?;
+            Some(Some(std::sync::Arc::new(axioval_ir::Limit {
+                amount,
+                exclusive,
+                parameter: parameter.map(Into::into),
+            })))
+        }
+    };
+    Some(Box::new(axioval_ir::Comparison {
+        compared: std::sync::Arc::new(compared),
+        value: axioval_ir::Amount::new(lower, upper, unit.clone())?,
+        at_least: limit(least)?,
+        at_most: limit(most)?,
+    }))
+}
+
+/// `actual` held to `bound` by `order`: a least bound, a greatest one, or
+/// both where they have to be equal; `None` where it asks for no bound.
+pub(crate) fn ordered_to(
+    compared: axioval_ir::Compared,
+    actual: &PropertyValue,
+    order: axioval_engine::comparison::Order,
+    (bound, parameter): ((f64, f64), Option<&str>),
+) -> Option<Box<axioval_ir::Comparison>> {
+    use axioval_engine::comparison::Order as O;
+    let held = |exclusive| Some((bound, exclusive, parameter));
+    let (least, most) = match order {
+        O::Equal => (held(false), held(false)),
+        O::NotEqual => return None,
+        O::GreaterOrEqual => (held(false), None),
+        O::Greater => (held(true), None),
+        O::LessOrEqual => (None, held(false)),
+        O::Less => (None, held(true)),
+    };
+    held_to(compared, actual, least, most)
+}
+
 /// Why a comparison involving `value` could not be decided: a measured
 /// interval is incomplete evidence, anything else invalid.
 pub(crate) fn undecided_reason(values: &[&PropertyValue]) -> NotEvaluatedReason {

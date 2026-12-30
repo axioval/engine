@@ -1128,6 +1128,13 @@ fn a_range_may_round_in_its_own_unit() {
     };
     let exact = run(model(), requirements(vec![width(None)]));
     assert_eq!(findings(&exact).len(), 2);
+    // The bound of the row in SI units; a value judged rounded is not the
+    // one stated, so it states none (#680).
+    let compared = exact.findings()[0].comparison.as_ref().unwrap();
+    assert!((compared.value.lower.get() - 0.2996).abs() < 1e-12);
+    let least = compared.at_least.as_ref().unwrap();
+    assert!((least.amount.lower.get() - 0.3).abs() < 1e-12);
+    assert_eq!(least.amount.unit.as_deref(), Some("m"));
     let rounded = run(model(), requirements(vec![width(Some(0))]));
     assert_eq!(
         findings(&rounded),
@@ -1138,6 +1145,7 @@ fn a_range_may_round_in_its_own_unit() {
                 .into()
         )]
     );
+    assert!(rounded.findings()[0].comparison.is_none());
 }
 
 /// Walls with fire ratings and a discipline to categorise by.

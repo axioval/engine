@@ -290,32 +290,14 @@ impl Bound {
         &self,
         actual: Option<&PropertyValue>,
         compared: axioval_ir::Compared,
-    ) -> Option<axioval_ir::Comparison> {
+    ) -> Option<Box<axioval_ir::Comparison>> {
         #[allow(clippy::cast_precision_loss)]
         let (order, bound) = match &self.judge {
             Judge::Integer(order, value) => (*order, *value as f64),
             Judge::Number(order, value) | Judge::Quantity(order, value, _) => (*order, *value),
             _ => return None,
         };
-        let (lower, upper, dimension) = crate::support::number_bounds(actual?)?;
-        let unit = dimension.map(|dimension| Unit::of(Some(dimension)).to_string().into());
-        let limit = std::sync::Arc::new(axioval_ir::Limit {
-            amount: axioval_ir::Amount::new(bound, bound, unit.clone())?,
-            exclusive: matches!(order, Order::Less | Order::Greater),
-            parameter: self.parameter.map(Into::into),
-        });
-        let (at_least, at_most) = match order {
-            Order::Equal => (Some(limit.clone()), Some(limit)),
-            Order::Greater | Order::GreaterOrEqual => (Some(limit), None),
-            Order::Less | Order::LessOrEqual => (None, Some(limit)),
-            Order::NotEqual => return None,
-        };
-        Some(axioval_ir::Comparison {
-            compared: std::sync::Arc::new(compared),
-            value: axioval_ir::Amount::new(lower, upper, unit)?,
-            at_least,
-            at_most,
-        })
+        crate::support::ordered_to(compared, actual?, order, ((bound, bound), self.parameter))
     }
 
     /// ` (<tolerance>)`, or nothing when exact.

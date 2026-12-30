@@ -2041,11 +2041,11 @@ impl Template {
         self.forms.iter().any(|form| {
             let members = form.members.iter().flat_map(|members| &members.checks);
             form.decision.states_comparison()
-                || form
-                    .checks
-                    .iter()
-                    .chain(&form.project)
-                    .any(|check| check.decision.states_comparison())
+                || form.decision.composes_comparison(&form.values)
+                || form.checks.iter().chain(&form.project).any(|check| {
+                    check.decision.states_comparison()
+                        || check.decision.composes_comparison(&check.values)
+                })
                 || members
                     .into_iter()
                     .any(|check| check.decision.states_comparison())
@@ -2054,6 +2054,29 @@ impl Template {
 }
 
 impl Decision {
+    /// Whether the truth it judges is composed of a comparison, among the
+    /// `values` it reads.
+    fn composes_comparison(&self, values: &[TemplateValue]) -> bool {
+        fn compares(expression: &Expression) -> bool {
+            matches!(
+                expression,
+                Expression::Compare { operator, .. } if matches!(
+                    operator,
+                    ExpressionComparison::LessThan
+                        | ExpressionComparison::LessThanOrEquals
+                        | ExpressionComparison::GreaterThan
+                        | ExpressionComparison::GreaterThanOrEquals
+                )
+            ) || expression.children().into_iter().any(compares)
+        }
+        let Self::Holds { value } = self else {
+            return false;
+        };
+        values
+            .iter()
+            .any(|step| step.name == *value && compares(&step.expression))
+    }
+
     fn states_comparison(&self) -> bool {
         fn item(check: &ItemCheck) -> bool {
             match check {
@@ -2062,7 +2085,15 @@ impl Decision {
             }
         }
         match self {
-            Self::Within { .. } | Self::Near { .. } | Self::Compare { .. } | Self::Pairs(_) => true,
+            Self::Within { .. }
+            | Self::Near { .. }
+            | Self::Compare { .. }
+            | Self::Consistent { .. }
+            | Self::Proportion(_)
+            | Self::Facets(_)
+            | Self::Requirements(_)
+            | Self::Compared(_)
+            | Self::Pairs(_) => true,
             Self::Items(items) => {
                 items.checks.iter().any(item)
                     || items.together.as_ref().is_some_and(|together| {

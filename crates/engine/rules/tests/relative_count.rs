@@ -70,6 +70,11 @@ fn groups_are_formed_by_property_value() {
     );
     // The other five members, beside the object the finding is raised against.
     assert_eq!(evaluation.findings()[0].related.len(), 5);
+    // One provided where five required ask for one in four (#680).
+    let compared = evaluation.findings()[0].comparison.as_ref().unwrap();
+    assert!((compared.value.lower.get() - 1.0).abs() < 1e-12);
+    let least = compared.at_least.as_ref().unwrap();
+    assert!((least.amount.lower.get() - 1.25).abs() < 1e-12);
 }
 
 #[test]

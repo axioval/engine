@@ -255,19 +255,18 @@ pub(crate) fn decided(
     root: &str,
     evaluation: &Evaluation,
 ) -> Option<Comparison> {
-    let held = match &evaluation.outcome {
+    match &evaluation.outcome {
         Ok(Value::Boolean(false)) => {
             let (path, _) = failing(expression, root, evaluation);
             let named = evaluation.compared.iter().find(|held| held.path == path);
             if let Some(named) = named {
                 return Some(named.comparison.clone());
             }
-            Some(false)
+            alone(evaluation, &path, Some(false))
         }
-        Err(_) => None,
-        Ok(_) => return None,
-    };
-    alone(evaluation, root, held)
+        Err(_) => alone(evaluation, root, None),
+        Ok(_) => None,
+    }
 }
 
 /// The one comparison that came to `held` among those whose truth is that of

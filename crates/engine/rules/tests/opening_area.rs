@@ -230,6 +230,11 @@ fn a_wall_whose_openings_do_not_make_up_gross_less_net_is_found() {
         .map(|id| id.local_id.as_str())
         .collect();
     assert_eq!(related, ["o1", "o2"]);
+    // 0.4 m² apart, and 0.01 m² and their rounding allowed (#680).
+    let compared = evaluation.findings()[0].comparison.as_ref().unwrap();
+    assert!((compared.value.lower.get() - 0.4).abs() < 1e-9);
+    let most = compared.at_most.as_ref().unwrap();
+    assert!((most.amount.lower.get() - 0.01).abs() < 1e-6, "{most:?}");
     // A round opening counts with its exact area: π × 0.5² ≈ 0.785 m².
     let model = opening(
         wall(Some(15.0 - std::f64::consts::FRAC_PI_4)),

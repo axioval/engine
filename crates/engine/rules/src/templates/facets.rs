@@ -136,10 +136,12 @@ struct Constraints<'r> {
     /// Whether numeric literals compared with a quantity are in the
     /// coherent SI unit of its dimension.
     si_units: bool,
+    /// The parameters stating them.
+    names: Option<&'r FacetParameters>,
 }
 
 impl<'r> Constraints<'r> {
-    fn read(rule: &'r CompiledRule, names: &FacetParameters) -> Result<Self, String> {
+    fn read(rule: &'r CompiledRule, names: &'r FacetParameters) -> Result<Self, String> {
         let text = |name: &str| match rule.parameters.get(name) {
             Some(ParameterValue::String { value }) => Some(value.as_str()),
             _ => None,
@@ -153,6 +155,7 @@ impl<'r> Constraints<'r> {
             _ => None,
         };
         let constraints = Self {
+            names: Some(names),
             data_type: text(names.data_type),
             values: list(names.values),
             patterns: list(names.patterns),
@@ -339,12 +342,17 @@ fn check_exact(
             let property = resolved.property();
             match judge(property, &subject, constraints) {
                 Verdict::Meets => {}
-                Verdict::Fails(message) => evaluation.push_finding(finding(
-                    rule,
-                    object,
-                    message,
-                    property.evidence.clone().into_iter().collect(),
-                )),
+                Verdict::Fails(message) => {
+                    let mut found = finding(
+                        rule,
+                        object,
+                        message,
+                        property.evidence.clone().into_iter().collect(),
+                    );
+                    found.comparison =
+                        out_of_bounds(&property.value, compared(set, name), constraints);
+                    evaluation.push_finding(found);
+                }
                 Verdict::Inapplicable(reason, message) => {
                     evaluation.push_object_not_evaluated(object.id.clone(), reason, message);
                 }
@@ -467,7 +475,13 @@ fn check_matched(
             Verdict::Fails(message) => {
                 let mut evidence = vec![enumeration.evidence().clone()];
                 evidence.extend(property.evidence.iter().cloned());
-                evaluation.push_finding(finding(rule, object, message, evidence));
+                let mut found = finding(rule, object, message, evidence);
+                found.comparison = out_of_bounds(
+                    &property.value,
+                    compared(Some(&property.property_set), &property.name),
+                    constraints,
+                );
+                evaluation.push_finding(found);
             }
             Verdict::Inapplicable(reason, message) => {
                 evaluation.push_object_not_evaluated(object.id.clone(), reason, message);
@@ -1022,6 +1036,60 @@ fn bounds(number: Number, actual: f64, constraints: &Constraints<'_>) -> Verdict
         }
     }
     Verdict::Meets
+}
+
+/// The bounds a number fails, as data; `None` where it fails anything else.
+fn out_of_bounds(
+    value: &PropertyValue,
+    compared: axioval_ir::Compared,
+    constraints: &Constraints<'_>,
+) -> Option<Box<axioval_ir::Comparison>> {
+    #[allow(clippy::cast_precision_loss)]
+    let (number, actual) = match value {
+        PropertyValue::Integer(actual) => (Number::Integer(*actual), *actual as f64),
+        PropertyValue::Decimal(actual) => (Number::Decimal, *actual),
+        PropertyValue::Quantity { value, .. } if constraints.si_units => (Number::Decimal, *value),
+        _ => return None,
+    };
+    if !constraints.values.is_empty()
+        || !matches!(bounds(number, actual, constraints), Verdict::Fails(_))
+    {
+        return None;
+    }
+    let names = constraints.names?;
+    let stated = |inclusive: Option<&str>, exclusive: Option<&str>, names: [&'static str; 2]| {
+        let (literal, open, name) = match (inclusive, exclusive) {
+            (Some(literal), None) => (literal, false, names[0]),
+            (None, Some(literal)) => (literal, true, names[1]),
+            (None, None) => return Some(None),
+            // Two bounds on one side: which one failed is not told apart.
+            (Some(_), Some(_)) => return None,
+        };
+        let bound = parse_double(literal)?;
+        Some(Some(((bound, bound), open, Some(name))))
+    };
+    crate::support::held_to(
+        compared,
+        value,
+        stated(
+            constraints.min_inclusive,
+            constraints.min_exclusive,
+            [names.min_inclusive, names.min_exclusive],
+        )?,
+        stated(
+            constraints.max_inclusive,
+            constraints.max_exclusive,
+            [names.max_inclusive, names.max_exclusive],
+        )?,
+    )
+}
+
+/// A property as a finding names what it compared.
+fn compared(set: Option<&str>, name: &str) -> axioval_ir::Compared {
+    axioval_ir::Compared::Property {
+        property_set: set.map(Into::into),
+        property: name.into(),
+    }
 }
 
 /// `x == v` in IDS: `v - |v|ε - ε <= x <= v + |v|ε + ε`.

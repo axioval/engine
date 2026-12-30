@@ -81,6 +81,35 @@ fn each_compares_every_candidate_with_a_constant() {
     // c3 (1) in r1 and c4 (0.75) in r2 are too wide.
     assert_eq!(flagged(&evaluation), ["r1", "r2"]);
     assert!(evaluation.not_evaluated_outcomes().is_empty());
+    let compared = serde_json::to_value(&evaluation.findings()[0].comparison).unwrap();
+    assert_eq!(compared["compared"]["property"], "Width");
+    assert_eq!(compared["value"]["lower"], 1.0);
+    assert_eq!(compared["atMost"]["amount"]["lower"], 0.6);
+    assert_eq!(compared["atMost"]["parameter"], "target_number");
+}
+
+/// A range names the parameter of each bound, a sum what it is of (#680).
+#[test]
+fn a_range_and_a_sum_state_what_they_compared() {
+    let of = |quantifier: &str, operator: &str, bounds: Vec<(&'static str, ParameterValue)>| {
+        let mut parameters = vec![("compared_property", property(Some("Pset"), "Width"))];
+        parameters.extend(bounds);
+        let evaluation = compare(rooms(), quantifier, operator, parameters);
+        serde_json::to_value(&evaluation.findings()[0].comparison).unwrap()
+    };
+    let range = of(
+        "each",
+        "between",
+        vec![
+            ("minimum_number", number(0.1)),
+            ("maximum_number", number(0.6)),
+        ],
+    );
+    assert_eq!(range["atLeast"]["parameter"], "minimum_number", "{range}");
+    assert_eq!(range["atMost"]["parameter"], "maximum_number", "{range}");
+    let sum = of("sum", "greater", vec![("target_number", number(100.0))]);
+    assert_eq!(sum["compared"]["function"], "sum", "{sum}");
+    assert_eq!(sum["atLeast"]["exclusive"], true, "{sum}");
 }
 
 /// Numbers compare through the one comparison every rule uses: a signed

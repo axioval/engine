@@ -855,6 +855,12 @@ mod consistent {
         );
         assert_eq!(evaluation.findings()[0].related.len(), 2);
         assert!(evaluation.not_evaluated_outcomes().is_empty());
+        // As far from the median as the tolerance allows (#680).
+        let compared = evaluation.findings()[0].comparison.as_ref().unwrap();
+        let most = compared.at_most.as_ref().unwrap();
+        assert!((compared.value.lower.get() - 0.26).abs() < 1e-12);
+        assert!((most.amount.lower.get() - 0.2415).abs() < 1e-12);
+        assert_eq!(most.amount.unit.as_deref(), Some("m"));
     }
 
     #[test]

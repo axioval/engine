@@ -226,6 +226,39 @@ fn patterns_and_lengths_apply_to_text() {
     )));
 }
 
+/// A number out of its bounds states them as data; a value that fails
+/// anything else compares nothing (#680).
+#[test]
+fn a_number_out_of_bounds_states_what_it_was_held_to() {
+    let property = |value| {
+        let evidence = Evidence::exact(source(), "native P.Code");
+        Some(
+            Property::new("P", "Code", value)
+                .unwrap()
+                .with_evidence(evidence),
+        )
+    };
+    let of = |value, parameters: &[(&str, ParameterValue)]| {
+        let evaluation = evaluation(property(value), parameters);
+        serde_json::to_value(&evaluation.findings()[0].comparison).unwrap()
+    };
+    let compared = of(
+        PropertyValue::Integer(42),
+        &[text("min_inclusive", "1"), text("max_exclusive", "42")],
+    );
+    assert_eq!(
+        compared,
+        serde_json::json!({
+            "compared": {"kind": "property", "propertySet": "P", "property": "Code"},
+            "value": {"lower": 42.0, "upper": 42.0},
+            "atLeast": {"amount": {"lower": 1.0, "upper": 1.0}, "parameter": "min_inclusive"},
+            "atMost": {"amount": {"lower": 42.0, "upper": 42.0}, "exclusive": true,
+                       "parameter": "max_exclusive"},
+        })
+    );
+    assert!(of(PropertyValue::Integer(42), &[values(&["41"])]).is_null());
+}
+
 #[test]
 fn booleans_take_true_false_one_and_zero() {
     let value = Some(PropertyValue::Boolean(false));

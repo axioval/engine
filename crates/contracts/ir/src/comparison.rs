@@ -3,6 +3,7 @@
 
 use std::cmp::Ordering;
 use std::hash::{Hash, Hasher};
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
@@ -78,14 +79,14 @@ pub struct Amount {
     /// Its unit as messages write it (`m`, `m²`, `rad`), none for a plain
     /// number.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unit: Option<String>,
+    pub unit: Option<Arc<str>>,
 }
 
 impl Amount {
     /// The amount from `lower` to `upper`; `None` where either is not
     /// finite.
     #[must_use]
-    pub fn new(lower: f64, upper: f64, unit: Option<String>) -> Option<Self> {
+    pub fn new(lower: f64, upper: f64, unit: Option<Arc<str>>) -> Option<Self> {
         Some(Self {
             lower: Figure::new(lower)?,
             upper: Figure::new(upper)?,
@@ -104,28 +105,28 @@ impl Amount {
 )]
 pub enum Compared {
     /// A measured value, as the rule names it with its parameters.
-    Measured { name: String },
+    Measured { name: Box<str> },
     /// A property the source states.
     Property {
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        property_set: Option<String>,
-        property: String,
+        property_set: Option<Box<str>>,
+        property: Box<str>,
     },
     /// A field of a member of a measured list; `list` where the comparison
     /// chose the member itself.
     Field {
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        list: Option<String>,
-        field: String,
+        list: Option<Box<str>>,
+        field: Box<str>,
     },
     /// How many objects or members there are.
     Count,
     /// What a function makes of a value of each member.
     Aggregate { function: AggregateFunction },
     /// A parameter of the rule.
-    Parameter { name: String },
+    Parameter { name: Box<str> },
     /// A value the rule derives.
-    Derived { name: String },
+    Derived { name: Box<str> },
     /// Computed from several of these.
     Computed,
 }
@@ -140,32 +141,60 @@ pub struct Limit {
     pub exclusive: bool,
     /// The rule's parameter that states it, where it is one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub parameter: Option<String>,
+    pub parameter: Option<Box<str>>,
 }
 
 /// A value and the limit it fails or may fail, or both ends of the range.
+///
+/// A report holds one for each finding, and the findings of a rule mostly
+/// compare one thing with one limit: they share both ([`Self::share`]).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Comparison {
     /// What was compared.
-    pub compared: Compared,
+    pub compared: Arc<Compared>,
     /// Its value.
     pub value: Amount,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub at_least: Option<Limit>,
+    pub at_least: Option<Arc<Limit>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub at_most: Option<Limit>,
+    pub at_most: Option<Arc<Limit>>,
 }
 
 impl Comparison {
+    /// Takes over every part that is the same in `other`, so that both hold
+    /// it once.
+    pub fn share(&mut self, other: &Self) {
+        fn one<T: PartialEq + ?Sized>(own: &mut Arc<T>, other: &Arc<T>) {
+            if !Arc::ptr_eq(own, other) && own == other {
+                *own = Arc::clone(other);
+            }
+        }
+        one(&mut self.compared, &other.compared);
+        if let (Some(own), Some(other)) = (&mut self.value.unit, &other.value.unit) {
+            one(own, other);
+        }
+        for (own, other) in [
+            (&mut self.at_least, &other.at_least),
+            (&mut self.at_most, &other.at_most),
+        ] {
+            if let (Some(own), Some(other)) = (own, other) {
+                one(own, other);
+            }
+        }
+    }
+
     /// The comparison that holds exactly where this one does not: what a rule
     /// asks for that lets none of its members do this. `None` for a range,
     /// whose contrary is no range.
     #[must_use]
     pub fn contrary(self) -> Option<Self> {
-        let turned = |limit: Limit| Limit {
-            exclusive: !limit.exclusive,
-            ..limit
+        let turned = |limit: Arc<Limit>| {
+            let limit = Arc::unwrap_or_clone(limit);
+            Arc::new(Limit {
+                exclusive: !limit.exclusive,
+                ..limit
+            })
         };
         let (at_least, at_most) = match (self.at_least, self.at_most) {
             (Some(least), None) => (None, Some(turned(least))),
@@ -257,7 +286,7 @@ impl Amount {
             format!("{lower}..{upper}")
         };
         match &self.unit {
-            Some(unit) => [&number, unit.as_str()].join(" "),
+            Some(unit) => [number.as_str(), unit].join(" "),
             None => number,
         }
     }
@@ -270,7 +299,7 @@ impl DecidingMember {
             parts.extend(self.objects.first().map(ToString::to_string));
         }
         if let Some(comparison) = &self.comparison {
-            let bound = |limit: &Option<Limit>, signs: [&str; 2]| {
+            let bound = |limit: &Option<Arc<Limit>>, signs: [&str; 2]| {
                 limit.as_ref().map(|limit| {
                     let sign = signs[usize::from(limit.exclusive)];
                     [sign, &limit.amount.shown(locale)].join(" ")
@@ -370,11 +399,11 @@ mod tests {
     #[test]
     fn a_comparison_tells_how_much_is_missing_and_reads_back() {
         let mut comparison = Comparison {
-            compared: Compared::Measured {
+            compared: Arc::new(Compared::Measured {
                 name: "door_clear_width".into(),
-            },
+            }),
             value: Amount::new(0.75, 0.8125, Some("m".into())).unwrap(),
-            at_least: Some(limit(0.875)),
+            at_least: Some(Arc::new(limit(0.875))),
             at_most: None,
         };
         let missing = comparison.missing().unwrap();
@@ -385,12 +414,22 @@ mod tests {
             serde_json::from_str::<Comparison>(&text).unwrap(),
             comparison
         );
+        // Another finding of the rule holds what is the same once.
+        let mut next = serde_json::from_str::<Comparison>(&text).unwrap();
+        next.value = Amount::new(0.5, 0.5, Some("m".into())).unwrap();
+        next.share(&comparison);
+        assert!(Arc::ptr_eq(&next.compared, &comparison.compared));
+        assert!(Arc::ptr_eq(
+            next.at_least.as_ref().unwrap(),
+            comparison.at_least.as_ref().unwrap()
+        ));
+        assert_eq!(next.value.lower.get(), 0.5);
         // It may just meet its limit; then it surely does.
-        comparison.at_least = Some(limit(0.8));
+        comparison.at_least = Some(Arc::new(limit(0.8)));
         assert_eq!(comparison.missing().unwrap().lower.get(), 0.0);
-        comparison.at_least = Some(limit(0.75));
+        comparison.at_least = Some(Arc::new(limit(0.75)));
         assert_eq!(comparison.missing(), None);
-        comparison.at_most = Some(limit(0.5));
+        comparison.at_most = Some(Arc::new(limit(0.5)));
         assert_eq!(comparison.missing().unwrap().lower.get(), 0.25);
     }
 
@@ -405,12 +444,12 @@ mod tests {
                 value: Some("false".into()),
                 not_evaluated: None,
                 comparison: Some(Comparison {
-                    compared: Compared::Field {
+                    compared: Arc::new(Compared::Field {
                         list: None,
                         field: "guarded_height".into(),
-                    },
+                    }),
                     value: Amount::new(0.899_999_999_9, 0.9, Some("m".into())).unwrap(),
-                    at_least: Some(limit(1.0)),
+                    at_least: Some(Arc::new(limit(1.0))),
                     at_most: None,
                 }),
                 key: None,

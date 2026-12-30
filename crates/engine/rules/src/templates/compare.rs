@@ -298,12 +298,12 @@ impl Bound {
             _ => return None,
         };
         let (lower, upper, dimension) = crate::support::number_bounds(actual?)?;
-        let unit = dimension.map(|dimension| Unit::of(Some(dimension)).to_string());
-        let limit = axioval_ir::Limit {
+        let unit = dimension.map(|dimension| Unit::of(Some(dimension)).to_string().into());
+        let limit = std::sync::Arc::new(axioval_ir::Limit {
             amount: axioval_ir::Amount::new(bound, bound, unit.clone())?,
             exclusive: matches!(order, Order::Less | Order::Greater),
-            parameter: self.parameter.map(str::to_owned),
-        };
+            parameter: self.parameter.map(Into::into),
+        });
         let (at_least, at_most) = match order {
             Order::Equal => (Some(limit.clone()), Some(limit)),
             Order::Greater | Order::GreaterOrEqual => (Some(limit), None),
@@ -311,7 +311,7 @@ impl Bound {
             Order::NotEqual => return None,
         };
         Some(axioval_ir::Comparison {
-            compared,
+            compared: std::sync::Arc::new(compared),
             value: axioval_ir::Amount::new(lower, upper, unit)?,
             at_least,
             at_most,

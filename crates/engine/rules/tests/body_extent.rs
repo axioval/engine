@@ -1105,3 +1105,28 @@ mod as_expressions {
         }
     }
 }
+
+/// The findings of a rule hold what they compared alike once.
+#[test]
+fn findings_share_the_limit_they_were_held_to() {
+    let (model, frames, boxes) = walls();
+    let evaluation = run(
+        model,
+        frames,
+        boxes,
+        vec![("axis", string("forward")), ("minimum", length(0.26))],
+    );
+    let [first, second] = evaluation.findings() else {
+        panic!("two findings expected");
+    };
+    let limit = |finding: &axioval_ir::Finding| {
+        let compared = finding.comparison.as_ref().unwrap();
+        (
+            std::sync::Arc::clone(&compared.compared),
+            std::sync::Arc::clone(compared.at_least.as_ref().unwrap()),
+        )
+    };
+    let (first, second) = (limit(first), limit(second));
+    assert!(std::sync::Arc::ptr_eq(&first.0, &second.0));
+    assert!(std::sync::Arc::ptr_eq(&first.1, &second.1));
+}

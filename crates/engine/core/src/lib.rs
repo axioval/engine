@@ -568,7 +568,10 @@ impl CapabilityEvaluation {
     /// its not-evaluated outcomes and its tables.
     pub fn absorb(&mut self, other: Self) {
         let offset = self.findings.len();
-        self.findings.extend(other.findings);
+        self.findings.reserve(other.findings.len());
+        for finding in other.findings {
+            self.hold(finding);
+        }
         self.graded.extend(
             other
                 .graded
@@ -621,6 +624,18 @@ impl CapabilityEvaluation {
     /// Adds a conclusive finding, about an object, a source or the project
     /// as its [`Scope`] says.
     pub fn push_finding(&mut self, finding: Finding) {
+        self.hold(finding);
+    }
+    /// Holds `finding`, what it compared shared with the finding before it
+    /// where that is the same: the findings of a rule mostly hold one thing
+    /// to one limit.
+    fn hold(&mut self, mut finding: Finding) {
+        if let Some(made) = &mut finding.comparison
+            && let Some(last) = self.findings.last()
+            && let Some(last) = &last.comparison
+        {
+            made.share(last);
+        }
         self.findings.push(finding);
     }
     /// Adds a finding of a value missing its bound by `deviation`, so a rule
@@ -628,7 +643,7 @@ impl CapabilityEvaluation {
     /// severity otherwise; the deviation is never reported.
     pub fn push_graded_finding(&mut self, finding: Finding, deviation: Deviation) {
         self.graded.push((self.findings.len(), deviation));
-        self.findings.push(finding);
+        self.hold(finding);
     }
     /// Adds a finding, graded when `deviation` is known.
     pub fn push_finding_deviating(&mut self, finding: Finding, deviation: Option<Deviation>) {

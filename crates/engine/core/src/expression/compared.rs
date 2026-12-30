@@ -11,7 +11,7 @@ pub fn amount(value: &Value) -> Option<Amount> {
     let Value::Number { value, unit } = value else {
         return None;
     };
-    let named = (!unit.is_plain()).then(|| unit.to_string());
+    let named = (!unit.is_plain()).then(|| unit.to_string().into());
     Amount::new(value.lower, value.upper, named)
 }
 
@@ -34,22 +34,26 @@ pub fn read(expression: &Expression) -> Compared {
             ..
         } => match property_set.as_deref() {
             Some(axioval_ir::MEASURED_SET) => Compared::Measured {
-                name: property.clone(),
+                name: property.as_str().into(),
             },
             Some(axioval_ir::MEMBER_SET) => Compared::Field {
                 list: None,
-                field: property.clone(),
+                field: property.as_str().into(),
             },
             Some(axioval_ir::VALUE_SET) => Compared::Derived {
-                name: property.clone(),
+                name: property.as_str().into(),
             },
             _ => Compared::Property {
-                property_set: property_set.clone(),
-                property: property.clone(),
+                property_set: property_set.as_deref().map(Into::into),
+                property: property.as_str().into(),
             },
         },
-        Expression::Parameter { name, .. } => Compared::Parameter { name: name.clone() },
-        Expression::Derived { name, .. } => Compared::Derived { name: name.clone() },
+        Expression::Parameter { name, .. } => Compared::Parameter {
+            name: name.as_str().into(),
+        },
+        Expression::Derived { name, .. } => Compared::Derived {
+            name: name.as_str().into(),
+        },
         Expression::Aggregate { function, .. } => {
             if *function == axioval_ir::contract::AggregateFunction::Count {
                 Compared::Count
@@ -106,11 +110,11 @@ pub(super) fn compare(
         _ => None,
     }?;
     let of = |exclusive: Option<bool>| match exclusive {
-        Some(exclusive) => limit(bound, exclusive).map(Some),
+        Some(exclusive) => limit(bound, exclusive).map(|limit| Some(std::sync::Arc::new(limit))),
         None => Some(None),
     };
     Some(Comparison {
-        compared: read(value.0),
+        compared: std::sync::Arc::new(read(value.0)),
         value: amount(value.1)?,
         at_least: of(least)?,
         at_most: of(most)?,
@@ -125,9 +129,9 @@ pub(super) fn between(
     (high, high_inclusive): ((&Expression, &Value), bool),
 ) -> Option<Comparison> {
     Some(Comparison {
-        compared: read(operand.0),
+        compared: std::sync::Arc::new(read(operand.0)),
         value: amount(operand.1)?,
-        at_least: Some(limit(low, !low_inclusive)?),
-        at_most: Some(limit(high, !high_inclusive)?),
+        at_least: Some(std::sync::Arc::new(limit(low, !low_inclusive)?)),
+        at_most: Some(std::sync::Arc::new(limit(high, !high_inclusive)?)),
     })
 }

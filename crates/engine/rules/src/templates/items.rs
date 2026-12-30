@@ -140,11 +140,11 @@ impl<'p, 't> Scope<'_, 'p, 't> {
                 _ => None,
             }
         };
-        let list = || self.items.list.split(';').next().map(str::to_owned);
+        let list = || self.items.list.split(';').next().map(Into::into);
         ranged_comparison(
             field.map_or(Compared::Count, |field| Compared::Field {
                 list: list(),
-                field: field.to_owned(),
+                field: field.into(),
             }),
             value,
             (minimum, stating(at_least)),

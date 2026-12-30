@@ -364,24 +364,25 @@ impl Judge<'_, '_> {
         let Field::Number(measured) = field(member, value) else {
             return None;
         };
-        let unit = dimension(member, value).map(|dimension| Unit::of(Some(dimension)).to_string());
-        let limit = Some(Limit {
+        let unit =
+            dimension(member, value).map(|dimension| Unit::of(Some(dimension)).to_string().into());
+        let limit = Some(std::sync::Arc::new(Limit {
             amount: Amount::new(span.0, span.1, unit.clone())?,
             exclusive: matches!(order, PairOrder::AtMost | PairOrder::AtLeast),
             parameter: match bound {
-                Bound::Operand(Operand::Parameter(name)) => Some(name.to_owned()),
+                Bound::Operand(Operand::Parameter(name)) => Some(name.into()),
                 _ => None,
             },
-        });
+        }));
         let (at_least, at_most) = match order {
             PairOrder::Below | PairOrder::AtMost => (limit, None),
             PairOrder::Above | PairOrder::AtLeast => (None, limit),
         };
         Some(Comparison {
-            compared: Compared::Field {
-                list: self.pairs.list.split(';').next().map(str::to_owned),
-                field: value.to_owned(),
-            },
+            compared: std::sync::Arc::new(Compared::Field {
+                list: self.pairs.list.split(';').next().map(Into::into),
+                field: value.into(),
+            }),
             value: Amount::new(measured.0, measured.1, unit)?,
             at_least,
             at_most,

@@ -1901,22 +1901,22 @@ fn ranged_comparison(
     unit: Option<&str>,
 ) -> Option<Comparison> {
     let amount =
-        |(lower, upper): (f64, f64)| axioval_ir::Amount::new(lower, upper, unit.map(str::to_owned));
+        |(lower, upper): (f64, f64)| axioval_ir::Amount::new(lower, upper, unit.map(Into::into));
     let limit = |(bound, parameter): (Option<(f64, f64)>, Option<&str>)| match bound {
         None => Some(None),
         Some(bound) => amount(bound).map(|amount| {
-            Some(axioval_ir::Limit {
+            Some(Arc::new(axioval_ir::Limit {
                 amount,
                 exclusive: false,
-                parameter: parameter.map(str::to_owned),
-            })
+                parameter: parameter.map(Into::into),
+            }))
         }),
     };
     if minimum.0.is_none() && maximum.0.is_none() {
         return None;
     }
     Some(Comparison {
-        compared,
+        compared: Arc::new(compared),
         value: amount((lower, upper))?,
         at_least: limit(minimum)?,
         at_most: limit(maximum)?,

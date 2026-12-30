@@ -86,6 +86,32 @@ instance (axioval/mcs#11):
 - Fixing binds instances only. Another definition, a fork under a new id,
   may change the default or leave the parameter unfixed.
 
+A fixed requirement can leave to the rule what it asks about. In an
+expression, and in the selectors within it, `@name` stands for a parameter of
+the definition:
+
+- `{"kind": "property", "property": "@load"}` reads the property a
+  `propertyReference` parameter names, a measured value included, and a property
+  selector tests it,
+- `{"kind": "entityType", "objectType": "@served"}` selects what a `selector`
+  parameter selects,
+- a step `"@way"` of a `path` is the steps of a `stringList` parameter.
+
+```json
+{"kind": "aggregate", "function": "sum",
+ "over": {"kind": "path", "path": ["@way"]},
+ "where": {"kind": "entityType", "objectType": "@served"},
+ "value": {"kind": "property", "property": "@load"}}
+```
+
+The compiler puts the rule's values in place of the names before it checks
+types, units and concepts, so a rule is refused for what it really asks. An
+optional parameter a rule leaves out reads as `null` and selects nothing, a table
+left out gives `null`, and an argument `key=@name` of a measured name is left out
+with it; a path must be stated. A name of no parameter, or of one of another kind, fails
+compilation with `InvalidExpression` at its place. A package that writes such a
+name states format version 0.3.0.
+
 `fixed` is omitted when false, so packages that fix nothing read and write
 exactly as before; a stated `false` reads as the default. The authoring
 catalogue lists each package's definitions with the flag, so an editor

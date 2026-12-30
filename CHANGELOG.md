@@ -43,6 +43,12 @@ All notable changes are documented here. This project follows Semantic Versionin
   Hosts answer `TerrainService::measure_gap`, which refuses by default (#637).
 - `bends` lists the bends and corners of a pipe, a cable or a bar with their radius,
   angle and the straight lengths beside them (#657).
+- An aggregate ranges over the objects a measured member names, `{"kind": "member",
+  "field": "other"}`, so a rule reads the spaces a route passes or the element a layer
+  meets (#666).
+- An expression reads the property, ranges over the objects and walks the path its rule
+  states: `@name` in place of a property, an object type or a step of a path names a
+  parameter of the definition, so one template serves any of them (#665).
 - A draft's diagnostics can be had in German: `DraftValidation::word`, and
   `axioval validate --locale de` or a served request's `locale` (#663).
 - The catalogue labels every parameter of a measured value or list and every option of a

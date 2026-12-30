@@ -1033,6 +1033,7 @@ impl<'a> ObjectLeaves<'a> {
                     .collect()
             }
             AggregateSource::Measured { .. } => Err("measured members are no objects".into()),
+            AggregateSource::Member { field } => self.named_by_member(field),
             AggregateSource::Selector { selector } => {
                 let mut candidates = Vec::new();
                 for object in context.project.objects() {
@@ -1045,6 +1046,28 @@ impl<'a> ObjectLeaves<'a> {
                 }
                 Ok(candidates)
             }
+        }
+    }
+
+    /// The objects a field of the measured member in scope names.
+    fn named_by_member(&self, field: &str) -> Result<Vec<Candidate<'a>>, String> {
+        let member = self.fields.ok_or_else(|| {
+            message!(
+                "`{field}` is a field of a measured member, and none is in scope here",
+                field
+            )
+        })?;
+        match member.fields.get(field) {
+            Some(MemberValue::Objects { objects }) => objects
+                .iter()
+                .map(|id| {
+                    object_by_id(self.context, id)
+                        .map(|object| (object, true, member.evidence.clone()))
+                        .ok_or_else(|| message!("member {id} is not in the run", id))
+                })
+                .collect(),
+            Some(MemberValue::Undecided { why }) => Err(why.clone()),
+            _ => Err(message!("the member's `{field}` names no objects", field)),
         }
     }
 

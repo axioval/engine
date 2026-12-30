@@ -124,6 +124,26 @@
             "name"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The objects a field of the measured member in scope names, such as the space a leg of a route leads over: only within the `value` of an aggregate over a measured list. Each of them is in scope inside.",
+          "properties": {
+            "field": {
+              "description": "The field that names objects.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "member",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "field"
+          ],
+          "type": "object",
+          "x-since": "0.3.0"
         }
       ]
     },
@@ -551,6 +571,11 @@
           "description": "Present with a value: the `not-empty` presence of `property-requirements`. An absent value is not a value."
         }
       ],
+      "type": "string"
+    },
+    "ConceptReference": {
+      "description": "The id of a concept, or `@` and the name of a parameter of the rule that stands for it.",
+      "pattern": "^(?:@[A-Za-z_][A-Za-z0-9_.-]*|[a-z][a-z0-9+.-]*:.+)$",
       "type": "string"
     },
     "Date": {
@@ -5311,8 +5336,8 @@
               "type": "string"
             },
             "objectType": {
-              "$ref": "#/$defs/QualifiedId",
-              "description": "The id of the object type."
+              "$ref": "#/$defs/ConceptReference",
+              "description": "The id of the object type, or `@name` for what the rule's `selector` parameter `name` selects (since 0.3.0)."
             }
           },
           "required": [
@@ -6301,6 +6326,11 @@
     }
   ],
   "title": "Axioval Model Checking Specification",
+  "x-parameter-references": {
+    "objectType": "0.3.0",
+    "path": "0.3.0",
+    "property": "0.3.0"
+  },
   "x-reserved-sets": {
     "axioval:supplied": "0.3.0"
   },

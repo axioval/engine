@@ -173402,6 +173402,40 @@
           "text": "Die Glieder, die eingebauter Code am betrachteten Objekt misst, nach einer Liste gemessener Glieder; der Wert liest ihre Felder in `axioval:member`."
         }
       ]
+    },
+    {
+      "kind": "member",
+      "fields": [
+        {
+          "name": "field",
+          "kind": {
+            "type": "name",
+            "refers": "label"
+          },
+          "required": true
+        }
+      ],
+      "takesWhere": true,
+      "label": [
+        {
+          "language": "en",
+          "text": "Objects of the member"
+        },
+        {
+          "language": "de",
+          "text": "Objekte des Glieds"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "The objects a field of the measured member in scope names, such as the space a leg of a route leads over; only within the value of an aggregate over measured members."
+        },
+        {
+          "language": "de",
+          "text": "Die Objekte, die ein Feld des betrachteten gemessenen Glieds nennt, etwa der Raum, durch den ein Abschnitt eines Wegs führt; nur im Wert eines Aggregats über gemessene Glieder."
+        }
+      ]
     }
   ],
   "slopeForms": [

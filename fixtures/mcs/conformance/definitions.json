@@ -1109,6 +1109,214 @@
       "valid": true,
       "needs": "0.1.0",
       "digests": ["sha256:ab2cfee9af867a5f847fe2e4e0a7009a3cdd19fdc12e1e12453d8f06bebee262"]
+    },
+    {
+      "id": "definitions-14",
+      "title": "A fixed requirement leaves the property, the objects and the path to the rule",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.3.0",
+              "package": {
+                "id": "axioval:example.fixed-parameter",
+                "name": {"default": "Fixed parameter"},
+                "version": "0.1.0",
+                "description": {"default": "A template that fixes its logic and leaves a value to instances."}
+              },
+              "properties": {
+                "axioval:example.width": {
+                  "id": "axioval:example.width",
+                  "name": {"default": "Width"},
+                  "valueKind": "number",
+                  "externalNames": [{"typeSystem": "ifc:4x3", "name": "Width"}]
+                }
+              },
+              "definitions": {
+                "axioval:example.minimum-width": {
+                  "id": "axioval:example.minimum-width",
+                  "name": {"default": "Minimum width"},
+                  "capability": "axioval:capability.expression",
+                  "parameters": {
+                    "requirement": {
+                      "id": "requirement",
+                      "name": {"default": "Requirement"},
+                      "kind": "expression",
+                      "defaultValue": {
+                        "type": "expression",
+                        "value": {
+                          "kind": "compare",
+                          "operator": "lessThanOrEquals",
+                          "left": {
+                            "kind": "aggregate",
+                            "function": "sum",
+                            "over": {"kind": "path", "path": ["@way"]},
+                            "where": {"kind": "entityType", "objectType": "@served"},
+                            "value": {"kind": "property", "property": "@load"}
+                          },
+                          "right": {"kind": "parameter", "name": "minimum"}
+                        }
+                      },
+                      "fixed": true
+                    },
+                    "minimum": {"id": "minimum", "name": {"default": "Minimum"}, "kind": "number"},
+                    "deviation": {"id": "deviation", "name": {"default": "Deviation"}, "kind": "expression", "required": false},
+                    "message": {"id": "message", "name": {"default": "Message"}, "kind": "string", "required": false},
+                    "load": {"id": "load", "name": {"default": "Load"}, "kind": "propertyReference"},
+                    "served": {"id": "served", "name": {"default": "Served"}, "kind": "selector"},
+                    "way": {"id": "way", "name": {"default": "Way"}, "kind": "stringList"}
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": ["sha256:bfb7bf202094290ff83e7d6573e78c9735dbea7824f7159a9789f14fcdfe13b4"]
+    },
+    {
+      "id": "definitions-15",
+      "title": "`@name` in place of a property needs a later version",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.2.0",
+              "package": {
+                "id": "axioval:example.fixed-parameter",
+                "name": {"default": "Fixed parameter"},
+                "version": "0.1.0",
+                "description": {"default": "A template that fixes its logic and leaves a value to instances."}
+              },
+              "properties": {
+                "axioval:example.width": {
+                  "id": "axioval:example.width",
+                  "name": {"default": "Width"},
+                  "valueKind": "number",
+                  "externalNames": [{"typeSystem": "ifc:4x3", "name": "Width"}]
+                }
+              },
+              "definitions": {
+                "axioval:example.minimum-width": {
+                  "id": "axioval:example.minimum-width",
+                  "name": {"default": "Minimum width"},
+                  "capability": "axioval:capability.expression",
+                  "parameters": {
+                    "requirement": {
+                      "id": "requirement",
+                      "name": {"default": "Requirement"},
+                      "kind": "expression",
+                      "defaultValue": {
+                        "type": "expression",
+                        "value": {
+                          "kind": "compare",
+                          "operator": "lessThanOrEquals",
+                          "left": {
+                            "kind": "aggregate",
+                            "function": "sum",
+                            "over": {"kind": "path", "path": ["IfcRelAggregates"]},
+                            "where": {"kind": "entityType", "objectType": "axioval:example.wall"},
+                            "value": {"kind": "property", "property": "@load"}
+                          },
+                          "right": {"kind": "parameter", "name": "minimum"}
+                        }
+                      },
+                      "fixed": true
+                    },
+                    "minimum": {"id": "minimum", "name": {"default": "Minimum"}, "kind": "number"},
+                    "deviation": {"id": "deviation", "name": {"default": "Deviation"}, "kind": "expression", "required": false},
+                    "message": {"id": "message", "name": {"default": "Message"}, "kind": "string", "required": false},
+                    "load": {"id": "load", "name": {"default": "Load"}, "kind": "propertyReference"},
+                    "served": {"id": "served", "name": {"default": "Served"}, "kind": "selector"},
+                    "way": {"id": "way", "name": {"default": "Way"}, "kind": "stringList"}
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "definitions-16",
+      "title": "`@` without a name",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.3.0",
+              "package": {
+                "id": "axioval:example.fixed-parameter",
+                "name": {"default": "Fixed parameter"},
+                "version": "0.1.0",
+                "description": {"default": "A template that fixes its logic and leaves a value to instances."}
+              },
+              "properties": {
+                "axioval:example.width": {
+                  "id": "axioval:example.width",
+                  "name": {"default": "Width"},
+                  "valueKind": "number",
+                  "externalNames": [{"typeSystem": "ifc:4x3", "name": "Width"}]
+                }
+              },
+              "definitions": {
+                "axioval:example.minimum-width": {
+                  "id": "axioval:example.minimum-width",
+                  "name": {"default": "Minimum width"},
+                  "capability": "axioval:capability.expression",
+                  "parameters": {
+                    "requirement": {
+                      "id": "requirement",
+                      "name": {"default": "Requirement"},
+                      "kind": "expression",
+                      "defaultValue": {
+                        "type": "expression",
+                        "value": {
+                          "kind": "compare",
+                          "operator": "lessThanOrEquals",
+                          "left": {
+                            "kind": "aggregate",
+                            "function": "sum",
+                            "over": {"kind": "path", "path": ["@way"]},
+                            "where": {"kind": "entityType", "objectType": "@"},
+                            "value": {"kind": "property", "property": "@load"}
+                          },
+                          "right": {"kind": "parameter", "name": "minimum"}
+                        }
+                      },
+                      "fixed": true
+                    },
+                    "minimum": {"id": "minimum", "name": {"default": "Minimum"}, "kind": "number"},
+                    "deviation": {"id": "deviation", "name": {"default": "Deviation"}, "kind": "expression", "required": false},
+                    "message": {"id": "message", "name": {"default": "Message"}, "kind": "string", "required": false},
+                    "load": {"id": "load", "name": {"default": "Load"}, "kind": "propertyReference"},
+                    "served": {"id": "served", "name": {"default": "Served"}, "kind": "selector"},
+                    "way": {"id": "way", "name": {"default": "Way"}, "kind": "stringList"}
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
     }
   ]
 }

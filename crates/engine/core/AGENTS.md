@@ -165,3 +165,5 @@ Every method of a `pub trait …Service` carries a `// gate: measures <kinds>` o
 `route_legs.rs` (#634) owns the legs of a walk (`RouteLegsRequest`, `RouteLegs`), answered by `MetricRoutingService::route_legs`, which refuses by default. No target means proven unreachable, and only then are there no legs.
 
 `supplied.rs` (#627, ADR 0009) owns the measurements whoever checks supplies: `MeasurementResults::read` is the only reader of a results file, and `SuppliedReads::resolve` the only answer in `axioval:supplied`. Every way a result may be missing is named and leaves the object not evaluated; never default one, never mark one exact, and never let a built-in value read one in place of its own measurement. The engine starts no program. Revisions are the catalogues' (`Catalogues::revision`), so both kinds of outside results go stale alike.
+
+`parameter_references.rs` puts a rule's parameters in place of `@name` in its expressions (#665), before anything is checked: every later pass sees only what the rule really asks. Never teach the checker or the evaluator such a name.

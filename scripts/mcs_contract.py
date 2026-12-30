@@ -326,6 +326,7 @@ def compact(contract: Path) -> str:
                 "version": schema["x-version"],
                 "types": silent(schema["$defs"]),
                 "sets": schema["x-reserved-sets"],
+                "references": schema["x-parameter-references"],
                 "checks": since(checks["checks"], "id"),
                 "values": since(measured["values"], "name"),
                 "members": since(measured["members"], "name"),

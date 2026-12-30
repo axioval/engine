@@ -1355,6 +1355,7 @@ mod object_frame;
 mod overhang;
 mod pairwise;
 pub mod parallel;
+mod parameter_references;
 mod path;
 mod plan_area;
 mod plan_figure;

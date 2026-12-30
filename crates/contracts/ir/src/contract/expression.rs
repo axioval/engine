@@ -670,6 +670,10 @@ pub enum AggregateSource {
     /// [`crate::MEMBER_SET`]. It takes no `where`: a condition on members
     /// is part of the value.
     Measured { name: String },
+    /// The objects a field of the measured member in scope names, such as the
+    /// space a leg of a route leads over: only within the `value` of an
+    /// aggregate over a measured list. Each of them is in scope inside.
+    Member { field: String },
 }
 
 /// One `when` → `then` branch of an [`Expression::If`].
@@ -1664,6 +1668,7 @@ fn validate_source(
             .try_for_each(|step| blank(kind, "path step", step)),
         AggregateSource::Group { grouping } => blank(kind, "grouping", grouping),
         AggregateSource::Selector { .. } => Ok(()),
+        AggregateSource::Member { field } => blank(kind, "field", field),
         AggregateSource::Measured { .. } if has_filter => Err(ExpressionError::MeasuredMembers {
             detail: "it takes no `where`; state the condition in its `value`".into(),
         }),

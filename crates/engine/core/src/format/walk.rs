@@ -32,6 +32,9 @@ struct Contract {
     members: BTreeMap<String, Since>,
     /// The reserved property sets that came after the first version.
     sets: BTreeMap<String, FormatVersion>,
+    /// The members that may name a parameter of the rule, `@name`, and since
+    /// when.
+    references: BTreeMap<String, FormatVersion>,
 }
 
 #[derive(Deserialize)]
@@ -420,6 +423,22 @@ impl Walk {
                 {
                     self.measured(call, &CONTRACT.members, &At::Member(at, "name"));
                 }
+                for (name, since) in &CONTRACT.references {
+                    let named = |value: &Value| {
+                        value
+                            .as_str()
+                            .filter(|text| text.starts_with('@'))
+                            .map(str::to_owned)
+                    };
+                    let reference = match members.get(name) {
+                        Some(Value::Array(items)) => items.iter().find_map(named),
+                        Some(member) => named(member),
+                        None => None,
+                    };
+                    if let Some(reference) = reference {
+                        self.came_with(Some(*since), &At::Member(at, name), Some(&reference));
+                    }
+                }
                 for (name, member) in members {
                     self.registries(member, &At::Member(at, name));
                 }
@@ -525,6 +544,10 @@ fn limits(value: Option<f64>, schema: &Schema) -> Result<(), String> {
 /// What a text of the contract's type `kind` must be, and `text` is not.
 fn mismatch(kind: &str, text: &str) -> String {
     match kind {
+        "ConceptReference" => message!(
+            "`{text}` is neither an identifier with a scheme, such as `axioval:example.wall`, nor `@` and the name of a parameter",
+            text
+        ),
         "QualifiedId" => message!(
             "`{text}` is no identifier with a scheme, such as `axioval:example.wall`",
             text

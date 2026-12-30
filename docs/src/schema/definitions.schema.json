@@ -128,6 +128,24 @@
             "name"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The objects a field of the measured member in scope names, such as the\nspace a leg of a route leads over: only within the `value` of an\naggregate over a measured list. Each of them is in scope inside.",
+          "properties": {
+            "field": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "member",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "field"
+          ],
+          "type": "object"
         }
       ]
     },

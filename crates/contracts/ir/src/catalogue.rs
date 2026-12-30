@@ -1820,6 +1820,19 @@ pub const AGGREGATE_SOURCES: &[SourceKind] = &[
              gemessener Glieder; der Wert liest ihre Felder in `axioval:member`.",
         ),
     },
+    SourceKind {
+        kind: "member",
+        fields: &[named("field", Refers::Label, true)],
+        takes_where: true,
+        label: &en_de("Objects of the member", "Objekte des Glieds"),
+        help: &en_de(
+            "The objects a field of the measured member in scope names, such as the space a leg \
+             of a route leads over; only within the value of an aggregate over measured members.",
+            "Die Objekte, die ein Feld des betrachteten gemessenen Glieds nennt, etwa der Raum, \
+             durch den ein Abschnitt eines Wegs führt; nur im Wert eines Aggregats über gemessene \
+             Glieder.",
+        ),
+    },
 ];
 
 /// One kind of selector.
@@ -2237,7 +2250,7 @@ mod tests {
         assert_eq!(catalogued, functions);
         let sources = covered![A;
             A::Path { .. } => "path", A::Group { .. } => "group",
-            A::Selector { .. } => "selector", A::Measured { .. } => "measured",
+            A::Selector { .. } => "selector", A::Measured { .. } => "measured", A::Member { .. } => "member",
         ];
         let catalogued: Vec<&str> = AGGREGATE_SOURCES.iter().map(|entry| entry.kind).collect();
         assert_eq!(catalogued, sources);

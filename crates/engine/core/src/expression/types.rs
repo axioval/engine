@@ -618,10 +618,13 @@ impl<'e> Checker<'e> {
             environment: self.environment,
             member: None,
         };
-        self.environment.members(over).map_err(|detail| TypeError {
-            path: format!("{path}.{}.over", node.kind()),
-            kind: TypeErrorKind::Unknown(detail),
-        })?;
+        self.environment
+            .members(over)
+            .and_then(|()| self.named_objects(over))
+            .map_err(|detail| TypeError {
+                path: format!("{path}.{}.over", node.kind()),
+                kind: TypeErrorKind::Unknown(detail),
+            })?;
         if let Some(filter) = node.member_filter() {
             let at = format!("{path}.{}.where", node.kind());
             for nested in filter.expressions() {
@@ -646,6 +649,31 @@ impl<'e> Checker<'e> {
                 _ => None,
             },
         })
+    }
+
+    /// Refuses the objects of a member's field where no measured member is in
+    /// scope, or its list has no such field of objects.
+    fn named_objects(&self, over: &AggregateSource) -> Result<(), String> {
+        let AggregateSource::Member { field } = over else {
+            return Ok(());
+        };
+        let member = self.member.ok_or_else(|| {
+            message!(
+                "`{field}` is a field of a measured member, and none is in scope here",
+                field
+            )
+        })?;
+        let names = member.fields.iter().any(|known| {
+            known.name == field && known.kind == axioval_ir::measured::MemberFieldKind::Objects
+        });
+        if names {
+            return Ok(());
+        }
+        Err(message!(
+            "`{list}` has no field `{field}` that names objects",
+            list = member.list.name,
+            field
+        ))
     }
 
     /// The type of `function` over members (or pairs) whose `value`, at

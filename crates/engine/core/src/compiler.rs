@@ -515,7 +515,7 @@ fn expression_reads_groups(expression: &Expression) -> bool {
             AggregateSource::Group { .. } => true,
             AggregateSource::Path { path } => walks_groups(path),
             AggregateSource::Selector { selector } => reads_groups(selector),
-            AggregateSource::Measured { .. } => false,
+            AggregateSource::Measured { .. } | AggregateSource::Member { .. } => false,
         },
         _ => false,
     };
@@ -1226,6 +1226,9 @@ fn bind_parameters(
         .map(|item| (item.name.as_str(), item))
         .collect();
     refuse_undeclared(rule, definition, &known, &parameters)?;
+    if authored {
+        crate::parameter_references::bind(&rule.id, &mut parameters, &definition.parameters)?;
+    }
     bind_table_files(definition, &known, &mut parameters)?;
     for (name, value) in &parameters {
         let Some(descriptor) = known.get(name.as_str()) else {
@@ -2154,7 +2157,8 @@ fn flatten<'a>(
 }
 
 /// The parameters a definition adds to its capability's: each a scalar
-/// value, a string list, a selector or a table of distinct columns.
+/// value, a string list, a selector, a property reference or a table of distinct
+/// columns.
 fn validate_authored(
     definition_id: &str,
     capability_id: &str,
@@ -2179,9 +2183,10 @@ fn validate_authored(
                     | ParameterKind::Date
                     | ParameterKind::DateTime
                     | ParameterKind::StringList
-                    // What a measured value's `@name` binds (the objects it
-                    // picks); no expression reads it as a value.
+                    // What `@name` stands for in a measured name, or in place
+                    // of an object type or a property in an expression.
                     | ParameterKind::Selector
+                    | ParameterKind::PropertyReference
         );
         let table = parameter.kind == ParameterKind::Table;
         if !(scalar || table) {
@@ -2189,7 +2194,7 @@ fn validate_authored(
                 definition_id,
                 capability_id,
                 &message!(
-                    "authored parameter `{name}` must be a scalar value, a string list, a selector or a table",
+                    "authored parameter `{name}` must be a scalar value, a string list, a selector, a property reference or a table",
                     name
                 ),
             );

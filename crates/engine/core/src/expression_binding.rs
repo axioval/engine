@@ -65,7 +65,8 @@ impl TypeEnvironment for RuleEnvironment<'_> {
             AggregateSource::Group { grouping } if !self.concepts.grouping(grouping) => Err(
                 message!("the ruleset declares no grouping `{grouping}`", grouping),
             ),
-            AggregateSource::Group { .. } => Ok(()),
+            // The member in scope tells whether it has such a field.
+            AggregateSource::Group { .. } | AggregateSource::Member { .. } => Ok(()),
             AggregateSource::Selector { selector } => {
                 crate::compiler::validate_selector_concepts(self.concepts, self.rule, selector)
                     .map_err(|error| error.to_string())

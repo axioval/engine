@@ -4221,6 +4221,95 @@
         "sha256:6c51156459bf4a40ed7331775c11d49c36d0e3349da7aff577ba327e60835416",
         "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
       ]
+    },
+    {
+      "id": "measured-151",
+      "title": "The objects a measured member names",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "facing_gaps;to=IfcWall;reach=0.1"},
+            "value": {
+              "kind": "aggregate",
+              "function": "all",
+              "over": {"kind": "member", "field": "other"},
+              "value": {
+                "kind": "compare",
+                "operator": "greaterThanOrEquals",
+                "left": {"kind": "property", "propertySet": "axioval:measured", "property": "extent_z"},
+                "right": {"kind": "literal", "value": {"type": "quantity", "value": 1, "unit": "m"}}
+              }
+            }
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:a820e60c777e11ba425a18f387342536000a6bed2e3b9daea4a3889a01b0e51c",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-152",
+      "title": "A field that names no objects",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "measured", "name": "facing_gaps;to=IfcWall;reach=0.1"},
+            "value": {
+              "kind": "aggregate",
+              "function": "all",
+              "over": {"kind": "member", "field": "greatest"},
+              "value": {
+                "kind": "compare",
+                "operator": "greaterThanOrEquals",
+                "left": {"kind": "property", "propertySet": "axioval:measured", "property": "extent_z"},
+                "right": {"kind": "literal", "value": {"type": "quantity", "value": 1, "unit": "m"}}
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-153",
+      "title": "The objects of a member outside a measured list",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "aggregate",
+            "function": "all",
+            "over": {"kind": "member", "field": "other"},
+            "value": {
+              "kind": "compare",
+              "operator": "greaterThanOrEquals",
+              "left": {"kind": "property", "propertySet": "axioval:measured", "property": "extent_z"},
+              "right": {"kind": "literal", "value": {"type": "quantity", "value": 1, "unit": "m"}}
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
     }
   ]
 }

@@ -347,6 +347,7 @@ An `aggregate` computes one value over the objects `over` reaches from the objec
 - `{"kind": "path", "path": [...]}`: the objects a relationship path reaches, its steps written as a `related` selector's;
 - `{"kind": "group", "grouping": "…"}`: the members of the derived group the object is, or belongs to;
 - `{"kind": "selector", "selector": {…}}`: every object of the project the selector selects, the counterparts of a pair rule.
+- `{"kind": "member", "field": "…"}`: the objects a field of the measured member in scope names, such as the space a leg of a route leads over. It stands only within the `value` of an aggregate over a measured list, for a field that names objects; anywhere else the ruleset is refused when it compiles. Each object is in scope inside, as in the forms above, and takes a `where`.
 - `{"kind": "measured", "name": "…"}`: the members built-in code measures of the object in scope, by a list of the registry `axioval_ir::measured::MEASURED_MEMBERS` written like a measured value (`steps;walking_line_offset=0.3`). The object in scope stays the owner, and `value` reads each member's fields in the reserved set `axioval:member` (`riser`, `going` of a flight's `steps`), typed by the registry; outside such an aggregate the set is refused when the ruleset compiles. It takes no `where`: a condition on the members is part of the `value`. See [Measured members](./derived.md#measured-members).
 
 `where` keeps the members a selector selects, and `value` is evaluated with each member in scope; inside it a property with `"of": "subject"` reads the rule's checked object instead. The functions are `count` (no `value`), `sum`, `min`, `max`, `average`, `any`, `all`, `none` (a truth `value`) and `distinctCount`. "The openings of a wall take at most 40 % of its side":
@@ -359,6 +360,19 @@ An `aggregate` computes one value over the objects `over` reaches from the objec
  "right": {"kind": "multiply",
            "left": {"kind": "property", "propertySet": "Pset_WallCommon", "property": "SideArea"},
            "right": {"kind": "literal", "value": {"type": "number", "value": 0.4}}}}
+```
+
+A route that passes only corridors, stairs and halls asks each leg for the object it leads over:
+
+```json
+{"kind": "aggregate", "function": "all",
+ "over": {"kind": "measured", "name": "route_legs;to=@exits;walking_height=2;walking_step=0.2"},
+ "value": {"kind": "aggregate", "function": "all",
+           "over": {"kind": "member", "field": "object"},
+           "value": {"kind": "oneOf",
+                     "operand": {"kind": "property", "propertySet": "Pset_SpaceCommon", "property": "Reference"},
+                     "values": [{"kind": "literal", "value": {"type": "string", "value": "corridor"}},
+                                {"kind": "literal", "value": {"type": "string", "value": "hall"}}]}}}
 ```
 
 A member whose membership cannot be decided (its `where` or `over` selector undecided) is never dropped. `count` becomes an integer interval (2..3 for two members and one undecided), `sum` adds its value or nothing, `min` and `max` may reach it, and `distinctCount` may count it; `any`, `all` and `none` hold or fail only when every way the undecided members may belong agrees (`all` over one undecided false member is false either way), and are otherwise not evaluated; `average` is not evaluated. A member value that is not evaluated leaves the aggregate not evaluated, unless the answer is decided either way, and a path or group the run cannot list leaves the object in scope not evaluated. The evaluation cites every member's evidence.

@@ -56,6 +56,8 @@ fn vocabulary(requirement: &Value) -> DefinitionPackage {
         ("limit", "quantity", true),
         ("least", "quantity", false),
         ("limits", "table", false),
+        ("kind", "string", false),
+        ("key", "string", false),
     ] {
         declared[name] = json!({"id": name, "name": text(name), "kind": kind, "required": required,
             "allowedValues": [], "citations": []});
@@ -143,6 +145,36 @@ fn what_a_rule_leaves_out_is_null_and_selects_nothing() {
     assert_eq!(findings(&json!({"served": kind("grille")})), 0);
 }
 
+/// The requirement as a rule stating `more` binds it.
+fn bound(requirement: &Value, more: &Value) -> String {
+    let registry = register_builtins(CapabilityRegistry::new()).unwrap();
+    let plan = plan(&registry, &vocabulary(requirement), vec![stated(more)]).unwrap();
+    format!("{:?}", plan.rules()[0].parameters["requirement"])
+}
+
+/// The key a zone states and the kind of the zone are the rule's to name.
+#[test]
+fn a_zone_and_its_key_are_named_by_the_rule() {
+    let requirement = json!({"kind": "isUndefined", "operand":
+        {"kind": "zone", "standsIn": "@kind", "value": "@key"}});
+    let text = |value: &str| json!({"type": "string", "value": value});
+    let named = bound(
+        &requirement,
+        &json!({"kind": text("flood-zone"), "key": text("level")}),
+    );
+    assert!(
+        named.contains("flood-zone") && named.contains("level"),
+        "{named}"
+    );
+    for left_out in [
+        json!({"kind": text("flood-zone")}),
+        json!({"key": text("level")}),
+    ] {
+        let null = bound(&requirement, &left_out);
+        assert!(!null.contains("Zone"), "{null}");
+    }
+}
+
 /// A value, a table and an argument of a measured name the rule leaves out.
 #[test]
 fn an_optional_value_table_and_argument_may_be_left_out() {
@@ -171,8 +203,27 @@ fn an_optional_value_table_and_argument_may_be_left_out() {
         "right": {"kind": "literal", "value": {"type": "quantity", "value": 1, "unit": "m"}}});
     let registry = register_builtins(CapabilityRegistry::new()).unwrap();
     let plan = plan(&registry, &vocabulary(&measured), vec![stated(&json!({}))]).unwrap();
-    let bound = format!("{:?}", plan.rules()[0].parameters["requirement"]);
-    assert!(bound.contains("narrowest_width;band_to=2\""), "{bound}");
+    let written = format!("{:?}", plan.rules()[0].parameters["requirement"]);
+    assert!(written.contains("narrowest_width;band_to=2\""), "{written}");
+    // Without what it measures to there is no distance, and no gap to range over.
+    let null = |operand: Value| json!({"kind": "isUndefined", "operand": operand});
+    for (unmeasurable, name) in [
+        (
+            json!({"kind": "property", "propertySet": "axioval:measured",
+                "property": "distance;to=@served"}),
+            "distance",
+        ),
+        (
+            json!({"kind": "aggregate", "function": "count",
+                "over": {"kind": "measured", "name": "facing_gaps;to=@served;reach=1"}}),
+            "facing_gaps",
+        ),
+    ] {
+        let requirement = null(unmeasurable);
+        assert!(!bound(&requirement, &json!({})).contains(name));
+        let stated = bound(&requirement, &json!({"served": kind("outlet")}));
+        assert!(stated.contains(name), "{stated}");
+    }
 }
 
 fn refused(requirement: &Value, more: &Value) -> (String, String) {

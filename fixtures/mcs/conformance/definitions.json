@@ -1317,6 +1317,133 @@
       ],
       "valid": false,
       "refusedBy": "structure"
+    },
+    {
+      "id": "definitions-17",
+      "title": "`@name` in a zone needs a later version",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.2.0",
+              "package": {
+                "id": "axioval:example.fixed-parameter",
+                "name": {"default": "Fixed parameter"},
+                "version": "0.1.0",
+                "description": {"default": "A template that fixes its logic and leaves a value to instances."}
+              },
+              "properties": {
+                "axioval:example.width": {
+                  "id": "axioval:example.width",
+                  "name": {"default": "Width"},
+                  "valueKind": "number",
+                  "externalNames": [{"typeSystem": "ifc:4x3", "name": "Width"}]
+                }
+              },
+              "definitions": {
+                "axioval:example.minimum-width": {
+                  "id": "axioval:example.minimum-width",
+                  "name": {"default": "Minimum width"},
+                  "capability": "axioval:capability.expression",
+                  "parameters": {
+                    "requirement": {
+                      "id": "requirement",
+                      "name": {"default": "Requirement"},
+                      "kind": "expression",
+                      "defaultValue": {
+                        "type": "expression",
+                        "value": {
+                          "kind": "compare",
+                          "operator": "greaterThanOrEquals",
+                          "left": {"kind": "zone", "standsIn": "flood-zone", "value": "@level"},
+                          "right": {"kind": "parameter", "name": "minimum"}
+                        }
+                      },
+                      "fixed": true
+                    },
+                    "minimum": {"id": "minimum", "name": {"default": "Minimum"}, "kind": "number"},
+                    "deviation": {"id": "deviation", "name": {"default": "Deviation"}, "kind": "expression", "required": false},
+                    "message": {"id": "message", "name": {"default": "Message"}, "kind": "string", "required": false},
+                    "level": {"id": "level", "name": {"default": "Level"}, "kind": "string"},
+                    "served": {"id": "served", "name": {"default": "Served"}, "kind": "selector"},
+                    "way": {"id": "way", "name": {"default": "Way"}, "kind": "stringList"}
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "definitions-18",
+      "title": "A zone whose key the rule names",
+      "base": "installed",
+      "change": [
+        {"op": "replace", "path": "/ruleset", "value": null},
+        {
+          "op": "replace",
+          "path": "/definitions",
+          "value": [
+            {
+              "schemaVersion": "0.3.0",
+              "package": {
+                "id": "axioval:example.fixed-parameter",
+                "name": {"default": "Fixed parameter"},
+                "version": "0.1.0",
+                "description": {"default": "A template that fixes its logic and leaves a value to instances."}
+              },
+              "properties": {
+                "axioval:example.width": {
+                  "id": "axioval:example.width",
+                  "name": {"default": "Width"},
+                  "valueKind": "number",
+                  "externalNames": [{"typeSystem": "ifc:4x3", "name": "Width"}]
+                }
+              },
+              "definitions": {
+                "axioval:example.minimum-width": {
+                  "id": "axioval:example.minimum-width",
+                  "name": {"default": "Minimum width"},
+                  "capability": "axioval:capability.expression",
+                  "parameters": {
+                    "requirement": {
+                      "id": "requirement",
+                      "name": {"default": "Requirement"},
+                      "kind": "expression",
+                      "defaultValue": {
+                        "type": "expression",
+                        "value": {
+                          "kind": "compare",
+                          "operator": "greaterThanOrEquals",
+                          "left": {"kind": "zone", "standsIn": "flood-zone", "value": "@level"},
+                          "right": {"kind": "parameter", "name": "minimum"}
+                        }
+                      },
+                      "fixed": true
+                    },
+                    "minimum": {"id": "minimum", "name": {"default": "Minimum"}, "kind": "number"},
+                    "deviation": {"id": "deviation", "name": {"default": "Deviation"}, "kind": "expression", "required": false},
+                    "message": {"id": "message", "name": {"default": "Message"}, "kind": "string", "required": false},
+                    "level": {"id": "level", "name": {"default": "Level"}, "kind": "string"},
+                    "served": {"id": "served", "name": {"default": "Served"}, "kind": "selector"},
+                    "way": {"id": "way", "name": {"default": "Way"}, "kind": "stringList"}
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": ["sha256:8f887be55dc504bbe93e6a9ab840ba9652a84802d82ab7eff19910596c45a40d"]
     }
   ]
 }

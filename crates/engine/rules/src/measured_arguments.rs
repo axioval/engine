@@ -710,11 +710,15 @@ fn bound(
             }
             MeasuredArgument::Number(degrees)
         }
+        (
+            MeasuredParameterKind::Vector | MeasuredParameterKind::Polygon,
+            ParameterValue::String { value: text },
+        ) if !text.trim_start().starts_with('@') => {
+            axioval_ir::measured::argument(kind, text.trim())
+                .map_err(|why| invalid(message!("{reference}: {why}", reference, why)))?
+        }
         (MeasuredParameterKind::Vector | MeasuredParameterKind::Polygon, _) => {
-            return Err(invalid(message!(
-                "{reference} names no value of a rule",
-                reference
-            )));
+            return Err(not("a string"));
         }
     })
 }
@@ -858,6 +862,43 @@ mod tests {
     use axioval_ir::{NotEvaluatedReason, Project};
 
     use super::bound;
+
+    /// A profile and a direction are read from the rule's text as they would
+    /// be written in the name.
+    #[test]
+    fn a_polygon_and_a_direction_are_read_from_a_text() {
+        let project = Project::new(Vec::new()).unwrap();
+        let services = ServiceRegistry::new();
+        let context = RuleContext {
+            project: &project,
+            services: &services,
+        };
+        let read = |kind: MeasuredParameterKind, text: &str| {
+            let text = ParameterValue::String { value: text.into() };
+            bound(&context, None, kind, "profile", &text)
+        };
+        assert_eq!(
+            read(MeasuredParameterKind::Polygon, " -1:0,1:0,0:2 "),
+            Ok(MeasuredArgument::Polygon(vec![
+                [-1.0, 0.0],
+                [1.0, 0.0],
+                [0.0, 2.0]
+            ]))
+        );
+        assert_eq!(
+            read(MeasuredParameterKind::Vector, "0,0,1"),
+            Ok(MeasuredArgument::Vector([0.0, 0.0, 1.0]))
+        );
+        for (kind, text) in [
+            (MeasuredParameterKind::Polygon, "-1:0,1:0"),
+            (MeasuredParameterKind::Vector, "up"),
+            (MeasuredParameterKind::Vector, "@other"),
+        ] {
+            let (reason, message) = read(kind, text).unwrap_err();
+            assert_eq!(reason, NotEvaluatedReason::InvalidDeclaration);
+            assert!(message.starts_with("`@profile`"), "{message}");
+        }
+    }
 
     /// A property reference and a table bind as the rule states them, and
     /// a parameter of another kind is the rule's invalid declaration.

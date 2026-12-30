@@ -615,6 +615,7 @@ ignoring ASCII case):
 | `plan_area[;measure=footprint\|facade]` | the object's own area as `plan-area` measures it, an empty footprint refused | built in, over `PlanAreaService` or `FacadeAreaService` |
 | `contact_gap[;with=<objects>][;side=…;gap=…;intersection=…;polygon=…]` | the distance to the nearest object named the contact service reports, none where it reports none; refused while the selection leaves an object undecided | built in, over `ContactService` |
 | `cover;host_path=<steps>[;faces=top,side,bottom]` | the least distance from an embedded object, over its whole body, to the chosen faces of the one host the path reaches; none where it reaches none | built in, over `ProximityService::measure_face_distance` and `RelationshipSelectionService` |
+| `luminance[;colour=darkest\|lightest]` | how light the colours are the model shows the object in, from 0 for black to 1 for white, a plain number | built in, over the presentation set |
 | `height_above_surface;surface=<objects>[;edge=top\|bottom]` | the least vertical distance from the object's top (or bottom) faces down to the nearest selected surface beneath them, over the whole edge | built in, over `ProximityService::measure_height_above` |
 | `undrained_area;outlets=<objects>[;minimum_fall=<ratio>]`, `drainage_path;outlets=<objects>[;minimum_fall=<ratio>]` | the plan area of the object's top whose water reaches none of the outlets, zero where it drains; and the longest path water runs to one, `null` where none drains (see [Drainage to outlets](#drainage-to-outlets)) | built in, over `ProximityService::measure_drainage` |
 | `above_terrain;terrain=original\|finished;of=point\|bottom\|top\|level[;reference=mean\|beneath][;path=<steps>][;outline=<kinds>][;outline_path=<steps>]` | the height of the object's placement origin, lowest or highest point, or level above the mean terrain along its outline, or above the terrain beneath the point (see [Heights above the terrain](#heights-above-the-terrain)) | built in, over `TerrainService`, `PlanAreaService::measure_footprint_outline`, `ObjectFrameService`, `VerticalExtentService`, `CoordinateSystemService` for a map terrain |
@@ -683,6 +684,7 @@ parameter's `references`):
 | `paths` | a `stringList` of paths, each its steps separated by spaces; an empty list names none |
 | `choices` | a `stringList` of its options, each once |
 | `choice`, `text`, `sourceKind` | a `string` (a choice among its options) |
+| `vector`, `polygon` | a `string`, read as it would be written there: `x,y,z`, or `lateral:up` vertices |
 | `objects` | a `selector`; or `@anchor` |
 | `property` | a `propertyReference` |
 | `table` | a `table`, its rows as stated; a `table` parameter is written only as a reference |
@@ -690,8 +692,7 @@ parameter's `references`):
 | `area` | a `number` or `integer` of square metres, or a `quantity` of area, at least the parameter's minimum |
 | `truth` | a `boolean` |
 
-A `vector` or `polygon` takes none, and only an `objects`
-parameter takes `@anchor`. An `objects` parameter (the objects a value is
+Only an `objects` parameter takes `@anchor`. An `objects` parameter (the objects a value is
 measured against) also still takes source kinds, `,`-separated, all of
 them surely picked, written there or in a `string` parameter it names. The object measured is never counted among its own
 counterparts.
@@ -1143,6 +1144,23 @@ and 0.12 m at the other measures 0.12 m.
   tessellation, whose chords do not state its true faces, and a face
   within rounding of 45°. The value is exact, widened only by the
   clipping's rounding.
+
+### Luminance of colours
+
+`luminance` is the relative luminance of the surface colours the model
+shows an object in (`axioval:presentation.Red`, `Green` and `Blue`): 0 for
+black, 1 for white, by the sRGB transfer function of IEC 61966-2-1 and the
+weights of ITU-R BT.709. The contrast between an object and what is around
+it is then an expression, such as
+`(L1 - L2) / (L1 + L2)`.
+
+An object may have several colours. The value covers them all, so a
+contrast holds or fails only where it does for each of them and is
+undecided otherwise; `colour=darkest` and `colour=lightest` pick one. An
+object without a colour has none.
+
+It is the luminance of the model's colour. Whether the built material
+reflects as much light is for its data sheet to say.
 
 ### Drainage to outlets
 

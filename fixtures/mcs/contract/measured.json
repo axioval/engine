@@ -2047,8 +2047,10 @@
           "name": "direction",
           "kind": {"type": "vector"},
           "required": false,
+          "references": "string",
           "label": {"en": "Direction", "de": "Richtung"},
-          "help": {"en": "With `face=facing`: the direction the pieces face, `x,y,z` in world coordinates.", "de": "Mit `face=facing`: die Richtung, in die die Teile zeigen, `x,y,z` in Weltkoordinaten."}
+          "help": {"en": "With `face=facing`: the direction the pieces face, `x,y,z` in world coordinates.", "de": "Mit `face=facing`: die Richtung, in die die Teile zeigen, `x,y,z` in Weltkoordinaten."},
+          "x-references-since": "0.3.0"
         },
         {
           "name": "tolerance",
@@ -3658,8 +3660,10 @@
           "name": "envelope",
           "kind": {"type": "polygon"},
           "required": true,
+          "references": "string",
           "label": {"en": "Envelope", "de": "Umgrenzung"},
-          "help": {"en": "The clearance envelope in the section, `lateral:up` vertices in metres, `,`-separated: lateral horizontal, positive to the left of the direction of travel, up vertical above the gradient line.", "de": "Die Lichtraumumgrenzung im Schnitt, Eckpunkte `seitlich:oben` in Metern, durch `,` getrennt: seitlich waagerecht, positiv links der Stationierungsrichtung, oben lotrecht über der Gradiente."}
+          "help": {"en": "The clearance envelope in the section, `lateral:up` vertices in metres, `,`-separated: lateral horizontal, positive to the left of the direction of travel, up vertical above the gradient line.", "de": "Die Lichtraumumgrenzung im Schnitt, Eckpunkte `seitlich:oben` in Metern, durch `,` getrennt: seitlich waagerecht, positiv links der Stationierungsrichtung, oben lotrecht über der Gradiente."},
+          "x-references-since": "0.3.0"
         },
         {
           "name": "from",
@@ -3794,8 +3798,10 @@
           "name": "direction",
           "kind": {"type": "vector"},
           "required": false,
+          "references": "string",
           "label": {"en": "Direction", "de": "Richtung"},
-          "help": {"en": "A world direction `x,y,z`; this or `axis`.", "de": "Eine Weltrichtung `x,y,z`; dies oder `axis`."}
+          "help": {"en": "A world direction `x,y,z`; this or `axis`.", "de": "Eine Weltrichtung `x,y,z`; dies oder `axis`."},
+          "x-references-since": "0.3.0"
         }
       ]
     },
@@ -3998,8 +4004,10 @@
           "name": "direction",
           "kind": {"type": "vector"},
           "required": false,
+          "references": "string",
           "label": {"en": "Direction", "de": "Richtung"},
-          "help": {"en": "With `face=facing`: the direction the pieces face, `x,y,z` in world coordinates.", "de": "Mit `face=facing`: die Richtung, in die die Teile zeigen, `x,y,z` in Weltkoordinaten."}
+          "help": {"en": "With `face=facing`: the direction the pieces face, `x,y,z` in world coordinates.", "de": "Mit `face=facing`: die Richtung, in die die Teile zeigen, `x,y,z` in Weltkoordinaten."},
+          "x-references-since": "0.3.0"
         },
         {
           "name": "tolerance",
@@ -5178,6 +5186,26 @@
           "help": {"en": "The step: the `stated` area, the `table`, or the `frame` allowance.", "de": "Der Schritt: die angegebene Fläche (`stated`), die Tabelle (`table`) oder der Rahmenabzug (`frame`)."}
         }
       ]
+    },
+    {
+      "name": "luminance",
+      "label": {"en": "Luminance", "de": "Leuchtdichte"},
+      "help": {"en": "How light the surface colours are the model shows the object in, relative to white: from 0 for black to 1 for white, by the sRGB transfer function (IEC 61966-2-1) and the weights of ITU-R BT.709. It is that of the model's colour, not of the built material; none for an object without a colour.", "de": "Wie hell die Oberflächenfarben sind, in denen das Modell das Objekt zeigt, bezogen auf Weiß: von 0 für Schwarz bis 1 für Weiß, nach der sRGB-Kennlinie (IEC 61966-2-1) und den Gewichten von ITU-R BT.709. Es ist die der Farbe im Modell, nicht die des gebauten Materials; keine bei einem Objekt ohne Farbe."},
+      "unit": "1",
+      "parameters": [
+        {
+          "name": "colour",
+          "kind": {
+            "type": "choice",
+            "options": ["darkest", "lightest"]
+          },
+          "required": false,
+          "references": "string",
+          "label": {"en": "Colour", "de": "Farbe"},
+          "help": {"en": "Which of several colours counts: the `darkest` or the `lightest`; without it the value covers them all, and what differs between them is undecided.", "de": "Welche von mehreren Farben zählt: die dunkelste (`darkest`) oder die hellste (`lightest`); ohne Angabe umfasst der Wert alle, und was sich zwischen ihnen unterscheidet, bleibt offen."}
+        }
+      ],
+      "x-since": "0.3.0"
     },
     {
       "name": "map_conversion",
@@ -7838,8 +7866,10 @@
           "name": "direction",
           "kind": {"type": "vector"},
           "required": false,
+          "references": "string",
           "label": {"en": "Direction", "de": "Richtung"},
-          "help": {"en": "With `face=facing`: the direction the pieces face, `x,y,z` in world coordinates.", "de": "Mit `face=facing`: die Richtung, in die die Teile zeigen, `x,y,z` in Weltkoordinaten."}
+          "help": {"en": "With `face=facing`: the direction the pieces face, `x,y,z` in world coordinates.", "de": "Mit `face=facing`: die Richtung, in die die Teile zeigen, `x,y,z` in Weltkoordinaten."},
+          "x-references-since": "0.3.0"
         },
         {
           "name": "tolerance",
@@ -15150,8 +15180,10 @@
           "name": "direction",
           "kind": {"type": "vector"},
           "required": false,
+          "references": "string",
           "label": {"en": "Direction", "de": "Richtung"},
-          "help": {"en": "With `face=facing`: the direction the pieces face, `x,y,z` in world coordinates.", "de": "Mit `face=facing`: die Richtung, in die die Teile zeigen, `x,y,z` in Weltkoordinaten."}
+          "help": {"en": "With `face=facing`: the direction the pieces face, `x,y,z` in world coordinates.", "de": "Mit `face=facing`: die Richtung, in die die Teile zeigen, `x,y,z` in Weltkoordinaten."},
+          "x-references-since": "0.3.0"
         },
         {
           "name": "tolerance",
@@ -17897,8 +17929,10 @@
           "name": "direction",
           "kind": {"type": "vector"},
           "required": false,
+          "references": "string",
           "label": {"en": "Direction", "de": "Richtung"},
-          "help": {"en": "The direction of the line, `x,y,z` in world coordinates: stations run along it from where the object begins.", "de": "Die Richtung der Linie, `x,y,z` in Weltkoordinaten: die Stationen laufen entlang ihr ab dem Anfang des Objekts."}
+          "help": {"en": "The direction of the line, `x,y,z` in world coordinates: stations run along it from where the object begins.", "de": "Die Richtung der Linie, `x,y,z` in Weltkoordinaten: die Stationen laufen entlang ihr ab dem Anfang des Objekts."},
+          "x-references-since": "0.3.0"
         },
         {
           "name": "along",

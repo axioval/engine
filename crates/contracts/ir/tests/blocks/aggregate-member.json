@@ -1,0 +1,65 @@
+{
+  "expression": {
+    "kind": "aggregate",
+    "function": "all",
+    "over": {
+      "kind": "measured",
+      "name": "facing_gaps;to=IfcWall;reach=0.1"
+    },
+    "value": {
+      "kind": "aggregate",
+      "function": "any",
+      "over": {
+        "kind": "member",
+        "field": "other"
+      },
+      "value": {
+        "kind": "property",
+        "property": "IsExternal"
+      }
+    }
+  },
+  "blocks": {
+    "type": "expression.aggregate",
+    "fields": {
+      "function": "all"
+    },
+    "inputs": {
+      "over": {
+        "block": {
+          "type": "members.facing_gaps",
+          "fields": {
+            "reach": "0.1",
+            "to": "IfcWall"
+          }
+        }
+      },
+      "value": {
+        "block": {
+          "type": "expression.aggregate",
+          "fields": {
+            "function": "any"
+          },
+          "inputs": {
+            "over": {
+              "block": {
+                "type": "source.member",
+                "fields": {
+                  "field": "other"
+                }
+              }
+            },
+            "value": {
+              "block": {
+                "type": "expression.property",
+                "fields": {
+                  "property": "IsExternal"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

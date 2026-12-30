@@ -78,6 +78,20 @@ engine decides it as its author's did. Each test checks its models as
 objects the test names; a rule the test does not name must find nothing. A JSON
 ruleset takes its tests from the folder `tests` beside it.
 
+A test of a rule that measures against the ground, against plots and zoning
+areas or against a scan of what was built states them beside its models (format
+0.3.0), as `check` takes them with `--terrain`, `--zones` and `--point-cloud`,
+terrain and scans in the models' own coordinates:
+
+```json
+{"schemaVersion": "0.3.0", "id": "site", "name": {"default": "Site"},
+ "models": [{"path": "models/house.ifc"}],
+ "terrain": [{"path": "models/ground.xml", "kind": "finished", "accuracyMetres": 0.01}],
+ "zones": [{"path": "models/plot.geojson"}],
+ "pointClouds": [{"path": "models/scan.las", "accuracyMetres": 0.005}],
+ "expect": {"eaves-height": {"failed": ["27aALoog3H0iktoj3BTqQr"]}}}
+```
+
 | Status | Meaning |
 |---|---|
 | 0 | Every test passed |

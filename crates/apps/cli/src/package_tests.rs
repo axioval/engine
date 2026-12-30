@@ -11,6 +11,8 @@ use axioval::ir::contract::{PackageTest, RuleFolder, TestExpectation};
 use axioval::ir::{DefinitionPackage, ObjectId, Report, RuleSetPackage, Scope};
 use clap::Args;
 
+use crate::terrain::{TerrainArg, TerrainIn};
+use crate::zones::ZoneArg;
 use crate::{ModelArg, Outcome, PackageFile, geometry, load_definitions, load_ruleset};
 
 /// How a test names an outcome about every model together.
@@ -236,7 +238,19 @@ fn run_test(
         return Err(format!("the ruleset has no rule `{unknown}`").into());
     }
     let registry = axioval::default_registry()?;
-    let plan = compile(&registry, definitions, ruleset)?;
+    let mut plan = compile(&registry, definitions, ruleset)?;
+    let zones: Vec<ZoneArg> = test
+        .zones
+        .iter()
+        .map(|zones| ZoneArg::of_test(zones, models))
+        .collect();
+    crate::zones::supply(&mut plan, &zones)?;
+    let terrain: Vec<TerrainArg> = test
+        .terrain
+        .iter()
+        .map(|terrain| TerrainArg::of_test(terrain, models))
+        .collect();
+    let terrain = crate::terrain::read_terrains(&terrain, Some(TerrainIn::Model), &plan)?.service;
     let given: Vec<ModelArg> = test
         .models
         .iter()
@@ -246,9 +260,15 @@ fn run_test(
         })
         .collect();
     let (session, bytes) = crate::sources(&given)?;
-    let (session, _) = geometry::attach(session, &bytes, geometry::Options::meshes(false))
-        .map_err(|error| format!("geometry: {error}"))?;
-    let report = Runtime::new(registry).run_session(&session, plan)?;
+    let options =
+        crate::cloud::of_test(geometry::Options::meshes(false), &test.point_clouds, models);
+    let (session, _) =
+        geometry::attach(session, &bytes, options).map_err(|error| format!("geometry: {error}"))?;
+    let mut runtime = Runtime::new(registry);
+    if let Some(terrain) = terrain {
+        runtime = runtime.with_terrain(terrain);
+    }
+    let report = runtime.run_session(&session, plan)?;
     let names = Names {
         session: &session,
         models: test

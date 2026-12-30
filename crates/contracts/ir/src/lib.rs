@@ -726,6 +726,9 @@ pub const TASK_COMPLETION: &str = "Completion";
 ///   derived or mirrored one `Label` and `Parent.` facts. Every
 ///   parameterised section except the trapezium is centred on its position
 ///   (the centre of its bounding box), its depth along the position's Y.
+/// - A `swept-disk` states the section it is swept from alike: `circle` with
+///   `Radius`, or `circle-hollow` with `Radius` and `WallThickness` where it
+///   has an inner radius. It states no placement.
 /// - Without the `Item<n>.` prefix, a name reads the body's only item. A
 ///   body of several items is a conflict for such a name, never a choice.
 ///

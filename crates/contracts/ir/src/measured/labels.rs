@@ -193,6 +193,7 @@ const PARAMETERS: &[Label] = &[
         "climbables",
         &en_de("Climbable objects", "Bekletterbare Objekte"),
     ),
+    ("colour", &en_de("Colour", "Farbe")),
     (
         "combine_adjacent",
         &en_de("Join adjacent ones", "Angrenzende verbinden"),
@@ -1265,6 +1266,7 @@ const OPTIONS: &[Label] = &[
     ("curb", &en_de("Curb", "Aufkantung")),
     ("curvature", &en_de("Curvature", "Krümmung")),
     ("cut", &en_de("Cut", "Abtrag")),
+    ("darkest", &en_de("The darkest", "Die dunkelste")),
     ("day", &en_de("Whole days", "Ganze Tage")),
     ("depth", &en_de("Depth", "Tiefe")),
     ("disc", &en_de("Disc", "Kreisscheibe")),
@@ -1363,6 +1365,7 @@ const OPTIONS: &[Label] = &[
     ("leg_slope", &en_de("Slope of the leg", "Schenkelneigung")),
     ("length", &en_de("Length", "Länge")),
     ("level", &en_de("Level", "Geschosshöhe")),
+    ("lightest", &en_de("The lightest", "Die hellste")),
     ("long", &en_de("Long side", "Lange Seite")),
     ("longest", &en_de("Longest", "Längste")),
     ("low", &en_de("Low end", "Unteres Ende")),

@@ -6,10 +6,11 @@
 //! model's (#319).
 
 use axioval::citygml;
+use axioval::ir::contract::TestZones;
 use axioval::ir::message;
 use std::error::Error;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use axioval::engine::{
     ContextZones, CoordinateSystemServiceHandle, EvidenceSession, ExecutionPlan, MODEL_REFERENCE,
@@ -27,6 +28,16 @@ const ZONE_FILE_LIMIT_BYTES: u64 = 64 * 1024 * 1024;
 pub(crate) struct ZoneArg {
     accuracy_metres: Option<f64>,
     path: PathBuf,
+}
+
+impl ZoneArg {
+    /// The zones a package test states, their file below `folder`.
+    pub(crate) fn of_test(test: &TestZones, folder: &Path) -> Self {
+        Self {
+            accuracy_metres: test.accuracy_metres,
+            path: folder.join(&test.path),
+        }
+    }
 }
 
 /// Parses `[ACCURACY=]FILE`: the accuracy in metres (a trailing `m`

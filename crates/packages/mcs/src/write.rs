@@ -86,15 +86,16 @@ impl Package {
         self
     }
 
-    /// With a test and its models, each by the path the test names it by.
+    /// With a test and its files (models, terrain, zones), each by the path
+    /// the test names it by.
     #[must_use]
     pub fn with_test(
         mut self,
         test: PackageTest,
-        models: impl IntoIterator<Item = (String, Vec<u8>)>,
+        files: impl IntoIterator<Item = (String, Vec<u8>)>,
     ) -> Self {
         self.tests.push(test);
-        self.test_files.extend(models);
+        self.test_files.extend(files);
         self
     }
 

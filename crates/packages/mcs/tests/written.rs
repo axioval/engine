@@ -59,6 +59,9 @@ fn rulebook() -> Package {
             path: "models/wall.ifc".into(),
             discipline: None,
         }],
+        terrain: Vec::new(),
+        zones: Vec::new(),
+        point_clouds: Vec::new(),
         expect: [(
             rule.id.clone(),
             serde_json::from_value(json!({"failed": ["x"]})).unwrap(),

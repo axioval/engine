@@ -34,8 +34,8 @@ use axioval_engine::PropertyResolutionError;
 use axioval_ir::{PropertyValue, QuantityDimension};
 use ifc_geometry::{
     BodyDescription, BodyItem, BodyKind, GeometryError, ProductShape, ProfileDescription,
-    ProfileParameters, Representation, RepresentationPurpose, Slots, SweepPath, SweptSolid,
-    Transform, UnitScale, body_description, body_description_for, profile_outline,
+    ProfileParameters, Representation, RepresentationPurpose, Slots, SweepPath, SweptDisk,
+    SweptSolid, Transform, UnitScale, body_description, body_description_for, profile_outline,
 };
 use ifc_model::{EntityId, Model};
 use ifc_properties::exact_unit;
@@ -626,6 +626,48 @@ fn write_item(writer: &mut Writer<'_>, item: &BodyItem) {
     if let Some(swept) = &item.swept {
         write_swept(writer, swept);
     }
+    if let Some(disk) = &item.swept_disk {
+        write_disk(writer, item, disk);
+    }
+}
+
+/// The section of a body swept from a disk: a circle, or a ring where it
+/// states an inner radius. A mapping that scales the item scales its radius,
+/// so the authored one would not be the body's.
+fn write_disk(writer: &mut Writer<'_>, item: &BodyItem, disk: &SweptDisk) {
+    let detail = format!("{}:disk:{}", writer.detail, item.item);
+    let mut profile = writer.nested("Profile.", detail);
+    if !keeps_lengths(&item.item_world) {
+        profile.put(
+            "Type",
+            Err(PropertyResolutionError::Unavailable(message!(
+                "{item} ({type_name}) is swept from a disk that a mapping scales, so its radius would not be the authored one",
+                item = item.item,
+                type_name = item.type_name
+            ))),
+        );
+        return;
+    }
+    profile.length("Radius", disk.radius);
+    if let Some(inner) = disk.inner_radius {
+        profile.length("WallThickness", disk.radius - inner);
+        profile.text("Type", "circle-hollow");
+    } else {
+        profile.text("Type", "circle");
+    }
+}
+
+/// Whether `frame` keeps every length: its axes are square to one another
+/// and one long, mirrored or not.
+fn keeps_lengths(frame: &Transform) -> bool {
+    let dot = |a: [f64; 3], b: [f64; 3]| a.iter().zip(b).map(|(a, b)| a * b).sum::<f64>();
+    let [x, y, z] = frame.basis;
+    [x, y, z]
+        .iter()
+        .all(|axis| (dot(*axis, *axis) - 1.0).abs() <= 1e-9)
+        && [(x, y), (y, z), (z, x)]
+            .iter()
+            .all(|(a, b)| dot(*a, *b).abs() <= 1e-9)
 }
 
 fn write_swept(writer: &mut Writer<'_>, swept: &SweptSolid) {

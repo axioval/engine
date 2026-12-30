@@ -184,12 +184,50 @@ pub(crate) fn plan_of(triangle: &Triangle) -> Plan {
     points
 }
 
-/// The least gap from the edge down to a surface beneath it, and the plan
-/// of every piece of surface found beneath it, counter-clockwise.
-fn least_gap(edge: &[Triangle], surfaces: &[Triangle]) -> (f64, Vec<Polygon>) {
+/// The plan of every piece of surface found beneath an edge,
+/// counter-clockwise, and the area merging their corners took away.
+#[derive(Default)]
+struct Beneath {
+    pieces: Vec<Polygon>,
+    merged_away: f64,
+}
+
+impl Beneath {
+    /// Adds a clipped piece. A clip through a corner of the edge gives that
+    /// corner twice, a rounding apart, and the overlay takes no ring with two
+    /// corners within its tolerance.
+    fn add(&mut self, piece: &[Point3]) {
+        let mut points: Vec<Point2> = piece
+            .iter()
+            .map(|point| Point2::new(point.x, point.y))
+            .collect();
+        let area = signed_area(&points);
+        if area < 0.0 {
+            points.reverse();
+        }
+        let near = |a: &Point2, b: &Point2| (a.x - b.x).hypot(a.y - b.y) <= 2.0 * LINEAR_TOLERANCE;
+        points.dedup_by(|a, b| near(a, b));
+        while points.len() > 1 && near(&points[0], &points[points.len() - 1]) {
+            points.pop();
+        }
+        if points.len() < 3 {
+            self.merged_away += area.abs();
+            return;
+        }
+        self.merged_away += (area.abs() - signed_area(&points).abs()).abs();
+        self.pieces.push(Polygon {
+            outer: Ring { points },
+            holes: Vec::new(),
+        });
+    }
+}
+
+/// The least gap from the edge down to a surface beneath it, and what of the
+/// surfaces was found beneath it.
+fn least_gap(edge: &[Triangle], surfaces: &[Triangle]) -> (f64, Beneath) {
     let boxes: Vec<[f64; 4]> = surfaces.iter().map(triangle_box).collect();
     let mut least = f64::INFINITY;
-    let mut beneath = Vec::new();
+    let mut beneath = Beneath::default();
     for face in edge {
         let Some((a, b, c)) = plane(face) else {
             continue;
@@ -213,17 +251,7 @@ fn least_gap(edge: &[Triangle], surfaces: &[Triangle]) -> (f64, Vec<Polygon>) {
                 .iter()
                 .map(|point| gap(point).max(0.0))
                 .fold(least, f64::min);
-            let mut points: Vec<Point2> = below
-                .iter()
-                .map(|point| Point2::new(point.x, point.y))
-                .collect();
-            if signed_area(&points) < 0.0 {
-                points.reverse();
-            }
-            beneath.push(Polygon {
-                outer: Ring { points },
-                holes: Vec::new(),
-            });
+            beneath.add(&below);
         }
     }
     (least, beneath)
@@ -245,10 +273,7 @@ fn signed_area(points: &[Point2]) -> f64 {
 
 /// The part of the edge's plan with no surface beneath it, when there is
 /// one.
-fn coverage(
-    edge: &[Triangle],
-    beneath: Vec<Polygon>,
-) -> Result<Option<HeightAbove>, ProximityError> {
+fn coverage(edge: &[Triangle], beneath: Beneath) -> Result<Option<HeightAbove>, ProximityError> {
     const REFUSED: &str = "the plan overlay refused the edge's plan";
     let tolerance = tolerance()?;
     let whole: f64 = footprint_polygons(edge, tolerance)
@@ -256,18 +281,16 @@ fn coverage(
         .iter()
         .map(polygon_area)
         .sum();
-    let covered =
-        polygons_overlap_area(projected_polygons(edge), beneath, tolerance).map_err(|error| {
-            match error {
-                PlanarRefusal::Overlay(_) => ProximityError::Refused(REFUSED),
-                _ => ProximityError::Refused(error.reason()),
-            }
+    let covered = polygons_overlap_area(projected_polygons(edge), beneath.pieces, tolerance)
+        .map_err(|error| match error {
+            PlanarRefusal::Overlay(_) => ProximityError::Refused(REFUSED),
+            _ => ProximityError::Refused(error.reason()),
         })?;
     let uncovered = whole - covered;
     // The overlay snaps its output to a grid, so a covered edge may leave a
-    // sliver of rounding.
+    // sliver of rounding, beside what merging corners took away.
     Ok(
-        (uncovered > 1e-9 + whole * 1e-9).then_some(HeightAbove::Uncovered {
+        (uncovered > 1e-9 + whole * 1e-9 + beneath.merged_away).then_some(HeightAbove::Uncovered {
             uncovered_square_metres: uncovered,
             edge_square_metres: whole,
         }),

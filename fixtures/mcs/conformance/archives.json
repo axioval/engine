@@ -44,6 +44,13 @@
       "sha256": "6528a9299cfbe7099915ba0e02323f880b71fa35cce211a6a9b9c6ab785b1fc2"
     },
     {
+      "id": "archives-test-terrain-and-zones",
+      "title": "A test with ground, zones and a scan",
+      "valid": true,
+      "file": "archives/test-terrain-and-zones.mcs",
+      "sha256": "e629d8365e315871e8591599739a83f1dfca8bd3c9f1dd2d92a98f545e67b2aa"
+    },
+    {
       "id": "archives-about",
       "title": "Readme, licence and notices, with any ending",
       "valid": true,
@@ -365,6 +372,14 @@
       "refusedBy": "archive",
       "file": "archives/test-model-missing.mcs",
       "sha256": "58c7b3a5f8ceb5263f19058774d32f02bc647c6a25971d76085ad4860e6ecee0"
+    },
+    {
+      "id": "archives-test-terrain-missing",
+      "title": "A test without its ground",
+      "valid": false,
+      "refusedBy": "archive",
+      "file": "archives/test-terrain-missing.mcs",
+      "sha256": "8c274e7d1680440e73ffa64dca4a75e58661a56e9041469da022fbb9e8858d7a"
     },
     {
       "id": "archives-test-model-unnamed",

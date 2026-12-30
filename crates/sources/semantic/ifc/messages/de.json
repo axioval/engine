@@ -175,6 +175,7 @@
   "is-referenced-but-absent-3": "{representation} wird referenziert, ist aber nicht vorhanden",
   "is-referenced-but-not-in-the-model": "{id} wird referenziert, ist aber nicht im Modell",
   "is-styled-by-ifcstyleditems": "{item} wird durch {several_count} IfcStyledItem gestaltet ({several})",
+  "is-swept-from-a-disk-that-a-mapping": "{item} ({type_name}) ist aus einer Scheibe gezogen, die eine Abbildung skaliert, daher wäre ihr Radius nicht der angegebene",
   "is-the-record-not-text": "{entity} {id}.{attribute} ist der Datensatz {target}, kein Text",
   "is-typed-by-type-objects": "{object} ist durch {several_count} Typobjekte typisiert ({type_object})",
   "is-typed-by-type-objects-2": "{object} ist durch {count} Typobjekte typisiert",

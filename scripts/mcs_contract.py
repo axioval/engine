@@ -46,7 +46,7 @@ DOCUMENTS = {
 SCHEMA, CHECKS, MEASURED = "mcs.schema.json", "checks.json", "measured.json"
 RELATIONSHIPS = "relationships.json"
 #: Annotations that say nothing about which documents are valid.
-WORDS = {"description", "title", "$comment", "$id", "$schema", "x-since", "format"}
+WORDS = {"description", "title", "$comment", "$id", "$schema", "x-since", "x-references-since", "format"}
 #: Constraints on a value of a type, which the engine's types do not state.
 LIMITS = {
     "pattern", "minItems", "minLength", "minProperties", "minimum", "exclusiveMinimum",
@@ -218,7 +218,7 @@ def bare(value: Any) -> Any:
     """An entry of a registry without its texts and versions. A text the
     engine words anew takes effect with the next proposal, not before."""
     if type(value) is dict:
-        return {k: bare(v) for k, v in value.items() if k not in ("x-since", "label", "help")}
+        return {k: bare(v) for k, v in value.items() if k not in ("x-since", "x-references-since", "label", "help")}
     return [bare(item) for item in value] if type(value) is list else value
 
 
@@ -312,6 +312,10 @@ def compact(contract: Path) -> str:
         marked = {}
         for entry in entries:
             parameters = {p["name"]: p["x-since"] for p in entry["parameters"] if "x-since" in p}
+            # `key=@`: since when the parameter takes one of the rule's.
+            parameters |= {
+                f"{p['name']}=@": p["x-references-since"] for p in entry["parameters"] if "x-references-since" in p
+            }
             if "x-since" in entry or parameters:
                 marked[entry[key]] = {
                     **({"since": entry["x-since"]} if "x-since" in entry else {}),
@@ -418,6 +422,11 @@ def propose(mcs: Path) -> list[str]:
                         parameter["x-since"] = mark
                     if old is None:
                         notes.append(f"added {entry[key]}: {parameter['name']}")
+                    elif "references" in parameter and "references" not in old:
+                        parameter["x-references-since"] = version
+                        notes.append(f"added {entry[key]}: {parameter['name']}=@")
+                    elif "x-references-since" in old:
+                        parameter["x-references-since"] = old["x-references-since"]
             stated[section] = entries
         (contract / file).write_text(render(stated) + "\n", encoding="utf-8")
     return notes + [f"left for you: {line}" for line in compare(contract)]

@@ -7,8 +7,9 @@
 //! geometry bridge reads them (`geometry::PointClouds`), and only for rules
 //! that compare something with a scan.
 
+use axioval::ir::contract::TestPointCloud;
 use axioval::ir::message;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use axioval::engine::{ExecutionPlan, POINT_CLOUD_LOCATOR_PREFIX, reads_point_clouds};
 use axioval::ifc_geometry as geometry;
@@ -49,6 +50,35 @@ pub(crate) fn point_cloud_arg(value: &str) -> Result<PointCloudArg, String> {
     Ok(PointCloudArg {
         accuracy_metres,
         path: PathBuf::from(file),
+    })
+}
+
+/// `options` with the clouds a package test states, their files below
+/// `folder`.
+pub(crate) fn of_test(
+    options: geometry::Options,
+    clouds: &[TestPointCloud],
+    folder: &Path,
+) -> geometry::Options {
+    if clouds.is_empty() {
+        return options;
+    }
+    let files = clouds.iter().map(|cloud| {
+        let cloud = PointCloudArg {
+            accuracy_metres: cloud.accuracy_metres,
+            path: folder.join(&cloud.path),
+        };
+        geometry::PointCloudInput {
+            name: name(&cloud),
+            path: cloud.path,
+            accuracy_metres: cloud.accuracy_metres,
+        }
+    });
+    options.with_point_clouds(geometry::PointClouds {
+        files: files.collect(),
+        frame: geometry::PointCloudFrame::Model,
+        reach_metres: geometry::DEFAULT_POINT_CLOUD_REACH_METRES,
+        budget: None,
     })
 }
 

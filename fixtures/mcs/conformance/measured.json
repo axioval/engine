@@ -4310,6 +4310,94 @@
       ],
       "valid": false,
       "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-154",
+      "title": "The luminance of a colour, and of the lightest of several",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "greaterThanOrEquals",
+            "left": {"kind": "property", "propertySet": "axioval:measured", "property": "luminance;colour=lightest"},
+            "right": {"kind": "literal", "value": {"type": "number", "value": 0.5}}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:0d48b4cac29acfbd06fa9cb0a161753477cb400abab1d7883833b3039bb73d65",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-155",
+      "title": "A luminance compared with a length",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "greaterThanOrEquals",
+            "left": {"kind": "property", "propertySet": "axioval:measured", "property": "luminance"},
+            "right": {"kind": "literal", "value": {"type": "quantity", "value": 1, "unit": "m"}}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
+    },
+    {
+      "id": "measured-156",
+      "title": "A direction the rule names",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.3.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "greaterThanOrEquals",
+            "left": {"kind": "property", "propertySet": "axioval:measured", "property": "extent;direction=@message"},
+            "right": {"kind": "literal", "value": {"type": "quantity", "value": 1, "unit": "m"}}
+          }
+        }
+      ],
+      "valid": true,
+      "needs": "0.3.0",
+      "digests": [
+        "sha256:283af3b03c4ee52b31b7889394a975cede924d24d24ca8a1afb29c6454074a7f",
+        "sha256:919f29dbc46a27dc51bd75e9a3fcf88654346017f038f9018ef53e62a50f41fa"
+      ]
+    },
+    {
+      "id": "measured-157",
+      "title": "A direction the rule names needs a later version",
+      "base": "ramp",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.2.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/parameters/requirement/value",
+          "value": {
+            "kind": "compare",
+            "operator": "greaterThanOrEquals",
+            "left": {"kind": "property", "propertySet": "axioval:measured", "property": "extent;direction=@message"},
+            "right": {"kind": "literal", "value": {"type": "quantity", "value": 1, "unit": "m"}}
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "structure"
     }
   ]
 }

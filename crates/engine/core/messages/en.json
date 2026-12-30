@@ -1021,6 +1021,7 @@
   "srsdimension-is-not-2-or-3": "`srsDimension` {text} is not 2 or 3",
   "stair-2": "stair",
   "stands-for-a-property-so-parameter-must-be": "`@{name}` stands for a property, so parameter `{name}` must be a property reference",
+  "stands-for-a-text-so-parameter-must-be": "`@{name}` stands for a text, so parameter `{name}` must be a string",
   "stands-for-objects-so-parameter-must-be-a": "`@{name}` stands for objects, so parameter `{name}` must be a selector",
   "stands-for-steps-of-a-path-so-parameter": "`@{name}` stands for steps of a path, so parameter `{name}` must be a list of texts",
   "stated-clear-width-is-invalid-or-names-no": "stated clear width is invalid or names no requested entrance",

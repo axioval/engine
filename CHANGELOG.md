@@ -32,6 +32,21 @@ All notable changes are documented here. This project follows Semantic Versionin
   catalogue marks the declaration as supplied. The engine starts no program. Hosts
   supply them with `ExecutionPlan::supply_measurements` (ADR 0009, #627).
 - `unitDimension` may be `time`.
+- `luminance` measures how light the colours of an object are, from 0 to 1, so that a
+  rule can ask for a contrast with what is around it (#668).
+- A package test states the `terrain`, the context `zones` and the `pointClouds` beside
+  its models, so that `axioval test` runs rules on heights above the ground, plots,
+  zoning areas and what was built (#670).
+- A rule names the clearance profile and the direction of a measured value: `@name` in
+  place of a `polygon` or a `vector` takes a `string` parameter (#674). **Breaking for
+  hosts**: `MeasuredParameterKind::reference` always names a kind of parameter.
+- `height_above_surface` measures an edge with a corner on the line two triangles of the
+  surface share, which it refused (#673).
+- A body swept from a disk states its section, a circle or a ring, so that
+  `profile_dimension` and `allowed-profile` read the diameter of a handrail, a pipe or a
+  bar (#669).
+- An opening drawn as a free polygon that is a rectangle along its host's axes has exact
+  distances in `opening_placements` and `opening-zone`, as one stated as a rectangle (#667).
 - `line_spacing` places members along the object itself with `along`: an axis of its
   placement, the longer side of its footprint, its outline all round or the axis it
   is swept along; and states where each stands (`x`, `y`). `together` makes one row of

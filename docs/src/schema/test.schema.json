@@ -70,6 +70,98 @@
         "path"
       ],
       "type": "object"
+    },
+    "TestPointCloud": {
+      "additionalProperties": false,
+      "description": "A scan of a [`PackageTest`], in the models' own coordinates.",
+      "properties": {
+        "accuracyMetres": {
+          "description": "How far any point may lie from the surface it was scanned on, in\nmetres: more than zero.",
+          "exclusiveMinimum": 0,
+          "format": "double",
+          "type": "number"
+        },
+        "path": {
+          "description": "Its LAS, LAZ or E57 file, relative to the package's `tests` folder.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "accuracyMetres"
+      ],
+      "type": "object"
+    },
+    "TestTerrain": {
+      "additionalProperties": false,
+      "description": "A terrain surface of a [`PackageTest`], in the models' own coordinates.",
+      "properties": {
+        "accuracyMetres": {
+          "description": "How far its heights may be off, in metres.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "kind": {
+          "$ref": "#/$defs/TestTerrainKind",
+          "description": "Which ground it is."
+        },
+        "path": {
+          "description": "Its `LandXML` file, relative to the package's `tests` folder.",
+          "type": "string"
+        },
+        "surface": {
+          "description": "The name of the surface, where the file has several.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "kind",
+        "accuracyMetres"
+      ],
+      "type": "object"
+    },
+    "TestTerrainKind": {
+      "description": "Which ground a [`TestTerrain`] is.",
+      "oneOf": [
+        {
+          "const": "original",
+          "description": "The ground before construction.",
+          "type": "string"
+        },
+        {
+          "const": "finished",
+          "description": "The ground after construction.",
+          "type": "string"
+        }
+      ]
+    },
+    "TestZones": {
+      "additionalProperties": false,
+      "description": "A file of context zones of a [`PackageTest`].",
+      "properties": {
+        "accuracyMetres": {
+          "description": "How far its boundaries may be off, in metres, where the file does not\nsay so itself.",
+          "format": "double",
+          "minimum": 0.0,
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "path": {
+          "description": "The file, relative to the package's `tests` folder.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
     }
   },
   "$id": "https://axioval.github.io/engine/schema/test.schema.json",
@@ -107,8 +199,29 @@
     "name": {
       "$ref": "#/$defs/LocalizedText"
     },
+    "pointClouds": {
+      "description": "The scans of what was built, in the models' own coordinates.",
+      "items": {
+        "$ref": "#/$defs/TestPointCloud"
+      },
+      "type": "array"
+    },
     "schemaVersion": {
       "type": "string"
+    },
+    "terrain": {
+      "description": "The ground beside the models, each kind at most once.",
+      "items": {
+        "$ref": "#/$defs/TestTerrain"
+      },
+      "type": "array"
+    },
+    "zones": {
+      "description": "The context zones beside the models: plots, zoning areas, lines.",
+      "items": {
+        "$ref": "#/$defs/TestZones"
+      },
+      "type": "array"
     }
   },
   "required": [

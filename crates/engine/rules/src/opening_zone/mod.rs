@@ -356,10 +356,14 @@ impl Body {
             Self::Swept(solid) => solid,
         };
         let [length, height, through] = axes;
-        let exact = solid.aligned_rectangle(length, height) && solid.direction_along(through);
+        let boxed = solid.aligned_box(axes);
+        let exact =
+            boxed || solid.aligned_rectangle(length, height) && solid.direction_along(through);
+        let (along, up) = (solid.extent(host, length), solid.extent(host, height));
+        let side = |extent: Extent| extent.outer.1 - extent.outer.0;
         Laid {
-            length: solid.extent(host, length),
-            height: solid.extent(host, height),
+            length: along,
+            height: up,
             through: solid.extent(host, through),
             exact,
             // Across a host extruded in its face, an opening extruded through
@@ -370,6 +374,7 @@ impl Body {
             area: solid
                 .section_area()
                 .filter(|_| solid.extruded_along(through))
+                .or_else(|| boxed.then(|| side(along) * side(up)))
                 .map(|area| (area, area)),
             meshed: None,
         }

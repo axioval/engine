@@ -186,7 +186,7 @@ pub struct LocalizedText {
 /// One parameter of a measured value.
 ///
 /// Serialized with `references`, the kind of rule parameter `@name` may
-/// name in its place, where its kind takes one.
+/// name in its place.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MeasuredParameter {
     pub key: &'static str,
@@ -205,10 +205,8 @@ impl Serialize for MeasuredParameter {
             key: self.key,
             options: self.kind.options(),
         };
-        let fields = 5
-            + usize::from(self.default.is_some())
-            + usize::from(reference.is_some())
-            + usize::from(!options.options.is_empty());
+        let fields =
+            6 + usize::from(self.default.is_some()) + usize::from(!options.options.is_empty());
         let mut state = serializer.serialize_struct("MeasuredParameter", fields)?;
         state.serialize_field("key", self.key)?;
         state.serialize_field("kind", &self.kind)?;
@@ -221,9 +219,7 @@ impl Serialize for MeasuredParameter {
         if !options.options.is_empty() {
             state.serialize_field("optionLabels", &options)?;
         }
-        if let Some(reference) = reference {
-            state.serialize_field("references", &reference)?;
-        }
+        state.serialize_field("references", &reference)?;
         state.end()
     }
 }
@@ -350,23 +346,25 @@ impl MeasuredParameterKind {
     }
 
     /// The rule parameter `@name` may name in place of a value of this
-    /// kind; `None` where a value must be written.
+    /// kind.
     #[must_use]
-    pub const fn reference(self) -> Option<ParameterReference> {
+    pub const fn reference(self) -> ParameterReference {
         match self {
-            Self::Length { .. } => Some(ParameterReference::Length),
-            Self::Path | Self::Paths | Self::Choices { .. } => Some(ParameterReference::StringList),
-            Self::Choice { .. } | Self::Text | Self::Pattern | Self::SourceKind => {
-                Some(ParameterReference::String)
-            }
-            Self::Objects => Some(ParameterReference::Selector),
-            Self::Property => Some(ParameterReference::Property),
-            Self::Table => Some(ParameterReference::Table),
-            Self::Number { .. } => Some(ParameterReference::Number),
-            Self::Truth => Some(ParameterReference::Boolean),
-            Self::Angle { .. } => Some(ParameterReference::Angle),
-            Self::Area { .. } => Some(ParameterReference::Area),
-            Self::Vector | Self::Polygon => None,
+            Self::Length { .. } => ParameterReference::Length,
+            Self::Path | Self::Paths | Self::Choices { .. } => ParameterReference::StringList,
+            Self::Choice { .. }
+            | Self::Text
+            | Self::Pattern
+            | Self::SourceKind
+            | Self::Vector
+            | Self::Polygon => ParameterReference::String,
+            Self::Objects => ParameterReference::Selector,
+            Self::Property => ParameterReference::Property,
+            Self::Table => ParameterReference::Table,
+            Self::Number { .. } => ParameterReference::Number,
+            Self::Truth => ParameterReference::Boolean,
+            Self::Angle { .. } => ParameterReference::Angle,
+            Self::Area { .. } => ParameterReference::Area,
         }
     }
 }
@@ -541,6 +539,8 @@ impl MeasuredCall {
                     MeasuredArgument::Number(_)
                 )
                 | (MeasuredParameterKind::Truth, MeasuredArgument::Truth(_))
+                | (MeasuredParameterKind::Vector, MeasuredArgument::Vector(_))
+                | (MeasuredParameterKind::Polygon, MeasuredArgument::Polygon(_))
         );
         if !fits {
             return Err(invalid("the bound value is not of the parameter's kind"));
@@ -1011,12 +1011,6 @@ fn reference(
             value
         ));
     }
-    if kind.reference().is_none() {
-        return Err(message!(
-            "`{value}` names a rule parameter, which it never takes",
-            value
-        ));
-    }
     if name.is_empty()
         || !name
             .chars()
@@ -1078,9 +1072,13 @@ fn plain(kind: MeasuredParameterKind, value: &str) -> Result<MeasuredArgument, S
 }
 
 /// The argument `value` states for a parameter of `kind`, or why it is
-/// none.
+/// none: `@name` and `@anchor` as the reference they are.
+///
+/// # Errors
+///
+/// Why the text is no value of that kind.
 #[allow(clippy::too_many_lines)]
-fn argument(kind: MeasuredParameterKind, value: &str) -> Result<MeasuredArgument, String> {
+pub fn argument(kind: MeasuredParameterKind, value: &str) -> Result<MeasuredArgument, String> {
     if let Some(name) = value.strip_prefix('@') {
         return reference(kind, value, name.trim());
     }
@@ -1528,8 +1526,8 @@ mod tests {
     fn a_reference_is_refused_where_its_kind_takes_none() {
         for (name, message) in [
             (
-                "slope;face=facing;direction=@axis;tolerance=10".to_owned(),
-                "`slope` parameter `direction`: `@axis` names a rule parameter",
+                "slope;face=facing;direction=@anchor;tolerance=10".to_owned(),
+                "`slope` parameter `direction`: `@anchor` names the anchor",
             ),
             (
                 format!("{SHELVING};doors=@"),
@@ -1563,12 +1561,8 @@ mod tests {
         assert_eq!(json("depth")["references"], "length");
         assert_eq!(json("access")["references"], "stringList");
         let direction = parse("slope;face=facing;direction=1,0,0;tolerance=10").unwrap();
-        assert!(
-            serde_json::to_value(direction.parameter("direction").unwrap())
-                .unwrap()
-                .get("references")
-                .is_none()
-        );
+        let direction = serde_json::to_value(direction.parameter("direction").unwrap()).unwrap();
+        assert_eq!(direction["references"], "string");
     }
 
     #[test]
@@ -1716,7 +1710,7 @@ mod tests {
             parse("external_declarations;derivations=@derivations;objects=wall").unwrap();
         assert_eq!(
             call.parameter("derivations")
-                .and_then(|parameter| parameter.kind.reference()),
+                .map(|parameter| parameter.kind.reference()),
             Some(ParameterReference::StringList)
         );
         call.bind("derivations", MeasuredArgument::Choices(vec!["all-spaces"]))

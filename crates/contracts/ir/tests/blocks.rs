@@ -280,10 +280,10 @@ fn a_measured_reference_is_a_field_as_written() {
     assert_eq!(json["fields"]["openings"], "@anchor");
     assert_eq!(json["fields"]["depth"], "@shelf_depth_metres");
     assert_eq!(from_blocks(&blocks).unwrap(), expression);
-    // A reference where the parameter takes none is refused.
+    // The anchor where no object is measured against is refused.
     let refused = refused(json!({"type": "measured.slope",
-        "fields": {"face": "facing", "direction": "@axis", "tolerance": "10"}}));
-    assert!(refused.to_string().contains("@axis"), "{refused}");
+        "fields": {"face": "facing", "direction": "@anchor", "tolerance": "10"}}));
+    assert!(refused.to_string().contains("@anchor"), "{refused}");
 }
 
 #[test]

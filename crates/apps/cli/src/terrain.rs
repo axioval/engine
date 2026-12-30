@@ -7,8 +7,14 @@
 //! their stated map conversions map onto. Every file is read before any
 //! model, and one that cannot be read stops the check.
 
+use axioval::ir::contract::{TestTerrain, TestTerrainKind};
 use axioval::ir::message;
-use std::{error::Error, fs, path::PathBuf, sync::Arc};
+use std::{
+    error::Error,
+    fs,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use axioval::engine::{
     ExecutionPlan, TERRAIN_FILE_LIMIT_BYTES, TERRAIN_LOCATOR_PREFIX, TerrainFrame, TerrainKind,
@@ -33,6 +39,21 @@ pub(crate) struct TerrainArg {
     accuracy_metres: f64,
     path: PathBuf,
     surface: Option<String>,
+}
+
+impl TerrainArg {
+    /// The surface a package test states, its file below `folder`.
+    pub(crate) fn of_test(test: &TestTerrain, folder: &Path) -> Self {
+        Self {
+            kind: match test.kind {
+                TestTerrainKind::Original => TerrainKind::Original,
+                TestTerrainKind::Finished => TerrainKind::Finished,
+            },
+            accuracy_metres: test.accuracy_metres,
+            path: folder.join(&test.path),
+            surface: test.surface.clone(),
+        }
+    }
 }
 
 /// The coordinates `--terrain` files are given in.

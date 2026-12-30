@@ -697,6 +697,47 @@ fn a_swept_disk_the_description_refuses_is_refused_by_name() {
     }
 }
 
+/// A disk states the circle it sweeps, a tube its ring; one a mapping scales
+/// has no radius to state.
+#[test]
+fn a_swept_disk_states_the_section_it_is_swept_from() {
+    let length = |value: f64| PropertyValue::Quantity {
+        value,
+        dimension: QuantityDimension::Length,
+    };
+    let text = |value: &str| PropertyValue::String(value.into());
+    let read = |data: &str, name: &str| value_in("IFC4", data, "#110", name);
+    assert_eq!(read(SWEPT_DISKS, "Profile.Type"), Some(text("circle")));
+    assert_eq!(read(SWEPT_DISKS, "Profile.Radius"), Some(length(0.05)));
+    assert_eq!(read(SWEPT_DISKS, "Profile.WallThickness"), None);
+    let tube = SWEPT_DISKS.replace(
+        "#101=IFCSWEPTDISKSOLID(#7,50.,$,$,$)",
+        "#101=IFCSWEPTDISKSOLID(#7,50.,25.,$,$)",
+    );
+    assert_eq!(read(&tube, "Profile.Type"), Some(text("circle-hollow")));
+    assert_eq!(read(&tube, "Profile.WallThickness"), Some(length(0.025)));
+
+    let mapped = |scale: &str| {
+        SWEPT_DISKS.replace(
+            "#111=IFCSHAPEREPRESENTATION(#5,'Body','AdvancedSweptSolid',(#101));",
+            &format!(
+                "#113=IFCSHAPEREPRESENTATION(#5,'Body','AdvancedSweptSolid',(#101));
+#114=IFCREPRESENTATIONMAP(#2,#113);
+#115=IFCCARTESIANTRANSFORMATIONOPERATOR3D($,$,#1,{scale},$);
+#116=IFCMAPPEDITEM(#114,#115);
+#111=IFCSHAPEREPRESENTATION(#5,'Body','MappedRepresentation',(#116));"
+            ),
+        )
+    };
+    assert_eq!(read(&mapped("1."), "Profile.Type"), Some(text("circle")));
+    match resolve_in("IFC4", &mapped("2."), "#110", "Profile.Type") {
+        Err(PropertyResolutionError::Unavailable(reason)) => {
+            assert!(reason.contains("scales"), "{reason}");
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
 /// Site #200 is a 100 m x 50 m plot 1 m thick; site #210 states no shape;
 /// site #220 states a footprint alone; site #230 an open profile swept as a
 /// solid, which cannot be described.

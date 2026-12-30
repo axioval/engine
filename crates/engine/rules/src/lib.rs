@@ -86,6 +86,7 @@ mod line_in_body;
 mod line_spacing;
 mod local_circulation;
 mod location;
+mod luminance;
 mod manual_issue;
 mod measured_arguments;
 mod measured_kinds;
@@ -467,6 +468,7 @@ pub fn register_builtins(registry: CapabilityRegistry) -> Result<CapabilityRegis
         .and_then(|registry| registry.register_measured(tracks::TrackMeasures))
         .and_then(|registry| registry.register_measured(barrier::BarrierMeasures))
         .and_then(|registry| registry.register_measured(cover::CoverMeasures))
+        .and_then(|registry| registry.register_measured(luminance::LuminanceMeasures))
         .and_then(|registry| registry.register_measured(height_above::HeightMeasures))
         .and_then(|registry| registry.register_measured(facade_orientation::FacingMeasures))
         .and_then(|registry| registry.register_measured(envelope_area::EnvelopeAreaMeasures))

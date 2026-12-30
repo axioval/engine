@@ -282,6 +282,31 @@ fn an_edge_with_no_surface_beneath_is_not_measured() {
     assert!(near(next, 0.2, 1e-12), "{next:?}");
 }
 
+/// A corner of the edge on the line two triangles of the surface share is
+/// clipped twice, a rounding apart (#673).
+#[test]
+fn a_corner_on_the_diagonal_of_the_surface_is_measured() {
+    for step in 1..30 {
+        let x = f64::from(step) / 3.0;
+        for (corner, wide) in [([x, x / 2.0], 0.2), ([x, x / 2.0 - 0.2], 0.2)] {
+            let [x0, y0] = corner;
+            if y0 < 0.0 {
+                continue;
+            }
+            let height = Scene::default()
+                .body("r", "roof", cuboid([0.0, 0.0, -0.2], [12.0, 6.0, 0.0]))
+                .body(
+                    "u",
+                    "upstand",
+                    cuboid([x0, y0, 0.0], [x0 + 1.0, y0 + wide, 0.1]),
+                )
+                .measure("u", "height_above_surface;surface=roof")
+                .unwrap_or_else(|why| panic!("at {corner:?}: {why}"));
+            assert!(near(height, 0.1, 1e-12), "at {corner:?}: {height:?}");
+        }
+    }
+}
+
 #[test]
 fn a_height_measured_on_a_tessellation_is_refused() {
     for tessellated in ["r", "u"] {

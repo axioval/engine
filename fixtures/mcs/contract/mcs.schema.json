@@ -3688,9 +3688,36 @@
           "$ref": "#/$defs/LocalizedText",
           "description": "Its name."
         },
+        "pointClouds": {
+          "default": [],
+          "description": "The scans of what was built, in the models' own coordinates.",
+          "items": {
+            "$ref": "#/$defs/TestPointCloud"
+          },
+          "type": "array",
+          "x-since": "0.3.0"
+        },
         "schemaVersion": {
           "$ref": "#/$defs/FormatVersion",
           "description": "The lowest version of this format the document needs."
+        },
+        "terrain": {
+          "default": [],
+          "description": "The ground beside the models, each kind at most once.",
+          "items": {
+            "$ref": "#/$defs/TestTerrain"
+          },
+          "type": "array",
+          "x-since": "0.3.0"
+        },
+        "zones": {
+          "default": [],
+          "description": "The context zones beside the models: plots, zoning areas, lines.",
+          "items": {
+            "$ref": "#/$defs/TestZones"
+          },
+          "type": "array",
+          "x-since": "0.3.0"
         }
       },
       "required": [
@@ -6267,6 +6294,106 @@
       "type": "object",
       "x-since": "0.2.0"
     },
+    "TestPointCloud": {
+      "additionalProperties": false,
+      "description": "A scan of a `PackageTest`, in the models' own coordinates.",
+      "properties": {
+        "accuracyMetres": {
+          "description": "How far any point may lie from the surface it was scanned on, in metres: more than zero.",
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "path": {
+          "$ref": "#/$defs/PackagePath",
+          "description": "Its LAS, LAZ or E57 file, relative to the package's `tests` folder."
+        }
+      },
+      "required": [
+        "path",
+        "accuracyMetres"
+      ],
+      "type": "object",
+      "x-since": "0.3.0"
+    },
+    "TestTerrain": {
+      "additionalProperties": false,
+      "description": "A terrain surface of a `PackageTest`, in the models' own coordinates.",
+      "properties": {
+        "accuracyMetres": {
+          "description": "How far its heights may be off, in metres.",
+          "minimum": 0,
+          "type": "number"
+        },
+        "kind": {
+          "$ref": "#/$defs/TestTerrainKind",
+          "description": "Which ground it is."
+        },
+        "path": {
+          "$ref": "#/$defs/PackagePath",
+          "description": "Its LandXML file, relative to the package's `tests` folder."
+        },
+        "surface": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NonBlankText"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The name of the surface, where the file has several."
+        }
+      },
+      "required": [
+        "path",
+        "kind",
+        "accuracyMetres"
+      ],
+      "type": "object",
+      "x-since": "0.3.0"
+    },
+    "TestTerrainKind": {
+      "description": "Which ground a `TestTerrain` is.",
+      "oneOf": [
+        {
+          "const": "original",
+          "description": "The ground before construction."
+        },
+        {
+          "const": "finished",
+          "description": "The ground after construction."
+        }
+      ],
+      "type": "string",
+      "x-since": "0.3.0"
+    },
+    "TestZones": {
+      "additionalProperties": false,
+      "description": "A file of context zones of a `PackageTest`.",
+      "properties": {
+        "accuracyMetres": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How far its boundaries may be off, in metres, where the file does not say so itself."
+        },
+        "path": {
+          "$ref": "#/$defs/PackagePath",
+          "description": "The file, relative to the package's `tests` folder."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object",
+      "x-since": "0.3.0"
+    },
     "UsedDefinitions": {
       "anyOf": [
         {
@@ -6329,7 +6456,10 @@
   "x-parameter-references": {
     "objectType": "0.3.0",
     "path": "0.3.0",
-    "property": "0.3.0"
+    "property": "0.3.0",
+    "zone.standsIn": "0.3.0",
+    "zone.value": "0.3.0",
+    "zone.zone": "0.3.0"
   },
   "x-reserved-sets": {
     "axioval:supplied": "0.3.0"

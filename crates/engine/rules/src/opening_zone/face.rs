@@ -534,12 +534,29 @@ impl Solid {
         }
     }
 
-    /// Whether the section is the exact rectangle it states, its sides along
-    /// `length` and `height`.
+    /// Whether the section is an exact rectangle, stated as one or drawn as a
+    /// free polygon.
+    fn rectangle(&self) -> bool {
+        match &self.outline {
+            Outline::Exact(Shape::Rectangle { .. }) => self.family == "rectangle",
+            Outline::Exact(Shape::Polygon(outline)) => outline.is_rectangle(),
+            _ => false,
+        }
+    }
+
+    /// Whether the section is an exact rectangle, its sides along `length`
+    /// and `height`.
     pub(crate) fn aligned_rectangle(&self, length: Vector, height: Vector) -> bool {
         let aligned = |a: Vector| parallel(a, length) || parallel(a, height);
-        matches!(self.outline, Outline::Exact(Shape::Rectangle { .. }))
-            && self.family == "rectangle"
+        self.rectangle() && aligned(self.swept.x) && aligned(self.swept.y)
+    }
+
+    /// Whether the body is a box with its edges along `axes`, whichever of
+    /// them it is extruded along.
+    pub(crate) fn aligned_box(&self, axes: [Vector; 3]) -> bool {
+        let aligned = |a: Vector| axes.into_iter().any(|axis| parallel(a, axis));
+        self.rectangle()
+            && parallel(self.swept.direction, self.swept.normal)
             && aligned(self.swept.x)
             && aligned(self.swept.y)
     }

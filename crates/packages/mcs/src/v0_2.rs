@@ -407,7 +407,7 @@ pub(crate) fn named_files(
     out
 }
 
-/// Every rule and model a test names is there, and every model is named.
+/// Every rule and file a test names is there, and every file is named.
 fn check_tests(
     ruleset: Option<&RuleSetPackage>,
     tests: &[PackageTest],
@@ -421,7 +421,7 @@ fn check_tests(
     if let Some(ruleset) = ruleset {
         ids(&ruleset.root, &mut rules);
     }
-    let mut models = BTreeSet::new();
+    let mut named = BTreeSet::new();
     for test in tests {
         let refuse = |detail: String| McsError::Test {
             test: test.id.clone(),
@@ -437,19 +437,18 @@ fn check_tests(
         {
             return Err(refuse(format!("the rule set has no rule {unknown:?}")));
         }
-        for model in &test.models {
-            if !files.contains_key(&model.path) {
+        for path in test.paths() {
+            if !files.contains_key(path) {
                 return Err(refuse(format!(
-                    "the archive does not hold its model {:?}",
-                    model.path
+                    "the archive does not hold its file {path:?}"
                 )));
             }
-            models.insert(model.path.as_str());
+            named.insert(path);
         }
     }
-    match files.keys().find(|path| !models.contains(path.as_str())) {
+    match files.keys().find(|path| !named.contains(path.as_str())) {
         Some(path) => Err(McsError::File(format!(
-            "no test of the package names its model {path:?}"
+            "no test of the package names its file {path:?}"
         ))),
         None => Ok(()),
     }

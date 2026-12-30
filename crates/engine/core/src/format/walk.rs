@@ -33,13 +33,14 @@ struct Contract {
     /// The reserved property sets that came after the first version.
     sets: BTreeMap<String, FormatVersion>,
     /// The members that may name a parameter of the rule, `@name`, and since
-    /// when.
+    /// when: of any node, or as `zone.value` of those of one kind.
     references: BTreeMap<String, FormatVersion>,
 }
 
 #[derive(Deserialize)]
 struct Since {
     since: Option<FormatVersion>,
+    /// Each parameter, and as `key=@` that it takes one of the rule's.
     #[serde(default)]
     parameters: BTreeMap<String, FormatVersion>,
 }
@@ -424,6 +425,15 @@ impl Walk {
                     self.measured(call, &CONTRACT.members, &At::Member(at, "name"));
                 }
                 for (name, since) in &CONTRACT.references {
+                    let name = match name.split_once('.') {
+                        Some((kind, _))
+                            if members.get("kind").and_then(Value::as_str) != Some(kind) =>
+                        {
+                            continue;
+                        }
+                        Some((_, name)) => name,
+                        None => name,
+                    };
                     let named = |value: &Value| {
                         value
                             .as_str()
@@ -455,9 +465,13 @@ impl Walk {
         };
         self.came_with(entry.since, at, Some(&name));
         for part in parts {
-            let key = part.split('=').next().unwrap_or_default().trim();
-            let key = key.to_ascii_lowercase();
+            let (key, value) = part.split_once('=').unwrap_or((part, ""));
+            let mut key = key.trim().to_ascii_lowercase();
             self.came_with(entry.parameters.get(&key).copied(), at, Some(&key));
+            if value.trim_start().starts_with('@') {
+                key.push_str("=@");
+                self.came_with(entry.parameters.get(&key).copied(), at, Some(&key));
+            }
         }
     }
 }

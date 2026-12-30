@@ -6292,6 +6292,40 @@ pub static MEASURED_VALUES: &[MeasuredDescriptor] = &[
         ),
     },
     MeasuredDescriptor {
+        name: "luminance",
+        parameters: &[MeasuredParameter {
+            key: "colour",
+            kind: MeasuredParameterKind::Choice {
+                options: &["darkest", "lightest"],
+            },
+            required: false,
+            default: None,
+            help: &en_de(
+                "Which of several colours counts: the `darkest` or the `lightest`; without \
+                 it the value covers them all, and what differs between them is undecided.",
+                "Welche von mehreren Farben zählt: die dunkelste (`darkest`) oder die hellste \
+                 (`lightest`); ohne Angabe umfasst der Wert alle, und was sich zwischen ihnen \
+                 unterscheidet, bleibt offen.",
+            ),
+        }],
+        dimension: None,
+        services: &["property-resolution"],
+        exactness: MeasuredExactness::Stated,
+        subject: MeasuredSubject::Object,
+        not_evaluated: &["a surface style states no colour that can be read"],
+        label: &en_de("Luminance", "Leuchtdichte"),
+        help: &en_de(
+            "How light the surface colours are the model shows the object in, relative to white: \
+             from 0 for black to 1 for white, by the sRGB transfer function (IEC 61966-2-1) and \
+             the weights of ITU-R BT.709. It is that of the model's colour, not of the built \
+             material; none for an object without a colour.",
+            "Wie hell die Oberflächenfarben sind, in denen das Modell das Objekt zeigt, bezogen \
+             auf Weiß: von 0 für Schwarz bis 1 für Weiß, nach der sRGB-Kennlinie (IEC 61966-2-1) \
+             und den Gewichten von ITU-R BT.709. Es ist die der Farbe im Modell, nicht die des \
+             gebauten Materials; keine bei einem Objekt ohne Farbe.",
+        ),
+    },
+    MeasuredDescriptor {
         name: "map_conversion",
         parameters: &[
             MeasuredParameter {

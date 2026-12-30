@@ -147,7 +147,6 @@
   "missing-service": "missing service",
   "must-not-be-blank": "{kind} must not be blank",
   "name-value": "{name} = {value}",
-  "names-a-rule-parameter-which-it-never-takes": "`{value}` names a rule parameter, which it never takes",
   "names-no-rule-parameter": "`{value}` names no rule parameter",
   "names-the-anchor-but-is-measured-for-each": "`{value}` names the anchor, but `{descriptor}` is measured for each {subject}, never for an object",
   "names-the-anchor-which-only-objects-measured-against": "`{value}` names the anchor, which only objects measured against take",

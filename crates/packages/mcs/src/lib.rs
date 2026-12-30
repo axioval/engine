@@ -313,7 +313,8 @@ impl Archive {
         &self.tests
     }
 
-    /// The models of its tests, by the path a test names each by.
+    /// The files of its tests (models, terrain, zones), by the path a test
+    /// names each by.
     pub fn test_files(&self) -> &BTreeMap<String, Vec<u8>> {
         &self.test_files
     }
@@ -534,7 +535,7 @@ enum Role {
     About,
     /// A test document.
     Test,
-    /// A model of a test.
+    /// A model, terrain or zone file of a test.
     TestFile,
 }
 

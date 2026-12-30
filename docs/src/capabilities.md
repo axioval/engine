@@ -95,7 +95,9 @@ the definition:
   selector tests it,
 - `{"kind": "entityType", "objectType": "@served"}` selects what a `selector`
   parameter selects,
-- a step `"@way"` of a `path` is the steps of a `stringList` parameter.
+- a step `"@way"` of a `path` is the steps of a `stringList` parameter,
+- in a `zone` node, `"@name"` for `zone`, `standsIn` or `value` is the text of a
+  `string` parameter.
 
 ```json
 {"kind": "aggregate", "function": "sum",
@@ -108,7 +110,8 @@ The compiler puts the rule's values in place of the names before it checks
 types, units and concepts, so a rule is refused for what it really asks. An
 optional parameter a rule leaves out reads as `null` and selects nothing, a table
 left out gives `null`, and an argument `key=@name` of a measured name is left out
-with it; a path must be stated. A name of no parameter, or of one of another kind, fails
+with it: a value that cannot be measured without it is `null`, as is an aggregate
+over such a list. A path must be stated. A name of no parameter, or of one of another kind, fails
 compilation with `InvalidExpression` at its place. A package that writes such a
 name states format version 0.3.0.
 

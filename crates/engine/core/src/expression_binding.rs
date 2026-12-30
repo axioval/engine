@@ -189,7 +189,7 @@ fn references(name: &str, parameters: &BTreeMap<String, ParameterValue>) -> Resu
         };
         let Some(reference) = call
             .parameter(key)
-            .and_then(|declared| declared.kind.reference())
+            .map(|declared| declared.kind.reference())
         else {
             continue;
         };

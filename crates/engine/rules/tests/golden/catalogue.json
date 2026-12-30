@@ -78685,7 +78685,8 @@
               "language": "de",
               "text": "Mit `face=facing`: die Richtung, in die die Teile zeigen, `x,y,z` in Weltkoordinaten."
             }
-          ]
+          ],
+          "references": "string"
         },
         {
           "key": "tolerance",
@@ -85892,7 +85893,8 @@
               "language": "de",
               "text": "Die Lichtraumumgrenzung im Schnitt, Eckpunkte `seitlich:oben` in Metern, durch `,` getrennt: seitlich waagerecht, positiv links der Stationierungsrichtung, oben lotrecht über der Gradiente."
             }
-          ]
+          ],
+          "references": "string"
         },
         {
           "key": "from",
@@ -86471,7 +86473,8 @@
               "language": "de",
               "text": "Eine Weltrichtung `x,y,z`; dies oder `axis`."
             }
-          ]
+          ],
+          "references": "string"
         }
       ],
       "dimension": "length",
@@ -87364,7 +87367,8 @@
               "language": "de",
               "text": "Mit `face=facing`: die Richtung, in die die Teile zeigen, `x,y,z` in Weltkoordinaten."
             }
-          ]
+          ],
+          "references": "string"
         },
         {
           "key": "tolerance",
@@ -92381,6 +92385,103 @@
       "definedFor": [
         "physical",
         "void"
+      ],
+      "unit": "1",
+      "available": true
+    },
+    {
+      "name": "luminance",
+      "parameters": [
+        {
+          "key": "colour",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "darkest",
+              "lightest"
+            ]
+          },
+          "required": false,
+          "label": [
+            {
+              "language": "en",
+              "text": "Colour"
+            },
+            {
+              "language": "de",
+              "text": "Farbe"
+            }
+          ],
+          "help": [
+            {
+              "language": "en",
+              "text": "Which of several colours counts: the `darkest` or the `lightest`; without it the value covers them all, and what differs between them is undecided."
+            },
+            {
+              "language": "de",
+              "text": "Welche von mehreren Farben zählt: die dunkelste (`darkest`) oder die hellste (`lightest`); ohne Angabe umfasst der Wert alle, und was sich zwischen ihnen unterscheidet, bleibt offen."
+            }
+          ],
+          "optionLabels": [
+            {
+              "option": "darkest",
+              "label": [
+                {
+                  "language": "en",
+                  "text": "The darkest"
+                },
+                {
+                  "language": "de",
+                  "text": "Die dunkelste"
+                }
+              ]
+            },
+            {
+              "option": "lightest",
+              "label": [
+                {
+                  "language": "en",
+                  "text": "The lightest"
+                },
+                {
+                  "language": "de",
+                  "text": "Die hellste"
+                }
+              ]
+            }
+          ],
+          "references": "string"
+        }
+      ],
+      "services": [
+        "property-resolution"
+      ],
+      "exactness": "stated",
+      "notEvaluated": [
+        "a surface style states no colour that can be read"
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Luminance"
+        },
+        {
+          "language": "de",
+          "text": "Leuchtdichte"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "How light the surface colours are the model shows the object in, relative to white: from 0 for black to 1 for white, by the sRGB transfer function (IEC 61966-2-1) and the weights of ITU-R BT.709. It is that of the model's colour, not of the built material; none for an object without a colour."
+        },
+        {
+          "language": "de",
+          "text": "Wie hell die Oberflächenfarben sind, in denen das Modell das Objekt zeigt, bezogen auf Weiß: von 0 für Schwarz bis 1 für Weiß, nach der sRGB-Kennlinie (IEC 61966-2-1) und den Gewichten von ITU-R BT.709. Es ist die der Farbe im Modell, nicht die des gebauten Materials; keine bei einem Objekt ohne Farbe."
+        }
+      ],
+      "definedFor": [
+        "body"
       ],
       "unit": "1",
       "available": true
@@ -104838,7 +104939,8 @@
               "language": "de",
               "text": "Mit `face=facing`: die Richtung, in die die Teile zeigen, `x,y,z` in Weltkoordinaten."
             }
-          ]
+          ],
+          "references": "string"
         },
         {
           "key": "tolerance",
@@ -134687,7 +134789,8 @@
               "language": "de",
               "text": "Mit `face=facing`: die Richtung, in die die Teile zeigen, `x,y,z` in Weltkoordinaten."
             }
-          ]
+          ],
+          "references": "string"
         },
         {
           "key": "tolerance",
@@ -145853,7 +145956,8 @@
               "language": "de",
               "text": "Die Richtung der Linie, `x,y,z` in Weltkoordinaten: die Stationen laufen entlang ihr ab dem Anfang des Objekts."
             }
-          ]
+          ],
+          "references": "string"
         },
         {
           "key": "along",

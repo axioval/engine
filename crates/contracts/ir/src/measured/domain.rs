@@ -504,6 +504,7 @@ const DOMAINS: &[(MeasuredDomain, &[&str])] = &[
             "height_above_surface",
             "ladder_rungs",
             "length",
+            "luminance",
             "member_ends",
             "narrow_places",
             "narrowest_width",

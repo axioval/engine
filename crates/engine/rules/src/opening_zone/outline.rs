@@ -130,6 +130,26 @@ impl Polygon {
         [self.range(1.0, 0.0), self.range(0.0, 1.0)]
     }
 
+    /// Whether the region is a rectangle with its sides along X and Y,
+    /// however many points its sides are drawn with.
+    pub(crate) fn is_rectangle(&self) -> bool {
+        let [ring] = self.rings.as_slice() else {
+            return false;
+        };
+        let near = |a: f64, b: f64| (a - b).abs() <= ROUNDING;
+        let [(x0, x1), (y0, y1)] = self.bounds();
+        // Every edge lies on one side of the box: together they are its
+        // outline, since a ring crosses itself nowhere.
+        ring.iter().zip(ring.iter().cycle().skip(1)).all(|(a, b)| {
+            [x0, x1]
+                .iter()
+                .any(|side| near(a[0], *side) && near(b[0], *side))
+                || [y0, y1]
+                    .iter()
+                    .any(|side| near(a[1], *side) && near(b[1], *side))
+        })
+    }
+
     /// Where the region is an L: one ring of six vertices whose every edge
     /// runs along X or Y. `None` for any other shape.
     ///
@@ -362,6 +382,21 @@ mod tests {
             (actual - expected).abs() < 1e-6,
             "{actual} is not {expected}"
         );
+    }
+
+    #[test]
+    fn only_a_polygon_filling_its_box_is_a_rectangle() {
+        let drawn = |ring: &[Point]| Polygon::new(ring.to_vec(), Vec::new()).unwrap();
+        let corners = [[0.0, 0.0], [2.0, 0.0], [2.0, 1.0], [0.0, 1.0]];
+        assert!(drawn(&corners).is_rectangle());
+        // A point within a side does not bend it.
+        let halved = [[0.0, 0.0], [1.0, 0.0], [2.0, 0.0], [2.0, 1.0], [0.0, 1.0]];
+        assert!(drawn(&halved).is_rectangle());
+        assert!(!mitred().is_rectangle());
+        assert!(!drawn(&[[0.0, 0.0], [2.0, 0.0], [0.0, 1.0]]).is_rectangle());
+        let hole = vec![[0.5, 0.25], [1.5, 0.25], [1.5, 0.75], [0.5, 0.75]];
+        let holed = Polygon::new(corners.to_vec(), vec![hole]).unwrap();
+        assert!(!holed.is_rectangle());
     }
 
     #[test]

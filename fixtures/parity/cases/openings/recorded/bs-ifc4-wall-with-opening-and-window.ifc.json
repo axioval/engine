@@ -956,6 +956,14 @@
             "document": "bs-ifc4-wall-with-opening-and-window.ifc",
             "system": "ifc-step"
           }
+        },
+        {
+          "exact": true,
+          "locator": "zone_checks;host_path=@host_path;host_selector=@host_selector;length_axis=@length_axis;height_axis=@height_axis;end_distance=@end_distance;edge_distance=@edge_distance;edge_distance_maximum=@edge_distance_maximum;maximum_edges=@maximum_edges;zone=@zone;opening_spacing=@opening_spacing;zones=@zones;minimum_opening_area=@minimum_opening_area;dimensions=@dimensions;support_path=@support_path;support_selector=@support_selector;support_gap=@support_gap;support_distance=@support_distance;support_distance_ratio=@support_distance_ratio;support_distance_reference=@support_distance_reference;support_clearance=@support_clearance;openings=@selection#1",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
         }
       ],
       "id": "168cbac6-647d-543b-9dbe-2ae63c61343f",
@@ -1092,6 +1100,14 @@
             "document": "bs-ifc4-wall-with-opening-and-window.ifc",
             "system": "ifc-step"
           }
+        },
+        {
+          "exact": true,
+          "locator": "zone_checks;host_path=@host_path;host_selector=@host_selector;length_axis=@length_axis;height_axis=@height_axis;end_distance=@end_distance;edge_distance=@edge_distance;edge_distance_maximum=@edge_distance_maximum;maximum_edges=@maximum_edges;zone=@zone;opening_spacing=@opening_spacing;zones=@zones;minimum_opening_area=@minimum_opening_area;dimensions=@dimensions;support_path=@support_path;support_selector=@support_selector;support_gap=@support_gap;support_distance=@support_distance;support_distance_ratio=@support_distance_ratio;support_distance_reference=@support_distance_reference;support_clearance=@support_clearance;openings=@selection#1",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
         }
       ],
       "id": "9c6216a8-a209-5911-9ea1-e27d3fe23a58",
@@ -1113,6 +1129,870 @@
         }
       ],
       "rule_id": "oz-far",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#45:axioval:body:Profile.PositionAngle",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#45:axioval:body:Profile.PositionX",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#45:axioval:body:Profile.PositionY",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#80:axioval:body:Profile.PositionAngle",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#80:axioval:body:Profile.PositionX",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#80:axioval:body:Profile.PositionY",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#45:#70",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#45:#70:#71",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#45:#70:#71:profile:#72",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#80:#86",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#80:#86:#87",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#80:#86:#87:profile:#88",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:relationship-scan:IfcRelVoidsElement:1",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:relationship:#85",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "zone_checks;host_path=@host_path;host_selector=@host_selector;length_axis=@length_axis;height_axis=@height_axis;end_distance=@end_distance;edge_distance=@edge_distance;edge_distance_maximum=@edge_distance_maximum;maximum_edges=@maximum_edges;zone=@zone;opening_spacing=@opening_spacing;zones=@zones;minimum_opening_area=@minimum_opening_area;dimensions=@dimensions;support_path=@support_path;support_selector=@support_selector;support_gap=@support_gap;support_distance=@support_distance;support_distance_ratio=@support_distance_ratio;support_distance_reference=@support_distance_reference;support_clearance=@support_clearance;openings=@selection#1",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "ae059a13-d48f-558f-bbac-dc355e581028",
+      "message": "opening is 1 m from an end of its host #45; 5 m required",
+      "object_id": {
+        "local_id": "#80",
+        "source": {
+          "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#45",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "oz-far",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#45:axioval:body:Profile.PositionAngle",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#45:axioval:body:Profile.PositionX",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#45:axioval:body:Profile.PositionY",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#80:axioval:body:Profile.PositionAngle",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#80:axioval:body:Profile.PositionX",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#80:axioval:body:Profile.PositionY",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#45:#70",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#45:#70:#71",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#45:#70:#71:profile:#72",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#80:#86",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#80:#86:#87",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#80:#86:#87:profile:#88",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:relationship-scan:IfcRelVoidsElement:1",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:relationship:#85",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "zone_checks;host_path=@host_path;host_selector=@host_selector;length_axis=@length_axis;height_axis=@height_axis;end_distance=@end_distance;edge_distance=@edge_distance;edge_distance_maximum=@edge_distance_maximum;maximum_edges=@maximum_edges;zone=@zone;opening_spacing=@opening_spacing;zones=@zones;minimum_opening_area=@minimum_opening_area;dimensions=@dimensions;support_path=@support_path;support_selector=@support_selector;support_gap=@support_gap;support_distance=@support_distance;support_distance_ratio=@support_distance_ratio;support_distance_reference=@support_distance_reference;support_clearance=@support_clearance;openings=@selection#2",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "611dba00-c915-5b95-94e3-831d44f7d6c5",
+      "message": "opening is 0 m from the bottom of its host #45 along its height; 0.5 m to 1.5 m allowed (dimension `sill`)",
+      "object_id": {
+        "local_id": "#80",
+        "source": {
+          "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#45",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "oz-flat-dimensions",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#45:axioval:body:Profile.PositionAngle",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#45:axioval:body:Profile.PositionX",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#45:axioval:body:Profile.PositionY",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#80:axioval:body:Profile.PositionAngle",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#80:axioval:body:Profile.PositionX",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#80:axioval:body:Profile.PositionY",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#45:#70",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#45:#70:#71",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#45:#70:#71:profile:#72",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#80:#86",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#80:#86:#87",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#80:#86:#87:profile:#88",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:relationship-scan:IfcRelVoidsElement:1",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:relationship:#85",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "zone_checks;host_path=@host_path;host_selector=@host_selector;length_axis=@length_axis;height_axis=@height_axis;end_distance=@end_distance;edge_distance=@edge_distance;edge_distance_maximum=@edge_distance_maximum;maximum_edges=@maximum_edges;zone=@zone;opening_spacing=@opening_spacing;zones=@zones;minimum_opening_area=@minimum_opening_area;dimensions=@dimensions;support_path=@support_path;support_selector=@support_selector;support_gap=@support_gap;support_distance=@support_distance;support_distance_ratio=@support_distance_ratio;support_distance_reference=@support_distance_reference;support_clearance=@support_clearance;openings=@selection#3",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "113c9edf-e9ea-5dcb-a35f-fa311abc0ba7",
+      "message": "opening is 1 m from the side of its host #45 along its length; at least 2 m required (dimension `end`)",
+      "object_id": {
+        "local_id": "#80",
+        "source": {
+          "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#45",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "oz-flat-dimensions",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#45:axioval:body:Profile.PositionAngle",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#45:axioval:body:Profile.PositionX",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#45:axioval:body:Profile.PositionY",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#80:axioval:body:Profile.PositionAngle",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#80:axioval:body:Profile.PositionX",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#80:axioval:body:Profile.PositionY",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#45:#70",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#45:#70:#71",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#45:#70:#71:profile:#72",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#80:#86",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#80:#86:#87",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#80:#86:#87:profile:#88",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:relationship-scan:IfcRelVoidsElement:1",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:relationship:#85",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "zone_checks;host_path=@host_path;host_selector=@host_selector;length_axis=@length_axis;height_axis=@height_axis;end_distance=@end_distance;edge_distance=@edge_distance;edge_distance_maximum=@edge_distance_maximum;maximum_edges=@maximum_edges;zone=@zone;opening_spacing=@opening_spacing;zones=@zones;minimum_opening_area=@minimum_opening_area;dimensions=@dimensions;support_path=@support_path;support_selector=@support_selector;support_gap=@support_gap;support_distance=@support_distance;support_distance_ratio=@support_distance_ratio;support_distance_reference=@support_distance_reference;support_clearance=@support_clearance;openings=@selection#1",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "f20f1f29-2764-5938-86e0-f460d5ca02f5",
+      "message": "opening is 1 m from an end of its host #45; 5 m required",
+      "object_id": {
+        "local_id": "#80",
+        "source": {
+          "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#45",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "oz-flat-far",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#45:axioval:body:Profile.PositionAngle",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#45:axioval:body:Profile.PositionX",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#45:axioval:body:Profile.PositionY",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#80:axioval:body:Profile.PositionAngle",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#80:axioval:body:Profile.PositionX",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#80:axioval:body:Profile.PositionY",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#45:#70",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#45:#70:#71",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#45:#70:#71:profile:#72",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#80:#86",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#80:#86:#87",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#80:#86:#87:profile:#88",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:relationship-scan:IfcRelVoidsElement:1",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:relationship:#85",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "zone_checks;host_path=@host_path;host_selector=@host_selector;length_axis=@length_axis;height_axis=@height_axis;end_distance=@end_distance;edge_distance=@edge_distance;edge_distance_maximum=@edge_distance_maximum;maximum_edges=@maximum_edges;zone=@zone;opening_spacing=@opening_spacing;zones=@zones;minimum_opening_area=@minimum_opening_area;dimensions=@dimensions;support_path=@support_path;support_selector=@support_selector;support_gap=@support_gap;support_distance=@support_distance;support_distance_ratio=@support_distance_ratio;support_distance_reference=@support_distance_reference;support_clearance=@support_clearance;openings=@selection#1",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "714f0dd0-e1f7-5708-a5db-111d4a3a721a",
+      "message": "opening is 0 m from an edge of its host #45; 0.2 m clear required",
+      "object_id": {
+        "local_id": "#80",
+        "source": {
+          "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#45",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "oz-flat-margins",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#45:axioval:body:Profile.PositionAngle",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#45:axioval:body:Profile.PositionX",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#45:axioval:body:Profile.PositionY",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#80:axioval:body:Profile.PositionAngle",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#80:axioval:body:Profile.PositionX",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#80:axioval:body:Profile.PositionY",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#45:#70",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#45:#70:#71",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#45:#70:#71:profile:#72",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#80:#86",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#80:#86:#87",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#80:#86:#87:profile:#88",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:relationship-scan:IfcRelVoidsElement:1",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:relationship:#85",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "zone_checks;host_path=@host_path;host_selector=@host_selector;length_axis=@length_axis;height_axis=@height_axis;end_distance=@end_distance;edge_distance=@edge_distance;edge_distance_maximum=@edge_distance_maximum;maximum_edges=@maximum_edges;zone=@zone;opening_spacing=@opening_spacing;zones=@zones;minimum_opening_area=@minimum_opening_area;dimensions=@dimensions;support_path=@support_path;support_selector=@support_selector;support_gap=@support_gap;support_distance=@support_distance;support_distance_ratio=@support_distance_ratio;support_distance_reference=@support_distance_reference;support_clearance=@support_clearance;openings=@selection#2",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "a98c866b-eb56-5d9b-8511-49f34330049d",
+      "message": "opening lies outside any of the 2 allowed zones of its host #45: nearest is zone `middle`, where it is 0 m from the bottom edge (0.03 m required) and is 0 m from the top edge (0.03 m required)",
+      "object_id": {
+        "local_id": "#80",
+        "source": {
+          "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#45",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "oz-flat-zones",
       "severity": "warning"
     },
     {
@@ -1259,6 +2139,25 @@
           "source": {
             "document": "bs-ifc4-wall-with-opening-and-window.ifc",
             "system": "ifc-step"
+          },
+          "witness": {
+            "kind": "separation",
+            "point_a": {
+              "deviation_metres": 0.0,
+              "metres": [
+                1.0,
+                0.05,
+                0.5
+              ]
+            },
+            "point_b": {
+              "deviation_metres": 0.0,
+              "metres": [
+                1.0,
+                0.05,
+                0.5
+              ]
+            }
           }
         },
         {
@@ -1428,10 +2327,252 @@
             "document": "bs-ifc4-wall-with-opening-and-window.ifc",
             "system": "ifc-step"
           }
+        },
+        {
+          "exact": true,
+          "locator": "zone_checks;host_path=@host_path;host_selector=@host_selector;length_axis=@length_axis;height_axis=@height_axis;end_distance=@end_distance;edge_distance=@edge_distance;edge_distance_maximum=@edge_distance_maximum;maximum_edges=@maximum_edges;zone=@zone;opening_spacing=@opening_spacing;zones=@zones;minimum_opening_area=@minimum_opening_area;dimensions=@dimensions;support_path=@support_path;support_selector=@support_selector;support_gap=@support_gap;support_distance=@support_distance;support_distance_ratio=@support_distance_ratio;support_distance_reference=@support_distance_reference;support_clearance=@support_clearance;openings=@selection#2",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
         }
       ],
       "id": "339c18aa-d79a-55a0-b3b1-ddded209da85",
       "message": "opening is 0 m from support #102 along its host #45; 3 m required",
+      "object_id": {
+        "local_id": "#80",
+        "source": {
+          "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+          "system": "ifc-step"
+        }
+      },
+      "related": [
+        {
+          "local_id": "#102",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "local_id": "#45",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "rule_id": "oz-supports",
+      "severity": "warning"
+    },
+    {
+      "evidence": [
+        {
+          "exact": true,
+          "locator": "axiolid:distance:minimum_3d:ifc-step:bs-ifc4-wall-with-opening-and-window.ifc/#45:ifc-step:bs-ifc4-wall-with-opening-and-window.ifc/#102",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          },
+          "witness": {
+            "kind": "separation",
+            "point_a": {
+              "deviation_metres": 0.0,
+              "metres": [
+                1.0,
+                0.05,
+                0.5
+              ]
+            },
+            "point_b": {
+              "deviation_metres": 0.0,
+              "metres": [
+                1.0,
+                0.05,
+                0.5
+              ]
+            }
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#102:axioval:body:Profile.PositionAngle",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#102:axioval:body:Profile.PositionX",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#102:axioval:body:Profile.PositionY",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#45:axioval:body:Profile.PositionAngle",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#45:axioval:body:Profile.PositionX",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#45:axioval:body:Profile.PositionY",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#80:axioval:body:Profile.PositionAngle",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#80:axioval:body:Profile.PositionX",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:absence:#80:axioval:body:Profile.PositionY",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#102:#124",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#102:#124:#125",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#102:#124:#125:profile:#126",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#45:#70",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#45:#70:#71",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#45:#70:#71:profile:#72",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#80:#86",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#80:#86:#87",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:body:#80:#86:#87:profile:#88",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:relationship-scan:IfcRelConnectsElements:0",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:relationship-scan:IfcRelVoidsElement:1",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "ifc:sha256:73b0e45d931d5dc13bfee5fdc7bd80f796526445458b2de74c4168d209097832:relationship:#85",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        },
+        {
+          "exact": true,
+          "locator": "zone_checks;host_path=@host_path;host_selector=@host_selector;length_axis=@length_axis;height_axis=@height_axis;end_distance=@end_distance;edge_distance=@edge_distance;edge_distance_maximum=@edge_distance_maximum;maximum_edges=@maximum_edges;zone=@zone;opening_spacing=@opening_spacing;zones=@zones;minimum_opening_area=@minimum_opening_area;dimensions=@dimensions;support_path=@support_path;support_selector=@support_selector;support_gap=@support_gap;support_distance=@support_distance;support_distance_ratio=@support_distance_ratio;support_distance_reference=@support_distance_reference;support_clearance=@support_clearance;openings=@selection#3",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
+        }
+      ],
+      "id": "f9dc3af2-16ad-5abb-ac6c-32f23483d4ba",
+      "message": "opening overlaps connecting member #102 by 1 m in the face of its host #45",
       "object_id": {
         "local_id": "#80",
         "source": {
@@ -1571,10 +2712,18 @@
             "document": "bs-ifc4-wall-with-opening-and-window.ifc",
             "system": "ifc-step"
           }
+        },
+        {
+          "exact": true,
+          "locator": "zone_checks;host_path=@host_path;host_selector=@host_selector;length_axis=@length_axis;height_axis=@height_axis;end_distance=@end_distance;edge_distance=@edge_distance;edge_distance_maximum=@edge_distance_maximum;maximum_edges=@maximum_edges;zone=@zone;opening_spacing=@opening_spacing;zones=@zones;minimum_opening_area=@minimum_opening_area;dimensions=@dimensions;support_path=@support_path;support_selector=@support_selector;support_gap=@support_gap;support_distance=@support_distance;support_distance_ratio=@support_distance_ratio;support_distance_reference=@support_distance_reference;support_clearance=@support_clearance;openings=@selection#2",
+          "source": {
+            "document": "bs-ifc4-wall-with-opening-and-window.ifc",
+            "system": "ifc-step"
+          }
         }
       ],
-      "id": "c15263af-5bf9-5285-9b2e-712d80d825ac",
-      "message": "opening lies outside any of the 2 allowed zones of its host #45: nearest is zone `middle`, where it is 0.5 m from the bottom edge (0.8 m required)",
+      "id": "f46a1974-41e2-557d-855c-eb636cfa7b96",
+      "message": "opening lies outside any of the 2 allowed zones of its host #45: nearest is zone `middle`, where it is 1 m from an end (1.35 m required) and is 1 m from an end (1.35 m required) and is 0.5 m from the bottom edge (0.8 m required)",
       "object_id": {
         "local_id": "#80",
         "source": {
@@ -1817,114 +2966,6 @@
       },
       "reason": "incomplete_evidence",
       "rule_id": "os-walls"
-    },
-    {
-      "message": "whether its area in its host #45 is below `minimum_opening_area` is undecided: it is not extruded through the host",
-      "object_id": {
-        "local_id": "#80",
-        "source": {
-          "document": "bs-ifc4-wall-with-opening-and-window.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "oz-dimensions"
-    },
-    {
-      "message": "its distance from an end of its host #45's outline may be under 5 m: where it lies in the host's section is known only within bounds",
-      "object_id": {
-        "local_id": "#80",
-        "source": {
-          "document": "bs-ifc4-wall-with-opening-and-window.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "oz-far"
-    },
-    {
-      "message": "its distance from the bottom of its host #45 may miss dimension `sill`: where it lies in the host's section is known only within bounds",
-      "object_id": {
-        "local_id": "#80",
-        "source": {
-          "document": "bs-ifc4-wall-with-opening-and-window.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "oz-flat-dimensions"
-    },
-    {
-      "message": "its distance from the side of its host #45 may miss dimension `end`: where it lies in the host's section is known only within bounds",
-      "object_id": {
-        "local_id": "#80",
-        "source": {
-          "document": "bs-ifc4-wall-with-opening-and-window.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "oz-flat-dimensions"
-    },
-    {
-      "message": "its distance from an end of its host #45's outline may be under 5 m: where it lies in the host's section is known only within bounds",
-      "object_id": {
-        "local_id": "#80",
-        "source": {
-          "document": "bs-ifc4-wall-with-opening-and-window.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "oz-flat-far"
-    },
-    {
-      "message": "its distance from the bottom edge and the top edge of its host #45's outline may exceed 0.1 m: where it lies in the host's section is known only within bounds",
-      "object_id": {
-        "local_id": "#80",
-        "source": {
-          "document": "bs-ifc4-wall-with-opening-and-window.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "oz-flat-far"
-    },
-    {
-      "message": "its distance from an edge of its host #45's outline may be under 0.2 m: where it lies in the host's section is known only within bounds",
-      "object_id": {
-        "local_id": "#80",
-        "source": {
-          "document": "bs-ifc4-wall-with-opening-and-window.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "oz-flat-margins"
-    },
-    {
-      "message": "it may lie in zone `middle` or zone `low` of its host #45: where it lies in the host's section is known only within bounds",
-      "object_id": {
-        "local_id": "#80",
-        "source": {
-          "document": "bs-ifc4-wall-with-opening-and-window.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "oz-flat-zones"
-    },
-    {
-      "message": "its clearance from its host's connecting members may be under 1 m: ifc-step:bs-ifc4-wall-with-opening-and-window.ifc/#102 (the shapes are known only within bounds)",
-      "object_id": {
-        "local_id": "#80",
-        "source": {
-          "document": "bs-ifc4-wall-with-opening-and-window.ifc",
-          "system": "ifc-step"
-        }
-      },
-      "reason": "incomplete_evidence",
-      "rule_id": "oz-supports"
     }
   ],
   "rules": [
@@ -2260,44 +3301,44 @@
     {
       "checked": 1,
       "failed": 0,
-      "not_evaluated": 1,
+      "not_evaluated": 0,
       "rule_id": "oz-dimensions",
-      "status": "not_evaluated"
+      "status": "passed"
     },
     {
       "checked": 1,
       "failed": 1,
-      "not_evaluated": 1,
+      "not_evaluated": 0,
       "rule_id": "oz-far",
       "status": "failed"
     },
     {
       "checked": 1,
-      "failed": 0,
-      "not_evaluated": 1,
+      "failed": 1,
+      "not_evaluated": 0,
       "rule_id": "oz-flat-dimensions",
-      "status": "not_evaluated"
+      "status": "failed"
     },
     {
       "checked": 1,
-      "failed": 0,
-      "not_evaluated": 1,
+      "failed": 1,
+      "not_evaluated": 0,
       "rule_id": "oz-flat-far",
-      "status": "not_evaluated"
+      "status": "failed"
     },
     {
       "checked": 1,
-      "failed": 0,
-      "not_evaluated": 1,
+      "failed": 1,
+      "not_evaluated": 0,
       "rule_id": "oz-flat-margins",
-      "status": "not_evaluated"
+      "status": "failed"
     },
     {
       "checked": 1,
-      "failed": 0,
-      "not_evaluated": 1,
+      "failed": 1,
+      "not_evaluated": 0,
       "rule_id": "oz-flat-zones",
-      "status": "not_evaluated"
+      "status": "failed"
     },
     {
       "checked": 1,
@@ -2309,7 +3350,7 @@
     {
       "checked": 1,
       "failed": 1,
-      "not_evaluated": 1,
+      "not_evaluated": 0,
       "rule_id": "oz-supports",
       "status": "failed"
     },

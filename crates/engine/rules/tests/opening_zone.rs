@@ -17,8 +17,8 @@ use axioval_ir::{
 };
 use axioval_rules::OpeningZone;
 use common::{
-    Model, assert_deviation, deviation_of, findings, kind, number, rule, selector, source, string,
-    strings, unevaluated,
+    Model, assert_deviation, deviation_of, findings, id, kind, number, rule, selector, source,
+    string, strings, unevaluated,
 };
 
 const ID: &str = "axioval:capability.opening-zone";
@@ -950,9 +950,8 @@ fn openings_near_a_mitred_wall_end_are_bounded_by_its_outline() {
     // Inside the box around the outline, but through the mitre.
     let model = wall_window(model, "across-mitre", 4.6);
     let model = wall_window(model, "past-end", 5.5);
-    // Extruded along the wall rather than through it (x 4.3 to 4.8, y 0.05
-    // to 0.15): only its box is known in the plan, which comes within
-    // 0.25 m of the mitre.
+    // Extruded along the wall rather than through it, a box all the same: x
+    // 4.3 to 4.8 and y 0.05 to 0.15, 0.25 m from the mitre.
     let model = extrusion(
         model,
         "along",
@@ -981,6 +980,10 @@ fn openings_near_a_mitred_wall_end_are_bounded_by_its_outline() {
                     .into()
             ),
             (
+                "along".into(),
+                "opening is 0.25 m from an end of its host w; 0.6 m required".into()
+            ),
+            (
                 "near-mitre".into(),
                 "opening is 0.5 m from an end of its host w; 0.6 m required".into()
             ),
@@ -992,10 +995,7 @@ fn openings_near_a_mitred_wall_end_are_bounded_by_its_outline() {
             ),
         ]
     );
-    assert_eq!(
-        unevaluated(&evaluation),
-        [("along".into(), NotEvaluatedReason::IncompleteEvidence)]
-    );
+    assert!(unevaluated(&evaluation).is_empty());
     // Without an end distance the opening along the wall lies inside it.
     let evaluation = wall_check(wall_window(mitred_wall(), "w1", 2.5), vec![]);
     assert!(findings(&evaluation).is_empty());
@@ -1033,6 +1033,57 @@ fn a_mitred_wall_end_reached_only_part_way_through_is_further_away() {
             "opening is 0.5 m from an end of its host w; 0.55 m required".into()
         )]
     );
+}
+
+/// An opening drawn as four corners is as well known as a rectangle: its
+/// distance from the end of a wall drawn by its outline is one number, not
+/// one known from below.
+#[test]
+fn an_opening_drawn_as_a_free_rectangle_has_exact_distances() {
+    let corners = [[-0.5, -0.6], [0.5, -0.6], [0.5, 0.6], [-0.5, 0.6]];
+    let drawn = outlined(
+        through_wall(mitred_wall(), "o", [0.6, 0.3, 1.5], "arbitrary-closed", &[]),
+        "o",
+        &corners,
+    );
+    // Drawn from its plan and extruded upwards, it is the same box.
+    let upwards = outlined(
+        extrusion(
+            mitred_wall(),
+            "o",
+            "opening",
+            [0.6, 0.1, 0.9],
+            UPRIGHT,
+            1.2,
+            "arbitrary-closed",
+            &[],
+        ),
+        "o",
+        &[[-0.5, -0.2], [0.5, -0.2], [0.5, 0.2], [-0.5, 0.2]],
+    )
+    .edge("voids", "w", "o");
+    for model in [wall_window(mitred_wall(), "o", 0.6), drawn, upwards] {
+        let (project, mut services) = model.services();
+        axioval_rules::register_builtins(axioval_engine::CapabilityRegistry::new())
+            .unwrap()
+            .install_measured(&mut services, &project);
+        let list = "opening_placements;host_path=voids:backward;length_axis=profile-x;\
+                    height_axis=extrusion";
+        let found = axioval_engine::measured_members(&services, &id("o"), list).unwrap();
+        let [placement] = found.as_slice() else {
+            panic!("{found:?}")
+        };
+        let axioval_engine::MemberValue::Measured(axioval_engine::Measurement::Value {
+            lower,
+            upper,
+            ..
+        }) = &placement.fields["end_distance"]
+        else {
+            panic!("{placement:?}")
+        };
+        assert!((lower - 0.1).abs() < 1e-6, "{lower}");
+        assert!((upper - 0.1).abs() < 1e-6, "{upper}");
+    }
 }
 
 #[test]
@@ -2272,7 +2323,7 @@ mod as_expressions {
         };
         assert_eq!(parity(past_end, "opening", any_host, edge), (1, 0));
         // Openings near, across and past a mitred end, and one extruded
-        // along the wall, known only by its box.
+        // along the wall.
         let mitred = || {
             let model = wall_window(mitred_wall(), "middle", 2.5);
             let model = wall_window(model, "near-mitre", 4.0);
@@ -2295,7 +2346,7 @@ mod as_expressions {
             edge: Some(0.2),
             ..Margins::default()
         };
-        assert_eq!(parity(mitred, "opening", WALLS, ends_and_edges), (3, 1));
+        assert_eq!(parity(mitred, "opening", WALLS, ends_and_edges), (4, 0));
         assert_eq!(
             parity(
                 || wall_window(mitred_wall(), "w1", 2.5),

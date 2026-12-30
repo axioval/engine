@@ -9,15 +9,20 @@
 //! - a property `@name`, read or selected by, is the one the `propertyReference`
 //!   parameter names,
 //! - an object type `@name` is what the `selector` parameter selects,
-//! - a step `@name` is the steps of the `stringList` parameter.
+//! - a step `@name` is the steps of the `stringList` parameter,
+//! - in a `zone` node `@name` is the text of the `string` parameter: the zone,
+//!   the kind of the zone stood in or the key read.
 //!
 //! An optional parameter the rule leaves out reads as `null` and selects
 //! nothing, a table left out has no row, and an argument of a measured name
-//! that is left out is not stated there either; a path has to be stated.
+//! that is left out is not stated there either: a value that cannot be measured
+//! without it is `null`, and so is what ranges over such a list. A path has to
+//! be stated.
 
 use std::collections::BTreeMap;
 
 use axioval_ir::contract::{Expression, ParameterDefinition, ParameterValue};
+use axioval_ir::measured::{self, MeasuredCall, MeasuredError};
 use serde_json::{Map, Value, json};
 
 use crate::EngineError;
@@ -35,6 +40,9 @@ struct Stated<'a> {
 fn named(text: &str) -> Option<&str> {
     text.strip_prefix('@')
 }
+
+/// The members of a `zone` node that may name a parameter.
+const ZONE_MEMBERS: [&str; 3] = ["zone", "standsIn", "value"];
 
 /// The arguments of a measured name, each with its key.
 fn arguments(call: &str) -> impl Iterator<Item = (&str, &str)> {
@@ -90,7 +98,9 @@ fn names_any(value: &Value) -> bool {
     match value {
         Value::Object(members) => members.iter().any(|(key, member)| match member {
             Value::String(text) => {
-                matches!(key.as_str(), "property" | "objectType") && named(text).is_some()
+                (matches!(key.as_str(), "property" | "objectType")
+                    || is_zone(members) && ZONE_MEMBERS.contains(&key.as_str()))
+                    && named(text).is_some()
             }
             Value::Array(items) if key == "path" => items
                 .iter()
@@ -102,7 +112,42 @@ fn names_any(value: &Value) -> bool {
     }
 }
 
+fn is_zone(members: &Map<String, Value>) -> bool {
+    members.get("kind").and_then(Value::as_str) == Some("zone")
+}
+
 impl Stated<'_> {
+    /// Puts the texts the rule states in a `zone` node; whether it still names
+    /// a zone and what to read of it.
+    fn zone(&self, members: &mut Map<String, Value>, path: &str) -> Result<bool, EngineError> {
+        for key in ZONE_MEMBERS {
+            let Some(name) = members.get(key).and_then(Value::as_str).and_then(named) else {
+                continue;
+            };
+            match self.parameter(name, path)? {
+                Some(ParameterValue::String { value }) => {
+                    let text = json!(value);
+                    members.insert(key.to_owned(), text);
+                }
+                // A key left out is none to read, and never the zone's id.
+                None if key == "value" => return Ok(false),
+                None => {
+                    members.remove(key);
+                }
+                Some(_) => {
+                    return Err(self.refuse(
+                        path,
+                        message!(
+                            "`@{name}` stands for a text, so parameter `{name}` must be a string",
+                            name
+                        ),
+                    ));
+                }
+            }
+        }
+        Ok(members.contains_key("zone") || members.contains_key("standsIn"))
+    }
+
     /// Whether the definition declares a parameter the rule leaves out.
     fn unstated(&self, name: &str) -> bool {
         self.declared.contains_key(name) && !self.parameters.contains_key(name)
@@ -128,6 +173,21 @@ impl Stated<'_> {
             Value::Array(items) => items.iter().any(|item| self.leaves_out(item)),
             _ => false,
         }
+    }
+
+    /// Whether the rule leaves out an argument a measured name cannot do
+    /// without.
+    fn unmeasurable(
+        &self,
+        call: &str,
+        parse: impl Fn(&str) -> Result<MeasuredCall, MeasuredError>,
+    ) -> bool {
+        let stated = self.stated_call(call);
+        stated != call
+            && matches!(
+                parse(&stated),
+                Err(MeasuredError::Missing { .. } | MeasuredError::MissingOneOf { .. })
+            )
     }
 
     /// A measured name without the arguments the rule leaves out.
@@ -244,6 +304,17 @@ impl Stated<'_> {
         {
             return Ok(Some(json!({"kind": "null"})));
         }
+        if kind == "zone" && !self.zone(members, path)? {
+            return Ok(Some(json!({"kind": "null"})));
+        }
+        let listed = members
+            .get("over")
+            .filter(|over| over.get("kind").and_then(Value::as_str) == Some("measured"))
+            .and_then(|over| over.get("name"))
+            .and_then(Value::as_str);
+        if listed.is_some_and(|list| self.unmeasurable(list, measured::parse_members)) {
+            return Ok(Some(json!({"kind": "null"})));
+        }
         let call = match kind {
             "measured" => Some("name"),
             "property"
@@ -257,6 +328,13 @@ impl Stated<'_> {
         if let Some(key) = call
             && let Some(Value::String(text)) = members.get(key)
         {
+            if key == "property" && self.unmeasurable(text, measured::parse) {
+                return Ok(Some(if members.contains_key("operator") {
+                    nothing()
+                } else {
+                    json!({"kind": "null"})
+                }));
+            }
             let stated = self.stated_call(text);
             members.insert(key.to_owned(), json!(stated));
         }

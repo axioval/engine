@@ -1021,6 +1021,7 @@
   "srsdimension-is-not-2-or-3": "`srsDimension` {text} ist weder 2 noch 3",
   "stair-2": "Treppe",
   "stands-for-a-property-so-parameter-must-be": "`@{name}` steht für eine Eigenschaft, also muss Parameter `{name}` ein Eigenschaftsverweis sein",
+  "stands-for-a-text-so-parameter-must-be": "`@{name}` steht für einen Text, daher muss der Parameter `{name}` vom Typ string sein",
   "stands-for-objects-so-parameter-must-be-a": "`@{name}` steht für Objekte, also muss Parameter `{name}` ein Selektor sein",
   "stands-for-steps-of-a-path-so-parameter": "`@{name}` steht für Schritte eines Pfads, also muss Parameter `{name}` eine Textliste sein",
   "stated-clear-width-is-invalid-or-names-no": "die angegebene lichte Breite ist ungültig oder nennt keinen angefragten Zugang",

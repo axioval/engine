@@ -630,6 +630,13 @@ const COVERED: &[(&str, &str, &str)] = &[
         "tests/network_route.rs",
         "an_undecided_connection_widens_what_it_can_change",
     ),
+    // A colour is stated, never measured on a body: a value not read as a
+    // share is refused.
+    (
+        "luminance",
+        "tests/luminance.rs",
+        "an_object_of_no_colour_has_none_and_a_wrong_one_is_refused",
+    ),
     // Counted over a selection, which nothing measures.
     (
         "undecided_count",

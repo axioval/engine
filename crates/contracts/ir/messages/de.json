@@ -147,7 +147,6 @@
   "missing-service": "fehlender Dienst",
   "must-not-be-blank": "darf nicht leer sein: {kind}",
   "name-value": "{name} = {value}",
-  "names-a-rule-parameter-which-it-never-takes": "`{value}` nennt einen Regelparameter, was hier nie zulässig ist",
   "names-no-rule-parameter": "`{value}` nennt keinen Regelparameter",
   "names-the-anchor-but-is-measured-for-each": "`{value}` nennt das Bezugsobjekt, aber `{descriptor}` wird je {subject} gemessen, nie für ein Objekt",
   "names-the-anchor-which-only-objects-measured-against": "`{value}` nennt das Bezugsobjekt; zulässig ist das nur für Objekte, gegen die gemessen wird",

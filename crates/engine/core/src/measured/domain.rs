@@ -152,6 +152,37 @@ impl Measures {
     }
 }
 
+/// Whether an object the source calls `kind` is one of the kind `asked`, finer
+/// kinds included; `None` where neither the source nor the object's roles
+/// tell. As for the domain of a measured value, the source's own word stands
+/// before a role's (ADR 0010).
+///
+/// # Errors
+///
+/// The hierarchy cannot place the object: its source states no vocabulary, or
+/// one that does not know the kind.
+pub fn is_of_kind(
+    asked: ObjectKind,
+    (object, kind): (&ObjectId, &str),
+    hierarchy: &TypeHierarchyServiceHandle,
+    roles: Option<&Roles>,
+) -> Result<Option<bool>, TypeHierarchyError> {
+    if let Some(own) = hierarchy.object_kind(&object.source, kind)? {
+        return Ok(Some(own.is(asked)));
+    }
+    let nature = ObjectKind::from(hierarchy.nature(&object.source, kind)?);
+    if nature.is(asked) {
+        return Ok(Some(true));
+    }
+    if !asked.is(nature) {
+        return Ok(Some(false));
+    }
+    let told = roles.and_then(|roles| roles.kind(object));
+    Ok(told
+        .filter(|told| told.is(nature))
+        .map(|told| told.is(asked)))
+}
+
 /// What a value `name` defined for `domain` is refused with.
 fn outside(name: &str, domain: MeasuredDomain, why: &str) -> String {
     message!(

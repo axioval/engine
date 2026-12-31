@@ -341,6 +341,56 @@ fn a_role_tells_the_kind_a_proxy_leaves_open() {
     assert_eq!(differs[0]["local_id"], "#9");
 }
 
+/// A rule selects by a neutral kind without naming a class; what a proxy
+/// leaves open is not evaluated, or as a role tells (#704).
+#[test]
+fn a_rule_selects_every_object_of_a_neutral_kind() {
+    let town = Town::new("object-kinds");
+    let mut words = vocabulary();
+    words["roles"]["v:door"] = json!({"id": "v:door", "name": text("Door"), "objectKind": "door"});
+    town.write("vocabulary.json", &words.to_string());
+    let mapping = |object: &str| {
+        package(
+            "m:project",
+            &json!({"mappings": [{"typeSystems": [IFC4_TYPE_SYSTEM], "objects": {
+                object: {"has": ["v:door"]}}}]}),
+        )
+        .to_string()
+    };
+    town.write("gate.json", &mapping("0000000000000000000007"));
+    town.write("wall.json", &mapping("0000000000000000000006"));
+    let asked = |kind: &str, args: &[&str]| {
+        let mut rules = ruleset();
+        let rule = &mut rules["root"]["rules"][0];
+        rule["applicability"] = json!({"kind": "objectKind", "objectKind": kind});
+        rule["parameters"]["requirement"]["value"] =
+            json!({"kind": "literal", "value": {"type": "boolean", "value": false}});
+        town.write("rules.json", &rules.to_string());
+        let (_, result) = town.check(args);
+        let ids = |part: &str| -> Vec<String> {
+            let outcomes = result[part].as_array().unwrap().iter();
+            outcomes.map(|one| one["object_id"].to_string()).collect()
+        };
+        (ids("findings").len(), ids("not_evaluated").len())
+    };
+    // The wall and the proxy, and two buildings, which a city model has as
+    // bodies; the building of the house is spatial, as the road is.
+    assert_eq!(asked("physical", &[]), (4, 0));
+    assert_eq!(asked("spatial", &[]), (2, 0));
+    assert_eq!(asked("void", &[]), (0, 0));
+    // A wall is no door, and nothing tells what the proxy is, but a role.
+    assert_eq!(asked("door", &[]), (0, 1));
+    assert_eq!(asked("door", &["--mapping", "gate.json"]), (1, 0));
+    assert_eq!(asked("door", &["--mapping", "wall.json"]), (0, 1));
+    let neutral = Command::new(env!("CARGO_BIN_EXE_axioval"))
+        .current_dir(&town.0)
+        .args(["validate", "--neutral", "--definitions", "vocabulary.json"])
+        .args(["--ruleset", "rules.json"])
+        .output()
+        .unwrap();
+    assert!(neutral.status.success(), "{neutral:?}");
+}
+
 #[test]
 fn the_report_for_people_tells_what_each_role_found() {
     let town = Town::new("roles-html");

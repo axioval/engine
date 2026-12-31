@@ -997,6 +997,7 @@ fn consulted_properties<'a>(selector: &'a Selector, found: &mut Vec<PropertyRef<
         | Selector::Classification { .. }
         | Selector::DerivedClass { .. }
         | Selector::Role { .. }
+        | Selector::ObjectKind { .. }
         | Selector::DerivedGroup { .. }
         | Selector::Discipline { .. }
         | Selector::Source { .. }

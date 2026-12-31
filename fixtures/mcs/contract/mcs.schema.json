@@ -6177,6 +6177,26 @@
           ],
           "type": "object",
           "x-since": "0.4.0"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Objects of a neutral kind, such as every physical element, finer kinds included, whatever the source calls them.\nThe source tells the kind, and where it leaves it open, the object's roles do. An object whose kind neither tells is not evaluated, never unselected.",
+          "properties": {
+            "kind": {
+              "const": "objectKind",
+              "type": "string"
+            },
+            "objectKind": {
+              "$ref": "#/$defs/ObjectKind",
+              "description": "The kind of object."
+            }
+          },
+          "required": [
+            "kind",
+            "objectKind"
+          ],
+          "type": "object",
+          "x-since": "0.4.0"
         }
       ]
     },

@@ -1198,6 +1198,45 @@ const PARAMETERS: &[Label] = &[
 
 /// Options that mean something of their own for one choice, by its key.
 const OPTIONS_OF: &[(&str, &str, &[LocalizedText])] = &[
+    (
+        "objectKind",
+        "physical",
+        &en_de("Physical element", "Bauteil"),
+    ),
+    (
+        "objectKind",
+        "spatial",
+        &en_de("Spatial element", "Räumliches Element"),
+    ),
+    ("objectKind", "void", &en_de("Opening", "Öffnung")),
+    (
+        "objectKind",
+        "virtual",
+        &en_de("Virtual element", "Virtuelles Element"),
+    ),
+    (
+        "objectKind",
+        "abstract",
+        &en_de("Abstract object", "Abstraktes Objekt"),
+    ),
+    ("objectKind", "space", &en_de("Space", "Raum")),
+    ("objectKind", "storey", &en_de("Storey", "Geschoss")),
+    ("objectKind", "door", &en_de("Door", "Tür")),
+    ("objectKind", "window", &en_de("Window", "Fenster")),
+    ("objectKind", "stair", &en_de("Stair", "Treppe")),
+    (
+        "objectKind",
+        "stairFlight",
+        &en_de("Stair flight", "Treppenlauf"),
+    ),
+    ("objectKind", "ramp", &en_de("Ramp", "Rampe")),
+    (
+        "objectKind",
+        "rampFlight",
+        &en_de("Ramp flight", "Rampenlauf"),
+    ),
+    ("objectKind", "slab", &en_de("Slab", "Decke oder Platte")),
+    ("objectKind", "alignment", &en_de("Alignment", "Achse")),
     ("name", "depth", &en_de("Depth", "Höhe des Profils")),
     (
         "between",

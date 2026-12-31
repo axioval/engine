@@ -30,6 +30,8 @@ supplied with the models how one is stated. See
   bound to its names. `--neutral` refuses it. Validated drafts carry the same as
   `warnings` (#697).
 - Packages may state `schemaVersion` 0.4.0 of the Model Checking Specification.
+- The selector `objectKind` picks the objects of a neutral kind, such as every physical
+  element, without a class or a role (#704). `Selector` has a variant `ObjectKind`.
 - `Runtime::recognise_session` and `axioval roles --objects` tell which objects each
   role recognised and by which mapping, which cannot be told and why, and all without a
   role (#702).

@@ -1149,6 +1149,54 @@
       ],
       "valid": false,
       "refusedBy": "structure"
+    },
+    {
+      "id": "selectors-21",
+      "title": "a rule takes every physical element",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.4.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {"kind": "objectKind", "objectKind": "physical"}
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": true,
+      "needs": "0.4.0",
+      "digests": [
+        "sha256:12b7bf17deeec4500a74acc8d077a1f29831065d7b34dbe43498546adcbae800",
+        "sha256:30077c3f5c7f2bb620650b34758c1846f63408b028e2da214b5dc1e7ad5726e5"
+      ]
+    },
+    {
+      "id": "selectors-22",
+      "title": "no such kind of object",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.4.0"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {"kind": "objectKind", "objectKind": "wall"}
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "structure"
+    },
+    {
+      "id": "selectors-23",
+      "title": "`objectKind` names no kind",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.4.0"},
+        {"op": "replace", "path": "/ruleset/root/rules/0/applicability", "value": {"kind": "objectKind"}},
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"}
+      ],
+      "valid": false,
+      "refusedBy": "structure"
     }
   ]
 }

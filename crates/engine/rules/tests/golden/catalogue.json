@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "1.14.0",
+  "schemaVersion": "1.15.0",
   "languages": [
     "en",
     "de"
@@ -174940,6 +174940,252 @@
         {
           "language": "de",
           "text": "Objekte einer Rolle, etwa tragende Wände, wie die mit den Modellen gelieferten Zuordnungen sie erkennen."
+        }
+      ]
+    },
+    {
+      "kind": "objectKind",
+      "fields": [
+        {
+          "name": "objectKind",
+          "kind": {
+            "type": "choice",
+            "options": [
+              "physical",
+              "spatial",
+              "void",
+              "virtual",
+              "abstract",
+              "space",
+              "storey",
+              "door",
+              "window",
+              "stair",
+              "stairFlight",
+              "ramp",
+              "rampFlight",
+              "slab",
+              "alignment"
+            ]
+          },
+          "required": true,
+          "optionLabels": [
+            {
+              "option": "physical",
+              "label": [
+                {
+                  "language": "en",
+                  "text": "Physical element"
+                },
+                {
+                  "language": "de",
+                  "text": "Bauteil"
+                }
+              ]
+            },
+            {
+              "option": "spatial",
+              "label": [
+                {
+                  "language": "en",
+                  "text": "Spatial element"
+                },
+                {
+                  "language": "de",
+                  "text": "Räumliches Element"
+                }
+              ]
+            },
+            {
+              "option": "void",
+              "label": [
+                {
+                  "language": "en",
+                  "text": "Opening"
+                },
+                {
+                  "language": "de",
+                  "text": "Öffnung"
+                }
+              ]
+            },
+            {
+              "option": "virtual",
+              "label": [
+                {
+                  "language": "en",
+                  "text": "Virtual element"
+                },
+                {
+                  "language": "de",
+                  "text": "Virtuelles Element"
+                }
+              ]
+            },
+            {
+              "option": "abstract",
+              "label": [
+                {
+                  "language": "en",
+                  "text": "Abstract object"
+                },
+                {
+                  "language": "de",
+                  "text": "Abstraktes Objekt"
+                }
+              ]
+            },
+            {
+              "option": "space",
+              "label": [
+                {
+                  "language": "en",
+                  "text": "Space"
+                },
+                {
+                  "language": "de",
+                  "text": "Raum"
+                }
+              ]
+            },
+            {
+              "option": "storey",
+              "label": [
+                {
+                  "language": "en",
+                  "text": "Storey"
+                },
+                {
+                  "language": "de",
+                  "text": "Geschoss"
+                }
+              ]
+            },
+            {
+              "option": "door",
+              "label": [
+                {
+                  "language": "en",
+                  "text": "Door"
+                },
+                {
+                  "language": "de",
+                  "text": "Tür"
+                }
+              ]
+            },
+            {
+              "option": "window",
+              "label": [
+                {
+                  "language": "en",
+                  "text": "Window"
+                },
+                {
+                  "language": "de",
+                  "text": "Fenster"
+                }
+              ]
+            },
+            {
+              "option": "stair",
+              "label": [
+                {
+                  "language": "en",
+                  "text": "Stair"
+                },
+                {
+                  "language": "de",
+                  "text": "Treppe"
+                }
+              ]
+            },
+            {
+              "option": "stairFlight",
+              "label": [
+                {
+                  "language": "en",
+                  "text": "Stair flight"
+                },
+                {
+                  "language": "de",
+                  "text": "Treppenlauf"
+                }
+              ]
+            },
+            {
+              "option": "ramp",
+              "label": [
+                {
+                  "language": "en",
+                  "text": "Ramp"
+                },
+                {
+                  "language": "de",
+                  "text": "Rampe"
+                }
+              ]
+            },
+            {
+              "option": "rampFlight",
+              "label": [
+                {
+                  "language": "en",
+                  "text": "Ramp flight"
+                },
+                {
+                  "language": "de",
+                  "text": "Rampenlauf"
+                }
+              ]
+            },
+            {
+              "option": "slab",
+              "label": [
+                {
+                  "language": "en",
+                  "text": "Slab"
+                },
+                {
+                  "language": "de",
+                  "text": "Decke oder Platte"
+                }
+              ]
+            },
+            {
+              "option": "alignment",
+              "label": [
+                {
+                  "language": "en",
+                  "text": "Alignment"
+                },
+                {
+                  "language": "de",
+                  "text": "Achse"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "label": [
+        {
+          "language": "en",
+          "text": "Kind of object"
+        },
+        {
+          "language": "de",
+          "text": "Art des Objekts"
+        }
+      ],
+      "help": [
+        {
+          "language": "en",
+          "text": "Objects of a kind every format has, such as physical elements, finer kinds included. An object whose kind neither the model nor a role tells is not evaluated."
+        },
+        {
+          "language": "de",
+          "text": "Objekte einer Art, die jedes Format kennt, etwa Bauteile, einschließlich feinerer Arten. Ein Objekt, dessen Art weder das Modell noch eine Rolle nennt, wird nicht ausgewertet."
         }
       ]
     },

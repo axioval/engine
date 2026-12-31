@@ -1050,6 +1050,7 @@ impl<'o> Writer<'o> {
             | Selector::Classification { .. }
             | Selector::DerivedClass { .. }
             | Selector::Role { .. }
+            | Selector::ObjectKind { .. }
             | Selector::DerivedGroup { .. }
             | Selector::Discipline { .. }
             | Selector::Source { .. }

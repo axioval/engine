@@ -3801,6 +3801,24 @@
         },
         {
           "additionalProperties": false,
+          "description": "Objects of a neutral kind, such as every physical element, finer kinds\nincluded, whatever the source calls them.\n\nThe source tells the kind, and where it leaves it open, the object's\nroles do. An object whose kind neither tells is not evaluated, never\nunselected.",
+          "properties": {
+            "kind": {
+              "const": "objectKind",
+              "type": "string"
+            },
+            "objectKind": {
+              "$ref": "#/$defs/ObjectKind"
+            }
+          },
+          "required": [
+            "kind",
+            "objectKind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "properties": {
             "caseSensitive": {
               "description": "Whether text comparisons respect case; `false` folds both sides.",

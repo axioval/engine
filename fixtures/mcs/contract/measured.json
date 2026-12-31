@@ -2321,7 +2321,7 @@
           "kind": {"type": "property"},
           "required": false,
           "references": "property",
-          "label": {"en": "Overall height", "de": "Gesamthöhe"},
+          "label": {"en": "Overall size", "de": "Gesamtmaß"},
           "help": {"en": "The overall height the door states.", "de": "Die angegebene Gesamthöhe der Tür."}
         },
         {
@@ -2382,7 +2382,7 @@
           "kind": {"type": "property"},
           "required": false,
           "references": "property",
-          "label": {"en": "Overall height", "de": "Gesamthöhe"},
+          "label": {"en": "Overall size", "de": "Gesamtmaß"},
           "help": {"en": "The overall width the door states.", "de": "Die angegebene Gesamtbreite der Tür."}
         },
         {

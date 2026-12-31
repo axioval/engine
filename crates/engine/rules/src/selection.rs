@@ -15,6 +15,7 @@ use axioval_engine::{
 use axioval_ir::contract::{
     ComparisonOperator, ParameterValue, Quantifier, RelatedQuantifier, RuleOutcomeKind, Selector,
 };
+use axioval_ir::measured::ObjectKind;
 use axioval_ir::{
     CLASSIFICATION_SET, Date, DateTime, Discipline, Evidence, Object, ObjectId, PropertyValue,
     QuantityDimension, SourceId, TemporalPrecision,
@@ -622,6 +623,7 @@ fn read(
             derived_class(context, object, derived, reading.evidence)
         }
         Selector::Role { role } => role_matches(context, object, role, reading.evidence),
+        Selector::ObjectKind { object_kind } => kind_matches(context, object, *object_kind),
         Selector::DerivedGroup { grouping } => derived_group(context, object, grouping),
         Selector::AllOf { operands } => all_of(operands.iter().enumerate().map(|(index, item)| {
             reading.within(format_args!("allOf[{index}]"), |reading| {
@@ -827,6 +829,37 @@ fn role_matches(
         }
         Ok(None) => Selection::NoMatch,
         Err((reason, message)) => Selection::NotEvaluated(reason, message),
+    }
+}
+
+/// Whether `object` is of the neutral kind `asked`, as its source or a role of
+/// it tells.
+fn kind_matches(context: &RuleContext<'_>, object: &Object, asked: ObjectKind) -> Selection {
+    let Some(hierarchy) = context.services.get::<TypeHierarchyServiceHandle>() else {
+        return Selection::NotEvaluated(
+            NotEvaluatedReason::MissingService,
+            "type-hierarchy service is not registered; the kind of an object is unknown".into(),
+        );
+    };
+    let roles = context.services.get::<Arc<axioval_engine::Roles>>();
+    let told = axioval_engine::is_of_kind(
+        asked,
+        (&object.id, object.kind()),
+        hierarchy,
+        roles.map(AsRef::as_ref),
+    );
+    match told {
+        Ok(Some(is)) => verdict(is),
+        Ok(None) => Selection::NotEvaluated(
+            NotEvaluatedReason::IncompleteEvidence,
+            message!(
+                "neither the source nor a role tells which kind of object {object} is",
+                object = object.id
+            ),
+        ),
+        Err(error) => {
+            Selection::NotEvaluated(NotEvaluatedReason::InvalidEvidence, error.to_string())
+        }
     }
 }
 

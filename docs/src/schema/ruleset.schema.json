@@ -2956,6 +2956,86 @@
       ],
       "type": "object"
     },
+    "ObjectKind": {
+      "description": "What an object is, in source-neutral terms: the kinds measured values\nare defined for, as an adapter maps its own vocabulary.\n\nThe first five divide every object; the others are finer, each within\none of those ([`Self::within`]). An adapter answers the finest it can\ntell, and none where its own kind leaves open which it is.",
+      "oneOf": [
+        {
+          "const": "physical",
+          "description": "A physical element: built, installed or placed, occupying space.",
+          "type": "string"
+        },
+        {
+          "const": "spatial",
+          "description": "A spatial element: a site, building, storey, space or zone.",
+          "type": "string"
+        },
+        {
+          "const": "void",
+          "description": "A void another element is cut by: an opening or a recess.",
+          "type": "string"
+        },
+        {
+          "const": "virtual",
+          "description": "A virtual element: a boundary drawn where nothing is built.",
+          "type": "string"
+        },
+        {
+          "const": "abstract",
+          "description": "Anything else: a group, a system, a grid, an annotation, a type.",
+          "type": "string"
+        },
+        {
+          "const": "space",
+          "description": "A space or a zone of space: a volume of air, indoors or outdoors.",
+          "type": "string"
+        },
+        {
+          "const": "storey",
+          "description": "A storey of a building.",
+          "type": "string"
+        },
+        {
+          "const": "door",
+          "description": "A door or gate.",
+          "type": "string"
+        },
+        {
+          "const": "window",
+          "description": "A window.",
+          "type": "string"
+        },
+        {
+          "const": "stair",
+          "description": "A whole stair, or one modelled as a single body.",
+          "type": "string"
+        },
+        {
+          "const": "stairFlight",
+          "description": "One flight of a stair.",
+          "type": "string"
+        },
+        {
+          "const": "ramp",
+          "description": "A whole ramp, or one modelled as a single body.",
+          "type": "string"
+        },
+        {
+          "const": "rampFlight",
+          "description": "One flight of a ramp.",
+          "type": "string"
+        },
+        {
+          "const": "slab",
+          "description": "A slab, or a layer or plate laid as one: a floor, a landing, a\npavement, a ramp or flight modelled as a slab.",
+          "type": "string"
+        },
+        {
+          "const": "alignment",
+          "description": "An alignment of a road or railway.",
+          "type": "string"
+        }
+      ]
+    },
     "PackageMetadata": {
       "additionalProperties": false,
       "description": "Package identity and presentation metadata.\n\n`name` and `description` are localized in the normalized MCS contract.",
@@ -4053,6 +4133,24 @@
           "required": [
             "kind",
             "role"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Objects of a neutral kind, such as every physical element, finer kinds\nincluded, whatever the source calls them.\n\nThe source tells the kind, and where it leaves it open, the object's\nroles do. An object whose kind neither tells is not evaluated, never\nunselected.",
+          "properties": {
+            "kind": {
+              "const": "objectKind",
+              "type": "string"
+            },
+            "objectKind": {
+              "$ref": "#/$defs/ObjectKind"
+            }
+          },
+          "required": [
+            "kind",
+            "objectKind"
           ],
           "type": "object"
         },

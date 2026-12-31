@@ -1,5 +1,6 @@
 #![allow(missing_docs)]
 use super::{Expression, ParameterValue};
+use crate::measured::ObjectKind;
 use crate::{Discipline, TemporalPrecision};
 use serde::{Deserialize, Serialize};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -23,6 +24,16 @@ pub enum Selector {
     /// decide.
     Role {
         role: String,
+    },
+    /// Objects of a neutral kind, such as every physical element, finer kinds
+    /// included, whatever the source calls them.
+    ///
+    /// The source tells the kind, and where it leaves it open, the object's
+    /// roles do. An object whose kind neither tells is not evaluated, never
+    /// unselected.
+    ObjectKind {
+        #[serde(rename = "objectKind")]
+        object_kind: ObjectKind,
     },
     Property {
         #[serde(rename = "propertySet")]

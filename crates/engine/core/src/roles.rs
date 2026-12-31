@@ -435,6 +435,21 @@ pub(crate) fn named(value: &impl serde::Serialize) -> BTreeSet<String> {
     found
 }
 
+/// Whether a selector in `value` asks for a neutral kind of object.
+pub(crate) fn asks_for_kind(value: &impl serde::Serialize) -> bool {
+    fn walk(value: &Value) -> bool {
+        match value {
+            Value::Object(fields) => {
+                fields.get("kind").and_then(Value::as_str) == Some("objectKind")
+                    || fields.values().any(walk)
+            }
+            Value::Array(items) => items.iter().any(walk),
+            _ => false,
+        }
+    }
+    serde_json::to_value(value).is_ok_and(|value| walk(&value))
+}
+
 /// `selector` with each of the roles `broader` read as the mappings state it
 /// themselves: a wall that bears load is told among the walls, which it
 /// belongs to.

@@ -1661,6 +1661,7 @@ fn selector_concepts(
     match selector {
         // A rule reference is checked with the rule's dependencies.
         Selector::All
+        | Selector::ObjectKind { .. }
         | Selector::Classification { .. }
         | Selector::Discipline { .. }
         | Selector::RuleOutcome { .. }

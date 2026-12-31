@@ -18,7 +18,7 @@ use crate::measured::{LocalizedText, OptionLabels, en_de};
 /// A consumer reads any catalogue of its own major version: a minor
 /// version only adds entries or optional fields, a patch only changes
 /// texts. Removing or renaming anything raises the major version.
-pub const CATALOGUE_SCHEMA_VERSION: &str = "1.14.0";
+pub const CATALOGUE_SCHEMA_VERSION: &str = "1.15.0";
 
 /// A value type an expression field takes or a node yields.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -1859,6 +1859,25 @@ const VALUE: Field = Field {
 };
 const QUANTIFIER: Field = choice("quantifier", &["any", "all"], false);
 
+/// The words of [`ObjectKind`], in its order.
+const OBJECT_KIND_WORDS: &[&str] = &[
+    "physical",
+    "spatial",
+    "void",
+    "virtual",
+    "abstract",
+    "space",
+    "storey",
+    "door",
+    "window",
+    "stair",
+    "stairFlight",
+    "ramp",
+    "rampFlight",
+    "slab",
+    "alignment",
+];
+
 /// Every selector kind a package may write.
 pub const SELECTOR_KINDS: &[SelectorKind] = &[
     SelectorKind {
@@ -1888,6 +1907,18 @@ pub const SELECTOR_KINDS: &[SelectorKind] = &[
              models recognise them.",
             "Objekte einer Rolle, etwa tragende Wände, wie die mit den Modellen gelieferten \
              Zuordnungen sie erkennen.",
+        ),
+    },
+    SelectorKind {
+        kind: "objectKind",
+        fields: &[choice("objectKind", OBJECT_KIND_WORDS, true)],
+        label: &en_de("Kind of object", "Art des Objekts"),
+        help: &en_de(
+            "Objects of a kind every format has, such as physical elements, finer kinds \
+             included. An object whose kind neither the model nor a role tells is not evaluated.",
+            "Objekte einer Art, die jedes Format kennt, etwa Bauteile, einschließlich feinerer \
+             Arten. Ein Objekt, dessen Art weder das Modell noch eine Rolle nennt, wird nicht \
+             ausgewertet.",
         ),
     },
     SelectorKind {
@@ -2202,7 +2233,7 @@ mod tests {
         use Selector as S;
         let kinds = covered![Selector;
             S::All => "all", S::EntityType { .. } => "entityType",
-            S::Role { .. } => "role",
+            S::Role { .. } => "role", S::ObjectKind { .. } => "objectKind",
             S::Property { .. } => "property", S::PropertyPattern { .. } => "propertyPattern",
             S::Classification { .. } => "classification", S::DerivedClass { .. } => "derivedClass",
             S::DerivedGroup { .. } => "derivedGroup", S::AllOf { .. } => "allOf",

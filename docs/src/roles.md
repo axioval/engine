@@ -43,6 +43,26 @@ measured value included:
 {"kind": "role", "role": "ex:bearing-wall"}
 ```
 
+## A neutral kind
+
+Some rules mean every physical element: whatever stands in the way, or may clash with a
+duct. The selector `objectKind` picks the objects of a kind every format has, finer
+kinds included:
+
+```json
+{"kind": "objectKind", "objectKind": "physical"}
+```
+
+The kinds are those [measured values are defined for](./catalogue.md). The source tells
+the kind of an object by its class. Where the class leaves it open, as a proxy's does, a
+role with an `objectKind` tells. An object whose kind neither tells is not evaluated.
+A mapping may use the selector too, but reads there what the source tells alone. What a
+kind holds is the format's word: a building is a space that others lie in for IFC and a
+body for a city model.
+
+A role would not do for this. If every element had one, `axioval roles` could no longer
+show which objects a mapping has missed.
+
 ## Stating them for a format
 
 A mapping is a definition package of its own, with its own concepts:

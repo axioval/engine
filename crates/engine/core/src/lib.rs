@@ -1211,6 +1211,24 @@ impl ExecutionPlan {
     pub fn mappings(&self) -> &Mappings {
         &self.mappings
     }
+    /// Whether a selector of the plan asks for a neutral kind of object, which
+    /// a role may tell.
+    fn selects_by_kind(&self) -> bool {
+        roles::asks_for_kind(&(
+            &self.classifications,
+            &self.groupings,
+            &self.relations,
+            self.values.as_ref(),
+            self.measurements.definitions().collect::<Vec<_>>(),
+        )) || self
+            .rules
+            .iter()
+            .any(|rule| roles::asks_for_kind(&(&rule.selector, &rule.parameters)))
+            || self
+                .refinements
+                .values()
+                .any(|one| roles::asks_for_kind(&(&one.severity_overrides, &one.categories)))
+    }
     /// The roles the plan's rules name, themselves or through the plan's
     /// classifications, groupings, relations, values and measurements.
     #[must_use]
@@ -1653,6 +1671,7 @@ pub use material_layers::{
     MaterialLayerServiceHandle, MaterialLayers,
 };
 pub use measured::documents::DocumentMeasures;
+pub use measured::domain::is_of_kind;
 pub use measured::elements::AlignmentElementMeasures;
 pub use measured::faces::FacePieceMeasures;
 pub use measured::layers::MaterialLayerMeasures;
@@ -1993,7 +2012,9 @@ impl Runtime {
     /// role that states the kind of its objects.
     fn roles_for(plan: &ExecutionPlan) -> Roles {
         let mut named = plan.roles_named();
-        if !plan.mappings.is_empty() && geometry_demand::plan_reads_geometry(plan) {
+        if !plan.mappings.is_empty()
+            && (geometry_demand::plan_reads_geometry(plan) || plan.selects_by_kind())
+        {
             named.extend(
                 plan.mappings
                     .roles()

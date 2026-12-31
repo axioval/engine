@@ -405,6 +405,92 @@ fn what_a_mapping_cannot_say_is_refused_before_anything_runs() {
     assert!(cycle.contains("recognised by one another"), "{cycle}");
 }
 
+/// A mapping reads a property from another set, in another unit or as a word it
+/// translates; what the source does not state stays absent (#694).
+#[test]
+fn a_property_is_translated_and_never_made_up() {
+    let bears = |expression: Value| {
+        let mut words = vocabulary();
+        words.properties.get_mut("v:rating").unwrap().value_kind =
+            serde_json::from_value(json!("boolean")).unwrap();
+        let mut mapping = format();
+        mapping.mappings[0].properties = serde_json::from_value(json!({
+            "v:rating": { "expression": expression } }))
+        .unwrap();
+        let registry = registry();
+        let definitions = definitions(&registry, &[EXISTS], &["wall"], &[], &[]);
+        let mut set = ruleset(vec![needs_rating(role("v:wall"))]);
+        set.schema_version = "0.4.0".into();
+        set.definition_packages.push("v:roles".into());
+        let mut plan = compile(&registry, &[definitions, words], &set).unwrap();
+        plan.supply_mapping(&mapping)?;
+        run(registry, plan, &session(model()), |runtime| runtime)
+    };
+    let fire = json!({ "kind": "property", "property": "m:Fire" });
+    let word =
+        |text: &str| json!({ "kind": "literal", "value": { "type": "string", "value": text } });
+    let is = |text: &str| json!({ "kind": "compare", "operator": "equals", "left": fire, "right": word(text) });
+    // `bears` says `f90`; the others say nothing, and so have no value.
+    assert_eq!(found(&bears(is("f90")).unwrap()), ["light", "silent"]);
+    // An expression of another type is refused before anything runs.
+    let refused = bears(fire.clone()).unwrap_err().to_string();
+    assert!(refused.contains("v:rating"), "{refused}");
+}
+
+/// Classes and groups a ruleset derives take a role as any selector (#693).
+#[test]
+fn a_ruleset_derives_classes_and_groups_from_roles() {
+    let checked = |selector: Value| {
+        let registry = registry();
+        let definitions = definitions(&registry, &[EXISTS], &["wall"], &["Fire"], &[]);
+        let mut set = ruleset(vec![needs_rating(selector)]);
+        set.schema_version = "0.4.0".into();
+        set.definition_packages.push("v:roles".into());
+        set.classifications = serde_json::from_value(json!({ "use": {
+            "id": "use", "name": text("Use"), "mode": "firstMatch",
+            "rows": [{ "selector": role("v:wall"), "class": "wall" },
+                     { "selector": { "kind": "all" }, "class": "other" }],
+        } }))
+        .unwrap();
+        set.groupings = serde_json::from_value(json!({ "walls": {
+            "id": "walls", "name": text("Walls"), "members": role("v:wall"),
+            "by": { "kind": "property", "property": "t:Fire" },
+        } }))
+        .unwrap();
+        let mut plan = compile(&registry, &[definitions, vocabulary()], &set).unwrap();
+        plan.supply_mapping(&format()).unwrap();
+        run(registry, plan, &session(model()), |runtime| runtime).unwrap()
+    };
+    let classed = |class: &str| {
+        checked(json!({ "kind": "derivedClass", "classification": "use", "class": class }))
+    };
+    assert_eq!(found(&classed("wall")), ["light", "silent"]);
+    assert_eq!(found(&classed("other")), ["proxy"]);
+    // One group, of the wall that states its rating.
+    let report = checked(json!({ "kind": "derivedGroup", "grouping": "walls" }));
+    let told = report.findings().len() + report.not_evaluated().len();
+    assert_eq!(told, 1, "{report:?}");
+}
+
+/// Two packages cannot say what one role is.
+#[test]
+fn a_role_declared_twice_is_refused() {
+    let registry = registry();
+    let definitions = definitions(&registry, &[EXISTS], &["wall"], &[], &[]);
+    let mut again = vocabulary();
+    again.package.id = "v:again".into();
+    again.properties.clear();
+    let mut set = ruleset(vec![needs_rating(role("v:wall"))]);
+    set.schema_version = "0.4.0".into();
+    set.definition_packages
+        .extend(["v:roles".into(), "v:again".into()]);
+    let refused = compile(&registry, &[definitions, vocabulary(), again], &set)
+        .map(|_| ())
+        .unwrap_err()
+        .to_string();
+    assert!(refused.contains("duplicate concept"), "{refused}");
+}
+
 #[test]
 fn an_editor_is_offered_the_roles_of_a_package() {
     let catalogue = axioval_rules::catalogue::catalogue(&registry(), &[vocabulary()]).unwrap();

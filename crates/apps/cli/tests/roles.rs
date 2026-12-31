@@ -391,6 +391,44 @@ fn a_rule_selects_every_object_of_a_neutral_kind() {
     assert!(neutral.status.success(), "{neutral:?}");
 }
 
+/// Two roles stating different kinds leave the kind of a proxy open (#698).
+#[test]
+fn roles_that_disagree_on_a_kind_tell_none() {
+    let town = Town::new("roles-disagree");
+    let mut words = vocabulary();
+    words["roles"]["v:door"] = json!({"id": "v:door", "name": text("Door"), "objectKind": "door"});
+    words["roles"]["v:window"] =
+        json!({"id": "v:window", "name": text("Window"), "objectKind": "window"});
+    town.write("vocabulary.json", &words.to_string());
+    let mut rules = ruleset();
+    let rule = &mut rules["root"]["rules"][0];
+    rule["applicability"] = json!({"kind": "objectKind", "objectKind": "door"});
+    rule["parameters"]["requirement"]["value"] =
+        json!({"kind": "literal", "value": {"type": "boolean", "value": false}});
+    town.write("rules.json", &rules.to_string());
+    for (has, open) in [(vec!["v:door"], 0), (vec!["v:door", "v:window"], 1)] {
+        let project = package(
+            "m:project",
+            &json!({"mappings": [{"typeSystems": [IFC4_TYPE_SYSTEM], "objects": {
+                "0000000000000000000007": {"has": has}}}]}),
+        );
+        town.write("project.json", &project.to_string());
+        let (_, result) = town.check(&["--mapping", "project.json"]);
+        assert_eq!(result["not_evaluated"].as_array().unwrap().len(), open);
+        assert_eq!(result["findings"].as_array().unwrap().len(), 1 - open);
+    }
+}
+
+/// The result is the same on any number of threads (#693).
+#[test]
+fn roles_are_told_alike_on_any_number_of_threads() {
+    let town = Town::new("roles-threads");
+    let on = |threads: &str| town.check(&[&BOTH[..], &["--threads", threads]].concat());
+    let alone = on("1");
+    assert_eq!(on("2"), alone);
+    assert_eq!(on("7"), alone);
+}
+
 #[test]
 fn the_report_for_people_tells_what_each_role_found() {
     let town = Town::new("roles-html");

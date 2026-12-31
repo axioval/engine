@@ -2345,6 +2345,77 @@
       ],
       "valid": false,
       "refusedBy": "meaning"
+    },
+    {
+      "id": "roles-25",
+      "title": "two packages declare one role",
+      "base": "walls",
+      "change": [
+        {"op": "replace", "path": "/ruleset/schemaVersion", "value": "0.4.0"},
+        {"op": "add", "path": "/ruleset/definitionPackages/-", "value": "axioval:example.roles"},
+        {
+          "op": "replace",
+          "path": "/ruleset/root/rules/0/applicability",
+          "value": {"kind": "role", "role": "axioval:example.role.load-bearing-wall"}
+        },
+        {"op": "remove", "path": "/ruleset/root/rules/0/requirements"},
+        {
+          "op": "add",
+          "path": "/definitions/-",
+          "value": {
+            "schemaVersion": "0.4.0",
+            "package": {
+              "id": "axioval:example.roles",
+              "name": {"default": "Example roles"},
+              "version": "0.4.0",
+              "description": {"default": "What the rules mean by their objects."}
+            },
+            "roles": {
+              "axioval:example.role.wall": {
+                "id": "axioval:example.role.wall",
+                "name": {"default": "Wall"},
+                "description": {"default": "What encloses or divides, upright."},
+                "objectKind": "physical"
+              },
+              "axioval:example.role.load-bearing-wall": {
+                "id": "axioval:example.role.load-bearing-wall",
+                "name": {"default": "Load-bearing wall"},
+                "kindOf": ["axioval:example.role.wall"],
+                "citations": [{"id": "policy", "sourceId": "axioval:example.roles-policy"}]
+              }
+            },
+            "sources": {
+              "axioval:example.roles-policy": {
+                "id": "axioval:example.roles-policy",
+                "kind": "projectPolicy",
+                "designation": "AXV-EXAMPLE-ROLES",
+                "title": {"default": "Example roles"}
+              }
+            },
+            "properties": {
+              "axioval:example.rating": {"id": "axioval:example.rating", "name": {"default": "Rating"}, "valueKind": "string"}
+            }
+          }
+        },
+        {"op": "add", "path": "/ruleset/definitionPackages/-", "value": "axioval:example.more-roles"},
+        {
+          "op": "add",
+          "path": "/definitions/-",
+          "value": {
+            "schemaVersion": "0.4.0",
+            "package": {"id": "axioval:example.more-roles", "name": {"default": "More roles"}, "version": "0.4.0"},
+            "roles": {
+              "axioval:example.role.wall": {
+                "id": "axioval:example.role.wall",
+                "name": {"default": "Wall"},
+                "description": {"default": "Another meaning of the same word."}
+              }
+            }
+          }
+        }
+      ],
+      "valid": false,
+      "refusedBy": "meaning"
     }
   ]
 }

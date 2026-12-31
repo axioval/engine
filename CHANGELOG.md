@@ -4,6 +4,16 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-31
+
+Rules can say what they mean by their objects, such as a load-bearing wall, and leave to
+a mapping how a format, an office or a project states it. A check can keep what it
+measured in a file, and a later one measures only what changed. Packages may use format
+0.4.0 of the Model Checking Specification.
+
+**Breaking for hosts**: see the entries marked so below. Packages of 0.1.0 to 0.3.0
+are read as before.
+
 ### Rules that name no format
 
 A rule may say what it means, such as a load-bearing wall, and leave to a mapping
@@ -74,7 +84,8 @@ supplied with the models how one is stated. See
   a file only where the type of the answer has a written form (`Nameless`).
 - **Breaking** for hosts that build guard evidence: `GuardEdge::climbables` returns
   `Climbables`, which edges share and `Climbables::sift` tells one by one,
-  `GuardEvidence::retain` replaces `GuardEdge::retain`, candidates take their objects shared or not, and `GuardEvidence::into_edges` is gone.
+  `GuardEvidence::retain` replaces `GuardEdge::retain`, candidates take their objects
+  shared or not, and `GuardEvidence::into_edges` is gone.
 
 ### What was compared
 
@@ -9910,7 +9921,10 @@ meshes with `axiolid-mesh` 0.1.
 
 - Placement offset bounds no longer admit tolerance-expanded witnesses; supported found placements now require exact frame-bound whole-base support evidence.
 
-[Unreleased]: https://github.com/axioval/engine/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/axioval/engine/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/axioval/engine/compare/v0.13.0...v0.14.0
+[0.13.0]: https://github.com/axioval/engine/compare/v0.12.0...v0.13.0
+[0.12.0]: https://github.com/axioval/engine/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/axioval/engine/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/axioval/engine/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/axioval/engine/compare/v0.8.0...v0.9.0

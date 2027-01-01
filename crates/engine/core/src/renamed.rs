@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
 use axioval_ir::renumbering::Renumbering;
-use axioval_ir::{Evidence, ObjectId};
+use axioval_ir::{Evidence, ObjectId, SourceId};
 
 /// One answer being written again.
 pub(crate) struct Renaming<'a> {
@@ -96,13 +96,26 @@ impl Renamed for String {
 impl Renamed for Evidence {
     fn rename(&mut self, names: &mut Renaming<'_>) {
         let Self {
-            source: _,
+            source,
             locator,
             exact: _,
             // Points and boxes of the two bodies the evidence cites.
             witness: _,
         } = self;
+        source.rename(names);
         locator.rename(names);
+    }
+}
+
+impl Renamed for SourceId {
+    fn rename(&mut self, names: &mut Renaming<'_>) {
+        let Some((to, _)) = names.by else {
+            return;
+        };
+        match to.source(self) {
+            Some(new) => *self = new,
+            None => names.failed = true,
+        }
     }
 }
 

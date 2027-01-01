@@ -41,9 +41,9 @@ use flate2::write::DeflateEncoder;
 use sha2::{Digest as _, Sha256};
 
 use super::{Boxed, ContentDigest, Entry, Noted, Refusal, Region};
-use crate::written::{Reader, Writer, lasting};
+use crate::written::{Reader, Writer, Written, lasting};
 
-const MAGIC: &[u8; 16] = b"axioval-kept-1\r\n";
+const MAGIC: &[u8; 16] = b"axioval-kept-2\r\n";
 
 /// The engine whose answers a file holds: another may measure otherwise.
 const ENGINE: &str = env!("CARGO_PKG_VERSION");
@@ -54,6 +54,11 @@ const DEFINED: u8 = 1;
 const ANSWER: u8 = 2;
 /// The same, all after its key deflated.
 const PACKED: u8 = 3;
+/// What an adapter prepared, under a key of its own: it knows what the bytes
+/// rest on, and the file only holds them to their digest.
+const PREPARED: u8 = 4;
+/// The same, all after its key deflated.
+const PACKED_PREPARED: u8 = 5;
 
 /// From how many bytes on an answer is deflated: the edges of a building's
 /// guards take 25 MB and one in twenty of that, a distance is not worth the
@@ -133,6 +138,8 @@ pub(super) struct KeptFile {
     writer: u64,
     /// The answers not read yet, by their key.
     answers: HashMap<Key, Vec<Place>, foldhash::fast::FixedState>,
+    /// Where what an adapter prepared stands, the last written under a key.
+    prepared: HashMap<Key, Place, foldhash::fast::FixedState>,
     defined: HashMap<u64, Defined>,
     names: AllNames,
     defining: Defining,
@@ -232,6 +239,17 @@ impl KeptFile {
                         });
                     }
                 }
+                PREPARED | PACKED_PREPARED if frame.length as usize >= size_of::<Key>() => {
+                    let mut key = Key::default();
+                    from.read_exact(&mut key)?;
+                    from.seek_relative(i64::from(frame.length) - KEY)?;
+                    let place = Place {
+                        at,
+                        length: frame.length,
+                        writer: frame.writer,
+                    };
+                    self.prepared.insert(key, place);
+                }
                 // Of no kind known: its length may be as wrong.
                 _ => break,
             }
@@ -274,6 +292,18 @@ impl KeptFile {
                 taken += 1;
             }
         }
+        let mut prepared: Vec<(Key, Place)> = from
+            .prepared
+            .iter()
+            .filter(|(key, _)| !own.prepared.contains_key(*key))
+            .map(|(key, place)| (*key, *place))
+            .collect();
+        prepared.sort_unstable_by_key(|(_, place)| place.at);
+        for (key, place) in prepared {
+            if let Some(bytes) = from.frame_at(place).and_then(Frame::prepared) {
+                self.append_prepared(ContentDigest(key), &bytes);
+            }
+        }
         self.write();
         Ok(taken)
     }
@@ -298,6 +328,7 @@ impl KeptFile {
             limit,
             writer: new_writer(),
             answers: HashMap::default(),
+            prepared: HashMap::default(),
             defined: HashMap::new(),
             names: AllNames::default(),
             defining: Defining::default(),
@@ -331,22 +362,52 @@ impl KeptFile {
     }
 
     fn read(&mut self, place: Place, unnamed: &Arc<Identities>) -> Option<Found> {
-        let mut frame = vec![0; HEAD + place.length as usize];
-        self.file.seek(SeekFrom::Start(place.at)).ok()?;
-        self.file.read_exact(&mut frame).ok()?;
-        let (head, payload) = frame.split_at(HEAD);
-        let head = Head::read(head)?;
-        if check(head.writer, head.kind, payload) != head.check {
-            return None;
-        }
+        let frame = self.frame_at(place)?;
+        let after = frame.sound()?;
         let defined = self.defined.get(&place.writer)?;
-        let after = payload.get(size_of::<Key>()..)?;
-        let entry = if head.kind == PACKED {
+        let entry = if frame.head.kind == PACKED {
             decode(&inflated(after)?, defined, unnamed)
         } else {
             decode(after, defined, unnamed)
         };
         entry.map(|entry| Found { entry })
+    }
+
+    /// The frame at `place`, not held to its digest yet.
+    fn frame_at(&mut self, place: Place) -> Option<Frame> {
+        let mut head = [0; HEAD];
+        self.file.seek(SeekFrom::Start(place.at)).ok()?;
+        self.file.read_exact(&mut head).ok()?;
+        let mut payload = vec![0; place.length as usize];
+        self.file.read_exact(&mut payload).ok()?;
+        Some(Frame {
+            head: Head::read(&head)?,
+            payload,
+        })
+    }
+
+    /// What was prepared under `key`, as its frame: to be unpacked when the
+    /// file is free for others again.
+    pub(super) fn prepared(&mut self, key: ContentDigest) -> Option<Frame> {
+        let place = *self.prepared.get(&key.0)?;
+        self.touched.insert(key.0);
+        self.frame_at(place)
+    }
+
+    /// Writes what was prepared under `key`.
+    pub(super) fn append_prepared(&mut self, key: ContentDigest, bytes: &[u8]) {
+        self.touched.insert(key.0);
+        if self.failed.is_some() {
+            return;
+        }
+        let payload = [&key.0, bytes].concat();
+        match deflated(&payload) {
+            Some(packed) => self.frame(PACKED_PREPARED, &packed),
+            None => self.frame(PREPARED, &payload),
+        }
+        if self.gathered.len() >= GATHERED {
+            self.write();
+        }
     }
 
     /// Writes `entry` under `key`, its answer as `written`.
@@ -427,6 +488,7 @@ impl KeptFile {
             .answers
             .iter()
             .flat_map(|(key, places)| places.iter().map(|place| (*key, *place)))
+            .chain(all.prepared.iter().map(|(key, place)| (*key, *place)))
             .map(|(key, place)| (self.touched.contains(&key), key, place))
             .collect();
         // Those read or written last are kept first, the newest before all.
@@ -456,7 +518,11 @@ impl KeptFile {
         let written = (|| {
             let mut to = Self::open(&anew, u64::MAX)?;
             for (key, place) in kept {
-                if let Some(Found { entry }) = all.read(place, &unnamed)
+                if all.prepared.get(&key).is_some_and(|of| of.at == place.at) {
+                    if let Some(bytes) = all.frame_at(place).and_then(Frame::prepared) {
+                        to.append_prepared(ContentDigest(key), &bytes);
+                    }
+                } else if let Some(Found { entry }) = all.read(place, &unnamed)
                     && let Some(written) = entry.answer.written()
                 {
                     to.append(ContentDigest(key), &entry, &written);
@@ -513,6 +579,37 @@ struct Head {
     check: [u8; CHECK],
     writer: u64,
     kind: u8,
+}
+
+/// A frame as it was read.
+pub(super) struct Frame {
+    head: Head,
+    payload: Vec<u8>,
+}
+
+impl Frame {
+    /// Its payload after the key, where it is as it was written.
+    fn sound(&self) -> Option<&[u8]> {
+        let Head {
+            writer,
+            kind,
+            check: held,
+            ..
+        } = &self.head;
+        (check(*writer, *kind, &self.payload) == *held)
+            .then(|| self.payload.get(size_of::<Key>()..))
+            .flatten()
+    }
+
+    /// What an adapter prepared.
+    pub(super) fn prepared(self) -> Option<Vec<u8>> {
+        let after = self.sound()?;
+        match self.head.kind {
+            PREPARED => Some(after.to_vec()),
+            PACKED_PREPARED => inflated(after),
+            _ => None,
+        }
+    }
 }
 
 impl Head {
@@ -601,7 +698,7 @@ impl Defining {
         }
         self.names.push(Arc::clone(names));
         let told = names.told();
-        let digest = ContentDigest::of(&told);
+        let digest = digest_of(names);
         if all.contains_key(&digest) {
             self.new.raw(&[KNOWN_NAMES]);
             self.new.raw(&digest.0);
@@ -617,6 +714,12 @@ impl Defining {
         for (object, name) in told {
             self.new.number(object);
             self.new.text(name.unwrap_or_default());
+        }
+        let renamed: Vec<_> = names.renamed_sources().collect();
+        self.new.number(renamed.len() as u64);
+        for (source, first) in renamed {
+            source.write(&mut self.new);
+            first.write(&mut self.new);
         }
         self.names.len() as u64
     }
@@ -733,8 +836,12 @@ impl Defined {
                         Some((object, (!name.is_empty()).then(|| name.to_owned())))
                     };
                     let told: Vec<_> = (0..count).map(&mut one).collect::<Option<_>>()?;
-                    let names = Identities::new(told);
-                    let digest = ContentDigest::of(&names.told());
+                    let mut names = Identities::new(told);
+                    for _ in 0..from.count()? {
+                        let source = Written::read(&mut from)?;
+                        names = names.with_source_known_as(source, Written::read(&mut from)?);
+                    }
+                    let digest = digest_of(&names);
                     let names = all.entry(digest).or_insert_with(|| Arc::new(names));
                     self.names.push(Arc::clone(names));
                 }
@@ -761,6 +868,12 @@ impl Defined {
     fn digest(&self, from: &mut Reader<'_>) -> Option<ContentDigest> {
         held(&self.digests, from.number()?).copied()
     }
+}
+
+/// What tells the names of two revisions apart.
+fn digest_of(names: &Identities) -> ContentDigest {
+    let renamed: Vec<_> = names.renamed_sources().collect();
+    ContentDigest::of(&(names.told(), renamed))
 }
 
 fn held<T>(all: &[T], number: u64) -> Option<&T> {

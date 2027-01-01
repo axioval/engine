@@ -1584,6 +1584,10 @@ fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
     let budget = memory_budget(args.memory_budget.as_deref())?;
     let terrain = supplied.terrain.take();
     let kept = args.keep.open()?;
+    let mark = kept.as_ref().map_or_else(
+        axioval::engine::KeptMark::default,
+        axioval::engine::KeptMeasurements::mark,
+    );
     let mut runtime = check_runtime(registry, &args, &clock, (terrain, budget.as_ref()))?;
     if let Some(kept) = &kept {
         runtime = runtime.with_kept_measurements(kept.clone());
@@ -1596,6 +1600,7 @@ fn check(mut args: CheckArgs) -> Result<Outcome, Box<dyn Error>> {
         demand,
     )?;
     clock.memory(budget.as_deref());
+    args.keep.list((kept.as_ref(), mark), session.project())?;
     args.keep.close(kept.as_ref(), args.timings);
     // The zones are placed against every body of the session as checked.
     let placements = zones::check_placements(&session, &plan, &mut supplied.zone_files);
@@ -1813,6 +1818,10 @@ fn run_check(
                 plan,
                 runtime.memory_budget(),
             );
+            if let Some(kept) = runtime.kept_measurements() {
+                // A source is named by its file, and a revision by another.
+                options = options.with_kept_measurements(kept.clone());
+            }
             let mut watched = None;
             if let GeometryDemand::Objects { objects, services } = demand {
                 options = options.with_only(objects.clone());

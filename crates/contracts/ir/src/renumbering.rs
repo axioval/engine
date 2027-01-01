@@ -13,7 +13,7 @@
 //! known by its id alone.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
 use std::sync::Arc;
 
@@ -30,12 +30,15 @@ pub struct Identities {
     /// Local ids a text cannot be cut into, as they hold more than letters
     /// and digits.
     uncut: Vec<String>,
+    /// What a source is known as where that is not its own identity
+    /// ([`Self::known_as`]).
+    sources: BTreeMap<SourceId, SourceId>,
 }
 
 /// The same objects by the same names: the rest is made of them.
 impl PartialEq for Identities {
     fn eq(&self, other: &Self) -> bool {
-        self.names == other.names
+        self.names == other.names && self.sources == other.sources
     }
 }
 
@@ -93,6 +96,96 @@ impl Identities {
             objects,
             local,
             uncut,
+            sources: BTreeMap::new(),
+        }
+    }
+
+    /// The same, `source` known as `first`: what a model was called in an
+    /// earlier revision, whose file may bear another name now. Two sources of
+    /// one revision are never known as one; the caller sees to that.
+    #[must_use]
+    pub fn with_source_known_as(mut self, source: SourceId, first: SourceId) -> Self {
+        if source == first {
+            self.sources.remove(&source);
+        } else {
+            self.sources.insert(source, first);
+        }
+        self
+    }
+
+    /// What `source` is known as in every revision: itself unless told.
+    #[must_use]
+    pub fn known_as<'a>(&'a self, source: &'a SourceId) -> &'a SourceId {
+        self.sources.get(source).unwrap_or(source)
+    }
+
+    /// The sources known as another, each with that.
+    pub fn renamed_sources(&self) -> impl Iterator<Item = (&SourceId, &SourceId)> {
+        self.sources.iter()
+    }
+
+    /// The same, each source known as the one of `earlier` it shares the most
+    /// named objects with, and one sharing none as the one of its own name
+    /// was. No two are known as one.
+    #[must_use]
+    pub fn known_from(mut self, earlier: &[Arc<Self>]) -> Self {
+        let mut before: BTreeMap<&SourceId, HashSet<&str>> = BTreeMap::new();
+        let mut called: BTreeMap<&SourceId, &SourceId> = BTreeMap::new();
+        for revision in earlier {
+            for (source, name) in revision.objects.keys() {
+                let first = revision.known_as(source);
+                before.entry(first).or_default().insert(name);
+                // The smallest, whatever order they are told in.
+                let called = called.entry(source).or_insert(first);
+                *called = first.min(*called);
+            }
+        }
+        let mut shared: BTreeMap<(&SourceId, &SourceId), usize> = BTreeMap::new();
+        let now: BTreeSet<&SourceId> = self.names.keys().map(|object| &object.source).collect();
+        for (source, name) in self.objects.keys() {
+            for (first, names) in &before {
+                if first.system == source.system && names.contains(&**name) {
+                    *shared.entry((source, *first)).or_default() += 1;
+                }
+            }
+        }
+        let mut pairs: Vec<_> = shared.into_iter().collect();
+        pairs.sort_by_key(|((source, first), count)| {
+            (std::cmp::Reverse(*count), source != first, *source, *first)
+        });
+        let mut known: BTreeMap<SourceId, SourceId> = BTreeMap::new();
+        let mut taken: BTreeSet<SourceId> = BTreeSet::new();
+        for ((source, first), _) in pairs {
+            if !known.contains_key(source) && !taken.contains(first) {
+                known.insert(source.clone(), first.clone());
+                taken.insert(first.clone());
+            }
+        }
+        for source in now {
+            if known.contains_key(source) {
+                continue;
+            }
+            let own = called.get(source).map_or(source, |first| *first);
+            let mut first = own.clone();
+            let mut number = 1;
+            while !taken.insert(first.clone()) {
+                number += 1;
+                first.document = [own.document.as_str(), &number.to_string()].join("#");
+            }
+            known.insert(source.clone(), first);
+        }
+        known.retain(|source, first| source != first);
+        self.sources = known;
+        self
+    }
+
+    /// The source known as `first`.
+    fn source_known_as(&self, first: &SourceId) -> Option<SourceId> {
+        let renamed = self.sources.iter().find(|(_, known)| *known == first);
+        match renamed {
+            Some((source, _)) => Some(source.clone()),
+            // It bears that name itself, unless it is known as another.
+            None => (!self.sources.contains_key(first)).then(|| first.clone()),
         }
     }
 
@@ -165,10 +258,54 @@ impl Renumbering {
     /// for one with no counterpart.
     #[must_use]
     pub fn object(&self, object: &ObjectId) -> Option<ObjectId> {
-        match self.from.name(object) {
-            Some(name) => self.to.object(&object.source, name).cloned(),
-            None => self.to.name(object).is_none().then(|| object.clone()),
+        let source = self.source(&object.source)?;
+        if let Some(name) = self.from.name(object) {
+            return self.to.object(&source, name).cloned();
         }
+        let there = ObjectId {
+            source,
+            local_id: object.local_id.clone(),
+        };
+        let known = self.to.names.get(&there);
+        // Told of before and not now: it is gone.
+        let gone = known.is_none() && self.from.names.contains_key(object);
+        (!gone && known.is_none_or(Option::is_none)).then_some(there)
+    }
+
+    /// What `source` is called in the other revision: the source known as the
+    /// same there, or itself. `None` where that name is another source's.
+    #[must_use]
+    pub fn source(&self, source: &SourceId) -> Option<SourceId> {
+        if self.from.sources.is_empty() && self.to.sources.is_empty() {
+            return Some(source.clone());
+        }
+        self.to.source_known_as(self.from.known_as(source))
+    }
+
+    /// Whether `text` names no model that is called otherwise in the other
+    /// revision. The old name within the new one is the new one's.
+    #[must_use]
+    pub fn keeps_sources(&self, text: &str) -> bool {
+        let sources = self.from.sources.keys().chain(self.to.sources.values());
+        sources.into_iter().all(|source| {
+            let new = self.source(source);
+            if new.as_ref() == Some(source) {
+                return true;
+            }
+            let new = new.map(|new| new.document).unwrap_or_default();
+            let within: Vec<(usize, usize)> = if new.is_empty() {
+                Vec::new()
+            } else {
+                let at = text.match_indices(new.as_str());
+                at.map(|(at, _)| (at, at + new.len())).collect()
+            };
+            let old = source.document.as_str();
+            text.match_indices(old).all(|(at, _)| {
+                within
+                    .iter()
+                    .any(|(low, high)| *low <= at && at + old.len() <= *high)
+            })
+        })
     }
 
     /// Whether `text` holds as it is in the other revision: it mentions no
@@ -189,7 +326,9 @@ impl Renumbering {
                 .find(|c: char| !c.is_ascii_digit())
                 .map_or(run.len(), |at| at + 1)
         };
-        cut(text).all(|run| same(run) && (!run.starts_with('#') || same(&run[..digits(run)])))
+        self.keeps_sources(text)
+            && cut(text)
+                .all(|run| same(run) && (!run.starts_with('#') || same(&run[..digits(run)])))
             && self
                 .from
                 .uncut
@@ -264,6 +403,22 @@ impl Drop for Named {
     }
 }
 
+/// A source shows itself as what it is known as, where objects are shown by
+/// name.
+impl fmt::Debug for SourceId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let known = NAMING.with(|current| {
+            let current = current.borrow();
+            current.as_ref()?.identities.sources.get(self).cloned()
+        });
+        let Self { system, document } = known.as_ref().unwrap_or(self);
+        f.debug_struct("SourceId")
+            .field("system", system)
+            .field("document", document)
+            .finish()
+    }
+}
+
 impl fmt::Debug for ObjectId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let name = NAMING.with(|current| {
@@ -322,6 +477,7 @@ mod tests {
             ("#5", None),
             ("#6", Some("gone")),
             ("#7", None),
+            ("#8", None),
         ]);
         let to = named(&[
             ("#1", Some("door")),
@@ -338,6 +494,9 @@ mod tests {
         assert_eq!(to.object(&id("#5")), Some(id("#5")));
         assert_eq!(to.object(&id("#6")), None);
         assert_eq!(to.object(&id("#7")), None);
+        // One without a name that is gone, and one nobody told of.
+        assert_eq!(to.object(&id("#8")), None);
+        assert_eq!(to.object(&id("#99")), Some(id("#99")));
     }
 
     #[test]
@@ -372,6 +531,55 @@ mod tests {
         ] {
             assert!(to.keeps(text), "{text}");
         }
+    }
+
+    /// A model whose file has another name holds the same objects (#710).
+    #[test]
+    fn a_source_called_otherwise_is_known_as_what_it_was() {
+        let of = |document: &str| SourceId::new("cad", document).unwrap();
+        let at = |document: &str, local: &str| ObjectId::new(of(document), local).unwrap();
+        let names = |document: &str, local: &str| {
+            Identities::new([
+                (at(document, local), Some("wall".to_owned())),
+                (at(document, "#9"), None),
+            ])
+        };
+        let first = Arc::new(names("house.ifc", "#1"));
+        let second = names("house-2.ifc", "#7");
+        let second = Arc::new(second.with_source_known_as(of("house-2.ifc"), of("house.ifc")));
+        assert_ne!(first, second);
+        let to = Renumbering::new(Arc::clone(&first), Arc::clone(&second));
+        assert_eq!(
+            to.object(&at("house.ifc", "#1")),
+            Some(at("house-2.ifc", "#7"))
+        );
+        assert_eq!(
+            to.object(&at("house.ifc", "#9")),
+            Some(at("house-2.ifc", "#9"))
+        );
+        assert_eq!(to.source(&of("house.ifc")), Some(of("house-2.ifc")));
+        assert!(!to.keeps("seen in house.ifc") && to.keeps("seen in house-2.ifc"));
+        // And back, where the new name holds the old one or the other way.
+        let back = Renumbering::new(Arc::clone(&second), Arc::clone(&first));
+        assert_eq!(
+            back.object(&at("house-2.ifc", "#7")),
+            Some(at("house.ifc", "#1"))
+        );
+        assert!(!back.keeps("seen in house-2.ifc") && back.keeps("seen in house.ifc"));
+        // A source of that name that is known as another is not it.
+        let other = names("house.ifc", "#1");
+        let other = Arc::new(other.with_source_known_as(of("house.ifc"), of("shed.ifc")));
+        let to = Renumbering::new(Arc::clone(&first), other);
+        assert_eq!(to.object(&at("house.ifc", "#1")), None);
+        // Both show alike what they are called by.
+        let show = |names: &Arc<Identities>, object: &ObjectId| {
+            let _shown = naming(Arc::clone(names));
+            format!("{object:?} {:?}", object.source)
+        };
+        assert_eq!(
+            show(&first, &at("house.ifc", "#1")),
+            show(&second, &at("house-2.ifc", "#7"))
+        );
     }
 
     #[test]

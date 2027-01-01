@@ -1707,6 +1707,14 @@ could tell. `AXIOVAL_BODY_MODELS=house.ifc cargo test --release -p axioval-cli
 --test revisions what_a_changed_model -- --ignored --nocapture` prints the
 table.
 
+Both tables are from before
+[#709](https://github.com/axioval/engine/issues/709): until then the exact boundary
+of every body was built, although only a pair with a tessellated body is measured
+by them. Now those of planar bodies are built only where a tessellated one has one.
+Meshing AC20-FZK-Haus (2.6 MB, 107 bodies), where none has, took 3.1 s of a check of
+5.2 s before and takes 0.2 s of 2.2 s, on four threads. `check --keep` keeps bodies for the
+[next process](./kept-measurements.md#bodies).
+
 The bridge's whole report, every mesh included, is the same in each row of the
 first table for the same models. The process peaked at 7.9 GB in its first `attach` on eight threads,
 the models read and the store included; a clean run on one thread was not

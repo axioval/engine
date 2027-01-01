@@ -190,15 +190,16 @@ use axioval_engine::{
     CoordinateSystemError, CoordinateSystemServiceHandle, DerivedRelationshipServiceHandle,
     EnvelopeMembershipError, EnvelopeMembershipEvidence, EnvelopeMembershipRequest,
     EnvelopeMembershipService, EnvelopeMembershipServiceHandle, EvidenceSession,
-    FacadeAreaServiceHandle, FreeSpaceServiceHandle, GuardServiceHandle, LeafGlazingServiceHandle,
-    LinearQuantityServiceHandle, LocalOrigin, LocalOrigins, MemberAxisServiceHandle,
-    MetricRoutingServiceHandle, Parallelism, PlanAreaServiceHandle, PlanSpanServiceHandle,
-    PropertyRequest, PropertyResolution, PropertyResolutionServiceHandle, ProximityRequest,
-    ProximityService, ProximityServiceHandle, RelationshipEdgesRequest, RelationshipQuery,
-    RelationshipSelectionRequest, RelationshipSelectionServiceHandle, SemanticRelationship,
-    SightServiceHandle, SourceSnapshot, SpaceServiceHandle, TerrainServiceHandle,
-    TraversalDirection, TriangleCountServiceHandle, TypeHierarchyServiceHandle,
-    VerticalExtentServiceHandle, WalkabilityServiceHandle, WalkingSurfaceServiceHandle,
+    FacadeAreaServiceHandle, FreeSpaceServiceHandle, GuardServiceHandle, KeptMeasurements,
+    LeafGlazingServiceHandle, LinearQuantityServiceHandle, LocalOrigin, LocalOrigins,
+    MemberAxisServiceHandle, MetricRoutingServiceHandle, Parallelism, PlanAreaServiceHandle,
+    PlanSpanServiceHandle, PropertyRequest, PropertyResolution, PropertyResolutionServiceHandle,
+    ProximityRequest, ProximityService, ProximityServiceHandle, RelationshipEdgesRequest,
+    RelationshipQuery, RelationshipSelectionRequest, RelationshipSelectionServiceHandle,
+    SemanticRelationship, SightServiceHandle, SourceSnapshot, SpaceServiceHandle,
+    TerrainServiceHandle, TraversalDirection, TriangleCountServiceHandle,
+    TypeHierarchyServiceHandle, VerticalExtentServiceHandle, WalkabilityServiceHandle,
+    WalkingSurfaceServiceHandle,
 };
 use axioval_ir::{ObjectId, PropertyValue, SourceId};
 use axioval_rules::{CoordinateAspect, CoordinateTolerance, compare_coordinate_systems};
@@ -236,6 +237,7 @@ mod local_frame;
 mod model_data;
 mod outer_bound;
 mod prepared;
+mod prepared_bytes;
 mod proof;
 mod records;
 mod sliver;
@@ -728,6 +730,9 @@ pub struct Options {
     /// Where bodies are kept for the next [`attach`]
     /// ([`Self::with_kept_bodies`]), nowhere by default.
     pub kept_bodies: Option<KeptBodies>,
+    /// The store the run keeps its measurements in
+    /// ([`Self::with_kept_measurements`]).
+    pub kept_measurements: Option<KeptMeasurements>,
 }
 
 impl Default for Options {
@@ -766,6 +771,7 @@ impl Options {
             reuse: true,
             parallelism: Parallelism::SERIAL,
             kept_bodies: None,
+            kept_measurements: None,
         }
     }
 
@@ -790,6 +796,23 @@ impl Options {
     pub fn with_kept_bodies(self, kept: KeptBodies) -> Self {
         Self {
             kept_bodies: Some(kept),
+            ..self
+        }
+    }
+
+    /// The same, for a run that keeps its measurements in `kept`.
+    ///
+    /// Each source is known as the one it was in the revisions `kept` holds
+    /// measurements of ([`KeptMeasurements::recognise`], #710), so that a model
+    /// whose file bears another name now is measured as a revision of it. And
+    /// where `kept` has a file, bodies are read from it and written to it, as
+    /// [`KeptBodies`] keeps them in memory (#709): one is reused where the
+    /// records it is meshed from are the same, by the same program. What is
+    /// reported is the same as without.
+    #[must_use]
+    pub fn with_kept_measurements(self, kept: KeptMeasurements) -> Self {
+        Self {
+            kept_measurements: Some(kept),
             ..self
         }
     }
@@ -1573,13 +1596,18 @@ pub fn attach(
     // it is refused per object below, with that reason.
     declared_frame_sources.retain(|source| parsed.get(source).is_some_and(|p| p.units.is_ok()));
     let backend = ifc_geometry::compile::default_backend();
+    let identities = axioval_ifc::identities(
+        parsed
+            .iter()
+            .map(|(source, parsed)| (source, &parsed.model)),
+    );
+    let identities = match &options.kept_measurements {
+        Some(kept) => kept.recognise(identities),
+        None => identities,
+    };
     let mut geometry = AxiolidGeometry::new()
         .with_local_origins(origins.clone())
-        .with_identities(Arc::new(axioval_ifc::identities(
-            parsed
-                .iter()
-                .map(|(source, parsed)| (source, &parsed.model)),
-        )));
+        .with_identities(Arc::new(identities));
     let mut report = GeometryReport {
         local_origin: (!origin.is_zero()).then(|| origin.metres()),
         declared_frame_sources,
@@ -1600,8 +1628,10 @@ pub fn attach(
         .map(|placed| (placed.source.clone(), placed.reference.clone()))
         .collect();
     let mut voids: Vec<(ObjectId, Void)> = Vec::new();
-    // Each built boundary, and whether its object's mesh is tessellated.
-    let mut boundaries: Vec<(ObjectId, ExactBoundary, bool)> = Vec::new();
+    // The boundary each tessellated body has, and how those of planar ones
+    // are built.
+    let mut boundaries: Vec<(ObjectId, ExactBoundary)> = Vec::new();
+    let mut later: Vec<(ObjectId, prepared::Wanted)> = Vec::new();
     // Physical products with no body of their own, measured through their
     // parts once every part is.
     let mut wholes: Vec<ObjectId> = Vec::new();
@@ -1625,7 +1655,10 @@ pub fn attach(
         &parsed,
         options.exact_boundaries,
         options.parallelism,
-        options.kept_bodies.as_ref().filter(|_| options.reuse),
+        (
+            options.kept_bodies.as_ref().filter(|_| options.reuse),
+            options.kept_measurements.as_ref().filter(|_| options.reuse),
+        ),
         (models, &origins),
     );
     let mut asked: Vec<(ObjectId, prepared::Wanted)> = Vec::new();
@@ -1747,7 +1780,12 @@ pub fn attach(
                     }
                 }
             }
-            Some(prepared::Prepared::Void(_) | prepared::Prepared::Cut(_)) | None => {
+            Some(
+                prepared::Prepared::Void(_)
+                | prepared::Prepared::Cut(_)
+                | prepared::Prepared::Boundary(_),
+            )
+            | None => {
                 unreachable!("the body of every product measured is prepared")
             }
         }
@@ -1780,7 +1818,6 @@ pub fn attach(
         &voids,
     );
     cuts.subtract(&preparing, &mut bodies, &mut report);
-    drop(preparing);
     for (part, (reason, bound)) in std::mem::take(&mut cuts.unmeasured_parts) {
         let uncut = bodies.remove(&part);
         report.unmeasured.push((part.clone(), reason.clone()));
@@ -1818,8 +1855,15 @@ pub fn attach(
         {
             report.meshes.insert(id.clone(), kept);
         }
-        if let Some(boundary) = body.boundary {
-            boundaries.push((id.clone(), boundary, body.fit != Fit::Exact));
+        match body.boundary {
+            Boundary::None => {}
+            Boundary::Built(boundary) => boundaries.push((id.clone(), *boundary)),
+            Boundary::Later => later.extend(entity_id(&id).map(|entity| {
+                // In the order they were subtracted from its mesh.
+                let openings = cuts.subtracted.get(&id).into_iter().flatten();
+                let openings = openings.filter_map(entity_id).collect();
+                (id.clone(), prepared::Wanted::Boundary(entity, openings))
+            })),
         }
         match body.fit {
             Fit::Exact => {
@@ -1840,7 +1884,8 @@ pub fn attach(
         applied_openings.extend(openings.iter().map(|(opening, _)| opening.clone()));
     }
     clock.lap("geometry: whole openings");
-    geometry = with_boundaries(geometry, boundaries, &mut report);
+    geometry = with_boundaries(geometry, boundaries, later, &preparing, &mut report);
+    drop(preparing);
     clock.lap("geometry: exact boundaries");
     report.applied_openings.sort();
     // An opening taken as applied has no `Body` to mesh its void from; its
@@ -2680,7 +2725,7 @@ impl WholeOpenings {
         // so still ends where it did, not its deviation higher.
         body.height = sliver::height(&body.mesh, body.fit, body.height);
         body.fit = Fit::Within(deviation);
-        body.boundary = None;
+        body.boundary = Boundary::None;
         true
     }
 
@@ -3867,30 +3912,50 @@ fn self_intersecting_face(reason: &str) -> Option<&'static str> {
 }
 
 /// Registers the boundaries that agree with their meshes, when one of them
-/// is a tessellated body's: only a tessellated pair is ever certified.
+/// is a tessellated body's: only a tessellated pair is ever certified. Those of
+/// planar bodies, `later`, are built only then.
 fn with_boundaries(
     mut geometry: AxiolidGeometry,
-    boundaries: Vec<(ObjectId, ExactBoundary, bool)>,
+    tessellated: Vec<(ObjectId, ExactBoundary)>,
+    later: Vec<(ObjectId, prepared::Wanted)>,
+    preparing: &prepared::Preparing<'_>,
     report: &mut GeometryReport,
 ) -> AxiolidGeometry {
-    let agreeing: Vec<(ObjectId, ExactBoundary, bool)> = boundaries
-        .into_iter()
-        .filter(|(id, boundary, _)| geometry.check_exact_boundary(id, boundary).is_ok())
-        .collect();
+    let agree = |geometry: &AxiolidGeometry, boundaries: Vec<(ObjectId, ExactBoundary)>| {
+        boundaries
+            .into_iter()
+            .filter(|(id, boundary)| geometry.check_exact_boundary(id, boundary).is_ok())
+            .collect::<Vec<_>>()
+    };
+    let tessellated = agree(&geometry, tessellated);
     // Each body is built as among every object, so one without a boundary
     // here has none however many are meshed (#545).
-    let candidates = agreeing.iter().map(|(id, _, _)| id.clone()).collect();
-    geometry = geometry.with_exact_bodies_settled(&candidates);
-    if !agreeing.iter().any(|(_, _, tessellated)| *tessellated) {
-        return geometry;
+    if tessellated.is_empty() {
+        // A planar body may have one, which no question asks for: a pair is
+        // certified where one of the two is tessellated, and that one has none.
+        let candidates = later.into_iter().map(|(id, _)| id).collect();
+        return geometry.with_exact_bodies_settled(&candidates);
     }
-    for (id, boundary, tessellated) in agreeing {
-        // The construction bounds a tessellated body's extent closer than
-        // its chord deviation does (a slab's top stays at the floor).
-        if tessellated {
-            let (outer, inner) = boundary.extent_bounds();
-            geometry = geometry.with_extent_bounds(id.clone(), outer, Some(inner));
-        }
+    let built = preparing.all(&later);
+    let planar = later
+        .into_iter()
+        .zip(built)
+        .filter_map(|((id, _), built)| match built {
+            Some(prepared::Prepared::Boundary(Some(boundary))) => Some((id, *boundary)),
+            _ => None,
+        })
+        .collect();
+    let planar = agree(&geometry, planar);
+    let candidates = tessellated.iter().chain(&planar);
+    let candidates = candidates.map(|(id, _)| id.clone()).collect();
+    geometry = geometry.with_exact_bodies_settled(&candidates);
+    // The construction bounds a tessellated body's extent closer than its
+    // chord deviation does (a slab's top stays at the floor).
+    for (id, boundary) in &tessellated {
+        let (outer, inner) = boundary.extent_bounds();
+        geometry = geometry.with_extent_bounds(id.clone(), outer, Some(inner));
+    }
+    for (id, boundary) in tessellated.into_iter().chain(planar) {
         geometry = geometry.with_exact_body(id, boundary.into_body());
         report.exact_boundaries += 1;
     }
@@ -5610,9 +5675,8 @@ struct Body {
     mesh: axiolid_mesh::TriMesh,
     /// How the mesh stands for the body.
     fit: Fit,
-    /// The exact boundary built from the same graph, when asked for and
-    /// exactly constructible.
-    boundary: Option<ExactBoundary>,
+    /// The exact boundary built from the same graph.
+    boundary: Boundary,
     /// The elevations the same graph states exactly
     /// (`certified_vertical_extent`), for a tessellated mesh whose
     /// construction states them.
@@ -5623,6 +5687,20 @@ struct Body {
     /// What lowering reported as taken as applied, before [`applied`]
     /// names it.
     taken: Vec<ifc_geometry::lower::TakenAsApplied>,
+}
+
+/// The exact boundary of a [`Body`].
+#[derive(Clone, Debug)]
+enum Boundary {
+    /// None: not asked for, or not exactly constructible.
+    None,
+    /// That of a tessellated body.
+    Built(Box<ExactBoundary>),
+    /// One of a planar body may be built, from the graph its mesh was built of.
+    /// Its mesh is exact already, so it serves only beside a tessellated body
+    /// that has one ([`with_boundaries`]), and building it costs more than
+    /// meshing does.
+    Later,
 }
 
 /// `body` with the openings taken as applied named under the source of
@@ -5828,15 +5906,9 @@ fn mesh_less(
     net: NetOptions,
     openings: &[EntityId],
 ) -> Meshed {
-    if let Some(reason) = std::iter::once(&product)
-        .chain(openings)
-        .find_map(|object| linear.refusal(model, *object))
-    {
-        return Err(reason);
-    }
     let net_options = net;
-    let mut session = session(model, units);
-    let Some(net) = lower_product_net_with(&mut session, product, net).map_err(|e| e.worded())?
+    let Some((graph, root, net)) =
+        lowered_less(backend, model, units, linear, product, net, openings)?
     else {
         return if openings.is_empty() {
             Ok(None)
@@ -5844,7 +5916,6 @@ fn mesh_less(
             Err("it has no body to subtract the openings from".into())
         };
     };
-    let (graph, root) = less_openings(backend, session, net.root, openings)?;
     let reach = std::iter::once(&product)
         .chain(openings)
         .map(|object| chain::placement_reach(model, units, *object))
@@ -5870,9 +5941,14 @@ fn mesh_less(
     // Built from the graph the mesh was compiled from, so it carries the
     // same placement; anything without an exact construction keeps its
     // mesh alone.
-    let boundary = boundary
-        .then(|| axioval_axiolid::exact_boundary(&graph, root).ok())
-        .flatten();
+    let boundary = match fit {
+        _ if !boundary => Boundary::None,
+        Fit::Exact => Boundary::Later,
+        Fit::Within(_) => axioval_axiolid::exact_boundary(&graph, root)
+            .map_or(Boundary::None, |boundary| {
+                Boundary::Built(Box::new(boundary))
+            }),
+    };
     // A tessellated body's height, where its construction states it
     // exactly whatever its plan profile (#393): a curved slab's flat top
     // then stays at the floor instead of rising its chord deviation.
@@ -5887,6 +5963,33 @@ fn mesh_less(
         applied: Vec::new(),
         taken: net.taken_as_applied,
     }))
+}
+
+/// The graph [`mesh_less`] compiles, with its root and what its own openings
+/// did; `None` without a body.
+#[allow(clippy::type_complexity)] // The three are taken apart at once.
+fn lowered_less(
+    backend: &Compiler,
+    model: &Model,
+    units: &ifc_geometry::units::UnitScale,
+    linear: &Linear,
+    product: EntityId,
+    net: NetOptions,
+    openings: &[EntityId],
+) -> Result<Option<(GeometryGraph, NodeId, ifc_geometry::lower::NetLowering)>, String> {
+    if let Some(reason) = std::iter::once(&product)
+        .chain(openings)
+        .find_map(|object| linear.refusal(model, *object))
+    {
+        return Err(reason);
+    }
+    let mut session = session(model, units);
+    let Some(net) = lower_product_net_with(&mut session, product, net).map_err(|e| e.worded())?
+    else {
+        return Ok(None);
+    };
+    let (graph, root) = less_openings(backend, session, net.root, openings)?;
+    Ok(Some((graph, root, net)))
 }
 
 /// Whether `product`'s gross `Body`, before its openings are subtracted,
@@ -6022,7 +6125,7 @@ fn enclosure(
             Body {
                 mesh,
                 fit,
-                boundary: None,
+                boundary: Boundary::None,
                 height,
                 applied: Vec::new(),
                 taken: Vec::new(),
@@ -8690,7 +8793,7 @@ mod tests {
         let body = super::Body {
             mesh: part,
             fit,
-            boundary: None,
+            boundary: super::Boundary::None,
             height: None,
             applied: Vec::new(),
             taken: Vec::new(),
@@ -9040,7 +9143,7 @@ mod tests {
             let body = super::Body {
                 mesh: part,
                 fit,
-                boundary: None,
+                boundary: super::Boundary::None,
                 height: None,
                 applied: Vec::new(),
                 taken: Vec::new(),

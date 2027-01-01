@@ -17,17 +17,19 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
-use axioval_engine::{LocalOrigins, Parallelism};
+use axioval_axiolid::ExactBoundary;
+use axioval_engine::{ContentDigest, KeptMeasurements, LocalOrigins, Parallelism};
 use axioval_ir::wording::{self, Noted};
 use axioval_ir::{ObjectId, SourceId};
 use ifc_model::EntityId;
 use sha2::{Digest as _, Sha256};
 
+use super::prepared_bytes::{read, written};
 use super::records::{Content, Records};
 use super::{
-    Bodiless, Body, Compiler, Extent, Meshed, ModelBytes, NetOptions, Parsed, TOLERANCE, Void,
-    applied, authored_faces, enclosure, entity_id, gross_bound, mesh, mesh_less, outer_bound,
-    reference_void, stated_box,
+    Bodiless, Body, Boundary, Compiler, Extent, Meshed, ModelBytes, NetOptions, Parsed, TOLERANCE,
+    Void, applied, authored_faces, enclosure, entity_id, gross_bound, lowered_less, mesh,
+    mesh_less, outer_bound, reference_void, stated_box,
 };
 
 /// Bodies a host keeps from one [`super::attach`] to the next, so that a
@@ -125,6 +127,8 @@ pub(super) enum Wanted {
     Body(EntityId),
     /// That body less further openings: those of a whole it is a part of.
     Cut(EntityId, Vec<EntityId>),
+    /// The exact boundary of that body, less further openings if any.
+    Boundary(EntityId, Vec<EntityId>),
 }
 
 /// What an object's own model says of its body.
@@ -140,6 +144,8 @@ pub(super) enum Prepared {
     Unmeasured(Box<Unmeasured>),
     /// The body less further openings.
     Cut(Box<Meshed>),
+    /// The exact boundary, where there is one.
+    Boundary(Option<Box<ExactBoundary>>),
 }
 
 /// Why a body is unmeasured, and what is known of it all the same.
@@ -158,7 +164,9 @@ pub(super) struct Preparing<'a> {
     pub(super) parsed: &'a BTreeMap<SourceId, Parsed>,
     pub(super) boundaries: bool,
     pub(super) threads: Parallelism,
-    kept: Option<&'a KeptBodies>,
+    kept: Option<KeptBodies>,
+    /// The store with a file the bodies are kept in for the next process.
+    file: Option<&'a KeptMeasurements>,
     /// The digest of each source's file, and its records once asked for.
     records: BTreeMap<SourceId, ([u8; 32], OnceLock<Records<'a>>)>,
 }
@@ -166,7 +174,7 @@ pub(super) struct Preparing<'a> {
 impl Drop for Preparing<'_> {
     /// Lets go what the sources' earlier files had and these have not.
     fn drop(&mut self) {
-        if let Some(kept) = self.kept {
+        if let Some(kept) = &self.kept {
             for source in kept.held().values_mut() {
                 source.before = HashMap::new();
             }
@@ -182,11 +190,16 @@ impl<'a> Preparing<'a> {
         parsed: &'a BTreeMap<SourceId, Parsed>,
         boundaries: bool,
         threads: Parallelism,
-        kept: Option<&'a KeptBodies>,
+        (kept, file): (Option<&KeptBodies>, Option<&'a KeptMeasurements>),
         (models, origins): (&ModelBytes, &LocalOrigins),
     ) -> Self {
+        let file = file.filter(|store| store.has_file() && program().is_some());
+        // What is read from the file is held by its records as well.
+        let kept = kept
+            .cloned()
+            .or_else(|| file.map(|_| KeptBodies::default()));
         let mut records = BTreeMap::new();
-        if let Some(kept) = kept {
+        if let Some(kept) = &kept {
             let sources: Vec<(&SourceId, &Vec<u8>)> = models.iter().collect();
             let digests = threads.map_ordered(&sources, |(_, bytes)| Sha256::digest(bytes).into());
             let mut held = kept.held();
@@ -222,6 +235,7 @@ impl<'a> Preparing<'a> {
             boundaries,
             threads,
             kept,
+            file,
             records,
         }
     }
@@ -237,7 +251,7 @@ impl<'a> Preparing<'a> {
     /// What is `asked`, in that order. An object whose source is not read,
     /// or whose units do not resolve, is not to be asked about: it is `None`.
     pub(super) fn all(&self, asked: &[(ObjectId, Wanted)]) -> Vec<Option<Prepared>> {
-        let Some(kept) = self.kept else {
+        let Some(kept) = &self.kept else {
             return self
                 .threads
                 .map_ordered(asked, |(id, wanted)| self.one(id, wanted));
@@ -284,12 +298,35 @@ impl<'a> Preparing<'a> {
                     })
                 });
             }
+            let key = self.file.and_then(|_| self.key(&id.source, &from));
+            if let Some((store, key)) = self.file.zip(key) {
+                let read = store.prepared(key).and_then(|bytes| {
+                    let (prepared, notes) = read(&bytes, id, &from)?;
+                    let prepared = self.with_boundary(id, wanted, prepared)?;
+                    Some(Made {
+                        prepared,
+                        notes,
+                        from,
+                    })
+                });
+                let read = read.filter(worded);
+                store.count_prepared(read.is_some());
+                if let Some(made) = read {
+                    return reused(Arc::new(made));
+                }
+            }
             let (prepared, notes) = wording::collected(|| self.one(id, wanted));
-            Some(Arc::new(Made {
+            let made = Made {
                 prepared: prepared?,
                 notes,
                 from,
-            }))
+            };
+            if let Some((store, key)) = self.file.zip(key)
+                && let Some(bytes) = written(&made.prepared, made.notes.as_ref(), id, &from)
+            {
+                store.keep_prepared(key, &bytes);
+            }
+            Some(Arc::new(made))
         });
         let mut held = kept.held();
         for (((id, wanted), _), made) in asked.iter().zip(&made) {
@@ -303,12 +340,73 @@ impl<'a> Preparing<'a> {
             .collect()
     }
 
+    /// What is prepared from `from` goes by in a file: the records, all a
+    /// source's bodies are prepared from beside them, and the program.
+    fn key(&self, source: &SourceId, from: &Content) -> Option<ContentDigest> {
+        let held = self.kept.as_ref()?.held();
+        let Basis {
+            bytes: _,
+            frame,
+            boundaries,
+        } = held.get(source)?.from;
+        Some(ContentDigest::of(&(
+            program()?,
+            frame,
+            boundaries,
+            from.shape,
+        )))
+    }
+
+    /// `prepared` as it was read, with the exact boundary it had: that has no
+    /// written form and is built again, without the mesh.
+    fn with_boundary(
+        &self,
+        id: &ObjectId,
+        wanted: &Wanted,
+        (mut prepared, built): (Prepared, bool),
+    ) -> Option<Prepared> {
+        if !built {
+            return Some(prepared);
+        }
+        let (entity, openings) = match wanted {
+            Wanted::Body(entity) => (*entity, Vec::new()),
+            Wanted::Cut(entity, openings) => (*entity, openings.clone()),
+            Wanted::Void(_) | Wanted::Boundary(..) => return None,
+        };
+        let again = self.one(id, &Wanted::Boundary(entity, openings))?;
+        let Prepared::Boundary(Some(boundary)) = again else {
+            return None;
+        };
+        let body = match &mut prepared {
+            Prepared::Body(body, _) => Some(&mut **body),
+            Prepared::Cut(cut) => cut.as_mut().as_mut().ok().and_then(Option::as_mut),
+            _ => None,
+        };
+        body?.boundary = Boundary::Built(boundary);
+        Some(prepared)
+    }
+
     fn one(&self, id: &ObjectId, wanted: &Wanted) -> Option<Prepared> {
         let source = self.parsed.get(&id.source)?;
         let units = source.units.as_ref().ok()?;
         Some(match wanted {
             Wanted::Void(entity) => Prepared::Void(self.void(source, units, *entity)),
             Wanted::Body(entity) => self.body(source, units, id, *entity),
+            Wanted::Boundary(entity, openings) => Prepared::Boundary(
+                lowered_less(
+                    self.backend,
+                    &source.model,
+                    units,
+                    &source.linear,
+                    *entity,
+                    source.net,
+                    openings,
+                )
+                .ok()
+                .flatten()
+                .and_then(|(graph, root, _)| axioval_axiolid::exact_boundary(&graph, root).ok())
+                .map(Box::new),
+            ),
             Wanted::Cut(entity, openings) => Prepared::Cut(Box::new(
                 mesh_less(
                     self.backend,
@@ -385,11 +483,11 @@ impl<'a> Preparing<'a> {
 
 /// Whether `prepared` may name a record of the file: a reason does, and an
 /// opening taken as applied is named by its number.
-fn names_records(prepared: &Prepared) -> bool {
+pub(super) fn names_records(prepared: &Prepared) -> bool {
     match prepared {
         Prepared::Void(void) => void.is_err(),
         Prepared::Body(body, _) => !body.applied.is_empty(),
-        Prepared::Bodiless(..) => false,
+        Prepared::Bodiless(..) | Prepared::Boundary(_) => false,
         Prepared::Unmeasured(_) => true,
         Prepared::Cut(cut) => cut.as_ref().as_ref().map_or(true, |body| {
             body.as_ref().is_some_and(|body| !body.applied.is_empty())
@@ -400,4 +498,15 @@ fn names_records(prepared: &Prepared) -> bool {
 /// `id`'s record, or why there is none to ask about.
 pub(super) fn record(id: &ObjectId) -> Result<EntityId, String> {
     entity_id(id).ok_or_else(|| "not a STEP instance id".to_owned())
+}
+
+/// What tells this program from another: a body rests on every crate that
+/// lowers and meshes, whose versions nothing states at run time. So another
+/// build meshes anew. `None` where the program's file cannot be told.
+fn program() -> Option<(u64, std::time::SystemTime)> {
+    static PROGRAM: OnceLock<Option<(u64, std::time::SystemTime)>> = OnceLock::new();
+    *PROGRAM.get_or_init(|| {
+        let file = std::fs::metadata(std::env::current_exe().ok()?).ok()?;
+        Some((file.len(), file.modified().ok()?))
+    })
 }

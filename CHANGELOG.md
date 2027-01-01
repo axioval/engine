@@ -18,6 +18,25 @@ All notable changes are documented here. This project follows Semantic Versionin
 - The selector `certain` around a role leaves an object open that the role's mapping
   left out for want of a statement.
 
+### Checking again
+
+- A model file that was renamed is measured as the revision it is, known by its objects
+  (#710): `check --keep` does so, and a host by `Options::with_kept_measurements` or
+  `KeptMeasurements::recognise`. `Runtime::kept_measurements` gives the store back. Files
+  written before are begun anew.
+
+- `check --keep` keeps the bodies of the models in its file too, so that the next process
+  meshes only what changed (#709); a host by `Options::with_kept_measurements`. Adapters
+  read and write there by `KeptMeasurements::prepared` and `keep_prepared`.
+- Exact boundaries of planar bodies are built only where a tessellated body has one, as
+  only then a question asks for them (#709): a check of a house of 2.6 MB takes 2.2 s
+  instead of 5.2 s.
+- Fixed: what `KeptMeasurements::answers_since` lists as read could name an object by the
+  number it had before the file was numbered anew. No result was affected.
+- `check --measured FILE` writes what the check measured as JSON: each question its rules
+  asked of the geometry, with the numbers of the answer and their bounds or why there is
+  none, also of what passed (#711).
+
 ## [0.14.0] - 2026-12-31
 
 Rules can say what they mean by their objects, such as a load-bearing wall, and leave to

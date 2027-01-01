@@ -1395,3 +1395,37 @@ fn a_large_answer_is_packed() {
     shelf.set(&damaged);
     assert_eq!(ask(), (large.clone(), true));
 }
+
+/// A computation met again names no object of the revision it was made for:
+/// what is measured with it rests on the objects of its own.
+#[test]
+fn a_computation_brings_no_object_of_the_revision_it_was_made_for() {
+    #[derive(Clone)]
+    struct Twice(f64);
+    impl Nameless for Twice {}
+    let _alone = alone();
+    let store = KeptMeasurements::new();
+    let ask = |local: &str, name: &str| {
+        let identities = Identities::new([(id(local), Some("a".to_owned()))]);
+        let mut heights = Heights::of(&[(local, 0.0, 2.5)]);
+        heights.identities = Some(Arc::new(identities));
+        let mark = store.mark();
+        let (_, taken) = asked(&store, &heights, &name, || {
+            let input = || ContentDigest::of(&heights.height(&id(local)).unwrap());
+            kept_computation(("test", "twice"), "1", input, || {
+                heights.height(&id(local)).map(|height| Twice(2.0 * height))
+            })
+            .map(|twice| twice.0)
+        });
+        assert!(taken);
+        let answers = store.answers_since(mark);
+        assert_eq!(answers.len(), 1);
+        answers[0].read().cloned().collect::<Vec<_>>()
+    };
+    assert_eq!(ask("#1", "one"), [id("#1")]);
+    // The computation is reused, of an object numbered anew.
+    assert_eq!(ask("#7", "another"), [id("#7")]);
+    let counts = store.statistics();
+    let twice = counts.iter().find(|one| one.question == "twice").unwrap();
+    assert_eq!((twice.reused, twice.measured), (1, 1));
+}

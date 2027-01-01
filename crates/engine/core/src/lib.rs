@@ -2135,6 +2135,12 @@ impl Runtime {
         self
     }
 
+    /// The store measurements are kept in ([`Self::with_kept_measurements`]).
+    #[must_use]
+    pub fn kept_measurements(&self) -> Option<&KeptMeasurements> {
+        self.kept.as_ref()
+    }
+
     /// The memory budget its runs admit heavy steps against, if it has one
     /// ([`Self::with_memory_budget`]).
     #[must_use]
@@ -3157,7 +3163,9 @@ impl Judging<'_> {
                 // A rule on a role nothing has, where the source may only
                 // not say so, would read as a pass (#708). What it costs to
                 // tell is the run's and not the rule's.
-                let silences = refiner.map_or_else(Vec::new, |refiner| {
+                let roles = context.services.get::<Arc<Roles>>();
+                let refiner_of_roles = refiner.filter(|_| roles.is_some_and(|all| !all.is_empty()));
+                let silences = refiner_of_roles.map_or_else(Vec::new, |refiner| {
                     let _own = Arc::new(expression::EvaluationBudget::within(limit, limit)).enter();
                     roles::silences(refiner.as_ref(), &context, rule, &evaluation)
                 });

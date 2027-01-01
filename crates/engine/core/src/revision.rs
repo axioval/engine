@@ -680,6 +680,8 @@ const REVISIONS: usize = 16;
 pub struct KeptMeasurements(Arc<Store>);
 
 struct Store {
+    /// What adapters prepared that was reused, and what was not there.
+    prepared: [AtomicU64; 2],
     /// Where the answers are written, for the next process.
     file: Option<Mutex<KeptFile>>,
     limit: usize,
@@ -878,6 +880,9 @@ impl Entry {
             Arc::clone(&self.identities),
             Arc::clone(&content.identities),
         );
+        if !to.keeps_sources(&self.request) {
+            return None;
+        }
         let (notes, texts) = self.notes.as_ref()?.renumbered(&to);
         let mut names = Renaming::new(&to, &texts);
         let mut answer = self.answer.get::<T>()?.clone();
@@ -1134,6 +1139,7 @@ impl KeptMeasurements {
     #[must_use]
     pub fn holding(facts: usize) -> Self {
         Self(Arc::new(Store {
+            prepared: Default::default(),
             file: None,
             limit: facts,
             unnamed: Arc::default(),
@@ -1167,6 +1173,7 @@ impl KeptMeasurements {
                 .push((Arc::clone(names), Arc::clone(names)));
         }
         Ok(Self(Arc::new(Store {
+            prepared: Default::default(),
             file: Some(Mutex::new(file)),
             limit: DEFAULT_KEPT,
             unnamed: Arc::default(),
@@ -1243,6 +1250,69 @@ impl KeptMeasurements {
             record: None,
             notes: None,
         })
+    }
+
+    /// What an adapter prepared under `key` in an earlier process, such as the
+    /// mesh of a body ([`Self::keep_prepared`]); `None` where the store has no
+    /// file or the file does not hold it whole.
+    #[must_use]
+    pub fn prepared(&self, key: ContentDigest) -> Option<Vec<u8>> {
+        // Unpacked once the file is free for the other threads.
+        let frame = lock(self.0.file.as_ref()?).prepared(key)?;
+        frame.prepared()
+    }
+
+    /// Writes what an adapter prepared to the store's file, if it has one.
+    /// `key` has to cover everything the bytes rest on, the program that
+    /// prepared them included: the store only holds them to what was written.
+    /// They are not kept in memory; that is the adapter's.
+    pub fn keep_prepared(&self, key: ContentDigest, bytes: &[u8]) {
+        if let Some(file) = &self.0.file {
+            lock(file).append_prepared(key, bytes);
+        }
+    }
+
+    /// Whether the store has a file.
+    #[must_use]
+    pub fn has_file(&self) -> bool {
+        self.0.file.is_some()
+    }
+
+    /// Counts what an adapter took from the file, or had to prepare.
+    pub fn count_prepared(&self, reused: bool) {
+        self.0.prepared[usize::from(!reused)].fetch_add(1, Ordering::Relaxed);
+    }
+
+    /// How much adapters took from the file, and how much they prepared for
+    /// want of it ([`Self::prepared`]).
+    #[must_use]
+    pub fn prepared_counts(&self) -> (u64, u64) {
+        let [reused, made] = &self.0.prepared;
+        (reused.load(Ordering::Relaxed), made.load(Ordering::Relaxed))
+    }
+
+    /// `identities`, each source known as the one it was in the revisions this
+    /// store holds answers of: a model file that bears another name now is
+    /// recognised by the lasting names of its objects (#710). For a host that
+    /// cannot give a model one document name for all its revisions, before it
+    /// hands them to the geometry it measures
+    /// ([`MeasuredContent::identities`]).
+    ///
+    /// Each source is matched with the one it shares the most objects with,
+    /// one without any with that of its own name. A wrong match costs
+    /// measuring and never gives a wrong answer: whether one holds is decided
+    /// by what it was measured from.
+    #[must_use]
+    pub fn recognise(&self, identities: Identities) -> Identities {
+        let mut earlier: Vec<Arc<Identities>> = lock(&self.0.state)
+            .identities
+            .iter()
+            .map(|(_, held)| Arc::clone(held))
+            .collect();
+        if let Some(file) = &self.0.file {
+            earlier.extend(lock(file).names().map(Arc::clone));
+        }
+        identities.known_from(&earlier)
     }
 
     /// `identities` as the store holds them: two revisions naming their
@@ -1895,6 +1965,16 @@ fn reuse<T: Kept>(
     let is_kept = reads.is_some_and(|reads| {
         let answer = keeping(&answer);
         let mut reads = reads.flat();
+        if question.computed {
+            // It rests on its input. An object it looked at on the way is
+            // the caller's, whose next one may bear another id.
+            reads = Flat {
+                unknown: reads.unknown,
+                steps: reads.steps,
+                notes: reads.notes,
+                ..Flat::default()
+            };
+        }
         // What was worded on the way and is no part of the answer is not
         // kept: a scene of many obstacles words something about each.
         reads.notes = reads

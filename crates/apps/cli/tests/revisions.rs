@@ -690,8 +690,17 @@ fn meshed(
     model: &str,
     options: geometry::Options,
 ) -> Option<(EvidenceSession, geometry::GeometryReport)> {
+    meshed_as("model.ifc", model, options)
+}
+
+/// The same of a file called `document`.
+fn meshed_as(
+    document: &str,
+    model: &str,
+    options: geometry::Options,
+) -> Option<(EvidenceSession, geometry::GeometryReport)> {
     let bytes = model.as_bytes().to_vec();
-    let session = axioval::ifc::import_ifc_session("model.ifc", &bytes).ok()?;
+    let session = axioval::ifc::import_ifc_session(document, &bytes).ok()?;
     let source = session.snapshots().next()?.source().clone();
     let bytes = geometry::ModelBytes::from([(source, bytes)]);
     geometry::attach(session, &bytes, options).ok()
@@ -701,16 +710,29 @@ fn meshed(
 /// rules can ask about (#410), as `axioval check` does; `None` where that
 /// is every body, or a rule asked for one left out, and everything is
 /// meshed instead.
-fn frugal(runtime: &Runtime, model: &str, plan: &ExecutionPlan) -> Option<(Vec<u8>, Duration)> {
-    let bare = axioval::ifc::import_ifc_session("model.ifc", model.as_bytes()).ok()?;
+fn frugal(
+    runtime: &Runtime,
+    (document, model): (&str, &str),
+    plan: &ExecutionPlan,
+) -> Option<(Vec<u8>, Duration)> {
+    let bare = axioval::ifc::import_ifc_session(document, model.as_bytes()).ok()?;
     let registry = axioval::default_registry().unwrap();
     let GeometryDemand::Objects { objects, .. } = geometry_demand(plan, &registry, &bare) else {
         return None;
     };
-    let options = geometry::Options::meshes(false).with_only(objects);
-    let (session, meshing) = meshed(model, options)?;
+    let options = known(runtime, geometry::Options::meshes(false)).with_only(objects);
+    let (session, meshing) = meshed_as(document, model, options)?;
     let report = report(runtime, &session, plan.clone());
     (!meshing.reached_left_out()).then_some(report)
+}
+
+/// `options` for a model whose file may bear another name than the one
+/// `runtime` keeps measurements of (#710).
+fn known(runtime: &Runtime, options: geometry::Options) -> geometry::Options {
+    match runtime.kept_measurements() {
+        Some(kept) => options.with_kept_measurements(kept.clone()),
+        None => options,
+    }
 }
 
 fn runtime(threads: usize) -> Runtime {
@@ -735,9 +757,14 @@ fn report(
 /// The report of `plan` over `model`, each message with its code, arguments
 /// and German text, as a host words it: noted from before the model is
 /// read, and nothing noted by any run before it.
-fn worded(runtime: &Runtime, model: &str, plan: ExecutionPlan) -> (Vec<u8>, Duration) {
+fn worded(
+    runtime: &Runtime,
+    (document, model): (&str, &str),
+    plan: ExecutionPlan,
+) -> (Vec<u8>, Duration) {
     let recording = Recording::start();
-    let session = session(model).unwrap();
+    let options = known(runtime, geometry::Options::meshes(false));
+    let (session, _) = meshed_as(document, model, options).unwrap();
     let started = Instant::now();
     let mut report = runtime.run_session(&session, plan).unwrap();
     let took = started.elapsed();
@@ -799,6 +826,7 @@ fn sweep(
     let bodies = geometry::KeptBodies::new();
     let mut model = Model::read(model);
     let mut earlier = vec![model.clone()];
+    let mut document = "model.ifc";
     let (mut differences, mut all_reused) = (Vec::new(), 0);
     for revision in 0..=edits {
         let mut done = vec!["as given".to_owned()];
@@ -818,12 +846,22 @@ fn sweep(
             }
         }
         let text = model.text();
+        // Now and then the file gets another name (#710): one holds the
+        // other, and a third shares nothing with them.
+        if revision > 0 && random.below(4) == 0 {
+            document = random
+                .pick(&["model.ifc", "model.ifc.ifc", "a 2nd drop"])
+                .unwrap();
+            done.push(format!("called {document}"));
+        }
         // The bodies an earlier revision had are kept as well (#688).
         let mut options = geometry::Options::meshes(true);
-        let fresh = meshed(&text, options.clone());
-        options = options.with_kept_bodies(bodies.clone());
+        let fresh = meshed_as(document, &text, options.clone());
+        options = options
+            .with_kept_bodies(bodies.clone())
+            .with_kept_measurements(kept.clone());
         let (Some((first, prepared)), Some((second, kept_bodies))) =
-            (fresh, meshed(&text, options))
+            (fresh, meshed_as(document, &text, options))
         else {
             // Refused as in any run: nothing to compare, so it is undone.
             model = earlier.last().unwrap().clone();
@@ -873,17 +911,17 @@ fn sweep(
         let mark = kept.mark();
         for (case, plan) in plans.iter().chain([&ways]) {
             let (full, time) = if wordings {
-                worded(&in_full, &text, plan.clone())
+                worded(&in_full, (document, &text), plan.clone())
             } else {
                 report(&in_full, &first, plan.clone())
             };
             took_full += time;
             let plan = plan.clone().evaluate_in(order);
             let (again, time) = if wordings {
-                worded(&once_more, &text, plan)
+                worded(&once_more, (document, &text), plan)
             } else {
                 sparing
-                    .then(|| frugal(&once_more, &text, &plan))
+                    .then(|| frugal(&once_more, (document, &text), &plan))
                     .flatten()
                     .unwrap_or_else(|| report(&once_more, &second, plan))
             };
@@ -979,8 +1017,8 @@ fn a_later_check_words_its_messages_as_the_first() {
     let model = building(1);
     for (case, plan) in plans(&cases, &[LEFT_OUT, SEARCHES].concat()) {
         report(&runtime(1), &session(&model).unwrap(), plan.clone());
-        let first = worded(&runtime(2), &model, plan.clone()).0;
-        let second = worded(&runtime(2), &model, plan).0;
+        let first = worded(&runtime(2), ("model.ifc", &model), plan.clone()).0;
+        let second = worded(&runtime(2), ("model.ifc", &model), plan).0;
         assert!(first == second, "{case}: {}", difference(&first, &second));
         let text = String::from_utf8(second).unwrap();
         assert!(!text.contains("\"uncatalogued\""), "{case}");
@@ -1004,13 +1042,13 @@ fn a_reused_refusal_is_worded_as_when_it_was_measured() {
     for (case, plan) in plans(&cases(), &[LEFT_OUT, SEARCHES].concat()) {
         let kept = KeptMeasurements::new();
         let keeping = || runtime(2).with_kept_measurements(kept.clone());
-        worded(&keeping(), &model, plan.clone());
+        worded(&keeping(), ("model.ifc", &model), plan.clone());
         let (reused, ..) = {
             kept.take_statistics();
-            let again = worded(&keeping(), &model, plan.clone()).0;
+            let again = worded(&keeping(), ("model.ifc", &model), plan.clone()).0;
             let counts = totals(&kept.take_statistics());
             assert_eq!(counts.1, 0, "{case}: measured again");
-            let full = worded(&runtime(2), &model, plan).0;
+            let full = worded(&runtime(2), ("model.ifc", &model), plan).0;
             assert!(full == again, "{case}: {}", difference(&full, &again));
             translated += again
                 .windows(b"nicht gemessen".len())

@@ -25,8 +25,52 @@ pass on the model.
 
 It may be deleted at any time; the next check then takes longer. A file of another
 version of the program is begun anew, since that version may measure otherwise.
+A model file may bear another name in the next check, such as a new date: it is known
+by the GlobalIds of its objects, and only what changed is measured. A city model has to
+keep its file name.
 Whatever is damaged or cut off is measured again. A file that is none of the kind is
 refused and left as it is.
+
+### What was measured
+
+```sh
+axioval check --geometry --model house.ifc --definitions definitions.json \
+  --ruleset ruleset.json --measured measured.json
+```
+
+`--measured` writes what the rules asked of the geometry as JSON, for what passed too,
+with `--keep` or without: for each question the `service`, the `question`, the
+`request` with its parameters, the objects `asked` about (`{0}` in the request is the
+first), the `quantities` of the answer with the bounds they are sure to lie between and
+their `unit`, or why it was `not_measured`, the objects it was `measured_from` and the
+`evidence`. A place or an outline has no number and states its evidence alone. The
+questions come in one order, and a kept answer reads as one just measured.
+
+What no rule asked is not in the file. Neither are measurements
+[never kept](./adr-0008.md#what-is-covered), such as a height read off one body. The
+file is as confidential as the models.
+
+### Bodies
+
+The bodies measured are in the file as well, by the records of the model they are made
+of. Another process reads those that are the same and meshes the others, which
+`--timings` counts. They are this program's own: another build of it meshes anew. A
+body that is an exact curved solid has its mesh read and its exact boundary built again.
+
+What that saves depends on the model. The times are of an optimised build on a shared
+machine, with the eight checks on protection against falls and four threads:
+
+| | AC20-FZK-Haus | a house as built | an apartment house |
+|---|---:|---:|---:|
+| bodies | 107 | 954 | 5,681 |
+| meshing, without a file | 0.22 s | 0.51 s | 1.5 s |
+| reading them | 0.07 s | 0.41 s | 1.3 s |
+| the check, the first time | 2.2 s | 2.0 s | 9.1 s |
+| the check again | 0.5 s | 1.5 s | 5.1 s |
+| the file | 0.5 MB | 2.8 MB | 24 MB |
+
+Boxes are about as fast to mesh as to read, and looking up their records takes most of
+both. What is left of a check again is reading the model.
 
 ## In a host
 
@@ -99,9 +143,10 @@ Every ruleset in a process of its own, one after the other:
 
 Every report was the same in all three. On Duplex the 17 checks again took 31 s to mesh
 the bodies, 10 s to read and parse the model and 17 s to judge the rules. That is the
-floor: a process begins with the model, and [the bodies a host
-keeps](./performance.md#preparing-bodies) are kept in memory alone. FZK-Haus has exact
-boundaries to build, 7 s in each of its processes, so more of it stays.
+floor of that time: a process began with the model and its bodies, and on FZK-Haus with
+7 s of exact boundaries. Since then the [bodies](#bodies) are in the file, and exact
+boundaries no question asks about are not built
+([#709](https://github.com/axioval/engine/issues/709)).
 
 ### How it grows
 

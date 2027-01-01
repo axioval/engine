@@ -167,6 +167,7 @@ impl<'a> Records<'a> {
             Wanted::Void(opening) => (0, *opening, &[]),
             Wanted::Body(product) => (1, *product, &[]),
             Wanted::Cut(product, openings) => (2, *product, openings),
+            Wanted::Boundary(product, openings) => (3, *product, openings),
         };
         walk.shape.update([kind]);
         walk.reach(product);

@@ -121,7 +121,7 @@ fn required(value: impl Into<String>, kind: &'static str) -> Result<String, IrEr
 }
 
 /// Stable, source-qualified input identity.
-#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash, Serialize, Deserialize)]
+#[derive(Clone, Eq, PartialEq, Ord, PartialOrd, Hash, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SourceId {
     pub system: String,

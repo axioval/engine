@@ -438,6 +438,7 @@ const GERMAN: &[(&str, &str)] = &[
     ("changed", "geändert"),
     ("unknown", "unbekannt"),
     ("undecided", "ohne Entscheidung"),
+    ("model does not say", "Modell sagt nichts"),
     ("lower", "untere Grenze"),
     ("upper", "obere Grenze"),
     ("exactness", "Genauigkeit"),
@@ -638,6 +639,7 @@ fn roles_sheet(
         "objects",
         "undecided",
         "reason",
+        "model does not say",
     ]
     .map(|text| say(locale, text).to_owned());
     text_row(locale, &mut sheet, 0, &header, Some(&formats.header))?;
@@ -654,6 +656,7 @@ fn roles_sheet(
         sheet.write_number(row, 4, count.objects as f64)?;
         sheet.write_number(row, 5, count.undecided as f64)?;
         optional(locale, &mut sheet, row, 6, &count.why.join("; "))?;
+        sheet.write_number(row, 7, count.silent as f64)?;
         last = row;
     }
     finish(&mut sheet, 0, last, header.len())?;

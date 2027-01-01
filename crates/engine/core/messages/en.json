@@ -808,6 +808,7 @@
   "no-measurement-is-declared": "no measurement `{name}` is declared",
   "no-object-frame-service-is-registered": "no object-frame service is registered",
   "no-object-is-measured-against-the-zone": "no object is measured against the zone",
+  "no-object-is-selected-object-s-are-left": "no object is selected; {count} object(s) are left out only because the source does not state something: {why}",
   "no-object-of-the-kinds-is-in-its": "no object of the kinds `{kinds}` is in its source",
   "no-object-of-the-model-carries-in": "no object of the model carries `{identity}` in `{scheme}`",
   "no-object-of-the-outlines-kinds-is-selected": "no object of the outline's kinds is selected",

@@ -112,12 +112,18 @@ pub(crate) fn run(args: &RolesArgs) -> Result<Outcome, Box<dyn Error>> {
     let open = report
         .roles
         .iter()
-        .any(|count| !count.stated || count.undecided > 0);
+        .any(|count| !count.stated || count.undecided > 0 || unmarked(count));
     Ok(if open {
         Outcome::Incomplete
     } else {
         Outcome::Passed
     })
+}
+
+/// Whether no object has the role and the model leaves unsaid of some what it
+/// rests on: nobody may have marked any.
+fn unmarked(count: &RoleCount) -> bool {
+    count.objects == 0 && count.silent > 0
 }
 
 fn print_objects(recognised: &Recognised) {
@@ -128,6 +134,16 @@ fn print_objects(recognised: &Recognised) {
         }
         for one in &found.undecided {
             println!("  {}: {}", one.object, one.why);
+        }
+        for one in &found.silent {
+            println!(
+                "  {}",
+                message!(
+                    "{object} is taken not to have it: {why}",
+                    object = one.object,
+                    why = one.not_stated
+                )
+            );
         }
     }
     for group in &recognised.without_role {
@@ -162,6 +178,16 @@ fn print(report: &Report, names: &BTreeMap<String, String>) {
         println!("  {name} ({}): {found}", count.role);
         for why in &count.why {
             println!("    {why}");
+        }
+        if count.silent > 0 {
+            println!(
+                "    {}",
+                message!(
+                    "{silent} object(s) are taken not to have it, since the model does not say: {why}",
+                    silent = count.silent,
+                    why = count.not_stated.first().map_or("", String::as_str)
+                )
+            );
         }
         if !count.other_kind.is_empty() {
             let objects: Vec<String> = count.other_kind.iter().map(ToString::to_string).collect();

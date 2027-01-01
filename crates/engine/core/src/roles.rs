@@ -11,7 +11,8 @@
 //! The runtime derives the objects of every role its rules name once, before
 //! any rule runs, as it does classes. A role is decided by three-valued
 //! truth like any selector, and a source no mapping states it for leaves the
-//! rules naming it open, never passed.
+//! rules naming it open, never passed. So does a source that only leaves
+//! unsaid what the role rests on, where no object has it ([`silences`]).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, OnceLock};
@@ -20,7 +21,8 @@ use axioval_ir::contract::{DefinitionPackage, MappingDefinition, RoleDefinition,
 use axioval_ir::measured::ObjectKind;
 use axioval_ir::wording::Listed as _;
 use axioval_ir::{
-    CheckedMapping, NotEvaluatedReason, Object, ObjectId, Project, RoleCount, SourceId, WithoutRole,
+    CheckedMapping, NotEvaluatedReason, Object, ObjectId, Project, RoleCount, Scope, SourceId,
+    WithoutRole,
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -28,7 +30,10 @@ use serde_json::Value;
 use crate::concepts::{ConceptCatalog, ObjectNature, TypeHierarchyServiceHandle};
 use crate::expression::DeclaredTypes;
 use crate::format::conforming_definitions;
-use crate::{EngineError, OutcomeRefiner, RuleContext, SelectorVerdict, ServiceRegistry};
+use crate::{
+    CapabilityEvaluation, CompiledRule, EngineError, OutcomeRefiner, RuleContext, SelectorVerdict,
+    ServiceRegistry,
+};
 
 /// The locator prefix of the evidence that an object has a role:
 /// `axioval:role;id=<role>;mapping=<package>@<version>`.
@@ -474,6 +479,88 @@ fn own_words(selector: &Selector, broader: &BTreeSet<&str>) -> Option<Selector> 
     serde_json::from_value(value).ok()
 }
 
+/// What the source of `object` does not state, where `selector` leaves it out
+/// for that reason alone: it is undecided under [`Selector::Certain`].
+pub(crate) fn unsaid(
+    refiner: &dyn OutcomeRefiner,
+    context: &RuleContext<'_>,
+    selector: &Selector,
+    object: &Object,
+) -> Option<String> {
+    let certain = Selector::Certain {
+        operand: Box::new(selector.clone()),
+    };
+    match refiner.evaluate_selector(context, &certain, object) {
+        SelectorVerdict::Undecided(_, why) => Some(why),
+        _ => None,
+    }
+}
+
+/// The sources where `rule`, whose selector names a role, selects nothing
+/// and leaves objects out only because the source does not state something,
+/// with what to say of each (#708). A source is passed over where the rule
+/// selects an object or cannot decide one, or where `evaluation` says already
+/// that it was not evaluated.
+pub(crate) fn silences(
+    refiner: &dyn OutcomeRefiner,
+    context: &RuleContext<'_>,
+    rule: &CompiledRule,
+    evaluation: &CapabilityEvaluation,
+) -> Vec<(SourceId, String)> {
+    if named(&rule.selector).is_empty() {
+        return Vec::new();
+    }
+    let mut open: BTreeMap<&SourceId, Vec<&Object>> = BTreeMap::new();
+    let mut spoken: BTreeSet<&SourceId> = BTreeSet::new();
+    for outcome in evaluation.not_evaluated_outcomes() {
+        match outcome.scope() {
+            Scope::Project => return Vec::new(),
+            Scope::Source(source) => {
+                spoken.insert(source);
+            }
+            Scope::Object(_) => {}
+        }
+    }
+    for object in context.project.objects() {
+        let source = &object.id.source;
+        if spoken.contains(source) {
+            continue;
+        }
+        match refiner.evaluate_selector(context, &rule.selector, object) {
+            SelectorVerdict::NoMatch(_) => open.entry(source).or_default().push(object),
+            _ => {
+                spoken.insert(source);
+            }
+        }
+    }
+    open.retain(|source, _| !spoken.contains(source));
+    open.into_iter()
+        .filter_map(|(source, objects)| {
+            let mut unsaid = objects.into_iter().filter_map(|object| {
+                let why = unsaid(refiner, context, &rule.selector, object)?;
+                Some((&object.id, why))
+            });
+            let mut first = unsaid.next()?;
+            let mut count = 1;
+            for next in unsaid {
+                count += 1;
+                if next.0 < first.0 {
+                    first = next;
+                }
+            }
+            let why = first.1;
+            Some((
+                source.clone(),
+                message!(
+                    "no object is selected; {count} object(s) are left out only because the source does not state something: {why}",
+                    count,
+                    why
+                ),
+            ))
+        })
+        .collect()
+}
+
 /// What a role is for one object, where it is not surely not one.
 #[derive(Clone, Debug, PartialEq)]
 enum Told {
@@ -490,6 +577,9 @@ struct Table {
     /// The sources no mapping states it for: an object there not in
     /// `objects` is open.
     unstated: BTreeSet<SourceId>,
+    /// The objects that do not have it only because their source does not
+    /// state something, and what.
+    silent: HashMap<ObjectId, String>,
 }
 
 /// Every object's roles in a run, derived before any rule runs.
@@ -556,6 +646,14 @@ impl Roles {
         }
     }
 
+    /// What the source of `object` does not state, where `object` does not
+    /// have `role` for that reason alone.
+    #[must_use]
+    pub fn silence(&self, role: &str, object: &ObjectId) -> Option<&str> {
+        let table = self.tables.get(role)?.get()?;
+        table.silent.get(object).map(String::as_str)
+    }
+
     /// The kind the roles of `object` state, where they agree on one.
     #[must_use]
     pub fn kind(&self, object: &ObjectId) -> Option<ObjectKind> {
@@ -619,12 +717,13 @@ impl Roles {
                 (named, Some(refiner)) => {
                     // Only a mapping after the one that denies it has a say.
                     let after = named.map(|(place, _, _)| place);
-                    let entries = entries.iter().filter(|(layer, _)| {
-                        after.is_none_or(|after| self.place_of(layer) > after)
-                    });
+                    let entries: Vec<_> = entries
+                        .iter()
+                        .filter(|(layer, _)| after.is_none_or(|after| self.place_of(layer) > after))
+                        .collect();
                     let mut open = None;
                     let mut has = None;
-                    for (layer, selector) in entries {
+                    for (layer, selector) in &entries {
                         match refiner.evaluate_selector(context, selector, object) {
                             SelectorVerdict::Match(_) => {
                                 has = Some(Told::Has(layer.package));
@@ -634,6 +733,14 @@ impl Roles {
                             SelectorVerdict::Undecided(reason, why) => {
                                 open.get_or_insert(Told::Open(reason, why));
                             }
+                        }
+                    }
+                    if has.is_none() && open.is_none() {
+                        let silence = entries
+                            .iter()
+                            .find_map(|(_, selector)| unsaid(refiner, context, selector, object));
+                        if let Some(why) = silence {
+                            table.silent.insert(object.id.clone(), why);
                         }
                     }
                     has.or(open)
@@ -712,6 +819,16 @@ impl Roles {
                 }
             }
         }
+        for (object, why) in narrower.iter().flat_map(|one| &one.silent) {
+            table
+                .silent
+                .entry(object.clone())
+                .or_insert_with(|| why.clone());
+        }
+        let objects = &table.objects;
+        table
+            .silent
+            .retain(|object, _| !objects.contains_key(object));
         table
     }
 
@@ -781,8 +898,17 @@ impl Roles {
                     objects: 0,
                     undecided: 0,
                     why: Vec::new(),
+                    silent: 0,
+                    not_stated: Vec::new(),
                     other_kind: Vec::new(),
                 };
+                let silent: BTreeMap<&ObjectId, &String> = table
+                    .into_iter()
+                    .flat_map(|table| &table.silent)
+                    .filter(|(object, _)| object.source == *source)
+                    .collect();
+                count.silent = silent.len();
+                count.not_stated = silent.into_values().take(REASONS).cloned().collect();
                 for (object, told) in table
                     .into_iter()
                     .flat_map(|table| &table.objects)
@@ -884,6 +1010,13 @@ impl Roles {
                     }),
                 }
             }
+            for (object, why) in &table.silent {
+                recognised.silent.push(SilentObject {
+                    object: object.clone(),
+                    not_stated: why.clone(),
+                });
+            }
+            recognised.silent.sort_by(|a, b| a.object.cmp(&b.object));
             recognised.objects.sort_by(|a, b| a.object.cmp(&b.object));
             recognised.undecided.sort_by(|a, b| a.object.cmp(&b.object));
             Some((role.clone(), recognised))
@@ -927,6 +1060,9 @@ pub struct RecognisedRole {
     pub objects: Vec<RecognisedObject>,
     /// Those that cannot be told, by identity.
     pub undecided: Vec<UndecidedObject>,
+    /// Those that do not have it only because their source does not state
+    /// something, by identity.
+    pub silent: Vec<SilentObject>,
     /// The sources no mapping states it for: whether an object there that is
     /// in neither list has it is not known.
     pub unstated: Vec<SourceId>,
@@ -953,6 +1089,17 @@ pub struct UndecidedObject {
     pub reason: NotEvaluatedReason,
     /// Why, in words.
     pub why: String,
+}
+
+/// An object that does not have a role only because its source does not state
+/// something ([`RecognisedRole::silent`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[non_exhaustive]
+pub struct SilentObject {
+    /// The object.
+    pub object: ObjectId,
+    /// What its source does not state, in words.
+    pub not_stated: String,
 }
 
 /// The objects of one kind that have no role ([`Recognised::without_role`]).

@@ -415,7 +415,7 @@ impl MemberPlace {
 }
 
 #[allow(clippy::trivially_copy_pass_by_ref)]
-const fn is_zero(value: &usize) -> bool {
+pub(crate) const fn is_zero(value: &usize) -> bool {
     *value == 0
 }
 

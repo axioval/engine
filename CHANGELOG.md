@@ -4,6 +4,20 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
+### What a model does not say
+
+- A rule whose applicability names a role and selects nothing in a model, some objects
+  only because the model does not state what the role rests on, is not evaluated there,
+  once for the rule and model (#708). Before, a model that marks no fire compartment
+  passed every rule on them. **Results change** for such models: `check` ends with 4
+  where it ended with 0.
+- `RoleCount` has `silent` and `not_stated`, `RecognisedRole` `silent`: the objects that
+  do not have a role only because the model does not say. `axioval roles` prints them,
+  and exits with 4 where a role has no object for that reason. **Breaking** for hosts
+  that build a `RoleCount`.
+- The selector `certain` around a role leaves an object open that the role's mapping
+  left out for want of a statement.
+
 ## [0.14.0] - 2026-12-31
 
 Rules can say what they mean by their objects, such as a load-bearing wall, and leave to

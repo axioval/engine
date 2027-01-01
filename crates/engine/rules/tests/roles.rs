@@ -221,6 +221,93 @@ fn a_role_no_mapping_states_is_open_once_for_the_source() {
     assert_eq!(report.not_evaluated().len(), 1);
 }
 
+/// A wall bears load where the model says so, and none where it is silent.
+fn marked_only() -> DefinitionPackage {
+    mapping(
+        "m:format",
+        json!({ "roles": {
+            "v:wall": { "selector": { "kind": "entityType", "objectType": "m:wall",
+                "includeSubtypes": false } },
+            "v:bearing": { "selector": { "kind": "allOf", "operands": [role("v:wall"), {
+                "kind": "property", "property": "m:Bears", "operator": "equals",
+                "value": { "type": "boolean", "value": true } }] } },
+        }, "properties": { "v:rating": { "expression":
+            { "kind": "property", "property": "m:Fire" } } } }),
+    )
+}
+
+/// Two walls, each bearing load as `says` tells, and a proxy.
+fn walls(says: [Option<bool>; 2]) -> EvidenceSession {
+    let mut model = Model::default()
+        .object("one", "wall")
+        .object("two", "wall")
+        .object("proxy", "proxy");
+    for (object, bears) in ["one", "two"].into_iter().zip(says) {
+        if let Some(bears) = bears {
+            let bears = axioval_ir::PropertyValue::Boolean(bears);
+            model = model.value(object, "Pset", "Bears", bears);
+        }
+    }
+    session(model)
+}
+
+/// A model that marks nothing looks like one without load-bearing walls
+/// (#708).
+#[test]
+fn a_mark_the_model_states_nowhere_leaves_the_rule_open_once() {
+    let bearing = role("v:bearing");
+    let of = |selector: &Value, says| {
+        check_in(selector.clone(), &[marked_only()], &walls(says)).unwrap()
+    };
+    let report = of(&bearing, [None, None]);
+    let [outcome] = report.not_evaluated() else {
+        panic!("{:?}", report.not_evaluated());
+    };
+    assert_eq!(outcome.scope, Scope::Source(common::source()));
+    assert_eq!(outcome.reason, NotEvaluatedReason::IncompleteEvidence);
+    assert!(
+        outcome
+            .message
+            .contains("2 object(s) are left out only because")
+            && outcome.message.contains("Bears"),
+        "{}",
+        outcome.message
+    );
+    let count = &report.roles[0];
+    assert_eq!((count.objects, count.undecided, count.silent), (0, 0, 2));
+    assert_eq!(count.not_stated.len(), 2);
+
+    // One that says no of one wall still leaves the other unsaid.
+    assert_eq!(of(&bearing, [Some(false), None]).not_evaluated().len(), 1);
+    // One that says no of each has none, and one that marks a wall marks
+    // what has to be marked.
+    let none = of(&bearing, [Some(false), Some(false)]);
+    assert!(none.not_evaluated().is_empty() && none.roles[0].silent == 0);
+    let one = of(&bearing, [Some(true), None]);
+    assert!(one.not_evaluated().is_empty());
+    assert_eq!(found(&one), ["one"]);
+    assert_eq!((one.roles[0].objects, one.roles[0].silent), (1, 1));
+
+    // Where the rule selects something, silence stays a no.
+    let other = json!({ "kind": "allOf", "operands": [
+        role("v:wall"), { "kind": "not", "operand": bearing } ] });
+    let report = of(&other, [None, None]);
+    assert!(report.not_evaluated().is_empty());
+    assert_eq!(found(&report), ["one", "two"]);
+    // Who asks for certainty gets it, of each object.
+    let certain = json!({ "kind": "certain", "operand": role("v:bearing") });
+    assert_eq!(of(&certain, [Some(true), None]).not_evaluated().len(), 1);
+}
+
+/// A rule that names no role answers as it always did.
+#[test]
+fn silence_opens_no_rule_without_a_role() {
+    let marked = json!({ "kind": "propertyPattern", "propertyPattern": "Bears",
+        "matched": "any", "operator": "equals", "value": { "type": "boolean", "value": true } });
+    let report = check_in(marked, &[marked_only()], &walls([None, None])).unwrap();
+    assert!(report.not_evaluated().is_empty());
+}
+
 #[test]
 fn a_narrower_role_has_the_broader_one() {
     // The project tells a load-bearing wall by its name alone, whatever class

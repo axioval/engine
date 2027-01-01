@@ -78,6 +78,8 @@ pub const ROLES_LEGEND: &str = "What the mappings recognised for each role the r
 pub const ROLE: &str = "Role";
 pub const MODEL: &str = "Model";
 pub const UNDECIDED_OBJECTS: &str = "Cannot be told";
+/// Objects that do not have a role only because the model does not say.
+pub const SILENT_OBJECTS: &str = "Model does not say";
 pub const NOT_STATED: &str = "no mapping states it";
 pub const OUTCOMES: &str = "Outcomes";
 pub const OBJECTS: &str = "Objects";
@@ -446,6 +448,7 @@ const GERMAN: &[(&str, &str)] = &[
     (ROLE, "Rolle"),
     (MODEL, "Modell"),
     (UNDECIDED_OBJECTS, "Nicht zu entscheiden"),
+    (SILENT_OBJECTS, "Modell sagt nichts"),
     (NOT_STATED, "keine Zuordnung gibt sie an"),
     ("Requirements", "Anforderungen"),
     ("Catalogue entries", "Katalogeinträge"),

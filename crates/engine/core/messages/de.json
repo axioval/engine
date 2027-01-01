@@ -808,6 +808,7 @@
   "no-measurement-is-declared": "es ist keine Messung `{name}` deklariert",
   "no-object-frame-service-is-registered": "kein Dienst für Objektkoordinatensysteme ist registriert",
   "no-object-is-measured-against-the-zone": "es ist kein Objekt gegen die Zone gemessen",
+  "no-object-is-selected-object-s-are-left": "kein Objekt ist ausgewählt; {count} Objekt(e) fallen nur heraus, weil die Quelle etwas nicht angibt: {why}",
   "no-object-of-the-kinds-is-in-its": "kein Objekt der Arten `{kinds}` ist in der Quelle enthalten",
   "no-object-of-the-model-carries-in": "kein Objekt des Modells trägt `{identity}` in `{scheme}`",
   "no-object-of-the-outlines-kinds-is-selected": "kein Objekt der für den Umriss genannten Arten ist ausgewählt",

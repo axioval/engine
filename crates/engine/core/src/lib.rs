@@ -1767,7 +1767,7 @@ pub use revision::{
 };
 pub use roles::{
     Mappings, ROLE_LOCATOR_PREFIX, Recognised, RecognisedObject, RecognisedRole, Roles,
-    UndecidedObject, UnrecognisedKind,
+    SilentObject, UndecidedObject, UnrecognisedKind,
 };
 pub use route_legs::{LegEntrance, RouteLeg, RouteLegs, RouteLegsRequest};
 pub use rule_outcomes::{ObjectVerdict, RuleOutcomes, RuleRecord, RuleVerdict, SelectorVerdict};
@@ -3154,6 +3154,21 @@ impl Judging<'_> {
                     });
                 }
                 let mut record = RuleRecord::of(&evaluation, selection);
+                // A rule on a role nothing has, where the source may only
+                // not say so, would read as a pass (#708). What it costs to
+                // tell is the run's and not the rule's.
+                let silences = refiner.map_or_else(Vec::new, |refiner| {
+                    let _own = Arc::new(expression::EvaluationBudget::within(limit, limit)).enter();
+                    roles::silences(refiner.as_ref(), &context, rule, &evaluation)
+                });
+                for (source, why) in silences {
+                    record.leave_open();
+                    evaluation.push_source_not_evaluated(
+                        source,
+                        NotEvaluatedReason::IncompleteEvidence,
+                        why,
+                    );
+                }
                 // A class the source's release lacks selected nothing, said
                 // once per source: the rule as a whole never passes, while
                 // what it decided about each object stands (#512).

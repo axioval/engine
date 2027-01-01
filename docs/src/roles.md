@@ -131,6 +131,12 @@ name theirs in `mappings`, which is also how a ruleset recommends some.
 - A role that no mapping states for a source leaves each rule naming it not
   evaluated there, once, with the reason `unbound_concept`.
 - An object whose role cannot be told is not evaluated by the rule.
+- A mapping may take silence as no, as most models mark only what has a mark: no
+  `certain`. Where a rule on such a role then selects nothing in a source, and some
+  object only because the source does not say, the rule is not evaluated there, once,
+  with how many objects and what is not said. A model that marks no compartment
+  boundary at all does not pass a rule on them. One that says no of every wall does.
+  A rule whose applicability names no role is not asked.
 - Each object's roles are derived once, before any rule runs, for the roles the rules
   name and those these are told from.
 - The evidence of a selected object names the role and the mapping
@@ -138,7 +144,8 @@ name theirs in `mappings`, which is also how a ruleset recommends some.
   where the source states it.
 - The result lists the mappings by version and digest (`mappings`) and, for each role
   and source, whether it is stated, how many objects have it and how many cannot be
-  told (`roles`). HTML and XLSX reports show both.
+  told (`roles`). `silent` counts those that do not have it only because the source
+  does not say, `not_stated` names what of the first. HTML and XLSX reports show all.
 
 ## Seeing what a mapping recognises
 
@@ -150,7 +157,7 @@ axioval roles --model house.ifc --definitions vocabulary.json --mapping ifc.json
 ```
 
 It prints for each model and role how many objects have it, how many cannot be told
-and why, objects the model says are of another kind, and the physical objects without
+and why, how many are taken not to have it since the model does not say, objects the model says are of another kind, and the physical objects without
 any role by what the model calls them, which is where the next entry of a mapping is
 to be found. `--json` prints it as data, `--geometry` measures bodies for mappings
 that ask about them. `--objects` adds the objects behind the counts: each that has a

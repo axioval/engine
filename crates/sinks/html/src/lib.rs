@@ -897,6 +897,7 @@ impl View<'_> {
                 (say(labels::MODEL), "col-object"),
                 (say(labels::OBJECTS), "number col-severity"),
                 (say(labels::UNDECIDED_OBJECTS), "number col-severity"),
+                (say(labels::SILENT_OBJECTS), "number col-severity"),
             ],
         );
         for count in &self.report.roles {
@@ -916,11 +917,11 @@ impl View<'_> {
             if count.stated {
                 let _ = write!(
                     html,
-                    "<td class=\"number\">{}</td><td class=\"number\">{}</td>",
-                    count.objects, count.undecided
+                    "<td class=\"number\">{}</td><td class=\"number\">{}</td><td class=\"number\">{}</td>",
+                    count.objects, count.undecided, count.silent
                 );
             } else {
-                let _ = write!(html, "<td colspan=\"2\">{}</td>", say(labels::NOT_STATED));
+                let _ = write!(html, "<td colspan=\"3\">{}</td>", say(labels::NOT_STATED));
             }
             html.push_str("</tr>\n");
         }

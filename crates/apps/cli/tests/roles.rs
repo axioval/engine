@@ -429,6 +429,35 @@ fn roles_are_told_alike_on_any_number_of_threads() {
     assert_eq!(on("7"), alone);
 }
 
+/// A model that never states what a role rests on does not pass for one
+/// without such objects (#708).
+#[test]
+fn a_mark_no_model_states_is_told() {
+    let town = Town::new("roles-silent");
+    let mut mapping: Value =
+        serde_json::from_str(&std::fs::read_to_string(town.0.join("ifc-mapping.json")).unwrap())
+            .unwrap();
+    let building = mapping["mappings"][0]["roles"]["v:building"]["selector"].take();
+    mapping["mappings"][0]["roles"]["v:building"]["selector"] = json!({"kind": "allOf",
+        "operands": [building, {"kind": "propertyPattern", "propertyPattern": "Listed",
+            "matched": "any", "operator": "equals",
+            "value": {"type": "boolean", "value": true}}]});
+    town.write("ifc-mapping.json", &mapping.to_string());
+    let (code, result) = town.check(&BOTH);
+    assert_eq!(result["not_evaluated"].as_array().unwrap().len(), 1);
+    // The tower is a finding.
+    assert_eq!(code, Some(3), "{result:#}");
+
+    let output = town.run("roles", &[&BOTH[..], &["--objects"]].concat());
+    let said = String::from_utf8_lossy(&output.stdout).into_owned();
+    assert!(said.contains("1 object(s) are taken not to have it, since the model does not say"));
+    assert!(said.contains("#4 is taken not to have it"), "{said}");
+    assert_eq!(output.status.code(), Some(4), "{said}");
+    town.check(&[&BOTH[..], &["--html", "report.html"]].concat());
+    let page = std::fs::read_to_string(town.0.join("report.html")).unwrap();
+    assert!(page.contains("Model does not say"));
+}
+
 #[test]
 fn the_report_for_people_tells_what_each_role_found() {
     let town = Town::new("roles-html");

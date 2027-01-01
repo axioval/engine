@@ -72,6 +72,14 @@ pub struct RoleCount {
     /// Why, for the first reasons met.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub why: Vec<String>,
+    /// How many objects do not have it only because the source does not
+    /// state something: the mapping takes silence as no. Where `objects` is
+    /// 0 and this is not, the source may state the role nowhere.
+    #[serde(default, skip_serializing_if = "crate::comparison::is_zero")]
+    pub silent: usize,
+    /// What is not stated, for the first of them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub not_stated: Vec<String>,
     /// The first objects that have it although the source says they are of
     /// another kind than the role: the source's word stands for measured
     /// values, and the mapping is worth a look.

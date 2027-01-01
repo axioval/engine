@@ -622,7 +622,7 @@ fn read(
         derived @ Selector::DerivedClass { .. } => {
             derived_class(context, object, derived, reading.evidence)
         }
-        Selector::Role { role } => role_matches(context, object, role, reading.evidence),
+        Selector::Role { role } => role_matches(context, object, role, reading),
         Selector::ObjectKind { object_kind } => kind_matches(context, object, *object_kind),
         Selector::DerivedGroup { grouping } => derived_group(context, object, grouping),
         Selector::AllOf { operands } => all_of(operands.iter().enumerate().map(|(index, item)| {
@@ -806,7 +806,7 @@ fn role_matches(
     context: &RuleContext<'_>,
     object: &Object,
     role: &str,
-    evidence: &mut Vec<Evidence>,
+    reading: &mut Reading<'_>,
 ) -> Selection {
     let Some(roles) = context.services.get::<Arc<axioval_engine::Roles>>() else {
         return Selection::NotEvaluated(
@@ -816,7 +816,7 @@ fn role_matches(
     };
     match roles.has(role, &object.id) {
         Ok(Some(mapping)) => {
-            evidence.push(Evidence::exact(
+            reading.evidence.push(Evidence::exact(
                 object.id.source.clone(),
                 format!(
                     "{};id={role};mapping={}@{}",
@@ -827,7 +827,13 @@ fn role_matches(
             ));
             Selection::Match
         }
-        Ok(None) => Selection::NoMatch,
+        // The mapping took silence as no; who asks for certainty is told.
+        Ok(None) => match roles.silence(role, &object.id).filter(|_| reading.certain) {
+            Some(why) => {
+                Selection::NotEvaluated(NotEvaluatedReason::IncompleteEvidence, why.to_owned())
+            }
+            None => Selection::NoMatch,
+        },
         Err((reason, message)) => Selection::NotEvaluated(reason, message),
     }
 }

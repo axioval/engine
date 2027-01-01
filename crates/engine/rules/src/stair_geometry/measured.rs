@@ -187,6 +187,33 @@ fn nosing_place(
     fields
 }
 
+/// Where the riser of the step at `index` stands that climbs to a floor above
+/// the last tread: at the back of that tread, midway across it, as evidence of
+/// the step's own. None for any other step, whose nosing says where it is, and
+/// where the tread's sides are not measured.
+fn floor_riser(
+    flight: &TreadFlight,
+    index: usize,
+    (object, origin): (&ObjectId, LocalOrigin),
+    locator: String,
+) -> Option<Evidence> {
+    let last = flight.treads().last()?;
+    let (WalkingLine::Straight(direction), true) =
+        (flight.walking_line(), index == flight.treads().len())
+    else {
+        return None;
+    };
+    let beside = last.sides().and_then(midway)?;
+    let foot = Place::framed(
+        origin,
+        *direction,
+        (last.back(), beside),
+        Some(last.elevation()),
+    );
+    let cited = Evidence::new(object.source.clone(), locator, flight.evidence().exact);
+    foot.spot().map(|place| cited.with_place(place))
+}
+
 /// Where the middle of a ramp's run starts and ends.
 fn run_place(
     run: &SlopedRun,
@@ -284,8 +311,10 @@ fn steps(flight: &TreadFlight, object: &ObjectId, origin: LocalOrigin) -> Vec<Me
             MeasuredMember {
                 certain: true,
                 exact: flight.evidence().exact,
+                evidence: floor_riser(flight, index, (object, origin), at("floor"))
+                    .into_iter()
+                    .collect(),
                 fields: fields.into(),
-                evidence: Vec::new(),
             }
         })
         .chain(further)

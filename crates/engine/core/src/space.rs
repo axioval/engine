@@ -42,6 +42,10 @@ pub enum SpaceError {
     /// never a measured zero.
     #[error("{}", message!("the geometry kernel refused the space measurement: {value}", value = _0))]
     Refused(&'static str),
+    /// The space's own shape is not known, for the reason given: a room
+    /// whose surfaces do not close, say.
+    #[error("{0}")]
+    Unshaped(String),
     /// Objects whose bodies could not be measured could change the
     /// measurement, so it is refused rather than taken without them.
     #[error("{0}")]
@@ -1093,7 +1097,7 @@ crate::renamed::named! {
     struct CapCoverage { whole, covered, elements }
     struct ClearHeightEvidence { space, lower, upper, evidence }
     struct FloorAreaByHeight { space, lower, upper, evidence }
-    enum SpaceError { InvalidQuantity, InexactEvidence, Approximate(value), Unavailable, Refused(value), Unmeasured(value) }
+    enum SpaceError { InvalidQuantity, InexactEvidence, Approximate(value), Unavailable, Refused(value), Unshaped(value), Unmeasured(value) }
     struct SpaceOverlap { other, other_is_space, area_square_metres, height_metres, clearance_metres, containment, depth }
     struct SupportCounts { slabs, roofs, buildings }
     struct UnallocatedRegion { storey, area_square_metres, elements, floor_area_square_metres }
@@ -1451,6 +1455,7 @@ mod tests {
                     locator: "h".into(),
                     exact: false,
                     witness: None,
+                    place: None,
                 },
             ),
             Err(SpaceError::InexactEvidence)

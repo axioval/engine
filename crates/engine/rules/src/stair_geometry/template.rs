@@ -12,8 +12,8 @@ use axioval_engine::ParameterDescriptor;
 use axioval_engine::template::{
     Allowance, Applies, Bound, Check, Choice, Count, Decision, Effect, End, Every, Form, FormCheck,
     Group, Groups, Guard, ItemCheck, ItemTest, ItemText, ItemUnit, Items, Judge, Least, Magnitude,
-    On, OnNull, OpenItems, Operand, Passing, Range, Requirement, RowCheck, RowColumn, Rows,
-    Service, Services, Spread, Template, TemplateValue, Together, TogetherJudge, When,
+    On, OnNull, OpenItems, Operand, Passing, Placing, Range, Requirement, RowCheck, RowColumn,
+    Rows, Service, Services, Spread, Template, TemplateValue, Together, TogetherJudge, When,
 };
 use axioval_ir::contract::Expression;
 
@@ -339,6 +339,7 @@ fn every_width(list: &'static str, name: &'static str, unmeasured: &'static str)
             present: None,
             when: Vec::new(),
             name,
+            placing: None,
             judge: TogetherJudge::Every(Box::new(Every {
                 range: Range {
                     at_least: vec![parameter("width_minimum")],
@@ -1162,6 +1163,7 @@ pub(crate) fn ramp(parameters: Vec<ParameterDescriptor>) -> Template {
                 present: None,
                 when: Vec::new(),
                 name: "",
+                placing: Some(Placing::Own),
                 judge: TogetherJudge::Spread(Box::new(Spread {
                     value: "slope",
                     unit: ItemUnit::Ratio,
@@ -1350,6 +1352,7 @@ fn every_step(
             present,
             when: Vec::new(),
             name,
+            placing: Some(step_placing(value)),
             judge: TogetherJudge::Every(Box::new(Every {
                 range: Range {
                     at_least: vec![parameter(minimum)],
@@ -1373,6 +1376,17 @@ fn every_step(
     })
 }
 
+/// Where a step's number was measured: a riser stands under the nosing it
+/// climbs to, a going (and the step it makes with its riser) runs on from the
+/// nosing before, and a nosing projects at its own edge.
+fn step_placing(value: &str) -> Placing {
+    match value {
+        "riser" => Placing::Riser { height: "riser" },
+        "nosing" => Placing::Own,
+        _ => Placing::FromPrevious,
+    }
+}
+
 fn every_item(value: &'static str) -> &'static str {
     match value {
         "riser" => "{name} is {riser:length}",
@@ -1394,6 +1408,7 @@ fn step_spread(
             present,
             when: Vec::new(),
             name: "",
+            placing: Some(step_placing(value)),
             judge: TogetherJudge::Spread(Box::new(Spread {
                 value,
                 unit: ItemUnit::Length,
@@ -1419,6 +1434,7 @@ fn winders() -> Vec<FormCheck> {
             present: Some("winder_angle"),
             when: Vec::new(),
             name: "winder angle {index} of {count}",
+            placing: Some(Placing::Own),
             judge: TogetherJudge::Every(Box::new(Every {
                 range: Range {
                     at_most: vec![parameter("winder_angle_maximum")],
@@ -1451,6 +1467,7 @@ fn winders() -> Vec<FormCheck> {
                 value: true,
             }],
             name: "winder angle {index} of {count}",
+            placing: Some(Placing::Own),
             judge: TogetherJudge::Every(Box::new(Every {
                 range: Range {
                     at_least: vec![parameter("winder_angle_minimum")],
@@ -1522,6 +1539,7 @@ fn flight_checks(whole: bool) -> Vec<FormCheck> {
                 present: None,
                 when: Vec::new(),
                 name: "",
+                placing: None,
                 judge: TogetherJudge::Count(Box::new(Count {
                     at_least: vec![parameter("minimum_risers")],
                     at_most: vec![parameter("maximum_risers")],
@@ -1586,6 +1604,7 @@ fn flight_checks(whole: bool) -> Vec<FormCheck> {
             present: None,
             when: Vec::new(),
             name: "riser {index} of {count}",
+            placing: Some(Placing::Riser { height: "riser" }),
             judge: TogetherJudge::Truths(Box::new(axioval_engine::template::Truths {
                 value: "open_riser",
                 finding: true,
@@ -1828,6 +1847,7 @@ fn least_width(
             present: None,
             when: Vec::new(),
             name: "",
+            placing: Some(Placing::Own),
             judge: TogetherJudge::Least(Box::new(Least {
                 value: "width",
                 unit: ItemUnit::Length,

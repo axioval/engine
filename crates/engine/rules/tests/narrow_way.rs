@@ -53,6 +53,7 @@ impl DrivingService for Told {
                 locator: "narrow-way:hall".into(),
                 exact: self.exact,
                 witness: None,
+                place: None,
             },
         })
     }

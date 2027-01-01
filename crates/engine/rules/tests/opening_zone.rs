@@ -748,6 +748,7 @@ impl ProximityService for Touching {
                 locator: format!("contact:{counterpart}"),
                 exact: fidelity.is_exact(),
                 witness: None,
+                place: None,
             },
         )
         .and_then(|measured| {

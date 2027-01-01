@@ -471,6 +471,7 @@ fn rounded_within(subject: &ObjectId, widest: f64) -> Evidence {
         ),
         exact: false,
         witness: None,
+        place: None,
     }
 }
 

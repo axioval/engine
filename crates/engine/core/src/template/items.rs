@@ -471,7 +471,28 @@ pub struct Together {
     pub when: Vec<When>,
     /// How an item is named: `riser {index} of {count}`.
     pub name: &'static str,
+    /// What a finding marks of each item that decides it, in evidence of the
+    /// item's own ([`axioval_ir::Evidence::place`]); none for items that lie
+    /// nowhere.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub placing: Option<Placing>,
     pub judge: TogetherJudge,
+}
+
+/// What of an item of a [`Together`] a finding marks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Placing {
+    /// The place the item states: its edge (`start_x` to `end_z`) or its
+    /// point (`x`, `y`, `z`).
+    Own,
+    /// The riser under the middle of its edge, as high as the item's
+    /// `height`; for an item that states no edge, as the riser onto the floor
+    /// above a flight, the one standing at the point its own evidence states.
+    Riser { height: &'static str },
+    /// From the middle of the edge of the item before to the middle of its
+    /// own.
+    FromPrevious,
 }
 
 /// How [`Together`] judges its items.

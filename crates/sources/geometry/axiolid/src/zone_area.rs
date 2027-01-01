@@ -341,6 +341,7 @@ pub(crate) fn measure(
             locator,
             exact,
             witness: None,
+            place: None,
         },
     )
 }

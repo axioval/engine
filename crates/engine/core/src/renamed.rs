@@ -101,9 +101,13 @@ impl Renamed for Evidence {
             exact: _,
             // Points and boxes of the two bodies the evidence cites.
             witness: _,
+            place,
         } = self;
         source.rename(names);
         locator.rename(names);
+        for object in place.iter_mut().flat_map(|place| place.objects_mut()) {
+            object.rename(names);
+        }
     }
 }
 

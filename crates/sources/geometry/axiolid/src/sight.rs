@@ -246,6 +246,7 @@ impl SightService for AxiolidSightService {
             ),
             exact: true,
             witness: None,
+            place: None,
         };
         SkyObstruction::try_new(angle, highest, evidence)
     }
@@ -436,6 +437,7 @@ impl<'g> Lookout<'g> {
             locator: locator(what),
             exact: deviation <= 0.0,
             witness: None,
+            place: None,
         };
         if within.is_some_and(|range| bounds.0 > range) {
             return SightEvidence::try_new(target.clone(), bounds, None, evidence("beyond-range"));

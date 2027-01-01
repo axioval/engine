@@ -762,6 +762,7 @@ fn approximate_guard_edges_are_never_measured() {
         locator: "guard:mesh".into(),
         exact: false,
         witness: None,
+        place: None,
     };
     assert!(matches!(
         GuardEvidence::try_new(vec![tall()], 1, approximate),

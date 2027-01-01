@@ -411,6 +411,18 @@ impl<'a> ObjectLeaves<'a> {
         Arc::new(self.measure_members(list, unread))
     }
 
+    /// The member list `list` with every field, as it stands: of one read
+    /// before without the places of its members, to mark those a finding is
+    /// about.
+    pub(crate) fn members_placed(&self, list: &str) -> Arc<Listed> {
+        let held = self.lists.borrow();
+        if let Some((_, listed)) = held.iter().find(|(written, _)| &**written == list) {
+            return Arc::clone(listed);
+        }
+        drop(held);
+        Arc::new(self.measure_members(list, &[]))
+    }
+
     fn measure_members(&self, list: &str, unread: &[&'static str]) -> Listed {
         // A list naming no anchor is read as the plan keeps it, uncopied.
         let shared = self
@@ -799,6 +811,7 @@ impl<'a> ObjectLeaves<'a> {
                 locator,
                 exact,
                 witness: None,
+                place: None,
             }]
         };
         match member.fields.get(name) {

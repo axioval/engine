@@ -403,6 +403,7 @@ pub(crate) fn measure(
             locator,
             exact,
             witness: None,
+            place: None,
         },
     )?;
     #[allow(clippy::float_cmp)]
@@ -414,6 +415,7 @@ pub(crate) fn measure(
             locator: locator!("footprint:{subject}", subject),
             exact: area.0 == area.1,
             witness: None,
+            place: None,
         },
     )?;
     let evidence = CoverageEvidence::try_new(subject.clone(), footprint, covered, effects)?;

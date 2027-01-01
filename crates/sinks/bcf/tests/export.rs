@@ -825,6 +825,50 @@ mod cameras {
         report
     }
 
+    /// #705: a walk is framed whole, and told by its ends and its length.
+    #[test]
+    fn a_finding_on_a_walk_is_framed_by_it_when_asked() {
+        use axioval_ir::{EvidencePlace, ObjectId, Walk, WalkEnd, WalkEndRole, WitnessPoint};
+        let mut report = report("a.ifc", 1);
+        let source = report.findings[0].evidence[0].source.clone();
+        let end = |role, name: &str| WalkEnd {
+            role,
+            object: ObjectId::new(source.clone(), name).unwrap(),
+        };
+        let points = [[0.0, 0.0, 0.0], [30.0, 0.0, 0.0], [30.0, 40.0, 0.0]]
+            .map(|metres| WitnessPoint::try_new(metres, 0.0).unwrap());
+        let walk = Walk::try_new(
+            points.into(),
+            end(WalkEndRole::FarthestPoint, "#1"),
+            end(WalkEndRole::Target, "#2"),
+        )
+        .unwrap();
+        let evidence = &mut report.findings[0].evidence[0];
+        *evidence = evidence.clone().with_place(EvidencePlace::Walk(walk));
+        let options = Options {
+            frame_witness: true,
+            ..options()
+        };
+        let export = export(&report, &model("a.ifc", 1), &options).unwrap();
+        let topic = &export.document.topics[0];
+        let camera = topic.viewpoints[1].camera.unwrap();
+        let Projection::Orthogonal {
+            view_to_world_scale,
+        } = camera.projection
+        else {
+            panic!("{camera:?}");
+        };
+        assert!(view_to_world_scale >= 50.0, "{view_to_world_scale}");
+        let description = topic.description.as_deref().unwrap();
+        assert!(
+            description.ends_with(
+                "#1 (0.0000, 0.0000, 0.0000) to ifc-step:a.ifc/#2 (30.0000, 40.0000, 0.0000), \
+                 70.0000 m in plan"
+            ),
+            "{description}"
+        );
+    }
+
     #[test]
     fn a_witnessed_finding_is_framed_at_its_spot_when_asked() {
         let options = Options {

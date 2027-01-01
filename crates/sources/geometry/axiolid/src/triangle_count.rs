@@ -45,6 +45,7 @@ impl TriangleCountService for AxiolidTriangleCountService {
             ),
             exact,
             witness: None,
+            place: None,
         };
         // A bodiless object has no mesh, so none of its triangles; an
         // unmeasured one has a mesh nobody produced, whose count is unknown.
@@ -98,6 +99,7 @@ impl TriangleCountService for AxiolidTriangleCountService {
             ),
             exact: deviation <= 0.0,
             witness: None,
+            place: None,
         };
         crate::body_quality::measure(&self.geometry, object, evidence, deviation).map(Some)
     }

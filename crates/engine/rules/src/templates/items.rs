@@ -16,7 +16,7 @@ use axioval_engine::expression::Unit;
 use axioval_engine::template::{
     Allowance, Alternatives, Any, Applies, Bound, Combined, Count, Effect, End, Every, Group,
     Guard, ItemCheck, ItemTest, ItemUnit, Items, Judge, Least, On, OnNull, OpenItems, Operand,
-    Requirement, Rows, Spread, TogetherJudge, Truths, When,
+    Placing, Requirement, Rows, Spread, TogetherJudge, Truths, When,
 };
 use axioval_engine::{JudgedAs, MeasuredMember, Measurement, MemberValue};
 use axioval_ir::contract::{ParameterValue, ScalarValue};
@@ -89,6 +89,10 @@ struct Scope<'s, 'p, 't> {
     member: Option<&'s MeasuredMember>,
     /// The item's place among those judged together, and their number.
     place: Option<(usize, usize)>,
+    /// The items a judgement of them together was given, and what of each that
+    /// decides it a finding marks.
+    among: &'s [MeasuredMember],
+    placing: Option<Placing>,
     /// Placeholders a judgement states: `{bound}`, `{why}`, `{failing}`.
     named: Vec<(&'static str, String)>,
     /// The operands requirements chose, by their names.
@@ -106,6 +110,8 @@ impl<'p, 't> Scope<'_, 'p, 't> {
             leaves: self.leaves,
             member,
             place: self.place,
+            among: self.among,
+            placing: self.placing,
             named: Vec::new(),
             chosen: Vec::new(),
             unit: self.unit,
@@ -668,9 +674,86 @@ fn cited(scope: &Scope<'_, '_, '_>, listed: &[Evidence], object: &Object) -> Vec
             ),
             exact: member.exact,
             witness: None,
+            place: None,
         });
     }
     evidence
+}
+
+/// What a judgement of items together cites, with evidence of each of
+/// `deciding` saying where it lies.
+fn marked(
+    scope: &Scope<'_, '_, '_>,
+    listed: &[Evidence],
+    object: &Object,
+    deciding: (&str, &[&MeasuredMember]),
+) -> Vec<Evidence> {
+    let mut evidence = cited(scope, listed, object);
+    evidence.extend(marks(scope, object, deciding));
+    evidence
+}
+
+/// Evidence of the field `value` of each of `deciding` with its place; none of
+/// an item whose place was not measured.
+fn marks(
+    scope: &Scope<'_, '_, '_>,
+    object: &Object,
+    (value, deciding): (&str, &[&MeasuredMember]),
+) -> Vec<Evidence> {
+    let Some(placing) = scope.placing else {
+        return Vec::new();
+    };
+    // The items were read without the places, which only a finding needs.
+    let list = scope.plan.written_list(scope.items.list);
+    let placed = scope.leaves.members_placed(&list);
+    let Ok((placed, _)) = placed.as_ref() else {
+        return Vec::new();
+    };
+    if placed.len() != scope.among.len() {
+        return Vec::new();
+    }
+    deciding
+        .iter()
+        .filter_map(|member| {
+            let at = scope
+                .among
+                .iter()
+                .position(|one| std::ptr::eq(one, *member))?;
+            let before = at.checked_sub(1).map(|before| &placed[before]);
+            let place = crate::places::of_item(placing, &placed[at], before)?;
+            let evidence = Evidence::new(
+                object.id.source.clone(),
+                format!(
+                    "{}:{}#{}:{value}",
+                    scope.items.list.split(';').next().unwrap_or_default(),
+                    object.id,
+                    at + 1
+                ),
+                member.exact,
+            );
+            Some(evidence.with_place(place))
+        })
+        .collect()
+}
+
+/// Two of `present` whose numbers `value` lie as far apart as any: the first
+/// of the least and the first of the greatest.
+fn furthest_apart<'m>(value: &str, present: &[&'m MeasuredMember]) -> Vec<&'m MeasuredMember> {
+    let numbered = || {
+        present
+            .iter()
+            .filter_map(|member| match field(member, value) {
+                Field::Number((lower, upper)) => Some((*member, lower.midpoint(upper))),
+                _ => None,
+            })
+    };
+    let least = numbered().min_by(|a, b| a.1.total_cmp(&b.1));
+    let most = numbered().min_by(|a, b| b.1.total_cmp(&a.1));
+    least
+        .into_iter()
+        .chain(most)
+        .map(|(member, _)| member)
+        .collect()
 }
 
 fn open(message: String) -> Outcome {
@@ -775,6 +858,8 @@ pub(super) fn judge_items(
         leaves,
         member: None,
         place: None,
+        among: &[],
+        placing: None,
         named: Vec::new(),
         chosen: Vec::new(),
         unit: ItemUnit::Length,
@@ -813,6 +898,11 @@ pub(super) fn judge_items(
                     && scope.with(Some(member)).holds(&together.when)
             })
             .collect();
+        let scope = Scope {
+            among: members,
+            placing: together.placing,
+            ..scope
+        };
         return vec![match &together.judge {
             TogetherJudge::Every(every) => {
                 judge_every(&scope, every, together.name, &present, evidence, object)
@@ -1668,6 +1758,7 @@ fn judge_every(
     let (minimum, maximum) = (minimum.map(|span| span.0), maximum.map(|span| span.0));
     scope.named("bound", bound_words(minimum, maximum, range.unit));
     let mut failing = Vec::new();
+    let mut deciding = Vec::new();
     let mut missed = None;
     let mut compared = Vec::new();
     let mut straddling = Vec::new();
@@ -1734,6 +1825,7 @@ fn judge_every(
             Verdict::Pass => {}
             Verdict::Fail(_) => {
                 failing.push(item.render(every.item));
+                deciding.push(*member);
                 compared.push(made(&item));
                 missed = worse(missed, deviation(lower, upper, minimum, maximum));
             }
@@ -1754,7 +1846,7 @@ fn judge_every(
             comparison: alone(compared),
             severity: None,
             message: scope.render(every.fail),
-            evidence: cited(&scope, listed, object),
+            evidence: marked(&scope, listed, object, (range.value, &deciding)),
             related: Vec::new(),
             deviation: missed.filter(|_| graded),
         };
@@ -1849,6 +1941,7 @@ fn judge_truths(
     let mut scope = scope.with(None);
     let count = surely(present);
     let mut failing = Vec::new();
+    let mut deciding = Vec::new();
     let mut unknown = Vec::new();
     for (index, member) in present.iter().enumerate() {
         let mut item = scope.with(Some(member));
@@ -1856,7 +1949,10 @@ fn judge_truths(
         let named = named(&item, member, name);
         item.named("name", named.clone());
         match field(member, truths.value) {
-            Field::Truth(held) if held == truths.finding => failing.push(item.render(truths.item)),
+            Field::Truth(held) if held == truths.finding => {
+                failing.push(item.render(truths.item));
+                deciding.push(*member);
+            }
             Field::Truth(_) | Field::Null => {}
             _ => unknown.push(named),
         }
@@ -1867,7 +1963,7 @@ fn judge_truths(
             comparison: None,
             severity: None,
             message: scope.render(truths.fail),
-            evidence: cited(&scope, listed, object),
+            evidence: marked(&scope, listed, object, (truths.value, &deciding)),
             related: Vec::new(),
             deviation: None,
         };
@@ -2024,7 +2120,12 @@ fn judge_spread(
             comparison: made(),
             severity: None,
             message: scope.render(spread.fail),
-            evidence: cited(&scope, listed, object),
+            evidence: marked(
+                &scope,
+                listed,
+                object,
+                (spread.value, &furthest_apart(spread.value, present)),
+            ),
             related: Vec::new(),
             deviation: scope
                 .plan
@@ -2110,14 +2211,14 @@ fn judge_least(
             _ => {}
         }
     }
-    let mut evidence = scope.read.evidence.clone();
-    evidence.extend(listed.iter().cloned());
+    let mut evidence = cited(&scope, listed, object);
     for (member, _) in &known {
         evidence.push(Evidence {
             source: object.id.source.clone(),
             locator: scope.items.list.to_owned(),
             exact: member.exact,
             witness: None,
+            place: None,
         });
     }
     scope.named("unknown", unknown.listed("; "));
@@ -2190,7 +2291,10 @@ fn judge_least(
             comparison: made(),
             severity: None,
             message: scope.render(least.fail),
-            evidence,
+            evidence: {
+                evidence.extend(marks(&scope, object, (least.value, &[narrowest])));
+                evidence
+            },
             related,
             deviation: scope
                 .plan

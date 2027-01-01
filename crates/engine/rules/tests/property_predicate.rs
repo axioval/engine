@@ -150,6 +150,7 @@ impl axioval_engine::VerticalExtentService for Heights {
                 locator: format!("extent:{object}"),
                 exact: lower >= upper,
                 witness: None,
+                place: None,
             },
         )
     }

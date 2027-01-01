@@ -2854,6 +2854,7 @@ mod tests {
             locator: "tread-flight:a".into(),
             exact,
             witness: None,
+            place: None,
         }
     }
 
@@ -3147,6 +3148,7 @@ mod tests {
             locator: "handrails:a".into(),
             exact,
             witness: None,
+            place: None,
         };
         let measure = |rails: Vec<(ObjectId, RailMeasurement)>, exact: bool| {
             HandrailEvidence::try_new(
@@ -3433,6 +3435,7 @@ mod tests {
                 locator: "landing:a".into(),
                 exact,
                 witness: None,
+                place: None,
             },
         )
     }

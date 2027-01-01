@@ -95,6 +95,7 @@ pub(crate) fn measure(
             ),
             exact: fidelity.is_exact(),
             witness: None,
+            place: None,
         },
     )
 }

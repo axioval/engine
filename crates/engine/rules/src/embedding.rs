@@ -103,6 +103,7 @@ fn body(
         locator: axioval_ir::locator!("{LIST}:surface:{object}", LIST, object),
         exact: deviation <= 0.0,
         witness: None,
+        place: None,
     };
     let triangles = surface
         .triangles()

@@ -178,6 +178,7 @@ pub(crate) fn corridor_ends(
             locator,
             exact: false,
             witness: None,
+            place: None,
         },
     )
 }
@@ -568,6 +569,7 @@ fn contact(
                 locator,
                 exact: false,
                 witness: None,
+                place: None,
             },
         )
     };

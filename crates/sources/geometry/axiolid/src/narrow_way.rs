@@ -189,6 +189,7 @@ impl AxiolidDrivingService {
                 locator: format!("narrow-way:{}{notes}", request.surface),
                 exact,
                 witness: None,
+                place: None,
             },
         })
     }

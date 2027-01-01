@@ -108,6 +108,7 @@ pub(crate) fn measure(
             ),
             exact: true,
             witness: None,
+            place: None,
         },
     )
 }

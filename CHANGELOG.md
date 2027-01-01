@@ -4,6 +4,31 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
+**Breaking for hosts**: see the entries marked so below. Packages are read as before.
+
+### Where a finding is
+
+- Evidence can say where in the model it was measured: `Evidence::place`, a point, a
+  segment or a walk in model coordinates (#705, #706). Absent where nothing was measured,
+  so other evidence is written as before. **Breaking** for hosts that build an `Evidence`
+  by its fields.
+- `escape-route` states the walk that is too long, from the farthest point or the door to
+  the exit, and the point that is cut off where there is no walk; an exit too narrow and a
+  door too low on the route state where they are. `space-distance` states the walk it
+  measured (#705).
+- `stair-geometry` states where each step stands that decides a finding: the riser, the
+  going from nosing to nosing, or the nosing (#706). Each is evidence of its own, so a
+  decision carried over to such a finding is flagged once as decided on other evidence.
+- `--bcf-frame-witness` frames and lists these places as it does a witness.
+
+### City models
+
+- A room, storey or unit of a city model is measured as an `IfcSpace` is, where a rule
+  asks for its clear height, area, perimeter or volume (#707). It still obstructs
+  nothing, and one whose surfaces do not close is not evaluated, with the reason.
+  **Results change**: such rules were not evaluated. `SpaceError` has a new variant,
+  `Unshaped`. **Breaking** for hosts that match it.
+
 ## [0.15.0] - 2027-01-01
 
 A model that never states what a role rests on no longer passes the rules on that role.

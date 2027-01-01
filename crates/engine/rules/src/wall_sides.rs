@@ -184,6 +184,7 @@ impl Walls {
                             ),
                             exact: false,
                             witness: None,
+                            place: None,
                         },
                     ],
                 });

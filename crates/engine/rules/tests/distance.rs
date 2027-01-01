@@ -135,6 +135,7 @@ impl ProximityService for Stub {
                 locator: format!("distance:{a}:{b}"),
                 exact: fidelity.is_exact(),
                 witness: None,
+                place: None,
             },
         )
         .and_then(|measured| match self.enclosures.get(&(a, b)) {

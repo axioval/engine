@@ -330,6 +330,7 @@ fn a_changed_severity_or_evidence_is_flagged() {
         locator: "contact:2".into(),
         exact: false,
         witness: None,
+        place: None,
     });
     second.apply_decisions(&decisions).unwrap();
     let decision = second.findings[0].decision.as_ref().unwrap();

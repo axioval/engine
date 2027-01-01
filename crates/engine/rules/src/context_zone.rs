@@ -324,6 +324,7 @@ pub(crate) fn stands_in(
                     locator: format!("{ZONE_LOCATOR_PREFIX};stands_in={kind};id={one}:{object}"),
                     exact,
                     witness: None,
+                    place: None,
                 },
             )),
             ([], []) => Err((
@@ -379,6 +380,7 @@ pub(crate) fn statement(zone: &PlacedZone, source: &SourceId) -> Evidence {
         locator: zone.locator().to_owned(),
         exact: zone.is_exact(),
         witness: None,
+        place: None,
     }
 }
 
@@ -734,6 +736,7 @@ fn stated(
         locator: locator.clone(),
         exact: true,
         witness: None,
+        place: None,
     });
     Ok((
         interval(bounds, dimension, true, locator),
@@ -774,6 +777,7 @@ pub(crate) fn zone_statement(
             locator,
             exact: true,
             witness: None,
+            place: None,
         });
     };
     let Some(key) = value else {

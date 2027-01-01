@@ -43,6 +43,7 @@ fn interval(lower: f64, upper: f64, locator: String) -> Evidence {
         locator,
         exact,
         witness: None,
+        place: None,
     }
 }
 

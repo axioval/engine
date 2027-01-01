@@ -442,6 +442,7 @@ fn read(
         },
         exact: exact && deviation == 0.0,
         witness: None,
+        place: None,
     };
     // The riser above the last tread, should the flight end in one.
     let last = regions.len() - 1;

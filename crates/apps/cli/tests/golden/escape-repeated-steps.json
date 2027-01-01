@@ -148,7 +148,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#109:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=3556:lower=bracket=3.552146:upper=3.562081:witness=(2.476400,0.000163)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    2.4763997395833335,
+                    0.00016276041666666666,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    5.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#109"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#289"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -379,7 +420,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#119:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4248:lower=bracket=3.534326:upper=3.544217:witness=(7.498372,4.999919)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    7.498372395833333,
+                    4.999918619791667,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    5.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#119"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#289"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -610,7 +692,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#129:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4218:lower=bracket=3.535131:upper=3.545107:witness=(12.499593,0.000163)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    12.499593098958334,
+                    0.00016276041666666666,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    10.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#129"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#299"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -841,7 +964,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#139:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4405:lower=bracket=3.534843:upper=3.544791:witness=(17.500814,0.000163)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    17.500813802083332,
+                    0.00016276041666666666,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    20.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#139"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#319"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -1072,7 +1236,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#149:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4188:lower=bracket=3.534469:upper=3.544403:witness=(22.498576,0.000081)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    22.498575846354168,
+                    0.00008138020833333333,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    20.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#149"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#319"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -1303,7 +1508,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#159:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4286:lower=bracket=3.535333:upper=3.544218:witness=(27.499797,0.000081)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    27.499796549479168,
+                    0.00008138020833333333,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    25.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#159"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#329"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -1534,7 +1780,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#169:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4149:lower=bracket=3.533807:upper=3.543792:witness=(32.497558,5.000000)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    32.49755761296472,
+                    4.999999804909678,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    30.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#169"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#339"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -1765,7 +2052,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#179:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=3970:lower=bracket=3.534670:upper=3.544568:witness=(37.498778,5.000000)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    37.49877831608972,
+                    4.999999804909678,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    35.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#179"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#349"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -1996,7 +2324,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#189:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=3254:lower=bracket=3.535534:upper=3.545454:witness=(42.500000,0.000000)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    42.5,
+                    0.0,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    40.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#189"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#359"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -2227,7 +2596,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#199:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=3970:lower=bracket=3.534671:upper=3.544568:witness=(47.501221,0.000000)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    47.501220703125,
+                    0.0,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    50.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#199"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#379"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -2458,7 +2868,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#209:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4149:lower=bracket=3.533808:upper=3.543792:witness=(52.502441,0.000000)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    52.50244140625,
+                    0.0,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    55.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#209"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#389"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -2689,7 +3140,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#219:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4286:lower=bracket=3.535333:upper=3.544218:witness=(57.500203,4.999919)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    57.500203450520836,
+                    4.999918619791667,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    60.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#219"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#399"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -2920,7 +3412,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#229:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4188:lower=bracket=3.534469:upper=3.544403:witness=(62.501424,4.999919)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    62.501424153645836,
+                    4.999918619791667,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    65.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#229"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#409"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -3151,7 +3684,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#239:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4405:lower=bracket=3.534843:upper=3.544791:witness=(67.499186,4.999837)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    67.49918619791667,
+                    4.999837239583333,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    65.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#239"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#409"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -3382,7 +3956,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#249:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4218:lower=bracket=3.535131:upper=3.545107:witness=(72.500407,4.999837)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    72.50040690104167,
+                    4.999837239583333,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    75.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#249"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#429"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -3613,7 +4228,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#259:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4248:lower=bracket=3.534326:upper=3.544217:witness=(77.501628,0.000081)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    77.50162760416667,
+                    0.00008138020833333333,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    80.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#259"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#439"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -3844,7 +4500,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#269:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=3556:lower=bracket=3.552146:upper=3.562081:witness=(82.523600,4.999837)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    82.52360026041667,
+                    4.999837239583333,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    80.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#269"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#439"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -4075,7 +4772,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#109:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=3556:lower=bracket=3.552146:upper=3.562081:witness=(2.476400,0.000163)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    2.4763997395833335,
+                    0.00016276041666666666,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    5.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#109"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#289"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -4306,7 +5044,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#119:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4248:lower=bracket=3.534326:upper=3.544217:witness=(7.498372,4.999919)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    7.498372395833333,
+                    4.999918619791667,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    5.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#119"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#289"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -4537,7 +5316,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#129:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4218:lower=bracket=3.535131:upper=3.545107:witness=(12.499593,0.000163)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    12.499593098958334,
+                    0.00016276041666666666,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    10.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#129"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#299"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -4768,7 +5588,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#139:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4405:lower=bracket=3.534843:upper=3.544791:witness=(17.500814,0.000163)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    17.500813802083332,
+                    0.00016276041666666666,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    20.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#139"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#319"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -4999,7 +5860,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#149:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4188:lower=bracket=3.534469:upper=3.544403:witness=(22.498576,0.000081)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    22.498575846354168,
+                    0.00008138020833333333,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    20.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#149"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#319"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -5230,7 +6132,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#159:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4286:lower=bracket=3.535333:upper=3.544218:witness=(27.499797,0.000081)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    27.499796549479168,
+                    0.00008138020833333333,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    25.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#159"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#329"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -5461,7 +6404,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#169:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4149:lower=bracket=3.533807:upper=3.543792:witness=(32.497558,5.000000)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    32.49755761296472,
+                    4.999999804909678,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    30.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#169"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#339"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -5692,7 +6676,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#179:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=3970:lower=bracket=3.534670:upper=3.544568:witness=(37.498778,5.000000)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    37.49877831608972,
+                    4.999999804909678,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    35.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#179"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#349"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -5923,7 +6948,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#189:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=3254:lower=bracket=3.535534:upper=3.545454:witness=(42.500000,0.000000)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    42.5,
+                    0.0,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    40.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#189"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#359"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -6154,7 +7220,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#199:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=3970:lower=bracket=3.534671:upper=3.544568:witness=(47.501221,0.000000)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    47.501220703125,
+                    0.0,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    50.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#199"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#379"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -6385,7 +7492,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#209:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4149:lower=bracket=3.533808:upper=3.543792:witness=(52.502441,0.000000)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    52.50244140625,
+                    0.0,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    55.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#209"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#389"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -6616,7 +7764,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#219:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4286:lower=bracket=3.535333:upper=3.544218:witness=(57.500203,4.999919)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    57.500203450520836,
+                    4.999918619791667,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    60.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#219"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#399"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -6847,7 +8036,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#229:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4188:lower=bracket=3.534469:upper=3.544403:witness=(62.501424,4.999919)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    62.501424153645836,
+                    4.999918619791667,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    65.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#229"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#409"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -7078,7 +8308,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#239:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4405:lower=bracket=3.534843:upper=3.544791:witness=(67.499186,4.999837)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    67.49918619791667,
+                    4.999837239583333,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    65.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#239"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#409"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -7309,7 +8580,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#249:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4218:lower=bracket=3.535131:upper=3.545107:witness=(72.500407,4.999837)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    72.50040690104167,
+                    4.999837239583333,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    75.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#249"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#429"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -7540,7 +8852,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#259:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4248:lower=bracket=3.534326:upper=3.544217:witness=(77.501628,0.000081)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    77.50162760416667,
+                    0.00008138020833333333,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    80.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#259"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#439"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -7771,7 +9124,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#269:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=3556:lower=bracket=3.552146:upper=3.562081:witness=(82.523600,4.999837)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    82.52360026041667,
+                    4.999837239583333,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    80.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#269"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#439"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -8002,7 +9396,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#109:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=3556:lower=bracket=3.552146:upper=3.562081:witness=(2.476400,0.000163)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    2.4763997395833335,
+                    0.00016276041666666666,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    5.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#109"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#289"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -8193,7 +9628,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#119:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4248:lower=bracket=3.534326:upper=3.544217:witness=(7.498372,4.999919)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    7.498372395833333,
+                    4.999918619791667,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    5.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#119"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#289"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -8384,7 +9860,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#129:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4218:lower=bracket=3.535131:upper=3.545107:witness=(12.499593,0.000163)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    12.499593098958334,
+                    0.00016276041666666666,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    10.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#129"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#299"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -8575,7 +10092,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#139:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4405:lower=bracket=3.534843:upper=3.544791:witness=(17.500814,0.000163)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    17.500813802083332,
+                    0.00016276041666666666,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    20.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#139"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#319"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -8766,7 +10324,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#149:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4188:lower=bracket=3.534469:upper=3.544403:witness=(22.498576,0.000081)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    22.498575846354168,
+                    0.00008138020833333333,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    20.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#149"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#319"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -8957,7 +10556,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#159:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4286:lower=bracket=3.535333:upper=3.544218:witness=(27.499797,0.000081)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    27.499796549479168,
+                    0.00008138020833333333,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    25.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#159"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#329"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -9148,7 +10788,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#169:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4149:lower=bracket=3.533807:upper=3.543792:witness=(32.497558,5.000000)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    32.49755761296472,
+                    4.999999804909678,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    30.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#169"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#339"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -9339,7 +11020,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#179:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=3970:lower=bracket=3.534670:upper=3.544568:witness=(37.498778,5.000000)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    37.49877831608972,
+                    4.999999804909678,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    35.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#179"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#349"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -9530,7 +11252,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#189:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=3254:lower=bracket=3.535534:upper=3.545454:witness=(42.500000,0.000000)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    42.5,
+                    0.0,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    40.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#189"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#359"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -9721,7 +11484,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#199:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=3970:lower=bracket=3.534671:upper=3.544568:witness=(47.501221,0.000000)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    47.501220703125,
+                    0.0,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    50.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#199"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#379"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -9912,7 +11716,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#209:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4149:lower=bracket=3.533808:upper=3.543792:witness=(52.502441,0.000000)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    52.50244140625,
+                    0.0,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    55.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#209"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#389"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -10103,7 +11948,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#219:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4286:lower=bracket=3.535333:upper=3.544218:witness=(57.500203,4.999919)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    57.500203450520836,
+                    4.999918619791667,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    60.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#219"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#399"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -10294,7 +12180,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#229:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4188:lower=bracket=3.534469:upper=3.544403:witness=(62.501424,4.999919)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    62.501424153645836,
+                    4.999918619791667,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    65.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#229"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#409"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -10485,7 +12412,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#239:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4405:lower=bracket=3.534843:upper=3.544791:witness=(67.499186,4.999837)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    67.49918619791667,
+                    4.999837239583333,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    65.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#239"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#409"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -10676,7 +12644,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#249:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4218:lower=bracket=3.535131:upper=3.545107:witness=(72.500407,4.999837)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    72.50040690104167,
+                    4.999837239583333,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    75.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#249"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#429"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -10867,7 +12876,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#259:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=4248:lower=bracket=3.534326:upper=3.544217:witness=(77.501628,0.000081)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    77.50162760416667,
+                    0.00008138020833333333,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    80.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#259"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#439"
+                }
+              }
+            }
           },
           {
             "source": {
@@ -11058,7 +13108,48 @@
               "document": "arch.ifc"
             },
             "locator": "axiolid:metric-route:farthest:region=ifc-step:arch.ifc/#269:level=[ifc-step:arch.ifc/#109,ifc-step:arch.ifc/#119,ifc-step:arch.ifc/#129,ifc-step:arch.ifc/#139,ifc-step:arch.ifc/#149,ifc-step:arch.ifc/#159,ifc-step:arch.ifc/#169,ifc-step:arch.ifc/#179,ifc-step:arch.ifc/#189,ifc-step:arch.ifc/#199,ifc-step:arch.ifc/#209,ifc-step:arch.ifc/#219,ifc-step:arch.ifc/#229,ifc-step:arch.ifc/#239,ifc-step:arch.ifc/#249,ifc-step:arch.ifc/#259,ifc-step:arch.ifc/#269]:targets=18:placed=18:step=0.050000:height=2.000000:tolerance=0.010000:cells=3556:lower=bracket=3.552146:upper=3.562081:witness=(82.523600,4.999837)",
-            "exact": true
+            "exact": true,
+            "place": {
+              "kind": "walk",
+              "points": [
+                {
+                  "metres": [
+                    82.52360026041667,
+                    4.999837239583333,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                },
+                {
+                  "metres": [
+                    80.0,
+                    2.5,
+                    0.0
+                  ],
+                  "deviation_metres": 0.0
+                }
+              ],
+              "from": {
+                "role": "farthest_point",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#269"
+                }
+              },
+              "to": {
+                "role": "target",
+                "object": {
+                  "source": {
+                    "system": "ifc-step",
+                    "document": "arch.ifc"
+                  },
+                  "local_id": "#439"
+                }
+              }
+            }
           },
           {
             "source": {

@@ -1295,6 +1295,7 @@ fn a_host_reads_what_was_asked_since_a_mark() {
                 locator: "test".into(),
                 exact: false,
                 witness: None,
+                place: None,
             };
             PlanLength::try_new(height - 0.1, height, evidence)
         })

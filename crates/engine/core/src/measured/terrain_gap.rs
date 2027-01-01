@@ -157,6 +157,7 @@ fn measured(
         locator,
         exact: gap.exact,
         witness: None,
+        place: None,
     });
     Ok(vec![MeasuredMember {
         certain: true,

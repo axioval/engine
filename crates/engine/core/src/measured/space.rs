@@ -93,9 +93,10 @@ impl Measures {
             error
         );
         match error {
-            SpaceError::Unavailable | SpaceError::Refused(_) | SpaceError::Unmeasured(_) => {
-                PropertyResolutionError::Incomplete(message)
-            }
+            SpaceError::Unavailable
+            | SpaceError::Refused(_)
+            | SpaceError::Unshaped(_)
+            | SpaceError::Unmeasured(_) => PropertyResolutionError::Incomplete(message),
             SpaceError::InexactEvidence
             | SpaceError::Approximate(_)
             | SpaceError::InvalidQuantity => PropertyResolutionError::Conflicting(message),

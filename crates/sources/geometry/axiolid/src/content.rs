@@ -187,6 +187,7 @@ fn digest(data: &GeometryData, object: &ObjectId) -> ContentDigest {
         // Every service's state ([`AxiolidGeometry::state`]).
         origins: _,
         voids,
+        rooms,
         plan_bodies,
         left_out,
     } = data;
@@ -207,6 +208,7 @@ fn digest(data: &GeometryData, object: &ObjectId) -> ContentDigest {
         // note keeps that order.
         applied_openings.get(object).map(unordered),
         whole_openings.get(object).map(unordered),
+        rooms.get(object),
         boundless.contains(object),
         left_out
             .as_ref()
@@ -264,6 +266,7 @@ fn every_object(data: &GeometryData) -> Vec<&ObjectId> {
         .chain(data.applied_openings.keys())
         .chain(data.whole_openings.keys())
         .chain(data.voids.keys())
+        .chain(data.rooms.keys())
         .chain(data.left_out.iter().flat_map(|left_out| left_out.objects()))
         .collect();
     objects.sort();

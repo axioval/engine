@@ -53,6 +53,7 @@ impl VerticalExtentService for Well {
                 locator: format!("extent:{object}"),
                 exact: exact(*bottom) && exact(*top),
                 witness: None,
+                place: None,
             },
         )
     }
@@ -77,6 +78,7 @@ impl PlanSpanService for Well {
             locator: locator.into(),
             exact,
             witness: None,
+            place: None,
         };
         let sides = (area.1 > 0.0).then(|| {
             (

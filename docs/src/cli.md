@@ -856,10 +856,11 @@ clipped.
 `--bcf-frame-witness` frames each viewpoint of a finding whose evidence says
 where it happens (a [witness](./clash.md#where-a-pair-meets): the closest
 pair of a clearance or distance, the deepest point of a clash and the box
-two bodies share) at that spot instead of at its objects' bounds, so a duct
+two bodies share; or a [place](./ir.md#where-it-was-measured): the step of a
+stair, the walk that is too long) at that spot instead of at its objects' bounds, so a duct
 through a 15 m wall is shown at the duct; the section box then boxes the
-spot, and the description lists each witness with its points and
-deviations. Findings without a witness are framed as before. Without the
+spot, and the description lists each with its points and deviations.
+Findings with neither are framed as before. Without the
 flag the archive is byte for byte the same.
 
 `--bcf-snapshots` adds a PNG snapshot to each viewpoint with a camera,

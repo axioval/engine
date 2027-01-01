@@ -400,6 +400,7 @@ mod tests {
             locator: "test".into(),
             exact,
             witness: None,
+            place: None,
         }
     }
 

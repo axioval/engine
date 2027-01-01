@@ -163,6 +163,7 @@ pub(crate) fn measure(
             locator: locator!("axiolid:barrier:{barrier}", barrier = request.barrier),
             exact: scene.off + scene.surface_off <= 0.0,
             witness: None,
+            place: None,
         },
     })
 }

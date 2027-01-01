@@ -19,6 +19,7 @@
   "a-shared-group": "eine gemeinsame Gruppe (`group`)",
   "a-step-is-empty": "ein Schritt ist leer",
   "a-walk-is-measured-in-plan-never-projected": "ein Weg wird im Grundriss gemessen, nie projiziert",
+  "a-walk-needs-at-least-two-points": "ein Weg braucht mindestens zwei Punkte",
   "a-witness-boxs-minimum-exceeds-its-maximum": "das Minimum des Quaders einer Messstelle überschreitet sein Maximum",
   "a-witness-coordinate-or-deviation-is-not-finite": "eine Koordinate oder Abweichung einer Messstelle ist nicht endlich oder negativ",
   "a-witness-extents-inner-box-reaches-outside-its": "der innere Quader einer Messstelle ragt über ihren äußeren hinaus",

@@ -74,6 +74,7 @@ fn length(interval: (f64, f64), locator: String) -> PlanLength {
             locator,
             exact,
             witness: None,
+            place: None,
         },
     )
     .unwrap()
@@ -134,6 +135,7 @@ impl PlanSpanService for Ends {
                 locator: format!("corridor-ends:{space}"),
                 exact: false,
                 witness: None,
+                place: None,
             },
         )
     }

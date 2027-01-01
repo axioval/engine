@@ -45078,6 +45078,9 @@
                   "list": "runs",
                   "together": {
                     "name": "",
+                    "placing": {
+                      "kind": "own"
+                    },
                     "judge": {
                       "kind": "spread",
                       "value": "slope",
@@ -59874,6 +59877,10 @@
                     "list": "steps;walking_line_offset=@walking_line_offset",
                     "together": {
                       "name": "riser {index} of {count}",
+                      "placing": {
+                        "kind": "riser",
+                        "height": "riser"
+                      },
                       "judge": {
                         "kind": "every",
                         "range": {
@@ -59956,6 +59963,9 @@
                     "together": {
                       "present": "going",
                       "name": "going {index} of {count}",
+                      "placing": {
+                        "kind": "fromPrevious"
+                      },
                       "judge": {
                         "kind": "every",
                         "range": {
@@ -60038,6 +60048,9 @@
                     "together": {
                       "present": "nosing",
                       "name": "nosing {index} of {count}",
+                      "placing": {
+                        "kind": "own"
+                      },
                       "judge": {
                         "kind": "every",
                         "range": {
@@ -60120,6 +60133,9 @@
                     "together": {
                       "present": "step_length",
                       "name": "step length (2r + g) {index} of {count}",
+                      "placing": {
+                        "kind": "fromPrevious"
+                      },
                       "judge": {
                         "kind": "every",
                         "range": {
@@ -60326,6 +60342,10 @@
                     "list": "steps;walking_line_offset=@walking_line_offset",
                     "together": {
                       "name": "",
+                      "placing": {
+                        "kind": "riser",
+                        "height": "riser"
+                      },
                       "judge": {
                         "kind": "spread",
                         "value": "riser",
@@ -60359,6 +60379,9 @@
                     "together": {
                       "present": "going",
                       "name": "",
+                      "placing": {
+                        "kind": "fromPrevious"
+                      },
                       "judge": {
                         "kind": "spread",
                         "value": "going",
@@ -60392,6 +60415,9 @@
                     "together": {
                       "present": "winder_angle",
                       "name": "winder angle {index} of {count}",
+                      "placing": {
+                        "kind": "own"
+                      },
                       "judge": {
                         "kind": "every",
                         "range": {
@@ -60457,6 +60483,9 @@
                         }
                       ],
                       "name": "winder angle {index} of {count}",
+                      "placing": {
+                        "kind": "own"
+                      },
                       "judge": {
                         "kind": "every",
                         "range": {
@@ -60515,6 +60544,10 @@
                     "list": "steps;walking_line_offset=@walking_line_offset",
                     "together": {
                       "name": "riser {index} of {count}",
+                      "placing": {
+                        "kind": "riser",
+                        "height": "riser"
+                      },
                       "judge": {
                         "kind": "truths",
                         "value": "open_riser",
@@ -62209,6 +62242,9 @@
                   "refused": "{why}",
                   "together": {
                     "name": "",
+                    "placing": {
+                      "kind": "own"
+                    },
                     "judge": {
                       "kind": "least",
                       "value": "width",
@@ -62289,6 +62325,10 @@
                   "list": "steps;walking_line_offset=@walking_line_offset",
                   "together": {
                     "name": "riser {index} of {count}",
+                    "placing": {
+                      "kind": "riser",
+                      "height": "riser"
+                    },
                     "judge": {
                       "kind": "every",
                       "range": {
@@ -62371,6 +62411,9 @@
                   "together": {
                     "present": "going",
                     "name": "going {index} of {count}",
+                    "placing": {
+                      "kind": "fromPrevious"
+                    },
                     "judge": {
                       "kind": "every",
                       "range": {
@@ -62453,6 +62496,9 @@
                   "together": {
                     "present": "nosing",
                     "name": "nosing {index} of {count}",
+                    "placing": {
+                      "kind": "own"
+                    },
                     "judge": {
                       "kind": "every",
                       "range": {
@@ -62535,6 +62581,9 @@
                   "together": {
                     "present": "step_length",
                     "name": "step length (2r + g) {index} of {count}",
+                    "placing": {
+                      "kind": "fromPrevious"
+                    },
                     "judge": {
                       "kind": "every",
                       "range": {
@@ -62741,6 +62790,10 @@
                   "list": "steps;walking_line_offset=@walking_line_offset",
                   "together": {
                     "name": "",
+                    "placing": {
+                      "kind": "riser",
+                      "height": "riser"
+                    },
                     "judge": {
                       "kind": "spread",
                       "value": "riser",
@@ -62774,6 +62827,9 @@
                   "together": {
                     "present": "going",
                     "name": "",
+                    "placing": {
+                      "kind": "fromPrevious"
+                    },
                     "judge": {
                       "kind": "spread",
                       "value": "going",
@@ -62807,6 +62863,9 @@
                   "together": {
                     "present": "winder_angle",
                     "name": "winder angle {index} of {count}",
+                    "placing": {
+                      "kind": "own"
+                    },
                     "judge": {
                       "kind": "every",
                       "range": {
@@ -62872,6 +62931,9 @@
                       }
                     ],
                     "name": "winder angle {index} of {count}",
+                    "placing": {
+                      "kind": "own"
+                    },
                     "judge": {
                       "kind": "every",
                       "range": {
@@ -62930,6 +62992,10 @@
                   "list": "steps;walking_line_offset=@walking_line_offset",
                   "together": {
                     "name": "riser {index} of {count}",
+                    "placing": {
+                      "kind": "riser",
+                      "height": "riser"
+                    },
                     "judge": {
                       "kind": "truths",
                       "value": "open_riser",
@@ -63813,6 +63879,9 @@
                   "refused": "{why}",
                   "together": {
                     "name": "",
+                    "placing": {
+                      "kind": "own"
+                    },
                     "judge": {
                       "kind": "least",
                       "value": "width",

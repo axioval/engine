@@ -105,6 +105,7 @@ fn blocked_route_requires_exact_complete_metric_evidence() {
         locator: "partial-obstacles".into(),
         exact: false,
         witness: None,
+        place: None,
     };
     assert_eq!(
         CompleteMetricEvidence::try_new(approximate),
@@ -529,6 +530,7 @@ fn a_trace_answers_each_object_and_none_longer_than_the_path() {
                 locator: "trace".into(),
                 exact: false,
                 witness: None,
+                place: None,
             }
         ),
         Err(MetricRoutingError::InexactRouteEvidence)

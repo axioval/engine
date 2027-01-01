@@ -685,6 +685,7 @@ impl PlanAreaService for GroupAreas {
             locator,
             exact,
             witness: None,
+            place: None,
         };
         PlanArea::try_new(lower, upper, evidence)
     }

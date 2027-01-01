@@ -602,6 +602,7 @@ impl AxiolidDrivingService {
                         ),
                         exact: false,
                         witness: None,
+                        place: None,
                     },
                 })
             })

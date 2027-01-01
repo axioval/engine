@@ -24,6 +24,7 @@ fn cited(exact: bool) -> Evidence {
         locator: "told".into(),
         exact,
         witness: None,
+        place: None,
     }
 }
 

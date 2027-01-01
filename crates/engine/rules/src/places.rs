@@ -13,11 +13,14 @@
 
 use std::collections::BTreeMap;
 
+use axioval_engine::template::Placing;
 use axioval_engine::{
     ElevationInterval, LocalOrigin, MeasuredMember, Measurement, MemberValue, MetricDirection,
-    across,
+    MetricPoint, across,
 };
-use axioval_ir::QuantityDimension;
+use axioval_ir::{
+    EvidencePlace, ObjectId, QuantityDimension, Walk, WalkEnd, WalkEndRole, WitnessPoint,
+};
 
 /// How far two deliveries of one model may put a point apart, in metres.
 const DELIVERED: f64 = 1.0e-6;
@@ -77,6 +80,18 @@ impl Place {
             half(along) + half(beside) + rounding,
             height.map(|at| (at.lower_metres(), at.upper_metres())),
         )
+    }
+
+    /// The point, as evidence states it; `None` where its height is unknown.
+    pub(crate) fn spot(&self) -> Option<EvidencePlace> {
+        let (low, high) = self.height?;
+        let [x, y] = self.plan;
+        WitnessPoint::try_new(
+            [x, y, f64::midpoint(low, high)],
+            self.within + (high - low) / 2.0,
+        )
+        .ok()
+        .map(|at| EvidencePlace::Point { at })
     }
 
     /// Its coordinates under `names`, as fields.
@@ -184,6 +199,126 @@ pub(crate) fn midway(
         f64::midpoint(left.upper_metres(), right.upper_metres()),
     )
     .ok()
+}
+
+/// A point of a walk in model coordinates, `origin` the frame it was walked in.
+fn walked_point(origin: LocalOrigin, point: &MetricPoint) -> Option<WitnessPoint> {
+    let [x, y, z] = point.coordinates_metres();
+    let ([x, y], rounding) = origin.to_model_bounded([x, y]);
+    WitnessPoint::try_new([x, y, z], point.within_metres() + rounding).ok()
+}
+
+/// The spot `point` of a walk, as evidence states it.
+pub(crate) fn spot(origin: LocalOrigin, point: &MetricPoint) -> Option<EvidencePlace> {
+    walked_point(origin, point).map(|at| EvidencePlace::Point { at })
+}
+
+/// The walk over `points` from `from` to the target `to`, as evidence states
+/// it; `None` where it has no length.
+pub(crate) fn walk(
+    origin: LocalOrigin,
+    points: &[MetricPoint],
+    (role, from): (WalkEndRole, &ObjectId),
+    to: &ObjectId,
+) -> Option<EvidencePlace> {
+    let points: Option<Vec<WitnessPoint>> = points
+        .iter()
+        .map(|point| walked_point(origin, point))
+        .collect();
+    Walk::try_new(
+        points?,
+        WalkEnd {
+            role,
+            object: from.clone(),
+        },
+        WalkEnd {
+            role: WalkEndRole::Target,
+            object: to.clone(),
+        },
+    )
+    .ok()
+    .map(EvidencePlace::Walk)
+}
+
+/// The bounds of a member's number, `None` where it has none.
+fn bounds(member: &MeasuredMember, field: &str) -> Option<(f64, f64)> {
+    let MemberValue::Measured(measured) = member.fields.get(field)? else {
+        return None;
+    };
+    match measured.parts().0 {
+        Measurement::Value { lower, upper, .. }
+        | Measurement::Rounded { lower, upper, .. }
+        | Measurement::Cited { lower, upper, .. } => Some((*lower, *upper)),
+        _ => None,
+    }
+}
+
+/// The point a member states by the three fields `names`.
+fn stated(member: &MeasuredMember, names: [&str; 3]) -> Option<WitnessPoint> {
+    let [x, y, z] = names.map(|name| bounds(member, name));
+    let sides = [x?, y?, z?];
+    // No coordinate lies farther than half its interval from the middle.
+    let off = sides
+        .map(|(lower, upper)| (upper - lower) / 2.0)
+        .into_iter()
+        .fold(0.0_f64, f64::hypot);
+    let middle = sides.map(|(lower, upper)| f64::midpoint(lower, upper));
+    WitnessPoint::try_new(middle, off).ok()
+}
+
+/// The middle of the edge a member states.
+fn mid_edge(member: &MeasuredMember) -> Option<WitnessPoint> {
+    let (start, end) = (stated(member, START)?, stated(member, END)?);
+    let (a, b) = (start.metres(), end.metres());
+    WitnessPoint::try_new(
+        [0, 1, 2].map(|axis| f64::midpoint(a[axis], b[axis])),
+        start.deviation_metres().max(end.deviation_metres()),
+    )
+    .ok()
+}
+
+/// What `placing` marks of `member`, the one before it in its list `before`;
+/// `None` where what it is taken from was not measured.
+pub(crate) fn of_item(
+    placing: Placing,
+    member: &MeasuredMember,
+    before: Option<&MeasuredMember>,
+) -> Option<EvidencePlace> {
+    let risen = |point: WitnessPoint, (lower, upper): (f64, f64)| {
+        let [x, y, z] = point.metres();
+        WitnessPoint::try_new(
+            [x, y, z + f64::midpoint(lower, upper)],
+            point.deviation_metres() + (upper - lower).abs() / 2.0,
+        )
+        .ok()
+    };
+    match placing {
+        Placing::Own => match (stated(member, START), stated(member, END)) {
+            (Some(from), Some(to)) => Some(EvidencePlace::Segment { from, to }),
+            _ => stated(member, POINT).map(|at| EvidencePlace::Point { at }),
+        },
+        Placing::Riser { height } => {
+            let (lower, upper) = bounds(member, height)?;
+            let (from, to) = if let Some(top) = mid_edge(member) {
+                (risen(top, (-upper, -lower))?, top)
+            } else {
+                let foot =
+                    member
+                        .evidence
+                        .iter()
+                        .find_map(|cited| match cited.place.as_deref() {
+                            Some(EvidencePlace::Point { at }) => Some(*at),
+                            _ => None,
+                        })?;
+                (foot, risen(foot, (lower, upper))?)
+            };
+            Some(EvidencePlace::Segment { from, to })
+        }
+        Placing::FromPrevious => Some(EvidencePlace::Segment {
+            from: mid_edge(before?)?,
+            to: mid_edge(member)?,
+        }),
+    }
 }
 
 /// The key of what `kind` names at `places`, as the field `key`: not

@@ -333,6 +333,7 @@ pub(crate) fn measure(
         locator: format!("thickness:{object}:[{},{},{}]", d[0], d[1], d[2]),
         exact: false,
         witness: None,
+        place: None,
     };
     Thickness::try_new(
         object.clone(),

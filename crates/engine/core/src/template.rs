@@ -42,8 +42,8 @@ mod parts;
 pub use items::{
     Allowance, Alternatives, Any, Bound, Choice, Combined, Count, Effect, Every, Group, Groups,
     Guard, ItemCheck, ItemTest, ItemText, ItemUnit, Items, Judge, Least, On, OnNull, OpenCase,
-    OpenItems, Passing, Range, Requirement, RowColumn, Rows, Spread, Together, TogetherJudge,
-    Truths, When,
+    OpenItems, Passing, Placing, Range, Requirement, RowColumn, Rows, Spread, Together,
+    TogetherJudge, Truths, When,
 };
 pub use pairs::{
     ClassSeverities, GradeMeasure, PairClass, PairGrades, PairGroups, PairOpen, PairOrder,

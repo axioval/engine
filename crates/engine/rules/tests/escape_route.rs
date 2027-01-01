@@ -24,7 +24,9 @@ use axioval_engine::{
     VerticalExtentService, VerticalExtentServiceHandle,
 };
 use axioval_ir::contract::{ComparisonOperator, ParameterValue, Selector, TableRow};
-use axioval_ir::{Evidence, ObjectId, PropertyValue, QuantityDimension};
+use axioval_ir::{
+    Evidence, EvidencePlace, ObjectId, PropertyValue, QuantityDimension, WalkEndRole,
+};
 use axioval_rules::EscapeRoute;
 use common::{
     Model, findings, id, integer, kind, number, property, rule, selector, source, string, strings,
@@ -237,6 +239,7 @@ impl PlanAreaService for Geometry {
                 locator: format!("area:{}", object.local_id),
                 exact,
                 witness: None,
+                place: None,
             },
         )
     }
@@ -647,6 +650,16 @@ fn part_of_a_room_cut_off_from_every_exit_is_found() {
                 .into()
         )]
     );
+    // #705: the point that is cut off, and no walk.
+    let cited = &evaluation.findings()[0].evidence;
+    let places: Vec<_> = cited
+        .iter()
+        .filter_map(|item| item.place.as_deref())
+        .collect();
+    let [EvidencePlace::Point { at }] = places[..] else {
+        panic!("{places:?}");
+    };
+    assert!((at.metres()[0] - 19.0).abs() < 1e-9, "{at:?}");
 }
 
 #[test]
@@ -899,6 +912,8 @@ fn an_occupant_load_across_two_rows_decides_only_widths_both_agree_on() {
 
 #[test]
 fn travel_from_the_rooms_door_is_measured_from_every_door() {
+    // Along the hall, up a stair to the next storey, and on round a corner.
+    const CLIMB: [[f64; 3]; 3] = [[30.0, 0.0, 0.0], [34.0, 0.0, 3.0], [34.0, 5.0, 3.0]];
     // Offices start at their door `d1`; exits are the doors of the hall.
     let model = || {
         Model::default()
@@ -942,6 +957,7 @@ fn travel_from_the_rooms_door_is_measured_from_every_door() {
             |services| {
                 Geometry::default()
                     .walk("d1", "x1", walk)
+                    .via("d1", &CLIMB)
                     .register(services);
             },
         )
@@ -967,6 +983,29 @@ fn travel_from_the_rooms_door_is_measured_from_every_door() {
             )
         )
     );
+    // #705: the walk, over both storeys, from the door to the exit.
+    let office = evaluation.findings().iter().find(|found| {
+        found
+            .object_id()
+            .is_some_and(|object| object.local_id == "office")
+    });
+    let evidence = &office.unwrap().evidence;
+    let places: Vec<_> = evidence
+        .iter()
+        .filter_map(|cited| cited.place.as_deref())
+        .collect();
+    let [EvidencePlace::Walk(walk)] = places[..] else {
+        panic!("{places:?}");
+    };
+    assert_eq!(walk.from().object, id("d1"));
+    assert_eq!(walk.from().role, WalkEndRole::Origin);
+    assert_eq!(walk.to().object, id("x1"));
+    let points: Vec<_> = walk
+        .points()
+        .iter()
+        .map(axioval_ir::WitnessPoint::metres)
+        .collect();
+    assert_eq!(points[1..points.len() - 1], CLIMB);
     let evaluation = run(Walk::Between(12.0, 12.5));
     assert_eq!(findings(&evaluation).len(), 1, "{evaluation:?}");
 }

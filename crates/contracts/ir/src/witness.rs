@@ -178,6 +178,11 @@ impl WitnessBox {
         }
         Ok(Self { min, max })
     }
+    /// The box from `min` to `max`, corners taken from points already
+    /// checked.
+    pub(crate) fn around(min: [f64; 3], max: [f64; 3]) -> Self {
+        Self { min, max }
+    }
     /// The lowest corner.
     #[must_use]
     pub fn min(&self) -> [f64; 3] {

@@ -33,7 +33,9 @@
 //! distance that covers what may be missing ([`open_reach`]). A building
 //! without a body of its own is the union of its parts. Rooms and stretches
 //! of land occupy no material, so they are registered as voids are: measured
-//! where a rule names them, an obstacle to nothing.
+//! where a rule names them, an obstacle to nothing. A room whose surfaces
+//! close has a shape of its own besides, which a rule about the room itself
+//! measures (#707).
 
 use crate::library::Worded as _;
 use std::collections::{BTreeMap, BTreeSet};
@@ -595,7 +597,20 @@ impl Cities {
                             .model_data
                             .push(self.open_surface(id, &body, &fingerprint));
                     }
-                    sets.add(id, body, self.no_height(id), self.zero(id), (report, keep));
+                    let open = (body.open > 0).then(|| {
+                        message!(
+                            "its surfaces do not close into a solid ({open} edge(s) bound one face only)",
+                            open = body.open
+                        )
+                    });
+                    let height = self.no_height(id);
+                    sets.add(id, body, height, self.zero(id), (report, keep));
+                    if role == CityRole::Space {
+                        sets.change(|set| match open {
+                            Some(why) => set.with_unshaped_room(id.clone(), why),
+                            None => set.with_room(id.clone()),
+                        });
+                    }
                 }
                 Err(NoBody::Shapeless(why)) if role == CityRole::Material => {
                     wholes.push((id, why));
@@ -603,7 +618,14 @@ impl Cities {
                 Err(NoBody::Shapeless(why) | NoBody::Unmeasured(why, _))
                     if role != CityRole::Material =>
                 {
-                    sets.change(|set| set.with_unmeasured_void(id.clone(), why));
+                    sets.change(|set| {
+                        let set = set.with_unmeasured_void(id.clone(), why);
+                        if role == CityRole::Space {
+                            set.with_room(id.clone())
+                        } else {
+                            set
+                        }
+                    });
                     report.no_body += 1;
                 }
                 Err(NoBody::Shapeless(why)) => {

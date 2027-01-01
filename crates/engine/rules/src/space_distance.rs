@@ -28,7 +28,7 @@ use axioval_engine::{
     RuleCapability, RuleContext, TableColumn, VerticalExtentServiceHandle,
 };
 use axioval_ir::contract::{ParameterValue, Selector};
-use axioval_ir::{Evidence, Object, ObjectId};
+use axioval_ir::{Evidence, Object, ObjectId, WalkEndRole};
 
 use crate::climbing::{self, Climbing};
 use crate::plan_area::shown;
@@ -948,6 +948,7 @@ impl Judge<'_, '_> {
                 return nearest;
             }
         };
+        let frame = crate::support::local_origin(self.context, &space.source);
         let walk = |targets: &[(&Candidate, MetricPoint)]| -> Result<Walked, Unavailable> {
             let request = NearestTargetRequest::try_new(
                 origin.clone(),
@@ -962,13 +963,17 @@ impl Judge<'_, '_> {
             match routes.nearest_target(&request) {
                 Ok(NearestTargetOutcome::Reached(reached)) => {
                     let length = reached.shortest_distance();
+                    let mut evidence = reached.evidence().clone();
+                    evidence.place = targets
+                        .get(reached.target())
+                        .and_then(|(to, _)| {
+                            let from = (WalkEndRole::Origin, space);
+                            crate::places::walk(frame, reached.waypoints(), from, &to.id)
+                        })
+                        .map(Box::new);
                     Ok(Walked::Reached(
                         reached.target(),
-                        Distance::Between(
-                            length.lower_metres(),
-                            length.upper_metres(),
-                            reached.evidence().clone(),
-                        ),
+                        Distance::Between(length.lower_metres(), length.upper_metres(), evidence),
                     ))
                 }
                 Ok(NearestTargetOutcome::Unreachable(unreachable)) => Ok(Walked::Unreachable(

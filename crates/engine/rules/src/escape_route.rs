@@ -165,7 +165,10 @@ use axioval_engine::{
 };
 use axioval_ir::contract::Selector;
 use axioval_ir::measured::MeasuredSelection;
-use axioval_ir::{Evidence, Finding, Object, ObjectId, PropertyValue, QuantityDimension, Scope};
+use axioval_ir::{
+    Evidence, EvidencePlace, Finding, Object, ObjectId, PropertyValue, QuantityDimension, Scope,
+    WalkEndRole,
+};
 
 use crate::climbing::{self, Climbing};
 use crate::door_swing::{self, Relation};
@@ -2917,7 +2920,8 @@ impl Judge<'_, '_> {
                 report(self.start_way(start, &space.id), sure_start, &[], checked);
             }
             if let Some(minimum) = self.declared.minimum_height {
-                report(self.height(start, minimum), sure_start, &[], checked);
+                let height = self.passed(start, self.height(start, minimum));
+                report(height, sure_start, &[], checked);
             }
             let Some(walk) = self.witness(routes, profile, Origin::of(start), &escape) else {
                 checked.doubts.push(incomplete(message!(
@@ -2946,7 +2950,8 @@ impl Judge<'_, '_> {
                     report(self.door_way(object, path), sure, &proof, checked);
                 }
                 if let Some(minimum) = self.declared.minimum_height {
-                    report(self.height(object, minimum), sure, &proof, checked);
+                    let height = self.passed(object, self.height(object, minimum));
+                    report(height, sure, &proof, checked);
                 }
             }
         }
@@ -3035,6 +3040,14 @@ impl Judge<'_, '_> {
                 door,
                 error
             ))),
+        }
+    }
+
+    /// `verdict` on `object`, which a walk passes, a bad one with where.
+    fn passed(&self, object: &ObjectId, verdict: Verdict) -> Verdict {
+        match verdict {
+            Verdict::Bad(message, cited) => Verdict::Bad(message, self.on_the_way(object, cited)),
+            verdict => verdict,
         }
     }
 
@@ -3478,7 +3491,7 @@ impl Judge<'_, '_> {
             evidence.push(area.evidence().clone());
             match width.clone() {
                 Width::Stated(width, cited) if stated_shorter(width, low) => {
-                    evidence.extend(cited);
+                    evidence.extend(self.on_the_way(exit, cited));
                     checked.findings.push(finding(
                         self.rule,
                         &space.id,
@@ -3500,7 +3513,7 @@ impl Judge<'_, '_> {
                     basis
                 ))),
                 Width::AtMost(bound, cited) if surely_shorter(bound, low) => {
-                    evidence.push(cited);
+                    evidence.extend(self.on_the_way(exit, vec![cited]));
                     checked.findings.push(finding(
                         self.rule,
                         &space.id,
@@ -3838,7 +3851,14 @@ impl Judge<'_, '_> {
                 )
             };
             let mut evidence = exits.evidence.clone();
-            evidence.extend(travel.evidence.iter().cloned());
+            let mut walked = travel.evidence.clone();
+            // The measurement of the walk is the last one cited.
+            if let Some(cited) = walked.last_mut() {
+                cited.place = self
+                    .walk_place(routes, profile, (space, start.as_ref()), &escape, travel)
+                    .map(Box::new);
+            }
+            evidence.extend(walked);
             checked.findings.push(finding(
                 self.rule,
                 &space.id,
@@ -3894,6 +3914,65 @@ impl Judge<'_, '_> {
             }
             None => checked.doubts.push(incomplete(longest)),
         }
+    }
+
+    /// `cited`, which a door or an exit on a walk was measured by, the last of
+    /// it with where on the way that is: the point a walk passes it at.
+    fn on_the_way(&self, object: &ObjectId, mut cited: Vec<Evidence>) -> Vec<Evidence> {
+        if let Some(last) = cited.last_mut() {
+            let origin = crate::support::local_origin(self.context, &object.source);
+            last.place = representative_point(self.context, object)
+                .ok()
+                .and_then(|(point, _)| crate::places::spot(origin, &point))
+                .map(Box::new);
+        }
+        cited
+    }
+
+    /// Where the walk `travel` bounds runs, from `door` or else the space's
+    /// farthest point; where that reaches no target, the point that is cut
+    /// off. `None` where no walk of that length was measured.
+    fn walk_place(
+        &self,
+        routes: &MetricRoutingServiceHandle,
+        profile: MobilityProfile,
+        (space, door): (&Object, Option<&ObjectId>),
+        escape: &Escape,
+        travel: &Travel,
+    ) -> Option<EvidencePlace> {
+        let origin = crate::support::local_origin(self.context, &space.id.source);
+        if let Some(door) = door {
+            let (path, target) = (travel.path.as_ref()?, travel.target.as_ref()?);
+            return crate::places::walk(origin, path, (WalkEndRole::Origin, door), target);
+        }
+        let farthest = travel.witness.as_ref()?;
+        if travel.lower.is_infinite() {
+            return crate::places::spot(origin, farthest);
+        }
+        // The farthest point is a point, not a walk: the walk from it, over
+        // the sections the bound counted.
+        let costs = if travel.weighed.is_empty() {
+            Vec::new()
+        } else {
+            self.costs(true)
+        };
+        let start = Origin {
+            object: &space.id,
+            at: Some(farthest),
+        };
+        let walk = self
+            .nearest_at(routes, start, &escape.placed.all, &[], profile, &costs)
+            .ok()?;
+        // Another walk than the one judged is none of this finding's.
+        if walk.upper + TOLERANCE < travel.lower || walk.lower > travel.upper + TOLERANCE {
+            return None;
+        }
+        crate::places::walk(
+            origin,
+            walk.path.as_ref()?,
+            (WalkEndRole::FarthestPoint, &space.id),
+            walk.target.as_ref()?,
+        )
     }
 
     /// The bounds of the walk from one start (`door`, or the space's
@@ -3957,7 +4036,10 @@ impl Judge<'_, '_> {
             lower.lower = weighted.lower;
             lower.upper = weighted.upper.max(weighted.lower);
             lower.at = weighted.at.or(lower.at);
+            lower.witness = weighted.witness.or(lower.witness.take());
             lower.weighed = weighted.weighed;
+            lower.path = weighted.path;
+            lower.target = weighted.target;
             lower.evidence.extend(weighted.evidence);
         }
         [lower, upper]

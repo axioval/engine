@@ -244,6 +244,7 @@ pub(crate) fn measure(
                     ),
                     exact: false,
                     witness: None,
+                    place: None,
                 },
             )?;
             distances.push(SideDistance::new(
@@ -268,6 +269,7 @@ pub(crate) fn measure(
             ),
             exact: false,
             witness: None,
+            place: None,
         },
     )
 }

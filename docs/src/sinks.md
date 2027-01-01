@@ -285,11 +285,13 @@ share) gets its cameras fitted to the union of its witnesses' frames (both
 points and the shared region's outer box) instead of its objects' bounds:
 a duct through a 15 m wall is shown at the duct. The witness is the
 report's own evidence, so such a finding needs no bounds, and the section
-box boxes the spot. Its description ends with one line per witness, kind,
+box boxes the spot. The [place](./ir.md#where-it-was-measured) of other
+evidence, a step of a stair or a walk that is too long, is framed and listed
+alike (`Place: … to …, 18.4700 m in plan`). Its description ends with one line per witness, kind,
 points (with any deviation) and the shared region:
 `Witness (penetration_into_counterpart): (2.1000, 0.1000, 1.1000) to
 (2.1000, 0.1000, 1.2000) ± 0.0020 m; shared region within ...`. A finding
-without a witness is framed as before. Off by default, and the archive is
+with neither is framed as before. Off by default, and the archive is
 byte for byte the one written before witnesses existed; BCF writes no
 markers, so the spot is shown by the camera alone. The CLI sets it with
 `--bcf-frame-witness`.

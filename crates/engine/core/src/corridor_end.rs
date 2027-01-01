@@ -297,6 +297,7 @@ mod tests {
             locator: "corridor-ends:hall".into(),
             exact: false,
             witness: None,
+            place: None,
         }
     }
 

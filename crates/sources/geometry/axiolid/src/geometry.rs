@@ -100,6 +100,9 @@ pub(crate) struct GeometryData {
     /// The voids of bodiless objects ([`Self::with_void`]): each mesh and
     /// its chord deviation (`None` when exact), or why it is unmeasured.
     pub(crate) voids: BTreeMap<ObjectId, Result<(TriMesh, Option<f64>), String>>,
+    /// The bodiless objects that are rooms ([`Self::with_room`]), each with
+    /// why its own shape is not known, where it is not.
+    pub(crate) rooms: BTreeMap<ObjectId, Option<String>>,
     /// The bodies whose heights are not comparable with the others'
     /// ([`Self::with_plan_bodies`]), a set of their own.
     pub(crate) plan_bodies: Option<AxiolidGeometry>,
@@ -480,6 +483,43 @@ impl AxiolidGeometry {
         self.data_mut().bodiless.insert(object.clone());
         self.data_mut().voids.insert(object, Err(reason.into()));
         self
+    }
+
+    /// Declares that a bodiless object is a room whose void
+    /// ([`Self::with_void`]) is its own shape: what a rule asks of the room
+    /// itself (its area in plan, its clear height, its volume) is measured
+    /// on it, as on a space that has a body. It obstructs nothing all the
+    /// same, and no service iterating bodies sees it.
+    #[must_use]
+    pub fn with_room(mut self, object: ObjectId) -> Self {
+        self.data_mut().rooms.insert(object, None);
+        self
+    }
+
+    /// Declares that a bodiless object is a room whose own shape is not
+    /// known, and why: what a rule asks of the room itself is refused with
+    /// that reason. Its void, where one is registered, still bounds how far
+    /// it lies from anything.
+    #[must_use]
+    pub fn with_unshaped_room(mut self, object: ObjectId, reason: impl Into<String>) -> Self {
+        self.data_mut().rooms.insert(object, Some(reason.into()));
+        self
+    }
+
+    /// The shape of a bodiless room ([`Self::with_room`]) and how far its
+    /// true one may lie from it, or why it is not known; `None` for an object
+    /// that is no such room.
+    pub(crate) fn room(&self, object: &ObjectId) -> Option<Result<(&TriMesh, f64), String>> {
+        self.ask(object);
+        let why = self.data.rooms.get(object)?;
+        if let Some(why) = why {
+            return Some(Err(why.clone()));
+        }
+        Some(match self.data.voids.get(object) {
+            Some(Ok((mesh, deviation))) => Ok((mesh, deviation.unwrap_or(0.0))),
+            Some(Err(why)) => Err(why.clone()),
+            None => Err(self.why_no_void(object)),
+        })
     }
 
     /// The void registered for a bodiless object ([`Self::with_void`]), or

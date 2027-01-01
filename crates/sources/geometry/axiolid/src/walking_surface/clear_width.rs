@@ -285,6 +285,7 @@ impl AxiolidWalkingSurfaceService {
                 locator: locator!("clear-width:{subject}", subject),
                 exact: false,
                 witness: None,
+                place: None,
             },
         )
         .map(|evidence| evidence.at(narrowest))
@@ -306,6 +307,7 @@ impl AxiolidWalkingSurfaceService {
             locator: locator!("landing-clear-width:{subject}", subject),
             exact: false,
             witness: None,
+            place: None,
         };
         let Some(found) = landing.landing() else {
             return LandingClearWidthEvidence::try_new(request.clone(), None, evidence);

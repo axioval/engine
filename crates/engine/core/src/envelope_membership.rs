@@ -495,6 +495,7 @@ mod tests {
                 locator: "envelope:estimate".into(),
                 exact: false,
                 witness: None,
+                place: None,
             },
         );
         assert_eq!(result, Err(EnvelopeMembershipError::InexactEvidence));

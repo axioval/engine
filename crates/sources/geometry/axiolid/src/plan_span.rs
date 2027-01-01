@@ -256,6 +256,7 @@ impl AxiolidPlanSpanService {
                 locator,
                 exact: false,
                 witness: None,
+                place: None,
             },
         )
     }
@@ -276,6 +277,7 @@ impl AxiolidPlanSpanService {
                 locator,
                 exact,
                 witness: None,
+                place: None,
             },
         )
     }
@@ -1033,6 +1035,7 @@ impl PlanSpanService for AxiolidPlanSpanService {
             locator,
             exact: slack == 0.0,
             witness: None,
+            place: None,
         };
         PlanCentre::try_new(
             object.clone(),
@@ -1085,6 +1088,7 @@ impl PlanSpanService for AxiolidPlanSpanService {
             locator,
             exact,
             witness: None,
+            place: None,
         };
         PlanRectangle::try_new(
             object.clone(),
@@ -1152,6 +1156,7 @@ impl PlanSpanService for AxiolidPlanSpanService {
                 locator,
                 exact: footprint.deviation == 0.0,
                 witness: None,
+                place: None,
             },
         )
     }
@@ -1225,6 +1230,7 @@ impl PlanSpanService for AxiolidPlanSpanService {
                 locator,
                 exact: footprint.deviation == 0.0,
                 witness: None,
+                place: None,
             },
         )
     }
@@ -1395,6 +1401,7 @@ impl AxiolidPlanSpanService {
                 locator: locator!("{locator}:area", locator),
                 exact: area == (0.0, 0.0),
                 witness: None,
+                place: None,
             },
         )
     }

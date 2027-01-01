@@ -73,6 +73,10 @@ pub mod renumbering;
 pub mod witness;
 pub use witness::{Witness, WitnessBox, WitnessError, WitnessExtent, WitnessKind, WitnessPoint};
 
+/// Where in the model a piece of evidence was measured.
+pub mod place;
+pub use place::{EvidencePlace, Walk, WalkEnd, WalkEndRole, WalkTooShort};
+
 /// Named tables of measured values reported beside findings.
 pub mod table;
 pub use table::{
@@ -498,25 +502,38 @@ pub struct Evidence {
     /// otherwise, never a guessed spot.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub witness: Option<Box<Witness>>,
+    /// Where in the model it was measured, for evidence of one thing rather
+    /// than of two bodies: the step, the walk, the spot a walk narrows at
+    /// (#705, #706). `None` (and absent on the wire) otherwise, never a
+    /// guessed place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub place: Option<Box<EvidencePlace>>,
 }
 impl Evidence {
     /// Creates evidence asserted exact by its adapter.
     pub fn exact(source: SourceId, locator: impl Into<String>) -> Self {
         Self::new(source, locator, true)
     }
-    /// Creates evidence of the stated exactness, without a witness.
+    /// Creates evidence of the stated exactness, without a witness or a place.
     pub fn new(source: SourceId, locator: impl Into<String>, exact: bool) -> Self {
         Self {
             source,
             locator: locator.into(),
             exact,
             witness: None,
+            place: None,
         }
     }
     /// The evidence with where its measurement happened.
     #[must_use]
     pub fn with_witness(mut self, witness: Witness) -> Self {
         self.witness = Some(Box::new(witness));
+        self
+    }
+    /// The evidence with where in the model it was measured.
+    #[must_use]
+    pub fn with_place(mut self, place: EvidencePlace) -> Self {
+        self.place = Some(Box::new(place));
         self
     }
 }

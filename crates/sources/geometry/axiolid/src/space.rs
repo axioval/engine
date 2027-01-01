@@ -226,6 +226,20 @@ impl AxiolidSpaceService {
         }
     }
 
+    /// The shape of a room that is no material ([`AxiolidGeometry::with_room`])
+    /// and how far its true one may lie from it: what is measured of the room
+    /// alone reads it. Nothing measured against other bodies does, as no body
+    /// of the set is a room.
+    fn room(&self, space: &ObjectId) -> Result<Option<(&TriMesh, f64)>, SpaceError> {
+        self.geometry.room(space).transpose().map_err(|why| {
+            SpaceError::Unshaped(message!(
+                "the shape of {space} is not known: {why}",
+                space,
+                why
+            ))
+        })
+    }
+
     /// The triangles of the space `aspect` measures, refused by name when
     /// the space itself could not be measured.
     fn subject(&self, aspect: SpaceAspect, space: &ObjectId) -> Result<Vec<Triangle>, SpaceError> {
@@ -920,9 +934,16 @@ impl SpaceService for AxiolidSpaceService {
 
     fn measure_clear_height(&self, space: &ObjectId) -> Result<ClearHeightEvidence, SpaceError> {
         // Measured from the space's own body: no other object changes it.
-        let subject = self.subject(SpaceAspect::ClearHeight, space)?;
+        let room = self.room(space)?;
+        let subject = match room {
+            Some((mesh, _)) => triangles(mesh),
+            None => self.subject(SpaceAspect::ClearHeight, space)?,
+        };
         let (floor, ceiling) = vertical_span(&subject).ok_or(SpaceError::Unavailable)?;
-        let deviation = self.deviation(space)?;
+        let deviation = match room {
+            Some((_, deviation)) => deviation,
+            None => self.deviation(space)?,
+        };
         if deviation == 0.0 {
             return ClearHeightEvidence::try_new(
                 space.clone(),
@@ -933,11 +954,17 @@ impl SpaceService for AxiolidSpaceService {
         // A tessellated space's floor and ceiling each lie within its
         // vertical bounds, so its height lies between the nearest and the
         // farthest they allow (#305).
-        let span = self.vertical(space)?;
+        let (least, greatest) = if room.is_some() {
+            let height = ceiling - floor;
+            (height - 2.0 * deviation, height + 2.0 * deviation)
+        } else {
+            let span = self.vertical(space)?;
+            (span.top.0 - span.bottom.1, span.top.1 - span.bottom.0)
+        };
         ClearHeightEvidence::try_bracketed(
             space.clone(),
-            (span.top.0 - span.bottom.1).max(0.0),
-            (span.top.1 - span.bottom.0).max(0.0),
+            least.max(0.0),
+            greatest.max(0.0),
             Evidence::exact(
                 space.source.clone(),
                 locator!(
@@ -960,8 +987,13 @@ impl SpaceService for AxiolidSpaceService {
                 vec![space.clone()],
             ));
         }
-        let mesh = self.geometry.mesh(space).ok_or(SpaceError::Unavailable)?;
-        let deviation = self.deviation(space)?;
+        let (mesh, deviation) = match self.room(space)? {
+            Some(room) => room,
+            None => (
+                self.geometry.mesh(space).ok_or(SpaceError::Unavailable)?,
+                self.deviation(space)?,
+            ),
+        };
         let bounds = by_height::measure(mesh, deviation, band)?;
         let known = if deviation > 0.0 {
             within_deviation(&[(space.clone(), deviation)])

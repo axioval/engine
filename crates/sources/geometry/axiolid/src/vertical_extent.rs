@@ -190,6 +190,7 @@ fn uncut_evidence(object: &ObjectId, locator: &str) -> Evidence {
         locator: format!("{locator};uncut:{object}"),
         exact: false,
         witness: None,
+        place: None,
     }
 }
 
@@ -237,6 +238,7 @@ impl VerticalExtentService for AxiolidVerticalExtentService {
             ),
             exact: tessellation.is_none(),
             witness: None,
+            place: None,
         };
         VerticalExtent::try_new(
             object.clone(),
@@ -295,6 +297,7 @@ impl VerticalExtentService for AxiolidVerticalExtentService {
             locator: located,
             exact: margin.is_none(),
             witness: None,
+            place: None,
         };
         DirectionalExtent::try_new(
             object.clone(),

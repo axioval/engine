@@ -155,6 +155,7 @@ pub(super) fn cited(object: &ObjectId) -> Evidence {
         locator: format!("measured-surface:{object}"),
         exact: false,
         witness: None,
+        place: None,
     }
 }
 

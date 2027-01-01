@@ -162,6 +162,12 @@ it was placed in, so context zones and the terrain are found for its objects.
 - **Land and rooms** occupy no material. Parcels, roads, water and the
   terrain, and rooms, storeys and units, are measured by a distance or
   containment rule that names them and obstruct nothing.
+- **A room itself.** A rule about a room, storey or unit whose surfaces close
+  measures it as it does an `IfcSpace`: `clear_height`, `area`, `perimeter`,
+  `floor_area_by_height`, `volume` and what else is taken from its plan. One
+  whose surfaces do not close is not evaluated, and the message says so.
+  What compares a room with the bodies around it (overlaps, duplicates,
+  space boundaries) is not evaluated in a city model.
 - **Nothing stated.** An object with points, lines or a footprint only has no
   body: unmeasured, and as an obstacle passed over and named, as an IFC
   product without a shape is.

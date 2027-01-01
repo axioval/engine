@@ -329,6 +329,19 @@ impl AxiolidPlanAreaService {
             visiting.pop();
             return Ok(());
         }
+        // A room is no material, but it has a plan of its own.
+        if let Some(room) = self.geometry.room(object) {
+            let (mesh, within) = room.map_err(|why| {
+                PlanAreaError::Unavailable(message!(
+                    "the shape of {named} is not known: {why}",
+                    named,
+                    why
+                ))
+            })?;
+            soup.extend(triangles(mesh));
+            *deviation = deviation.max(within);
+            return Ok(());
+        }
         if self.geometry.has_no_body(object) {
             // A declared bodiless object (a storey) covers nothing, exactly.
             // A group member without a body leaves the group's extent unknown.
@@ -378,6 +391,7 @@ impl AxiolidPlanAreaService {
             locator,
             exact: false,
             witness: None,
+            place: None,
         };
         PlanArea::try_new(
             (measured - slack).max(0.0),
@@ -729,6 +743,7 @@ impl PlanAreaService for AxiolidPlanAreaService {
             ),
             exact: deviation == 0.0,
             witness: None,
+            place: None,
         };
         FootprintOutline::try_new(objects.to_vec(), rings, deviation, evidence)
     }
@@ -771,6 +786,7 @@ impl PlanAreaService for AxiolidPlanAreaService {
             locator,
             exact: false,
             witness: None,
+            place: None,
         };
         FootprintPerimeter::try_new(
             object.clone(),
@@ -886,6 +902,7 @@ impl PlanAreaService for AxiolidPlanAreaService {
                 locator,
                 exact,
                 witness: None,
+                place: None,
             },
         )
     }
@@ -978,6 +995,7 @@ impl PlanAreaService for AxiolidPlanAreaService {
                 locator,
                 exact,
                 witness: None,
+                place: None,
             },
         )
     }

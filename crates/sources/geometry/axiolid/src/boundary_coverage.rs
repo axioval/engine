@@ -337,6 +337,7 @@ fn measure(
         locator: locator!("axiolid:boundary-coverage:{space}", space),
         exact: tally.exact,
         witness: None,
+        place: None,
     };
     BoundaryCoverage::try_new(request.clone(), areas, measured, overlaps, evidence)
 }

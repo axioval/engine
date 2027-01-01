@@ -356,6 +356,7 @@ impl AxiolidPlanSpanService {
                 ),
                 exact,
                 witness: None,
+                place: None,
             },
         })
     }

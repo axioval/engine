@@ -114,6 +114,7 @@ fn inexact_connection_is_rejected() {
         locator: "candidate-only".into(),
         exact: false,
         witness: None,
+        place: None,
     };
 
     assert_eq!(
@@ -190,6 +191,7 @@ fn incomplete_topology_coverage_cannot_construct_a_graph() {
         locator: "partial-projection".into(),
         exact: false,
         witness: None,
+        place: None,
     };
     assert_eq!(
         CompleteTopologyEvidence::try_new(evidence),

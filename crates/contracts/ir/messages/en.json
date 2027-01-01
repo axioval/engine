@@ -19,6 +19,7 @@
   "a-shared-group": "a shared `group`",
   "a-step-is-empty": "a step is empty",
   "a-walk-is-measured-in-plan-never-projected": "a walk is measured in plan, never projected",
+  "a-walk-needs-at-least-two-points": "a walk needs at least two points",
   "a-witness-boxs-minimum-exceeds-its-maximum": "a witness box's minimum exceeds its maximum",
   "a-witness-coordinate-or-deviation-is-not-finite": "a witness coordinate or deviation is not finite and non-negative",
   "a-witness-extents-inner-box-reaches-outside-its": "a witness extent's inner box reaches outside its outer box",

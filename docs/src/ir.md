@@ -105,6 +105,28 @@ Every imported fact and computed evidence can reference its source record, adapt
 
 An `Evidence` names its `source`, a `locator` and whether it is `exact`. Evidence of a measurement between two bodies may also say where it happened: its `witness` (`axioval_ir::Witness`, #388), the two witness points in model coordinates with each point's deviation, and for an overlap the bracket of the shared region's box (see [Where a pair meets](./clash.md#where-a-pair-meets)). It is `None` and absent on the wire otherwise, so evidence without one serializes byte for byte as before; a witness is checked against the measurement it witnesses and never guessed. Every component refuses non-finite coordinates, negative deviations, inverted boxes and an inner box outside its outer one, on construction and when read.
 
+### Where it was measured
+
+Evidence of one thing rather than of two bodies may say where in the model that is: its `place` (`axioval_ir::EvidencePlace`, #705, #706), in model coordinates in metres, each point with its deviation as a witness point has. There are three kinds:
+
+- `point`: one spot, `at`. Where part of a room reaches no exit, the point that is cut off; for an exit that is too narrow or a door too low on a route, the centre of that exit or door.
+- `segment`: a straight line, `from` and `to`. For a step that decides a finding of `stair-geometry`, its riser from foot to edge, its going from the middle of one nosing to the middle of the next, or the edge of its nosing; for a run of `ramp-geometry`, its middle line.
+- `walk`: `points` in walking order, over storeys where it climbs, and what its two ends are: `from` and `to`, each an `object` and its `role` (`farthest_point`, `origin` or `target`). `escape-route` states the walk that is too long, `space-distance` the one it measured. Its length in plan lies within the measured interval where the walk is counted plainly. It is one walk of that length, not the only one. Points on a straight line between two others, to a micrometre, are left out.
+
+```json
+"place": {
+  "kind": "walk",
+  "points": [
+    {"metres": [20.0, 0.0, 0.0], "deviation_metres": 0.0},
+    {"metres": [2.0, 5.0, 0.0], "deviation_metres": 0.0}
+  ],
+  "from": {"role": "farthest_point", "object": {"source": {"system": "ifc-step", "document": "a.ifc"}, "local_id": "#19"}},
+  "to": {"role": "target", "object": {"source": {"system": "ifc-step", "document": "a.ifc"}, "local_id": "#29"}}
+}
+```
+
+What was not measured has no place: a walk that is cut off has none, and a step of a turning flight whose nosing was not measured is named in the message alone. `place` is then absent on the wire. Each step that decides is evidence of its own beside that of its flight, so such a finding cites more than before.
+
 ## Reports
 
 `Report` keeps conclusive `findings` separate from `not_evaluated` outcomes, and both separate from the `tables` of measured values (see [Tables](#tables)). Every not-evaluated record identifies its rule and its scope, carries a typed reason, and includes a diagnostic. Runtime ordering is deterministic. An empty findings list is not a pass when not-evaluated outcomes exist.

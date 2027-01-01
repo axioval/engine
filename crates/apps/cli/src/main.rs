@@ -809,9 +809,9 @@ struct BcfViewArgs {
     #[arg(long = "bcf-section-box", requires = "issues")]
     section_box: bool,
     /// Frame each BCF viewpoint of a finding that says where it happens
-    /// (the witness of a clash, clearance or distance) at that spot rather
-    /// than at its objects' bounds, and list the witness in its
-    /// description. Findings without one are framed as before.
+    /// (the witness of a clash, clearance or distance, the step of a stair,
+    /// the walk that is too long) at that spot rather than at its objects'
+    /// bounds, and list the spot in its description. Findings without one are framed as before.
     #[arg(long = "bcf-frame-witness", requires = "issues")]
     frame_witness: bool,
     /// How many of the objects a finding relates its subject to each BCF

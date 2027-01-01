@@ -118,9 +118,10 @@ impl RuleCapability for SpaceValidation {
 /// incoherent answer invalid evidence.
 pub(crate) fn reason(error: &SpaceError) -> NotEvaluatedReason {
     match error {
-        SpaceError::Unavailable | SpaceError::Refused(_) | SpaceError::Unmeasured(_) => {
-            NotEvaluatedReason::IncompleteEvidence
-        }
+        SpaceError::Unavailable
+        | SpaceError::Refused(_)
+        | SpaceError::Unshaped(_)
+        | SpaceError::Unmeasured(_) => NotEvaluatedReason::IncompleteEvidence,
         SpaceError::InexactEvidence | SpaceError::Approximate(_) | SpaceError::InvalidQuantity => {
             NotEvaluatedReason::InvalidEvidence
         }

@@ -116,9 +116,9 @@ use axioval_ir::contract::{RuleFolder, RuleSetPackage};
 use axioval_ir::names::{CITED, listed_evidence};
 use axioval_ir::wording::Locale;
 use axioval_ir::{
-    DecisionStatus, Evidence, EvidenceCheck, Finding, FindingDecision, IdentityError, Location,
-    NotEvaluated, NotEvaluatedReason, ObjectId, Place, Project, Report, Scope, Severity, Witness,
-    WitnessPoint, finding_ids, not_evaluated_ids,
+    DecisionStatus, Evidence, EvidenceCheck, EvidencePlace, Finding, FindingDecision,
+    IdentityError, Location, NotEvaluated, NotEvaluatedReason, ObjectId, Place, Project, Report,
+    Scope, Severity, Witness, WitnessPoint, finding_ids, not_evaluated_ids,
 };
 use openbim_bcf::Component;
 use openbim_bcf::write::{
@@ -367,11 +367,11 @@ pub struct Options {
     /// planes, exactly as before.
     pub section_box: bool,
     /// Whether a finding whose evidence says where it happens (an
-    /// [`axioval_ir::Witness`], #388) is framed at that spot: its cameras
-    /// fit the union of its witnesses' frames instead of its objects'
-    /// bounds, which it then needs none of, its section box boxes the
-    /// spot, and its description lists each witness. Findings without a
-    /// witness are framed as before. `false` writes every topic exactly as
+    /// [`axioval_ir::Witness`], #388, or an [`axioval_ir::EvidencePlace`],
+    /// #705) is framed at that spot: its cameras fit the union of these
+    /// frames instead of its objects' bounds, which it then needs none of,
+    /// its section box boxes the spot, and its description lists each.
+    /// Findings with neither are framed as before. `false` writes every topic exactly as
     /// before witnesses existed.
     pub frame_witness: bool,
     /// How many of the objects a finding relates its subject to, of its
@@ -656,10 +656,10 @@ struct Entry {
     selection: Vec<Component>,
     /// Every object a camera frames: the subject and related objects.
     framed: Vec<ObjectId>,
-    /// The union of the frames of the witnesses the finding's evidence
-    /// carries, `None` without any.
+    /// The union of the frames of the witnesses and places the finding's
+    /// evidence carries, `None` without any.
     witness: Option<Bounds>,
-    /// One description line per witness, for [`Options::frame_witness`].
+    /// One description line per witness and place, for [`Options::frame_witness`].
     witness_lines: Vec<String>,
     unanchored: Vec<ObjectId>,
 }
@@ -709,6 +709,8 @@ const GERMAN: &[(&str, &str)] = &[
         "Objekt: keines; die ganze Regel wurde nicht ausgewertet",
     ),
     ("Witness", "Messstelle"),
+    ("Place", "Ort"),
+    ("m in plan", "m im Grundriss"),
     ("to", "bis"),
     (
         "; shared region within",
@@ -724,19 +726,45 @@ const GERMAN: &[(&str, &str)] = &[
     ("resource limit", "Ressourcengrenze"),
 ];
 
+/// A point in model coordinates with its deviation.
+fn point(point: WitnessPoint) -> String {
+    let [x, y, z] = point.metres();
+    let deviation = point.deviation_metres();
+    if deviation == 0.0 {
+        format!("({x:.4}, {y:.4}, {z:.4})")
+    } else {
+        format!("({x:.4}, {y:.4}, {z:.4}) ± {deviation:.4} m")
+    }
+}
+
+/// A place as one description line: its point, or its two ends, and a walk's
+/// length in plan and the objects it leads from and to.
+fn place_line(locale: Locale, place: &EvidencePlace) -> String {
+    let (word, to) = (say(locale, "Place"), say(locale, "to"));
+    match place {
+        EvidencePlace::Point { at } => format!("{word}: {}", point(*at)),
+        EvidencePlace::Segment { from, to: end } => {
+            format!("{word}: {} {to} {}", point(*from), point(*end))
+        }
+        EvidencePlace::Walk(walk) => {
+            let ends = walk.points();
+            format!(
+                "{word}: {} {} {to} {} {}, {:.4} {}",
+                walk.from().object,
+                point(ends[0]),
+                walk.to().object,
+                point(ends[ends.len() - 1]),
+                walk.plan_length_metres(),
+                say(locale, "m in plan")
+            )
+        }
+    }
+}
+
 /// A witness as one description line: what its points stand for, each
 /// point in model coordinates with its deviation, and the outer box of the
 /// shared region.
 fn witness_line(locale: Locale, witness: &Witness) -> String {
-    let point = |point: WitnessPoint| {
-        let [x, y, z] = point.metres();
-        let deviation = point.deviation_metres();
-        if deviation == 0.0 {
-            format!("({x:.4}, {y:.4}, {z:.4})")
-        } else {
-            format!("({x:.4}, {y:.4}, {z:.4}) ± {deviation:.4} m")
-        }
-    };
     let mut line = format!(
         "{} ({}): {} {} {}",
         say(locale, "Witness"),
@@ -758,23 +786,68 @@ fn witness_line(locale: Locale, witness: &Witness) -> String {
     line
 }
 
-/// A description line for each of the first `cited` witnesses, and one for how
-/// many more there are.
-fn witness_lines(locale: Locale, witnesses: &[&Witness], cited: usize) -> Vec<String> {
-    let mut lines: Vec<String> = witnesses
-        .iter()
-        .take(cited)
-        .map(|witness| witness_line(locale, witness))
-        .collect();
-    let more = witnesses.len() - lines.len();
+/// The first `cited` of `lines`, each telling one `what`, and one for how many
+/// more there are.
+fn first_lines(
+    locale: Locale,
+    what: &'static str,
+    mut lines: Vec<String>,
+    cited: usize,
+) -> Vec<String> {
+    let more = lines.len().saturating_sub(cited);
     if more > 0 {
+        lines.truncate(cited);
         lines.push(format!(
             "{}: {}",
-            say(locale, "Witness"),
+            say(locale, what),
             more_words(locale, more, 0)
         ));
     }
     lines
+}
+
+/// The box round the witnesses and places the finding's evidence carries,
+/// `None` without any, and the description lines telling them.
+fn spots(finding: &Finding, options: &Options) -> (Option<Bounds>, Vec<String>) {
+    let locale = options.locale;
+    let witnesses: Vec<&Witness> = finding
+        .evidence
+        .iter()
+        .filter_map(|evidence| evidence.witness.as_deref())
+        .collect();
+    let places: Vec<&EvidencePlace> = finding
+        .evidence
+        .iter()
+        .filter_map(|evidence| evidence.place.as_deref())
+        .collect();
+    let mut lines = first_lines(
+        locale,
+        "Witness",
+        witnesses
+            .iter()
+            .map(|witness| witness_line(locale, witness))
+            .collect(),
+        options.cited,
+    );
+    lines.extend(first_lines(
+        locale,
+        "Place",
+        places
+            .iter()
+            .map(|place| place_line(locale, place))
+            .collect(),
+        options.cited,
+    ));
+    let framed = witnesses
+        .iter()
+        .map(|witness| witness.frame())
+        .chain(places.iter().map(|place| place.frame()))
+        .map(|frame| Bounds {
+            min: frame.min(),
+            max: frame.max(),
+        })
+        .reduce(|union, frame| union.union(&frame));
+    (framed, lines)
 }
 
 /// How many cited objects or pieces of evidence are not listed, and how many
@@ -886,21 +959,7 @@ impl Entry {
                 more_words(locale, more, inexact)
             ));
         }
-        let witnesses: Vec<&Witness> = finding
-            .evidence
-            .iter()
-            .filter_map(|evidence| evidence.witness.as_deref())
-            .collect();
-        let witness = witnesses
-            .iter()
-            .map(|witness| {
-                let frame = witness.frame();
-                Bounds {
-                    min: frame.min(),
-                    max: frame.max(),
-                }
-            })
-            .reduce(|union, frame| union.union(&frame));
+        let (witness, witness_lines) = spots(finding, options);
         Ok(Self {
             title: title(finding.shown_message(), &finding.rule_id.to_string()),
             topic_type: severity(&finding.severity).to_owned(),
@@ -911,7 +970,7 @@ impl Entry {
             selection: resolved.selection,
             framed: objects.into_iter().cloned().collect(),
             witness,
-            witness_lines: witness_lines(locale, &witnesses, options.cited),
+            witness_lines,
             unanchored: resolved.unanchored,
         })
     }

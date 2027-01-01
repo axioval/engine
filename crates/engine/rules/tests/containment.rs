@@ -106,6 +106,7 @@ fn evidence(locator: String) -> Evidence {
         locator,
         exact: true,
         witness: None,
+        place: None,
     }
 }
 

@@ -13001,6 +13001,82 @@ fn with_geometry_a_sprinkler_is_measured_to_the_sloped_slab_right_above_it() {
     );
 }
 
+/// The places a finding's evidence states.
+fn places(finding: &Value) -> Vec<Value> {
+    finding["evidence"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|evidence| evidence.get("place").cloned())
+        .collect()
+}
+
+/// The coordinates of a point of a place.
+fn spot(point: &Value) -> [f64; 3] {
+    serde_json::from_value(point["metres"].clone()).unwrap()
+}
+
+/// The points of the one walk a finding states.
+fn walk_of(finding: &Value) -> (Value, Vec<[f64; 3]>) {
+    let places = places(finding);
+    assert_eq!(places.len(), 1, "{finding:#}");
+    assert_eq!(places[0]["kind"], "walk", "{finding:#}");
+    let points = places[0]["points"].as_array().unwrap();
+    let points = points.iter().map(spot).collect();
+    (places[0].clone(), points)
+}
+
+fn plan_length(points: &[[f64; 3]]) -> f64 {
+    points
+        .windows(2)
+        .map(|pair| (pair[1][0] - pair[0][0]).hypot(pair[1][1] - pair[0][1]))
+        .sum()
+}
+
+/// #706: every step that decides has a place, the riser onto the floor above
+/// the last tread among them, and each going runs from nosing to nosing.
+#[test]
+fn with_geometry_every_step_that_decides_says_where_it_is() {
+    let case = Case::new("geometry-stair-places");
+    let (_, result) = case.geometry_rule(
+        &stairs_and_ramps(),
+        &[("flight", "IfcStairFlight")],
+        "axioval:capability.stair-geometry",
+        &registry_signature("axioval:capability.stair-geometry"),
+        entity("flight"),
+        json!({
+            "riser_maximum": {"type": "quantity", "value": 16, "unit": "cm"},
+            "going_minimum": {"type": "quantity", "value": 50, "unit": "cm"},
+        }),
+    );
+    let report = &result["report"];
+    let of = |words: &str| {
+        let findings = report["findings"].as_array().unwrap();
+        let found = findings.iter().find(|finding| {
+            finding["object_id"]["local_id"] == "#108"
+                && finding["message"].as_str().unwrap().starts_with(words)
+        });
+        places(found.unwrap_or_else(|| panic!("{report:#}")))
+    };
+    // Four risers of 17 cm one above the other, the last onto the floor.
+    let risers = of("riser 1 of 4");
+    assert_eq!(risers.len(), 4, "{report:#}");
+    let mut level = 0.0;
+    for riser in &risers {
+        let (from, to) = (spot(&riser["from"]), spot(&riser["to"]));
+        assert!((from[2] - level).abs() < 1e-9, "{risers:#?}");
+        assert!((to[2] - from[2] - 0.17).abs() < 1e-9, "{risers:#?}");
+        level = to[2];
+    }
+    let goings = of("going 1 of");
+    assert!(goings.len() >= 2, "{report:#}");
+    for pair in goings.windows(2) {
+        assert_eq!(pair[0]["to"], pair[1]["from"], "{goings:#?}");
+    }
+    let first = spot(&risers[0]["to"]);
+    assert_eq!(spot(&goings[0]["from"]), first, "{goings:#?}");
+}
+
 #[test]
 fn with_geometry_an_irregular_riser_and_too_little_headroom_are_found() {
     let case = Case::new("geometry-stair-flights");
@@ -13048,6 +13124,31 @@ fn with_geometry_an_irregular_riser_and_too_little_headroom_are_found() {
         ],
         "{result:#}"
     );
+    // #706: the third riser, where it stands; of those that differ, one of
+    // the lowest and the highest.
+    let heights = |finding: usize| -> Vec<f64> {
+        let mut heights: Vec<f64> = places(&result["report"]["findings"][finding])
+            .iter()
+            .map(|place| {
+                assert_eq!(place["kind"], "segment", "{result:#}");
+                let (from, to) = (spot(&place["from"]), spot(&place["to"]));
+                assert_eq!(from[..2], to[..2], "a riser is upright");
+                to[2] - from[2]
+            })
+            .collect();
+        heights.sort_by(f64::total_cmp);
+        heights
+    };
+    assert!(places(&result["report"]["findings"][0]).is_empty());
+    for (finding, expected) in [(1, vec![0.21]), (2, vec![0.17, 0.21])] {
+        let heights = heights(finding);
+        assert_eq!(heights.len(), expected.len(), "{result:#}");
+        for (height, expected) in heights.iter().zip(&expected) {
+            assert!((height - expected).abs() < 1e-9, "{heights:?}");
+        }
+    }
+    let third = spot(&places(&result["report"]["findings"][1])[0]["from"]);
+    assert!((third[2] - 0.34).abs() < 1e-9, "{third:?}");
     assert!(
         result["report"]["not_evaluated"]
             .as_array()
@@ -15083,6 +15184,15 @@ fn with_geometry_a_walking_distance_too_long_is_found() {
             "{result:#}"
         );
     }
+    // #705: round the corners of the opening, not straight through the wall.
+    for finding in result["report"]["findings"].as_array().unwrap() {
+        let (walk, points) = walk_of(finding);
+        assert_eq!(walk["from"]["object"], finding["object_id"], "{walk:#}");
+        assert_eq!(walk["to"]["object"], finding["related"][0], "{walk:#}");
+        assert!(points.len() > 2, "{walk:#}");
+        let long = plan_length(&points);
+        assert!((4.672..4.998).contains(&long), "{long}: {finding:#}");
+    }
     assert!(
         result["report"]["not_evaluated"]
             .as_array()
@@ -16003,6 +16113,15 @@ fn with_geometry_escape_routes_too_long_and_too_few_exits_are_found() {
             ),
         "{result:#}"
     );
+    // #705: the walk, from the farthest corner to an exit.
+    let (walk, points) = walk_of(&result["report"]["findings"][0]);
+    assert_eq!(walk["from"]["role"], "farthest_point", "{walk:#}");
+    assert_eq!(walk["from"]["object"]["local_id"], "#19", "{walk:#}");
+    assert_eq!(walk["to"]["role"], "target", "{walk:#}");
+    let corner = points[0];
+    assert!((corner[0] - 20.0).hypot(corner[1]) < 0.01, "{walk:#}");
+    assert!((plan_length(&points) - 18.47).abs() < 0.02, "{walk:#}");
+    assert!(places(&result["report"]["findings"][1]).is_empty());
     assert_eq!(
         findings[1],
         (
@@ -16062,6 +16181,15 @@ fn with_geometry_travel_over_a_section_counts_by_its_factor() {
             )),
         "{result:#}"
     );
+    // #705: the walk weighed, in the metres it runs: a little longer than the
+    // shortest, for it leaves the slow floor for the door's sooner.
+    let found = result["report"]["findings"].as_array().unwrap();
+    let hall = found
+        .iter()
+        .find(|finding| finding["object_id"]["local_id"] == "#19");
+    let (walk, points) = walk_of(hall.unwrap());
+    let long = plan_length(&points);
+    assert!((18.47..18.6).contains(&long), "{long}: {walk:#}");
 }
 
 #[test]

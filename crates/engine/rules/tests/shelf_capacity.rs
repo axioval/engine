@@ -92,6 +92,7 @@ impl LinearQuantityService for StubQuantities {
                     locator: "shelf:estimate".into(),
                     exact: false,
                     witness: None,
+                    place: None,
                 },
             ),
         }

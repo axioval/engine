@@ -177,6 +177,7 @@
   "its-placementrelto-places-it-off-the-identity": "its PlacementRelTo {relative} places it off the identity",
   "its-stated-boundary-is-narrower-than-so-it": "its stated boundary is narrower than {tolerance}, so it bounds no surface",
   "its-stationing-cannot-be-read": "its stationing cannot be read ({error})",
+  "its-surfaces-do-not-close-into-a-solid": "its surfaces do not close into a solid ({open} edge(s) bound one face only)",
   "its-type-defines-no-curvature": "its type defines no curvature",
   "its-vertical-layout-holds-no-segment-of-positive": "its vertical layout holds no segment of positive length",
   "layer-of-could-not-be-split-from-its": "layer {layer} of {product} could not be split from its Body: {cause}",

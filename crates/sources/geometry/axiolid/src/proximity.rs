@@ -241,6 +241,24 @@ impl AxiolidProximityService {
         }
     }
 
+    /// The view measuring voids, where `object` is a room that is no material
+    /// ([`AxiolidGeometry::with_room`]) and this one measures bodies: what is
+    /// asked of the room alone is measured on its void.
+    fn rooms(&self, object: &ObjectId) -> Result<Option<Self>, ProximityError> {
+        if self.voids {
+            return Ok(None);
+        }
+        match self.geometry.room(object) {
+            None => Ok(None),
+            Some(Ok(_)) => Ok(Some(self.measuring_voids())),
+            Some(Err(why)) => Err(ProximityError::Unmeasured(message!(
+                "the shape of {object} is not known: {why}",
+                object,
+                why
+            ))),
+        }
+    }
+
     /// The view of the same geometry that measures voids: an object
     /// declared bodiless with a registered void
     /// ([`AxiolidGeometry::with_void`], an opening) is measured as the
@@ -707,6 +725,7 @@ impl AxiolidProximityService {
                 ),
                 exact: true,
                 witness: None,
+                place: None,
             },
         )
     }
@@ -787,6 +806,7 @@ impl AxiolidProximityService {
                 ),
                 exact: true,
                 witness: None,
+                place: None,
             },
         )
         .map(Some)
@@ -1064,6 +1084,7 @@ impl AxiolidProximityService {
                 ]),
                 exact: fidelity.is_exact(),
                 witness: None,
+                place: None,
             },
         )?;
         let measured = match enclosure {
@@ -3314,6 +3335,7 @@ impl ProximityService for AxiolidProximityService {
                 ),
                 exact: fidelity.is_exact(),
                 witness: None,
+                place: None,
             },
         )?;
         let measured = match certified.map(|(interval, _)| interval) {
@@ -3397,6 +3419,7 @@ impl ProximityService for AxiolidProximityService {
                 ),
                 exact: fidelity.is_exact(),
                 witness: None,
+                place: None,
             },
         )
     }
@@ -3430,6 +3453,9 @@ impl ProximityService for AxiolidProximityService {
     }
 
     fn measure_body_volume(&self, object: &ObjectId) -> Result<BodyVolume, ProximityError> {
+        if let Some(rooms) = self.rooms(object)? {
+            return rooms.measure_body_volume(object);
+        }
         let fidelity = self.fidelity(object)?;
         let (lower, upper) = self.union_volume(object)?;
         let volume = VolumeInterval::try_new(lower, upper)?;
@@ -3446,6 +3472,7 @@ impl ProximityService for AxiolidProximityService {
                 ),
                 exact: fidelity.is_exact(),
                 witness: None,
+                place: None,
             },
         )
     }
@@ -3455,6 +3482,9 @@ impl ProximityService for AxiolidProximityService {
     /// curved face in chords), what is counted wrongly lies within the body's
     /// reach of the centre, so it moves the centre by no more than its share.
     fn measure_body_centre(&self, object: &ObjectId) -> Result<BodyCentre, ProximityError> {
+        if let Some(rooms) = self.rooms(object)? {
+            return rooms.measure_body_centre(object);
+        }
         let fidelity = self.fidelity(object)?;
         let (lower, upper) = self.union_volume(object)?;
         let bodies = self
@@ -3481,6 +3511,7 @@ impl ProximityService for AxiolidProximityService {
                         ),
                         exact: fidelity.is_exact(),
                         witness: None,
+                        place: None,
                     },
                 )
             },
@@ -3517,6 +3548,7 @@ impl ProximityService for AxiolidProximityService {
                 ),
                 exact: fidelity.is_exact(),
                 witness: None,
+                place: None,
             },
         )
     }
@@ -3598,6 +3630,7 @@ impl ProximityService for AxiolidProximityService {
                 ),
                 exact,
                 witness: None,
+                place: None,
             },
         )
     }

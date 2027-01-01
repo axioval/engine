@@ -974,6 +974,7 @@ fn evidence(subject: &ObjectId) -> Evidence {
         locator: locator!("handrails:{subject}", subject),
         exact: false,
         witness: None,
+        place: None,
     }
 }
 

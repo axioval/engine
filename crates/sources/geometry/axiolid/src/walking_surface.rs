@@ -456,6 +456,7 @@ pub(crate) fn sloped_runs(
         locator: locator!("sloped-runs:{object}", object),
         exact,
         witness: None,
+        place: None,
     };
     SlopedSurface::try_new(object.clone(), runs, evidence)
 }
@@ -647,6 +648,7 @@ fn headroom_over(
         locator: locator!("headroom:{subject}", subject),
         exact: false,
         witness: None,
+        place: None,
     };
     Headroom::try_new(request.clone(), least, governing, evidence)
 }
@@ -864,6 +866,7 @@ impl WalkingSurfaceService for AxiolidWalkingSurfaceService {
             locator: locator!("landing:{subject}", subject),
             exact,
             witness: None,
+            place: None,
         };
         let (low, high) = end.across;
         let (middle, off) = (
@@ -966,6 +969,7 @@ impl WalkingSurfaceService for AxiolidWalkingSurfaceService {
             locator: locator!("clearance-below:{subject}", subject),
             exact: false,
             witness: None,
+            place: None,
         };
         ClearanceBelow::try_new(request.clone(), least, governing, evidence)
     }

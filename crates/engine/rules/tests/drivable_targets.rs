@@ -36,6 +36,7 @@ impl DrivingService for Told {
                     locator: format!("driving:{target}"),
                     exact: false,
                     witness: None,
+                    place: None,
                 },
             })
             .collect())

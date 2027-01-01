@@ -740,6 +740,7 @@ impl Witness {
             ),
             exact: false,
             witness: None,
+            place: None,
         }
     }
 }
@@ -1390,6 +1391,7 @@ impl Projection<'_> {
                 locator: format!("comparison:{matcher}:{identity}"),
                 exact: true,
                 witness: None,
+                place: None,
             }],
             location: None,
             categories: Vec::new(),
@@ -1496,6 +1498,7 @@ impl Projection<'_> {
                                 locator: format!("comparison:exact-boundary:{object}"),
                                 exact: true,
                                 witness: None,
+                                place: None,
                             })
                         })
                         .into_iter()

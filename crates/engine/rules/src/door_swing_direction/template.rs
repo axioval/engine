@@ -157,6 +157,7 @@ fn into() -> FormCheck {
             present: None,
             when: Vec::new(),
             name: "{space}",
+            placing: None,
             judge: TogetherJudge::Any(Box::new(Any {
                 holds: vec![
                     When::Field {

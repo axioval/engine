@@ -349,6 +349,7 @@ pub(crate) fn measure(
         ),
         exact,
         witness: None,
+        place: None,
     };
     FaceNormals::try_new(object.clone(), face, normals, evidence)
 }
@@ -540,6 +541,7 @@ pub(crate) fn measure_pieces(
         ),
         exact: tessellation.is_none(),
         witness: None,
+        place: None,
     };
     FacePieces::try_new(object.clone(), set, pieces, evidence)
 }
@@ -738,6 +740,7 @@ pub(crate) fn measure_edges(
         locator: format!("face-edges:{object}"),
         exact: tessellation.is_none(),
         witness: None,
+        place: None,
     };
     FaceEdges::try_new(object.clone(), lines, evidence)
 }

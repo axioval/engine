@@ -1024,6 +1024,7 @@ fn discipline_matches(
                     locator,
                     exact: false,
                     witness: None,
+                    place: None,
                 });
             }
             Selection::Match

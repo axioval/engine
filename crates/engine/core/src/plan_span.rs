@@ -1096,6 +1096,7 @@ mod tests {
                 locator: "plan-rectangle:a".into(),
                 exact,
                 witness: None,
+                place: None,
             },
         )
     }
@@ -1264,6 +1265,7 @@ mod tests {
             locator: "plan-centre:a".into(),
             exact,
             witness: None,
+            place: None,
         };
         let centre = |radius, exact| {
             PlanCentre::try_new(

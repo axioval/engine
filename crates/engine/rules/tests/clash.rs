@@ -189,6 +189,7 @@ impl ProximityService for Stub {
                 locator: format!("proximity:{a}:{b}"),
                 exact: fidelity.is_exact(),
                 witness: None,
+                place: None,
             },
         )?;
         let measured = match pair.penetration {

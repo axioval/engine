@@ -71,6 +71,7 @@ impl Case {
             ("wall", "IfcWall", "TunnelFurniture"),
             ("building", "IfcFurniture", "AbstractBuilding"),
             ("land", "IfcFurniture", "LandUse"),
+            ("room", "IfcSpace", "BuildingRoom"),
         ] {
             definitions["objectTypes"][format!("axioval:example.city.{id}")] = json!({
                 "id": format!("axioval:example.city.{id}"),
@@ -97,6 +98,7 @@ impl Case {
         });
         let text = std::fs::read_to_string(format!("{FIXTURES}/ruleset.json")).unwrap();
         let mut ruleset: Value = serde_json::from_str(&text).unwrap();
+        ruleset["schemaVersion"] = json!("0.2.0");
         let rule = &mut ruleset["root"]["rules"][0];
         rule["id"] = json!("under-test");
         rule["definitionId"] = json!("axioval:example.under-test");
@@ -400,9 +402,8 @@ fn without_one_map_no_distance_across_the_models_is_evaluated() {
     }
 }
 
-/// [`neighbour`] as `CityGML`, and `attributes` within the building.
-fn neighbour_gml(crs: &str, content: &str) -> String {
-    let file: Value = serde_json::from_str(&neighbour(Some(crs))).unwrap();
+/// The faces of a shell of a city file as `CityGML` writes them.
+fn gml_faces(file: &Value, shell: &Value) -> String {
     let written = |index: &Value| {
         let vertex = &file["vertices"][usize::try_from(index.as_u64().unwrap()).unwrap()];
         [EAST, NORTH, ABOVE]
@@ -416,7 +417,6 @@ fn neighbour_gml(crs: &str, content: &str) -> String {
             .collect::<Vec<_>>()
             .join(" ")
     };
-    let shell = &file["CityObjects"]["N1"]["geometry"][0]["boundaries"][0];
     let mut faces = String::new();
     for face in shell.as_array().unwrap() {
         let ring = face[0].as_array().unwrap();
@@ -428,6 +428,16 @@ fn neighbour_gml(crs: &str, content: &str) -> String {
             positions.join(" ")
         );
     }
+    faces
+}
+
+/// [`neighbour`] as `CityGML`, and `attributes` within the building.
+fn neighbour_gml(crs: &str, content: &str) -> String {
+    let file: Value = serde_json::from_str(&neighbour(Some(crs))).unwrap();
+    let faces = gml_faces(
+        &file,
+        &file["CityObjects"]["N1"]["geometry"][0]["boundaries"][0],
+    );
     format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
          <CityModel xmlns=\"http://www.opengis.net/citygml/2.0\" \
@@ -736,6 +746,140 @@ fn land_is_measured_by_name_and_attributes_are_properties() {
             stderr(&output)
         );
     }
+}
+
+/// A room round the wall, 4 m by 6.5 m and 2.51 m high.
+const ROOM: [[f64; 3]; 2] = [[-1.0, -3.0, 0.0], [3.0, 3.5, 2.51]];
+
+/// [`ROOM`] in a building, `drop` faces of its solid left out.
+fn room_model(drop: usize) -> String {
+    let mut room = solid("3", 0);
+    let shell = room["boundaries"][0].as_array_mut().unwrap();
+    shell.truncate(shell.len() - drop);
+    city(
+        Some(COMPOUND),
+        &[ROOM],
+        &json!({"B": {"type": "Building", "children": ["R"]},
+                "R": {"type": "BuildingRoom", "parents": ["B"], "geometry": [room]}}),
+    )
+}
+
+/// The exit code and the result of every room holding `value` within a
+/// millimetre (or its like in another unit) of `expected`.
+fn room_measures(case: &Case, value: &str, expected: f64, unit: &str) -> (Option<i32>, Value) {
+    let bound = |operator: &str, at: f64| {
+        json!({"kind": "compare", "operator": operator,
+               "left": {"kind": "property", "propertySet": "axioval:measured", "property": value},
+               "right": {"kind": "literal",
+                         "value": {"type": "quantity", "value": at, "unit": unit}}})
+    };
+    let (output, result) = case.rule(
+        &json!({"kind": "entityType", "objectType": "axioval:example.city.room",
+                "includeSubtypes": true}),
+        "axioval:capability.expression",
+        &json!({
+            "requirement": {"type": "expression", "value": {"kind": "and", "operands": [
+                bound("greaterThanOrEquals", expected - 0.001),
+                bound("lessThanOrEquals", expected + 0.001)]}},
+            "message": {"type": "string", "value": "not as drawn"},
+        }),
+        &[],
+    );
+    assert_ne!(output.status.code(), Some(1), "{}", stderr(&output));
+    (output.status.code(), result)
+}
+
+/// #707: a room is no material, but a rule about the room itself measures it,
+/// alike in either format.
+#[test]
+fn a_room_is_measured_as_the_space_it_is() {
+    let values = [
+        ("clear_height", 2.51, "m"),
+        ("area", 26.0, "m2"),
+        ("volume", 65.26, "m3"),
+        ("perimeter", 21.0, "m"),
+        ("floor_area_by_height;from=2.3", 26.0, "m2"),
+    ];
+    let mut case = Case::new("city-room");
+    case.write("model.ifc", &wall(DHHN2016));
+    case.write("city.city.json", &room_model(0));
+    for (value, expected, unit) in values {
+        let (code, result) = room_measures(&case, value, expected, unit);
+        assert_eq!(code, Some(0), "{value}: {result:#}");
+        // The bound would be missed by a room a centimetre off.
+        let (code, _) = room_measures(&case, value, expected + 0.01, unit);
+        assert_eq!(code, Some(3), "{value}");
+    }
+    case.city = "city.gml";
+    for version in ["2.0", "3.0"] {
+        case.write("city.gml", &room_gml(version));
+        for (value, expected, unit) in values {
+            let (code, result) = room_measures(&case, value, expected, unit);
+            assert_eq!(code, Some(0), "{value} in CityGML {version}: {result:#}");
+        }
+    }
+}
+
+/// [`room_model`] as `CityGML` 2.0 or 3.0.
+fn room_gml(version: &str) -> String {
+    let file: Value = serde_json::from_str(&room_model(0)).unwrap();
+    let faces = gml_faces(
+        &file,
+        &file["CityObjects"]["R"]["geometry"][0]["boundaries"][0],
+    );
+    let (gml, within, room, lod) = if version == "3.0" {
+        ("/3.2", "buildingRoom", "BuildingRoom", "lod3Solid")
+    } else {
+        ("", "interiorRoom", "Room", "bldg:lod4Solid")
+    };
+    format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
+         <CityModel xmlns=\"http://www.opengis.net/citygml/{version}\" \
+         xmlns:bldg=\"http://www.opengis.net/citygml/building/{version}\" \
+         xmlns:gml=\"http://www.opengis.net/gml{gml}\">\
+         <cityObjectMember><bldg:Building gml:id=\"B\"><bldg:{within}>\
+         <bldg:{room} gml:id=\"R\"><{lod}><gml:Solid srsName=\"{COMPOUND}\">\
+         <gml:exterior><gml:CompositeSurface>{faces}</gml:CompositeSurface></gml:exterior>\
+         </gml:Solid></{lod}></bldg:{room}></bldg:{within}></bldg:Building>\
+         </cityObjectMember></CityModel>"
+    )
+}
+
+/// A room whose ceiling is missing has no height and no area stated by its
+/// surfaces: open, and the reader is told why.
+#[test]
+fn a_room_that_does_not_close_is_left_open_with_the_reason() {
+    let case = Case::new("city-room-open");
+    case.write("model.ifc", &wall(DHHN2016));
+    case.write("city.city.json", &room_model(1));
+    for (value, expected, unit) in [
+        ("clear_height", 2.51, "m"),
+        ("area", 26.0, "m2"),
+        ("volume", 65.26, "m3"),
+    ] {
+        let (code, result) = room_measures(&case, value, expected, unit);
+        assert_eq!(code, Some(4), "{value}: {result:#}");
+        let why = result["report"]["not_evaluated"][0]["message"]
+            .as_str()
+            .unwrap();
+        assert!(why.contains("its surfaces do not close"), "{value}: {why}");
+    }
+}
+
+/// The wall stands in the room and clashes with nothing.
+#[test]
+fn a_room_obstructs_nothing() {
+    let case = Case::new("city-room-clash");
+    case.write("model.ifc", &wall(DHHN2016));
+    case.write("city.city.json", &room_model(0));
+    let (output, result) = case.rule(
+        &json!({"kind": "entityType", "objectType": "axioval:example.city.wall",
+                "includeSubtypes": true}),
+        "axioval:capability.clash",
+        &json!({"counterparts": {"type": "selector", "value": {"kind": "all"}}}),
+        &[],
+    );
+    assert_eq!(findings(&result), 0, "{}{result:#}", stderr(&output));
 }
 
 /// A rule for IFC alone names nothing in a city model, so it is scoped to its

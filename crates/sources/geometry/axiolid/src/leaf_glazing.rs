@@ -357,6 +357,7 @@ impl LeafGlazingService for AxiolidLeafGlazingService {
             locator: format!("leaf-glazing:{door}"),
             exact,
             witness: None,
+            place: None,
         };
         DoorGlazing::try_new(door.clone(), measured, evidence)
     }

@@ -135,6 +135,7 @@ impl AxiolidWalkingSurfaceService {
                 locator: locator!("rail-ends:{subject}", subject),
                 exact,
                 witness: None,
+                place: None,
             },
         )
     }

@@ -142,6 +142,7 @@ pub(crate) fn measure(
             ),
             exact: exact && analysis.decided,
             witness: None,
+            place: None,
         },
     )
 }

@@ -34,6 +34,7 @@ fn length((lower, upper): (f64, f64), locator: &str) -> PlanLength {
             locator: locator.into(),
             exact,
             witness: None,
+            place: None,
         },
     )
     .unwrap()

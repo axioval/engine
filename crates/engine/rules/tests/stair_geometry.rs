@@ -136,6 +136,7 @@ fn wide_flight(object: &str, risers: &[f64], margin: f64, width: f64) -> TreadFl
         locator: format!("tread-flight:{object}"),
         exact: margin == 0.0,
         witness: None,
+        place: None,
     };
     let top = treads.last().unwrap().elevation();
     TreadFlight::try_new(
@@ -318,6 +319,7 @@ impl WalkingSurfaceService for Stairs {
             locator: format!("headroom:{}", request.subject().local_id),
             exact: false,
             witness: None,
+            place: None,
         };
         match least {
             None => Headroom::try_new(request.clone(), None, vec![], evidence),
@@ -376,6 +378,7 @@ impl WalkingSurfaceService for Stairs {
             locator: format!("clearance-below:{}", request.subject().local_id),
             exact: false,
             witness: None,
+            place: None,
         };
         match least {
             None => ClearanceBelow::try_new(request.clone(), None, vec![], evidence),
@@ -422,6 +425,7 @@ impl WalkingSurfaceService for Stairs {
             locator: format!("handrails:{}", subject.local_id),
             exact: false,
             witness: None,
+            place: None,
         };
         if let (WalkingStretch::Flight, Some(parts)) =
             (request.stretch(), self.turning.get(subject))
@@ -3311,6 +3315,7 @@ impl WalkingSurfaceService for Narrowed {
                 locator: format!("clear-width:{}", request.subject().local_id),
                 exact: false,
                 witness: None,
+                place: None,
             },
         )
     }
@@ -3351,6 +3356,7 @@ impl WalkingSurfaceService for Narrowed {
                 locator: format!("landing-clear-width:{}", request.subject().local_id),
                 exact: false,
                 witness: None,
+                place: None,
             },
         )
     }
@@ -3716,6 +3722,7 @@ impl ProximityService for Measured {
                 locator: format!("distance:{a}:{b}"),
                 exact: false,
                 witness: None,
+                place: None,
             },
         )
         .and_then(common::beside)
@@ -3879,6 +3886,7 @@ impl ProximityService for Footprints {
                 locator: format!("distance:{}:{}", pair.0, pair.1),
                 exact,
                 witness: None,
+                place: None,
             },
         )
         .and_then(common::beside)
@@ -4135,6 +4143,7 @@ fn a_tessellated_ramps_items_measure_inexactly() {
             locator: "sloped-runs:gentle".into(),
             exact,
             witness: None,
+            place: None,
         };
         let surface = SlopedSurface::try_new(id("gentle"), vec![run], evidence).unwrap();
         let mut services = ServiceRegistry::new();

@@ -742,6 +742,7 @@ fn support_proof_must_be_exact_and_reviewable() {
         locator: "support".into(),
         exact: false,
         witness: None,
+        place: None,
     };
     assert_eq!(
         CompleteSupportEvidence::try_new(

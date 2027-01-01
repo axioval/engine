@@ -273,7 +273,10 @@ impl Written for Evidence {
             locator,
             exact,
             witness,
+            place,
         } = self;
+        // A rule states a place, and no answer of a service holds one.
+        to.unwritable |= place.is_some();
         source.write(to);
         locator.write(to);
         exact.write(to);
@@ -293,6 +296,7 @@ impl Written for Evidence {
                 "" => None,
                 witness => Some(serde_json::from_str(witness).ok()?),
             },
+            place: None,
         })
     }
 }

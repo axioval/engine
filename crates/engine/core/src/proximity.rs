@@ -4183,6 +4183,7 @@ mod tests {
             locator: "region".into(),
             exact,
             witness: None,
+            place: None,
         };
         assert!(
             RegionDistanceEvidence::try_new(

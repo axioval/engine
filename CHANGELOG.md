@@ -4,6 +4,16 @@ All notable changes are documented here. This project follows Semantic Versionin
 
 ## [Unreleased]
 
+## [0.15.0] - 2027-01-01
+
+A model that never states what a role rests on no longer passes the rules on that role.
+Checking again is faster: `check --keep` keeps the bodies too and knows a model file that
+was renamed, and every check skips exact boundaries no question asks for. What a check
+measured can be read as JSON.
+
+**Results change** for models that leave a role unsaid. **Breaking for hosts**: see the
+entries marked so below. Packages are read as before.
+
 ### What a model does not say
 
 - A rule whose applicability names a role and selects nothing in a model, some objects
@@ -9954,7 +9964,8 @@ meshes with `axiolid-mesh` 0.1.
 
 - Placement offset bounds no longer admit tolerance-expanded witnesses; supported found placements now require exact frame-bound whole-base support evidence.
 
-[Unreleased]: https://github.com/axioval/engine/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/axioval/engine/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/axioval/engine/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/axioval/engine/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/axioval/engine/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/axioval/engine/compare/v0.11.0...v0.12.0

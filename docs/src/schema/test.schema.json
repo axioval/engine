@@ -1,5 +1,5 @@
 {
-  "$comment": "Generated from axioval-ir 0.14.0 by `axioval_ir::schema`; never edit by hand.",
+  "$comment": "Generated from axioval-ir 0.15.0 by `axioval_ir::schema`; never edit by hand.",
   "$defs": {
     "Discipline": {
       "description": "A discipline name: a lowercase token of at most 64 bytes.",

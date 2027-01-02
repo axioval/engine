@@ -25,6 +25,7 @@ pub const MESSAGES: axioval_ir::wording::CatalogueFiles = axioval_ir::wording::C
     de: include_str!("../messages/de.json"),
 };
 
+mod cover;
 mod crs;
 mod distance;
 mod e57;

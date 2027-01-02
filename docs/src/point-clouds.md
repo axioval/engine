@@ -95,9 +95,16 @@ stands at most 15 mm from where it was drawn" is
   most half the distance to an opposite side, or a point could be of either;
   a wall 10 cm thick takes a reach of 5 cm. A wall built farther off than
   the reach has no points and is not evaluated.
-  A body made of touching parts, such as a wall measured as the union of its
-  layers, has sides within it that no reach tells apart: ask the layer that
-  faces the room.
+  Only the places where the body is thinner than that are left open, such as
+  the last centimetres of a wall cut at a slant: they count as neither sampled
+  nor unsampled, so `scan_coverage` is an interval there. A body that is
+  thinner everywhere is refused.
+- A body made of touching parts, such as a wall measured as the union of its
+  layers, is measured as one piece: where two parts lie on one another, up to a
+  millimetre apart, neither surface is a side.
+- A surface at 45 degrees beside others that face the side, such as the
+  mitred end of a wall, is left open in the same way: it faces the next side as
+  much, and the points at its edge are of the surface beside it.
 - `spacing` is how near a point must lie to a place, along the side, for the
   place to count as sampled: about twice the scan's own spacing there.
 - `coverage` is the share of each side that must be sampled, all of it by

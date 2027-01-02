@@ -28,6 +28,9 @@ LAS, LAZ and E57 point clouds as geometry evidence (#191).
   compares every interval with the distance to the surfaces the points were
   taken of. `an_error_the_same_at_every_point_is_held_by_both_bounds` is the
   test that fails when a bound forgets the error.
+- `src/cover.rs` tells which places of a side a point can speak for, for both
+  `side.rs` and `shape.rs`. What it cannot tell is unsure, which claims
+  nothing; never widen `Within` or `Clear` by a guess.
 - `tests/scale.rs` (ignored) measures time and memory for the numbers in
   `docs/src/point-clouds.md`. `tests/common/mod.rs` writes the test files;
   the command line's tests include it by path.

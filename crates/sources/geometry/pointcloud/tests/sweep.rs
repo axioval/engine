@@ -80,29 +80,43 @@ impl Stand {
 
 /// A box from `low` to `high`, its faces turned outward.
 fn body(low: Point, high: Point, stand: Stand) -> Arc<BodySurface> {
-    let corners = (0..8)
-        .map(|corner| {
-            stand.place([0, 1, 2].map(|axis| {
+    parts(&[(low, high)], [0.0; 2], stand)
+}
+
+/// Boxes as one body. At the back each ends farther out than at the front, by
+/// `slant` at its low and its high end, as two walls meeting in a mitre do.
+fn parts(boxes: &[(Point, Point)], slant: [f64; 2], stand: Stand) -> Arc<BodySurface> {
+    let (mut corners, mut triangles) = (Vec::new(), Vec::new());
+    for (low, high) in boxes {
+        let first = u32::try_from(corners.len()).unwrap();
+        corners.extend((0..8).map(|corner| {
+            let mut at = [0, 1, 2].map(|axis| {
                 if corner >> axis & 1 == 0 {
                     low[axis]
                 } else {
                     high[axis]
                 }
-            }))
-        })
-        .collect();
-    let quads = [
-        [0, 2, 3, 1],
-        [4, 5, 7, 6],
-        [0, 1, 5, 4],
-        [2, 6, 7, 3],
-        [0, 4, 6, 2],
-        [1, 3, 7, 5],
-    ];
-    let triangles = quads
-        .iter()
-        .flat_map(|[a, b, c, d]| [[*a, *b, *c], [*a, *c, *d]])
-        .collect();
+            });
+            if corner & 2 != 0 {
+                at[0] += if corner & 1 == 0 { -slant[0] } else { slant[1] };
+            }
+            stand.place(at)
+        }));
+        let quads = [
+            [0, 2, 3, 1],
+            [4, 5, 7, 6],
+            [0, 1, 5, 4],
+            [2, 6, 7, 3],
+            [0, 4, 6, 2],
+            [1, 3, 7, 5],
+        ];
+        triangles.extend(
+            quads
+                .iter()
+                .flat_map(|[a, b, c, d]| [[*a, *b, *c], [*a, *c, *d]])
+                .map(|corners| corners.map(|corner: u32| corner + first)),
+        );
+    }
     let source = SourceId::new("test", "a").unwrap();
     Arc::new(
         BodySurface::try_new(
@@ -496,4 +510,123 @@ fn an_error_the_same_at_every_point_is_held_by_both_bounds() {
             }
         }
     }
+}
+
+/// A wall from the front at `y = 0` to `y = 0.3`, scanned on both sides.
+fn both_sides(random: &mut Random, off: f64, stand: Stand) -> Vec<Point> {
+    let front = Patch {
+        low: [-0.4, -0.1],
+        high: [2.4, 1.1],
+        off,
+        slope: [0.0; 2],
+    };
+    let back = Patch {
+        off: 0.3 + off,
+        ..front
+    };
+    [front, back]
+        .iter()
+        .flat_map(|patch| patch.scan(random, (0.01, 0.001), None))
+        .map(|point| stand.place(point))
+        .collect()
+}
+
+#[test]
+fn a_wall_of_touching_layers_is_measured_as_one_piece() {
+    let mut random = Random(712);
+    for stand in stands() {
+        let whole = body([0.0; 3], [2.0, 0.3, 1.0], stand);
+        // Plaster, two bricks beside one another, insulation that ends short of
+        // a lath, and a board.
+        let layers = parts(
+            &[
+                ([0.0, 0.0, 0.0], [2.0, 0.015, 1.0]),
+                ([0.0, 0.015, 0.0], [0.7, 0.19, 1.0]),
+                ([0.7, 0.015, 0.0], [2.0, 0.19, 1.0]),
+                ([0.0, 0.19, 0.0], [1.9, 0.28, 1.0]),
+                ([1.9, 0.19, 0.0], [2.0, 0.28, 1.0]),
+                ([0.0, 0.28, 0.0], [2.0, 0.3, 1.0]),
+            ],
+            [0.0; 2],
+            stand,
+        );
+        let points = both_sides(&mut random, 0.03, stand);
+        for facing in [-1.0, 1.0] {
+            let measure = |surface: &Arc<BodySurface>| {
+                let facing = stand.turned([0.0, facing, 0.0]);
+                let request =
+                    ScanSideRequest::try_new(surface.clone(), facing, 0.05, 0.03).unwrap();
+                let cloud = index(surface, &points, 0.001, 0.3);
+                (
+                    cloud.measure_scanned_side(&request).unwrap(),
+                    cloud.measure_scanned_shape(&request, 1.0).unwrap(),
+                )
+            };
+            let ((one, shape), (many, shapes)) = (measure(&whole), measure(&layers));
+            assert!(
+                many.share().0 > 0.95 && many.share().1 > 1.0 - 1e-6,
+                "{many:?}"
+            );
+            let (lower, upper) = many.deviation_metres().unwrap();
+            assert!(lower <= 0.03 && 0.03 <= upper, "{many:?}");
+            let (least, most) = one.deviation_metres().unwrap();
+            assert!((lower - least).abs() < 5e-3 && (upper - most).abs() < 5e-3);
+            let (lean, leans) = (shape.lean.unwrap(), shapes.lean.unwrap());
+            assert!((lean.0 - leans.0).abs() < 2e-3 && (lean.1 - leans.1).abs() < 2e-3);
+        }
+    }
+}
+
+#[test]
+fn a_mitred_wall_is_measured_but_for_its_ends() {
+    let mut random = Random(713);
+    for stand in stands() {
+        for (slant, off) in [([0.3, 0.3], 0.03), ([0.3, 0.0], -0.02), ([-0.3, 0.3], 0.0)] {
+            let wall = parts(&[([0.0; 3], [2.0, 0.3, 1.0])], slant, stand);
+            let points = both_sides(&mut random, off, stand);
+            let cloud = index(&wall, &points, 0.001, 0.3);
+            for facing in [-1.0, 1.0] {
+                let facing = stand.turned([0.0, facing, 0.0]);
+                let request = ScanSideRequest::try_new(wall.clone(), facing, 0.05, 0.03).unwrap();
+                let side = cloud.measure_scanned_side(&request).unwrap();
+                // A slanted end faces both ways and was not scanned.
+                let (surely, possibly) = side.share();
+                assert!(0.6 < surely && possibly < 1.0 + 1e-9, "{slant:?} {side:?}");
+                let (lower, upper) = side.deviation_metres().unwrap();
+                assert!(lower <= off.abs() && off.abs() <= upper, "{off} {side:?}");
+                let shape = cloud.measure_scanned_shape(&request, 1.0).unwrap();
+                let (low, high) = shape.lean.unwrap();
+                assert!(low <= 0.0 && 0.0 <= high, "{shape:?}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_thin_body_is_refused_and_a_thin_lip_is_not_judged() {
+    let stand = stands()[1];
+    let points = both_sides(&mut Random(7), 0.0, stand);
+    let facing = stand.turned([0.0, -1.0, 0.0]);
+    let measure = |surface: Arc<BodySurface>| {
+        let request = ScanSideRequest::try_new(surface.clone(), facing, 0.05, 0.03).unwrap();
+        index(&surface, &points, 0.001, 0.3).measure_scanned_side(&request)
+    };
+    let Err(PointCloudError::Unavailable(why)) = measure(body([0.0; 3], [2.0, 0.025, 1.0], stand))
+    else {
+        panic!("a board's sides were told apart");
+    };
+    assert!(why.contains("0.0250 m"), "{why}");
+    // The layers beside a gap do not touch.
+    let gap = [
+        ([0.0; 3], [2.0, 0.02, 1.0]),
+        ([0.0, 0.03, 0.0], [2.0, 0.3, 1.0]),
+    ];
+    assert!(measure(parts(&gap, [0.0; 2], stand)).is_err());
+    let lip = [
+        ([0.0; 3], [1.5, 0.3, 1.0]),
+        ([1.5, 0.0, 0.0], [2.0, 0.02, 1.0]),
+    ];
+    let side = measure(parts(&lip, [0.0; 2], stand)).unwrap();
+    let (surely, possibly) = side.share();
+    assert!((surely - 0.75).abs() < 0.02 && possibly > 0.999, "{side:?}");
 }

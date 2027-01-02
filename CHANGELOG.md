@@ -21,6 +21,15 @@ All notable changes are documented here. This project follows Semantic Versionin
   decision carried over to such a finding is flagged once as decided on other evidence.
 - `--bcf-frame-witness` frames and lists these places as it does a witness.
 
+### Scans of walls in layers and with mitred ends
+
+- `scan_deviation`, `scan_coverage`, `scan_flatness` and `scan_lean` measure a body made
+  of touching parts as one piece: surfaces that lie on one another within it are no side
+  (#712). Such a wall was refused before.
+- Where a surface facing the other way stands within twice the reach of a part of a side,
+  only that part is left open, no longer the whole object; so is a surface at 45 degrees
+  beside others that face the side. Coverage is an interval there (#712).
+
 ### City models
 
 - A room, storey or unit of a city model is measured as an `IfcSpace` is, where a rule

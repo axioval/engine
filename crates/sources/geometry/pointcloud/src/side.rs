@@ -39,6 +39,17 @@
 //! as that place.* What the scanner could not see behind another surface is
 //! no part of the scanned surface, and nothing is said of it.
 //!
+//! **Places of another side.** Where a surface facing the other way stands
+//! within twice the reach, or another part of the body lies on the side
+//! (`cover.rs`), no point is kept. The former count as neither sampled nor
+//! unsampled, the latter are no part of the side. For the bound below both are
+//! cells not sampled.
+//!
+//! So are the cells of a surface at 45 degrees beside others that face the
+//! side, such as the mitred end of a wall: it faces the next side as much, is
+//! often covered by another body, and the points near its edge are of the
+//! surface beside it.
+//!
 //! The body's own deviation from its triangles, and what a plane's corners
 //! leave it by, widen both bounds.
 
@@ -46,6 +57,7 @@ use std::f64::consts::{FRAC_1_SQRT_2, SQRT_2};
 
 use axioval_engine::{PointCloudError, ScanSideEvidence, ScanSideRequest, memory};
 
+use crate::cover::{Cover, Grid, Place};
 use crate::index::ScanIndex;
 use crate::solid::Solid;
 use crate::triangle::{Vector, cross, dot, length, sub, unit};
@@ -53,6 +65,9 @@ use crate::triangle::{Vector, cross, dot, length, sub, unit};
 /// How far off a plane a corner may lie and still be taken for its: widened
 /// for.
 const PLANE: f64 = 1e-6;
+/// How much nearer than 45 degrees a surface must face a side, by the cosine,
+/// to be told from the next side's: less than one degree.
+const SLANT: f64 = 0.01;
 /// Cells a spacing.
 const CELLS: f64 = 3.0;
 /// The places a lower bound is taken at: those that look farthest off, and
@@ -75,6 +90,11 @@ struct Sum {
     none: bool,
     lower: f64,
     upper: f64,
+    /// Whether a point over any cell is surely of the side.
+    clear: bool,
+    /// How near a surface facing the other way comes to a cell where a point
+    /// may be of either.
+    depth: Option<f64>,
 }
 
 pub(crate) fn measure(
@@ -101,20 +121,22 @@ pub(crate) fn measure(
             z = shown[2]
         ));
     }
-    if let Some(depth) = opposite(&solid, &planes, direction, 2.0 * reach) {
-        return unavailable(message!(
-            "an opposite side of the body lies {depth:.4} m away, so within a reach of {reach} m a point may be of either: a reach of at most half of that tells them apart",
-            depth,
-            reach
-        ));
-    }
     let mut sum = Sum {
         all: true,
         none: true,
         ..Sum::default()
     };
     for plane in &planes {
-        plane.compare(index, &solid, (reach, spacing), &mut sum)?;
+        plane.compare(index, &solid, direction, (reach, spacing), &mut sum)?;
+    }
+    if !sum.clear
+        && let Some(depth) = sum.depth
+    {
+        return unavailable(message!(
+            "an opposite side of the body lies {depth:.4} m away, so within a reach of {reach} m a point may be of either: a reach of at most half of that tells them apart",
+            depth,
+            reach
+        ));
     }
     if sum.all && sum.none {
         return unavailable("the side of the body has no area to compare".into());
@@ -160,6 +182,9 @@ pub(crate) struct Plane {
     pub(crate) high: [f64; 2],
     /// How far any corner lies off the plane.
     off: f64,
+    /// Whether it turns as far from the side as towards the next one, while
+    /// other planes face the side: the slanted end of a wall.
+    pub(crate) slanted: bool,
 }
 
 impl Plane {
@@ -218,7 +243,7 @@ pub(crate) fn planes(solid: &Solid, direction: Vector) -> Vec<Plane> {
         near.insert(bucket, found.len());
         found.push((triangle[0], normal, 0.0, vec![*triangle]));
     }
-    found
+    let mut planes: Vec<Plane> = found
         .into_iter()
         .filter_map(|(origin, normal, off, triangles)| {
             // Along whichever edge of the largest triangle boxes it closest,
@@ -255,80 +280,21 @@ pub(crate) fn planes(solid: &Solid, direction: Vector) -> Vec<Plane> {
                             low,
                             high,
                             off,
+                            slanted: false,
                         },
                     ));
                 }
             }
             best.map(|(_, plane)| plane)
         })
-        .collect()
-}
-
-/// The distance of the nearest surface facing against `direction` that
-/// stands over a plane, in front of or behind it, less than `limit` away.
-fn opposite(solid: &Solid, planes: &[Plane], direction: Vector, limit: f64) -> Option<f64> {
-    let against: Vec<&[Vector; 3]> = solid
-        .triangles
-        .iter()
-        .filter(|[a, b, c]| {
-            unit(cross(sub(*b, *a), sub(*c, *a)))
-                .is_some_and(|normal| dot(normal, direction) <= -FRAC_1_SQRT_2 + 1e-9)
-        })
         .collect();
-    let mut nearest: Option<f64> = None;
-    for plane in planes {
-        for triangle in &against {
-            let corners = triangle.map(|corner| plane.local(corner));
-            let (low, high) = corners
-                .iter()
-                .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), corner| {
-                    (low.min(corner[2]), high.max(corner[2]))
-                });
-            let depth = if low > 0.0 {
-                low
-            } else if high < 0.0 {
-                -high
-            } else {
-                0.0
-            };
-            if depth >= limit || nearest.is_some_and(|nearest| depth >= nearest) {
-                continue;
-            }
-            let flat = corners.map(|corner| [corner[0], corner[1]]);
-            if plane.triangles.iter().any(|own| overlap(own, &flat)) {
-                nearest = Some(depth);
-            }
+    let slanted = |plane: &Plane| dot(plane.axes[2], direction) < FRAC_1_SQRT_2 + SLANT;
+    if !planes.iter().all(slanted) {
+        for plane in &mut planes {
+            plane.slanted = slanted(plane);
         }
     }
-    nearest
-}
-
-/// Whether two triangles overlap by more than their edges.
-fn overlap(first: &[[f64; 2]; 3], second: &[[f64; 2]; 3]) -> bool {
-    let apart = |one: &[[f64; 2]; 3], other: &[[f64; 2]; 3]| {
-        (0..3).any(|edge| {
-            let (from, to) = (one[edge], one[(edge + 1) % 3]);
-            let across = [to[1] - from[1], from[0] - to[0]];
-            let length = across[0].hypot(across[1]);
-            if length <= 0.0 {
-                return false;
-            }
-            let ends = |triangle: &[[f64; 2]; 3]| {
-                triangle
-                    .iter()
-                    .map(|corner| {
-                        ((corner[0] - from[0]) * across[0] + (corner[1] - from[1]) * across[1])
-                            / length
-                    })
-                    .fold((f64::INFINITY, f64::NEG_INFINITY), |(low, high), at| {
-                        (low.min(at), high.max(at))
-                    })
-            };
-            let (one, other) = (ends(one), ends(other));
-            one.1 <= other.0 + PLANE || other.1 <= one.0 + PLANE
-        })
-    };
-    !apart(first, second) && !apart(second, first)
+    planes
 }
 
 /// A rectangle along the plane.
@@ -387,6 +353,8 @@ struct Cells {
     /// a point within it may stand.
     spacing: f64,
     window: usize,
+    /// What each cell of the plane's box is.
+    cover: Cover,
 }
 
 impl Cells {
@@ -425,6 +393,19 @@ impl Cells {
         (!point[2].is_nan()).then_some(point)
     }
 
+    /// What a cell is; one round the plane's box is as it was scanned.
+    fn place(&self, column: usize, row: usize) -> Place {
+        match (
+            column.checked_sub(self.margin),
+            row.checked_sub(self.margin),
+        ) {
+            (Some(column), Some(row)) if column < self.inner[0] && row < self.inner[1] => {
+                self.cover.at(column, row)
+            }
+            _ => Place::Clear,
+        }
+    }
+
     /// The gap of `rect`, over the cell given: the farthest a place of it
     /// lies from a kept point at most `window` cells away, and the most any
     /// lies from one in space; `None` where that passes the spacing.
@@ -452,6 +433,7 @@ impl Plane {
         &self,
         index: &ScanIndex,
         solid: &Solid,
+        direction: Vector,
         (reach, spacing): (f64, f64),
     ) -> Result<(Cells, Option<memory::Admission>), PointCloudError> {
         let size = spacing / CELLS;
@@ -482,6 +464,11 @@ impl Plane {
             ))
         })?;
         let outer = inner.map(|cells| cells + 2 * margin);
+        let grid = Grid {
+            low: self.low,
+            size,
+            count: inner,
+        };
         let mut cells = Cells {
             size,
             low: self.low,
@@ -492,6 +479,7 @@ impl Plane {
             spacing,
             #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
             window: CELLS as usize + 1,
+            cover: Cover::of(solid, self, direction, 2.0 * reach, grid),
         };
         // The box, in the index's coordinates, round the slab over the cells.
         #[allow(clippy::cast_precision_loss)]
@@ -538,6 +526,9 @@ impl Plane {
                     }
                     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
                     let [column, row] = place.map(|cell| cell as usize);
+                    if cells.place(column, row) != Place::Clear {
+                        continue;
+                    }
                     let slot = cells.at(column, row);
                     let kept = &mut cells.points[slot];
                     if kept[2].is_nan() || nearer(at, *kept) {
@@ -554,10 +545,11 @@ impl Plane {
         &self,
         index: &ScanIndex,
         solid: &Solid,
+        direction: Vector,
         (reach, spacing): (f64, f64),
         sum: &mut Sum,
     ) -> Result<(), PointCloudError> {
-        let (cells, _admission) = self.cells(index, solid, (reach, spacing))?;
+        let (cells, _admission) = self.cells(index, solid, direction, (reach, spacing))?;
         let areas = self.areas(&cells);
         let whole = cells.size * cells.size;
         let error = index.error();
@@ -570,8 +562,19 @@ impl Plane {
                 if area <= whole * 1e-12 {
                     continue;
                 }
-                sum.area += area;
                 let (column, row) = (column + cells.margin, row + cells.margin);
+                match cells.place(column, row) {
+                    Place::Within => continue,
+                    Place::Unsure => {
+                        sum.area += area;
+                        sum.all = false;
+                        sum.none = false;
+                        continue;
+                    }
+                    Place::Clear => {}
+                }
+                sum.clear = true;
+                sum.area += area;
                 let mut rect = cells.rect(column, row);
                 // What of the cell lies past the plane's box is none of it.
                 for axis in 0..2 {
@@ -603,6 +606,9 @@ impl Plane {
                     sum.none = false;
                 }
             }
+        }
+        if let Some(depth) = cells.cover.depth {
+            sum.depth = Some(sum.depth.map_or(depth, |nearest| nearest.min(depth)));
         }
         // Any places give a lower bound; those that seem farthest off give
         // the best. The order is of the numbers, then of the cells.
@@ -693,6 +699,10 @@ fn below(
             continue;
         }
         let slot = cells.at(c, r);
+        // What is over a place that is not the side's alone was not kept.
+        if cells.place(c, r) != Place::Clear {
+            gaps[slot] = f32::INFINITY;
+        }
         if gaps[slot].is_nan() {
             // Rounded up; an unsampled cell has no bound.
             #[allow(clippy::cast_possible_truncation)]
@@ -721,7 +731,7 @@ fn nearer(first: Vector, second: Vector) -> bool {
 
 /// Cuts `polygon` at `at` along `axis`, keeping what lies on the side `way`
 /// points to.
-fn clip(polygon: &mut Vec<[f64; 2]>, axis: usize, at: f64, way: f64) {
+pub(crate) fn clip(polygon: &mut Vec<[f64; 2]>, axis: usize, at: f64, way: f64) {
     let inside = |corner: &[f64; 2]| (corner[axis] - at) * way >= 0.0;
     if polygon.iter().all(inside) {
         return;
@@ -742,7 +752,7 @@ fn clip(polygon: &mut Vec<[f64; 2]>, axis: usize, at: f64, way: f64) {
     *polygon = kept;
 }
 
-fn area(polygon: &[[f64; 2]]) -> f64 {
+pub(crate) fn area(polygon: &[[f64; 2]]) -> f64 {
     let Some(first) = polygon.first() else {
         return 0.0;
     };

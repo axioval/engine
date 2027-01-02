@@ -21,6 +21,7 @@
 
 use axioval_engine::{PointCloudError, ScanShapeEvidence, ScanSideRequest};
 
+use crate::cover::{Cover, Grid, Place};
 use crate::index::ScanIndex;
 use crate::side::{Plane, planes};
 use crate::solid::Solid;
@@ -48,6 +49,8 @@ fn over([a, b, c]: &[[f64; 2]; 3], p: [f64; 2]) -> bool {
 struct Squares {
     wide: usize,
     means: Vec<Option<Mean>>,
+    /// Whether the plane lies within the body everywhere, so is no side.
+    within: bool,
 }
 
 impl Squares {
@@ -59,8 +62,8 @@ impl Squares {
     fn of(
         index: &ScanIndex,
         plane: &Plane,
-        // The body is measured about a point of its own.
-        about: Vector,
+        solid: &Solid,
+        direction: Vector,
         (reach, spacing): (f64, f64),
     ) -> Result<Self, PointCloudError> {
         let count = |axis: usize| {
@@ -77,6 +80,14 @@ impl Squares {
             )));
         }
         let (wide, deep) = (wide as usize, deep as usize);
+        // The body is measured about a point of its own.
+        let about = solid.origin;
+        let grid = Grid {
+            low: plane.low,
+            size: spacing,
+            count: [wide, deep],
+        };
+        let cover = Cover::of(solid, plane, direction, 2.0 * reach, grid);
         let mut sums = vec![([0.0_f64; 3], 0_u32); wide * deep];
         // The box round the plane's slab, in the bodies' coordinates.
         let (mut low, mut high) = ([f64::INFINITY; 3], [f64::NEG_INFINITY; 3]);
@@ -112,7 +123,11 @@ impl Squares {
                     let at = |axis: usize, most: usize| {
                         (((flat[axis] - plane.low[axis]) / spacing).max(0.0) as usize).min(most - 1)
                     };
-                    let (sum, count) = &mut sums[at(1, deep) * wide + at(0, wide)];
+                    let (column, row) = (at(0, wide), at(1, deep));
+                    if cover.at(column, row) != Place::Clear {
+                        continue;
+                    }
+                    let (sum, count) = &mut sums[row * wide + column];
                     for axis in 0..3 {
                         sum[axis] += stands[axis];
                     }
@@ -122,6 +137,7 @@ impl Squares {
         );
         Ok(Self {
             wide,
+            within: cover.all_within(),
             means: sums
                 .into_iter()
                 .map(|(sum, count)| (count > 0).then(|| sum.map(|part| part / f64::from(count))))
@@ -278,13 +294,16 @@ pub(crate) fn measure(
         (low.min(z), high.max(z))
     });
     for plane in &planes {
-        let squares = Squares::of(index, plane, solid.origin, (reach, spacing))?;
+        let squares = Squares::of(index, plane, &solid, request.direction(), (reach, spacing))?;
         if let Some(found) = squares.gap(edge) {
             let (least, most) = gap.unwrap_or((0.0, 0.0));
             gap = Some((
                 f64::max(least, found - 2.0 * error).max(0.0),
                 f64::max(most, found + 2.0 * error),
             ));
+        }
+        if squares.within {
+            continue;
         }
         let size = (plane.high[0] - plane.low[0]) * (plane.high[1] - plane.low[1]);
         if size > largest {
